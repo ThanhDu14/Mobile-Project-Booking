@@ -64,6 +64,12 @@ data class OwnerStatusResponse(
 )
 
 @Serializable
+private data class OwnerSubmissionResponse(
+    val ownerStatus: String,
+    val alreadyCommitted: Boolean = false,
+    val applicationId: String? = null,
+)
+@Serializable
 data class OwnerApplicationResponse(
     val applicationId: String,
     val venueDraft: OwnerVenueRequest,
@@ -212,7 +218,7 @@ class OwnerOnboardingDataSource @Inject constructor(
                 ),
             )
         }
-        response.body<OwnerStatusResponse>().let {
+        response.body<OwnerSubmissionResponse>().let {
             val status = applicationStatus(purpose, if (purpose == OwnerApplicationPurpose.VENUE_ADDITION) applicationId else null).getOrThrow()
             status.copy(application = status.application?.copy(applicationId = it.applicationId ?: applicationId))
         }
