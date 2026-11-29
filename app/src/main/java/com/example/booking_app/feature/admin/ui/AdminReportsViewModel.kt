@@ -2,9 +2,12 @@ package com.example.booking_app.feature.admin.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.booking_app.core.network.FunctionHttpException
+import com.example.booking_app.core.network.parseFunctionErrorCode
 import com.example.booking_app.feature.admin.domain.model.AdminReport
 import com.example.booking_app.feature.admin.domain.model.ModerateReportDecision
 import com.example.booking_app.feature.admin.domain.model.ReportAction
+import com.example.booking_app.feature.admin.domain.model.ReportStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminReportRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +29,7 @@ sealed interface AdminReportQueueState {
 data class AdminReportDetailUiState(
     val report: AdminReport? = null,
     val targetSummary: Map<String, Any?> = emptyMap(),
+    val targetRead: Boolean = false,
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
@@ -84,27 +88,31 @@ class AdminReportsViewModel @Inject constructor(
             it.copy(
                 report = report,
                 targetSummary = emptyMap(),
+                targetRead = false,
                 isLoading = false,
                 errorMessage = null,
                 successMessage = null,
             )
         }
         if (report.targetPath.isNotBlank()) {
-            loadTargetSummary(report.targetPath)
+            loadTargetSummary(report)
         }
     }
 
-    fun loadReportDetail(reportId: String) {
-        _detailState.update { it.copy(isLoading = true, errorMessage = null) }
+    fun loadReportDetail(reportId: String) = refreshReportDetail(reportId, preserveError = false)
+
+    private fun refreshReportDetail(reportId: String, preserveError: Boolean) {
+        targetJob?.cancel()
+        _detailState.update { it.copy(isLoading = true, errorMessage = it.errorMessage.takeIf { preserveError }) }
         viewModelScope.launch {
             repository.getReport(reportId)
                 .onSuccess { report ->
                     if (_detailState.value.report?.id?.let { it != reportId } == true) return@onSuccess
                     _detailState.update {
-                        it.copy(report = report, isLoading = false)
+                        it.copy(report = report, isLoading = false, targetSummary = emptyMap(), targetRead = false)
                     }
                     if (report.targetPath.isNotBlank()) {
-                        loadTargetSummary(report.targetPath)
+                        loadTargetSummary(report)
                     }
                 }
                 .onFailure { err ->
@@ -119,11 +127,16 @@ class AdminReportsViewModel @Inject constructor(
         }
     }
 
-    private fun loadTargetSummary(targetPath: String) {
-        viewModelScope.launch {
-            repository.getTargetSummary(targetPath)
+    private var targetJob: Job? = null
+
+    private fun loadTargetSummary(report: AdminReport) {
+        targetJob?.cancel()
+        targetJob = viewModelScope.launch {
+            repository.getTargetSummary(report)
                 .onSuccess { data ->
-                    if (_detailState.value.report?.targetPath == targetPath) _detailState.update { it.copy(targetSummary = data) }
+                    if (_detailState.value.report == report) {
+                        _detailState.update { it.copy(targetSummary = data, targetRead = true) }
+                    }
                 }
         }
     }
@@ -131,6 +144,7 @@ class AdminReportsViewModel @Inject constructor(
     fun submitModeration(action: ReportAction, onComplete: ((Boolean) -> Unit)? = null) {
         if (_detailState.value.isSubmitting) return
         val currentReport = _detailState.value.report ?: return
+        if (_detailState.value.isLoading || currentReport.status != ReportStatus.OPEN) return
         val decision = ModerateReportDecision(
             reportId = currentReport.id,
             action = action,
@@ -165,6 +179,11 @@ class AdminReportsViewModel @Inject constructor(
                             isSubmitting = false,
                             errorMessage = err.localizedMessage ?: "Không thể xử lý báo cáo. Vui lòng thử lại.",
                         )
+                    }
+                    val failure = err.cause as? FunctionHttpException
+                    when (parseFunctionErrorCode(failure?.body)) {
+                        "REPORT_CONFLICT", "TARGET_NOT_FOUND", "TARGET_UNAVAILABLE" ->
+                            refreshReportDetail(currentReport.id, preserveError = true)
                     }
                     onComplete?.invoke(false)
                 }

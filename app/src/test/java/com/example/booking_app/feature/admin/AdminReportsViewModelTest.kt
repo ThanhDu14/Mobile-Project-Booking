@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.admin
 
+import com.example.booking_app.core.network.AppError
+import com.example.booking_app.core.network.FunctionHttpException
 import com.example.booking_app.feature.admin.domain.model.AdminReport
 import com.example.booking_app.feature.admin.domain.model.ModerateReportDecision
 import com.example.booking_app.feature.admin.domain.model.ReportAction
@@ -150,6 +152,24 @@ class AdminReportsViewModelTest {
         assertNotNull(vm.detailState.value.errorMessage)
     }
 
+    @Test
+    fun submitAction_whenAnotherAdminClosesReport_refreshesCurrentStatus() = runTest {
+        val report = createSampleReport("rep-closed", ReportTargetType.VENUE, "venues/v1")
+        val vm = AdminReportsViewModel(fakeRepository)
+        vm.selectReport(report)
+        fakeRepository.moderateError = AppError.Unknown(
+            FunctionHttpException(409, """{"error":{"code":"REPORT_CONFLICT","message":"Báo cáo đã được xử lý"}}"""),
+        )
+        fakeRepository.currentReport = report.copy(status = ReportStatus.DISMISSED)
+
+        vm.submitModeration(ReportAction.LOCK_VENUE)
+        advanceUntilIdle()
+
+        assertEquals("Báo cáo đã được xử lý", vm.detailState.value.errorMessage)
+        assertEquals(ReportStatus.DISMISSED, vm.detailState.value.report?.status)
+        assertTrue(vm.detailState.value.targetRead)
+    }
+
     private fun createSampleReport(
         id: String,
         targetType: ReportTargetType,
@@ -173,6 +193,8 @@ private class FakeAdminReportRepository : AdminReportRepository {
     private val openFlow = MutableSharedFlow<List<AdminReport>>(replay = 1)
     var shouldThrowOnObserve = false
     var shouldFailModerate = false
+    var moderateError: Throwable? = null
+    var currentReport: AdminReport? = null
     var lastDecision: ModerateReportDecision? = null
     var targetSummaryData: Map<String, Any?> = emptyMap()
 
@@ -192,6 +214,7 @@ private class FakeAdminReportRepository : AdminReportRepository {
     }
 
     override suspend fun getReport(reportId: String): Result<AdminReport> {
+        currentReport?.let { return Result.success(it) }
         return Result.success(
             AdminReport(
                 id = reportId,
@@ -208,13 +231,14 @@ private class FakeAdminReportRepository : AdminReportRepository {
 
     override suspend fun moderateReport(decision: ModerateReportDecision): Result<Unit> {
         lastDecision = decision
+        moderateError?.let { return Result.failure(it) }
         if (shouldFailModerate) {
             return Result.failure(RuntimeException("Xung đột xử lý báo cáo"))
         }
         return Result.success(Unit)
     }
 
-    override suspend fun getTargetSummary(targetPath: String): Result<Map<String, Any?>> {
+    override suspend fun getTargetSummary(report: AdminReport): Result<Map<String, Any?>> {
         return Result.success(targetSummaryData)
     }
 }

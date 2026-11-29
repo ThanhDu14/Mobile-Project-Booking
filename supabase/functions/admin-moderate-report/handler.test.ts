@@ -56,6 +56,7 @@ Deno.test("moderation persists system post hiding, clears message text, locks gr
       if (type === "POST") assertEquals([target.hiddenBy, target.hiddenByUid], ["SYSTEM", null]);
       if (type === "MESSAGE") assertEquals(target.text, "");
       assertEquals(records.get(`reports/${type}`)!.status, "RESOLVED");
+      assertEquals(records.get(`reports/${type}`)!.handledAt instanceof Date, true);
       const retry = await handleAdminModerateReport(request({ reportId: type, action }), deps);
       assertEquals((await retry.json()).alreadyCommitted, true);
     }
@@ -86,5 +87,53 @@ Deno.test("LOCK_GROUP on a post report locks the parent group and preserves the 
     assertEquals(records.get("groups/g")!.status, "LOCKED");
     assertEquals(records.get("groups/g/posts/p")!.status, "VISIBLE");
     assertEquals(records.get("reports/post")!.action, "LOCK_GROUP");
+  });
+});
+
+Deno.test("a second report can close without rewriting an already hidden target", async () => {
+  await adminFixture(async ({ records, request }) => {
+    const target = { status: "HIDDEN", hiddenBy: "SYSTEM", updatedAt: "original" };
+    records.set("groups/g/posts/p", target);
+    records.set("reports/second", { status: "OPEN", targetType: "POST", targetPath: "groups/g/posts/p" });
+    const result = await handleAdminModerateReport(request({ reportId: "second", action: "HIDE_CONTENT" }));
+    assertEquals(result.status, 200);
+    await result.body?.cancel();
+    assertEquals(records.get("groups/g/posts/p"), target);
+    assertEquals(records.get("reports/second")?.status, "RESOLVED");
+  });
+});
+
+Deno.test("a soft-deleted group cannot be changed back to LOCKED from a stale report", async () => {
+  await adminFixture(async ({ records, request }) => {
+    records.set("groups/g", { status: "DELETED" });
+    records.set("reports/stale", { status: "OPEN", targetType: "GROUP", targetPath: "groups/g" });
+    const result = await handleAdminModerateReport(request({ reportId: "stale", action: "LOCK_GROUP" }));
+    assertEquals(result.status, 409);
+    await result.body?.cancel();
+    assertEquals(records.get("groups/g")?.status, "DELETED");
+    assertEquals(records.get("reports/stale")?.status, "OPEN");
+  });
+});
+
+Deno.test("LOCK_USER reports return a recoverable error until Auth reflects the current profile", async () => {
+  await adminFixture(async ({ records, request }) => {
+    const firestore = await import("../_shared/firestore.ts");
+    records.set("users/target", { accountStatus: "ACTIVE" });
+    records.set("reports/account", { status: "OPEN", targetType: "USER", targetPath: "users/target" });
+    const command = { reportId: "account", action: "LOCK_USER" };
+    const failed = await handleAdminModerateReport(request(command), {
+      firestore, setUserDisabled: () => Promise.reject(new Error("Injected Auth outage")),
+    });
+    assertEquals(failed.status, 503);
+    await failed.body?.cancel();
+    assertEquals(records.get("reports/account")?.status, "RESOLVED");
+    assertEquals(records.get("users/target")?.accountStatus, "LOCKED");
+    records.set("users/target", { accountStatus: "ACTIVE" });
+    const calls: boolean[] = [];
+    const replay = await handleAdminModerateReport(request(command), {
+      firestore, setUserDisabled: (_uid, disabled) => { calls.push(disabled); return Promise.resolve(); },
+    });
+    assertEquals((await replay.json()).alreadyCommitted, true);
+    assertEquals(calls, [false]);
   });
 });
