@@ -30,6 +30,21 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdminReportsViewModelTest {
+    @Test
+    fun reopenedResolvedLockReportCanOnlyRetryAuthSync() = runTest {
+        val report = createSampleReport("resolved-lock", ReportTargetType.USER, "users/target")
+            .copy(status = ReportStatus.RESOLVED, action = ReportAction.LOCK_USER)
+        val vm = AdminReportsViewModel(fakeRepository)
+        vm.selectReport(report)
+        vm.submitModeration(ReportAction.NONE)
+        advanceUntilIdle()
+        assertNull(fakeRepository.lastDecision)
+
+        vm.submitModeration(ReportAction.LOCK_USER)
+        advanceUntilIdle()
+        assertEquals(ReportAction.LOCK_USER, fakeRepository.lastDecision?.action)
+        assertEquals("Đã đồng bộ trạng thái đăng nhập hiện tại", vm.detailState.value.successMessage)
+    }
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeRepository: FakeAdminReportRepository

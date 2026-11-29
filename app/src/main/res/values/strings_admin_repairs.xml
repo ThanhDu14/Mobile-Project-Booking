@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="admin_report_target_unavailable">Đối tượng không còn tồn tại hoặc đang bị xóa.</string>
+    <string name="admin_report_sync_account">Đồng bộ trạng thái đăng nhập</string>
     <string name="admin_voucher_percent_type">Giảm theo phần trăm</string>
     <string name="admin_voucher_percent_hint">Phần trăm giảm (%)</string>
     <string name="admin_voucher_max_discount">Mức giảm tối đa (đ, 0 nếu không giới hạn)</string>

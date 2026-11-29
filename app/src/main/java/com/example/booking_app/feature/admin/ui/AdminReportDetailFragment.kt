@@ -62,6 +62,10 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
 
         binding.buttonSubmitConclusion.setOnClickListener {
             val report = viewModel.detailState.value.report ?: return@setOnClickListener
+            if (report.canSyncAccountLock) {
+                viewModel.submitModeration(ReportAction.LOCK_USER)
+                return@setOnClickListener
+            }
             val isDismiss = binding.radioActionDismiss.isChecked
             if (isDismiss) {
                 showDismissConfirmation()
@@ -141,7 +145,7 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
         b.chipReportTargetType.text = typeName
         b.chipReportStatus.text = if (report.status == ReportStatus.OPEN) getString(R.string.admin_report_tab_open) else getString(R.string.admin_report_tab_closed)
         b.radioGroupConclusion.isVisible = report.status == ReportStatus.OPEN
-        b.buttonSubmitConclusion.isVisible = report.status == ReportStatus.OPEN
+        b.buttonSubmitConclusion.isVisible = report.status == ReportStatus.OPEN || report.canSyncAccountLock
         val targetUnavailable = targetRead && (targetSummary.isEmpty() ||
             targetSummary["status"] == "DELETED" || targetSummary["deletionRequestedAt"] != null)
         val targetActionVisible = !targetUnavailable && getApplicableAction(report.targetType) != null
@@ -192,7 +196,12 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
             }
         }
 
-        updateSubmitButtonText(if (b.radioActionDismiss.isChecked) R.id.radioActionDismiss else R.id.radioActionTarget, report.targetType)
+        if (report.canSyncAccountLock) {
+            b.buttonSubmitConclusion.setText(R.string.admin_report_sync_account)
+        } else {
+            val action = if (b.radioActionDismiss.isChecked) R.id.radioActionDismiss else R.id.radioActionTarget
+            updateSubmitButtonText(action, report.targetType)
+        }
     }
 
     private fun getApplicableAction(targetType: ReportTargetType): ReportAction? {

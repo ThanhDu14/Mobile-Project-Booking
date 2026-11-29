@@ -144,7 +144,8 @@ class AdminReportsViewModel @Inject constructor(
     fun submitModeration(action: ReportAction, onComplete: ((Boolean) -> Unit)? = null) {
         if (_detailState.value.isSubmitting) return
         val currentReport = _detailState.value.report ?: return
-        if (_detailState.value.isLoading || currentReport.status != ReportStatus.OPEN) return
+        val isAccountSync = currentReport.canSyncAccountLock && action == ReportAction.LOCK_USER
+        if (_detailState.value.isLoading || (currentReport.status != ReportStatus.OPEN && !isAccountSync)) return
         val decision = ModerateReportDecision(
             reportId = currentReport.id,
             action = action,
@@ -163,7 +164,11 @@ class AdminReportsViewModel @Inject constructor(
             repository.moderateReport(decision)
                 .onSuccess {
                     if (_detailState.value.report?.id != currentReport.id) return@onSuccess
-                    val msg = if (action == ReportAction.NONE) "Đã bỏ qua báo cáo" else "Đã xử lý vi phạm thành công"
+                    val msg = when {
+                        isAccountSync -> "Đã đồng bộ trạng thái đăng nhập hiện tại"
+                        action == ReportAction.NONE -> "Đã bỏ qua báo cáo"
+                        else -> "Đã xử lý vi phạm thành công"
+                    }
                     _detailState.update {
                         it.copy(
                             isSubmitting = false,
@@ -182,7 +187,7 @@ class AdminReportsViewModel @Inject constructor(
                     }
                     val failure = err.cause as? FunctionHttpException
                     when (parseFunctionErrorCode(failure?.body)) {
-                        "REPORT_CONFLICT", "TARGET_NOT_FOUND", "TARGET_UNAVAILABLE" ->
+                        "REPORT_CONFLICT", "TARGET_NOT_FOUND", "TARGET_UNAVAILABLE", "ACCOUNT_SYNC_PENDING" ->
                             refreshReportDetail(currentReport.id, preserveError = true)
                     }
                     onComplete?.invoke(false)
