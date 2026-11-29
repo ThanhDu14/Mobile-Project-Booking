@@ -11,6 +11,7 @@ import { handleAdminManageVoucher as voucher } from "./admin-manage-voucher/hand
 import { handleAdminBroadcastNotification as broadcast } from "./admin-broadcast-notification/handler.ts";
 import { handleOwnerDocs as docs } from "./owner-docs/handler.ts";
 import { handleOwnerCreateVoucher as ownerVoucher } from "./owner-create-voucher/handler.ts";
+import { handleOwnerApplications as ownerApplications } from "./owner-applications/handler.ts";
 
 // Explicit invocation only. Never skip tests or fall back to a hosted project.
 function requireLocal() {
@@ -59,6 +60,66 @@ async function storageFixtures(paths: string[]) {
   }
   return { base, headers };
 }
+
+Deno.test("a rejected applicant reads the reason and resubmits with the same private Storage objects", async () => {
+  requireLocal();
+  const applicationId = crypto.randomUUID();
+  const applicant = `resubmit-${applicationId}`;
+  const admin = `resubmit-admin-${applicationId}`;
+  const districtId = `resubmit-district-${applicationId}`;
+  for (const uid of [applicant, admin]) {
+    await createUser({ localId: uid, email: `${uid}@example.test`, password: "Test123456", emailVerified: true });
+  }
+  await mergeClaims(admin, { appRole: "ADMIN", role: "authenticated" });
+  await mergeClaims(applicant, { appRole: "PLAYER", role: "authenticated" });
+  await fs.commit([
+    fs.createWrite(`users/${admin}`, { role: "ADMIN", ownerStatus: "NONE", accountStatus: "ACTIVE" }),
+    fs.createWrite(`users/${applicant}`, { role: "PLAYER", ownerStatus: "NONE", accountStatus: "ACTIVE" }),
+    fs.createWrite(`districts/${districtId}`, { name: "Quận thử nghiệm", isActive: true }),
+  ]);
+  const photo = `${applicant}/${applicationId}/venue.jpg`;
+  const document = `${applicant}/${applicationId}/license.jpg`;
+  await storageFixtures([photo, document]);
+  const draft = {
+    action: "SUBMIT",
+    applicationId,
+    representativeName: "Người nộp demo",
+    representativePhone: "0900000000",
+    documentPaths: [document],
+    venueDraft: {
+      name: "Cơ sở trước khi sửa",
+      address: "Địa chỉ thử nghiệm",
+      districtId,
+      location: { latitude: 10.7731, longitude: 106.6672 },
+      phone: "0900000000",
+      courtCount: 2,
+      openTime: "0600",
+      closeTime: "2200",
+      photoPaths: [photo],
+    },
+  };
+  const applicantRequest = (body: unknown) => request(body, applicant, "PLAYER");
+  await status(await ownerApplications(applicantRequest(draft)));
+  const previous = await fs.get(`ownerApplications/${applicationId}`);
+  assert(previous?.submittedAt instanceof Date);
+  const expectedSubmittedAt = previous.submittedAt.toISOString();
+  const reason = "Bổ sung thông tin cơ sở";
+  await status(await review(request({ applicationId, decision: "REJECT", rejectReason: reason, expectedSubmittedAt }, admin)));
+  const rejected = await status(await ownerApplications(applicantRequest({ action: "STATUS" })));
+  assertEquals(rejected.application.rejectReason, reason);
+  assertEquals(rejected.ownerStatus, "REJECTED");
+  assertEquals(rejected.role, "PLAYER");
+
+  await status(await ownerApplications(applicantRequest({
+    ...draft, venueDraft: { ...draft.venueDraft, name: "Cơ sở đã cập nhật" },
+  })));
+  const pending = await status(await ownerApplications(applicantRequest({ action: "STATUS" })));
+  assertEquals(pending.application.status, "PENDING");
+  assertEquals(pending.application.rejectReason, undefined);
+  assertEquals(pending.role, "PLAYER");
+  await status(await review(request({ applicationId, decision: "REJECT", rejectReason: reason, expectedSubmittedAt }, admin)), 409);
+  assertEquals((await fs.get(`ownerApplications/${applicationId}`))?.status, "PENDING");
+});
 
 Deno.test("R120 local Firebase: decisions, claim recovery, race, controls, moderation, voucher and broadcast", async () => {
   requireLocal();
