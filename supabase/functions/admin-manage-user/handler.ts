@@ -117,6 +117,7 @@ export async function handleAdminManageUser(
       }
 
       const outcome = await deps.firestore.runTransaction(async (tx) => {
+        requireCurrentAdmin({ profile: await tx.get(`users/${admin.uid}`) });
         const user = await tx.get(`users/${uid}`);
         if (!user) {
           throw new HttpError(404, "USER_NOT_FOUND", "Không tìm thấy người dùng");

@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="admin_report_target_unavailable">Đối tượng không còn tồn tại hoặc đang bị xóa.</string>
+    <string name="admin_user_detail_uid">Mã người dùng · %1$s</string>
+    <string name="admin_user_detail_email">Email · %1$s</string>
+    <string name="admin_user_detail_phone">Điện thoại · %1$s</string>
+    <string name="admin_user_detail_role">Vai trò · %1$s</string>
+    <string name="admin_user_detail_status">Trạng thái · %1$s</string>
+    <string name="admin_user_detail_revoked">Lý do thu hồi · %1$s</string>
+    <string name="admin_user_detail_active">Đang hoạt động</string>
+    <string name="admin_user_detail_locked">Đã khóa</string>
+    <string name="admin_user_detail_owner">Chủ sân</string>
+    <string name="admin_user_detail_player">Người chơi</string>
+    <string name="admin_user_detail_admin">Quản trị viên</string>
+    <string name="admin_user_confirm_lock">Khóa tài khoản này?</string>
+    <string name="admin_user_confirm_unlock">Mở khóa tài khoản này?</string>
+    <string name="admin_venue_status_locked">Đã khóa</string>
+    <string name="admin_venue_unlock_current_status">Cơ sở đang bị khóa.</string>
     <string name="admin_save_voucher">Lưu voucher</string>
     <string name="admin_recover_claims">Đồng bộ lại quyền</string>
     <string name="admin_stats_loading">Đang tải thống kê</string>

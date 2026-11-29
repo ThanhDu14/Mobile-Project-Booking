@@ -7,6 +7,7 @@ import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminUserVenueRepository
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.FirebaseFirestore
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.functions.functions
@@ -160,7 +161,7 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
         val trimmed = venueId.trim()
         if (trimmed.isEmpty()) return@adminRunCatching null
 
-        val doc = firestore.collection("venues").document(trimmed).get().await()
+        val doc = firestore.collection("venues").document(trimmed).get(Source.SERVER).await()
         if (!doc.exists()) return@adminRunCatching null
 
         AdminVenueItem(

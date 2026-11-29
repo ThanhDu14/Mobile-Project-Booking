@@ -144,7 +144,12 @@ class AdminVenueManagementFragment : Fragment() {
         binding.textVenueName.text = venue.name
         binding.textVenueAddress.text = venue.address.ifBlank { "Chưa cập nhật địa chỉ" }
         binding.textVenueOwnerId.text = venue.ownerId
-        binding.chipVenueStatus.text = venue.status
+        binding.chipVenueStatus.text = when (venue.status) {
+            "LOCKED" -> getString(R.string.admin_venue_status_locked)
+            "ACTIVE" -> getString(R.string.admin_venue_unlock_option_active)
+            "HIDDEN" -> getString(R.string.admin_venue_unlock_option_hidden)
+            else -> venue.status
+        }
 
         if (venue.isLocked) {
             binding.buttonLockVenue.isVisible = false
@@ -161,7 +166,7 @@ class AdminVenueManagementFragment : Fragment() {
         dialog.setContentView(dialogBinding.root)
 
         dialogBinding.textVenueUnlockName.text = venue.name
-        dialogBinding.textVenueUnlockReason.text = "Cơ sở đang ở trạng thái LOCKED."
+        dialogBinding.textVenueUnlockReason.setText(R.string.admin_venue_unlock_current_status)
 
         dialogBinding.buttonCloseUnlock.setOnClickListener {
             dialog.dismiss()

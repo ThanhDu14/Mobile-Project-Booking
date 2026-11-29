@@ -132,6 +132,9 @@ class AdminUserVenueViewModel @Inject constructor(
 
     private val pendingRevocations = mutableMapOf<Pair<String, String>, OwnerRevocationDecision>()
 
+    fun pendingRevokeReason(uid: String): String? =
+        pendingRevocations.keys.lastOrNull { it.first == uid }?.second
+
     fun revokeOwner(uid: String, reason: String) {
         if (_actionState.value == AdminActionUiState.Loading) return
         val key = uid to reason.trim()

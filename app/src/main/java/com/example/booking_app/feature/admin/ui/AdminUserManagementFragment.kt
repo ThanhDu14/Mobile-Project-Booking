@@ -7,13 +7,11 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.core.view.isVisible
-import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.booking_app.R
 import com.example.booking_app.databinding.DialogAdminRevokeOwnerBinding
@@ -31,7 +29,7 @@ class AdminUserManagementFragment : Fragment() {
 
     private val viewModel: AdminUserVenueViewModel by viewModels()
     private lateinit var adapter: AdminUserAdapter
-    private var currentUser: AdminUserLookup? = null
+    private var accountDialog: androidx.appcompat.app.AlertDialog? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -46,7 +44,7 @@ class AdminUserManagementFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         adapter = AdminUserAdapter { user ->
-            showUserActionBottomSheet(user)
+            showUserDetail(user)
         }
 
         binding.recyclerUsers.layoutManager = LinearLayoutManager(requireContext())
@@ -86,40 +84,41 @@ class AdminUserManagementFragment : Fragment() {
         viewModel.loadUsers(binding.inputUserSearch.text?.toString()?.trim().orEmpty(), filter)
     }
 
-    private fun showUserActionBottomSheet(user: AdminUserLookup) {
+    private fun showUserDetail(user: AdminUserLookup) {
         if (viewModel.actionState.value == AdminActionUiState.Loading) return
-        val actions = mutableListOf("Thông tin tài khoản")
-        if (user.isLocked) {
-            actions.add(getString(R.string.admin_user_unlock_button))
-        } else {
-            actions.add(getString(R.string.admin_user_lock_button))
+        val role = when (user.role) {
+            "ADMIN" -> getString(R.string.admin_user_detail_admin)
+            "OWNER" -> getString(R.string.admin_user_detail_owner)
+            "PLAYER" -> getString(R.string.admin_user_detail_player)
+            else -> user.role
         }
-
-        if (user.isOwnerOrApproved) {
-            actions.add(getString(R.string.admin_user_revoke_owner_button))
+        val details = buildList {
+            add(user.fullName.ifBlank { user.uid })
+            add(getString(R.string.admin_user_detail_uid, user.uid))
+            user.email.takeIf { it.isNotBlank() }?.let { add(getString(R.string.admin_user_detail_email, it)) }
+            user.phone.takeIf { it.isNotBlank() }?.let { add(getString(R.string.admin_user_detail_phone, it)) }
+            if (role.isNotBlank()) add(getString(R.string.admin_user_detail_role, role))
+            val status = getString(if (user.isLocked) R.string.admin_user_detail_locked else R.string.admin_user_detail_active)
+            add(getString(R.string.admin_user_detail_status, status))
+            user.ownerRevokedReason?.takeIf { it.isNotBlank() }?.let { add(getString(R.string.admin_user_detail_revoked, it)) }
         }
-
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(user.fullName.ifBlank { user.uid })
-
-            .setItems(actions.toTypedArray()) { _, which ->
-                when (actions[which]) {
-                    "Thông tin tài khoản" -> MaterialAlertDialogBuilder(requireContext()).setTitle(user.fullName.ifBlank { user.uid }).setMessage(listOf(user.uid, user.email, user.phone, user.role, user.accountStatus.name, user.ownerRevokedReason.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")).setPositiveButton(android.R.string.ok, null).show()
-                    getString(R.string.admin_user_lock_button) -> confirmToggleLock(user)
-                    getString(R.string.admin_user_unlock_button) -> confirmToggleLock(user)
-                    getString(R.string.admin_user_revoke_owner_button) -> showRevokeOwnerDialog(user)
-                }
+        val builder = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.admin_user_detail_title)
+            .setMessage(details.joinToString("\n\n"))
+            .setPositiveButton(if (user.isLocked) R.string.admin_user_unlock_button else R.string.admin_user_lock_button) { _, _ ->
+                confirmToggleLock(user)
             }
             .setNegativeButton(R.string.admin_cancel, null)
-            .show()
+        if (user.isOwnerOrApproved || viewModel.pendingRevokeReason(user.uid) != null) {
+            builder.setNeutralButton(R.string.admin_user_revoke_owner_button) { _, _ -> showRevokeOwnerDialog(user) }
+        }
+        accountDialog = builder.show()
     }
 
     private fun confirmToggleLock(user: AdminUserLookup) {
-        val message = if (user.isLocked) "Bạn có chắc muốn mở khóa tài khoản này?" else "Bạn có chắc muốn khóa tài khoản này?"
-
-        MaterialAlertDialogBuilder(requireContext())
+        accountDialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (user.isLocked) R.string.admin_user_unlock_button else R.string.admin_user_lock_button)
-            .setMessage(message)
+            .setMessage(if (user.isLocked) R.string.admin_user_confirm_unlock else R.string.admin_user_confirm_lock)
             .setPositiveButton(R.string.admin_confirm) { _, _ ->
                 viewModel.toggleAccountLock(user)
             }
@@ -128,13 +127,13 @@ class AdminUserManagementFragment : Fragment() {
     }
 
     private fun showRevokeOwnerDialog(user: AdminUserLookup) {
-        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_admin_revoke_owner, null)
-        val dialogBinding = DialogAdminRevokeOwnerBinding.bind(dialogView)
+        val dialogBinding = DialogAdminRevokeOwnerBinding.inflate(layoutInflater)
+        dialogBinding.inputRevokeReason.setText(viewModel.pendingRevokeReason(user.uid))
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setView(dialogView)
-            .setCancelable(false)
+            .setView(dialogBinding.root)
             .create()
+        accountDialog = dialog
 
         dialogBinding.buttonCancelRevoke.setOnClickListener {
             dialog.dismiss()
@@ -190,6 +189,8 @@ class AdminUserManagementFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        accountDialog?.dismiss()
+        accountDialog = null
         super.onDestroyView()
         _binding = null
     }
