@@ -211,6 +211,7 @@ class AdminToolsRepositoryImpl @Inject constructor(
                 ),
             ).body<AdminBroadcastResponse>()
         }
+        check(response.success && response.count >= 0) { "Chưa xác nhận được kết quả phát thông báo." }
         response.count
     }
 

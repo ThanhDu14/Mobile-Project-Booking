@@ -56,6 +56,13 @@ class AdminBroadcastFragment : Fragment() {
         binding.buttonSendBroadcast.setOnClickListener {
             confirmAndSendBroadcast()
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val pending = viewModel.pendingBroadcast() ?: return@launch
+            if (binding.inputBroadcastTitle.text.isNullOrEmpty() && binding.inputBroadcastBody.text.isNullOrEmpty()) {
+                binding.inputBroadcastTitle.setText(pending.title)
+                binding.inputBroadcastBody.setText(pending.body)
+            }
+        }
 
         observeViewModel()
     }

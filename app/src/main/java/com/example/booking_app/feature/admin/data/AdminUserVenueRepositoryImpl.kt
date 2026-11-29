@@ -5,6 +5,7 @@ import com.example.booking_app.feature.admin.domain.model.AdminUserLookup
 import com.example.booking_app.feature.admin.domain.model.AdminUserPage
 import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
+import com.example.booking_app.feature.admin.domain.model.OwnerRevocationOutcome
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminUserVenueRepository
 import com.example.booking_app.feature.admin.domain.repository.AdminVenueDailyStats
@@ -144,11 +145,11 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<Unit> = adminRunCatching {
+    override suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<OwnerRevocationOutcome> = adminRunCatching {
         val err = decision.validate()
         if (err != null) throw IllegalArgumentException(err)
 
-        functionErrors.invokeWithAuthRetry {
+        val response = functionErrors.invokeWithAuthRetry {
             supabase.functions.invoke(
                 FUNCTION_REVOKE_OWNER,
                 body = AdminRevokeOwnerRequest(
@@ -158,6 +159,8 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
                 ),
             ).body<AdminRevokeOwnerResponse>()
         }
+        check(response.success && response.uid == decision.uid) { "Chưa xác nhận được kết quả thu hồi quyền." }
+        if (response.alreadyCommitted) OwnerRevocationOutcome.ALREADY_PROCESSED else OwnerRevocationOutcome.REVOKED
     }
 
     override suspend fun getVenue(venueId: String): Result<AdminVenueItem?> = adminRunCatching {

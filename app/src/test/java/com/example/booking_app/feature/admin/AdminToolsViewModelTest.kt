@@ -50,7 +50,7 @@ class AdminToolsViewModelTest {
             hasData = true,
         )
 
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         advanceUntilIdle()
 
         val state = vm.statsState.value
@@ -63,7 +63,7 @@ class AdminToolsViewModelTest {
     fun loadStats_whenNoData_emitsEmpty() = runTest {
         fakeRepository.statsToReturn = AdminSystemStats(hasData = false)
 
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         advanceUntilIdle()
 
         assertTrue(vm.statsState.value is SystemStatsUiState.Empty)
@@ -82,7 +82,7 @@ class AdminToolsViewModelTest {
         )
         fakeRepository.vouchersToReturn = listOf(voucher)
 
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         advanceUntilIdle()
 
         val state = vm.vouchersState.value
@@ -103,7 +103,7 @@ class AdminToolsViewModelTest {
             perUserLimit = 1,
         )
 
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         vm.createVoucher(invalidVoucher)
         advanceUntilIdle()
 
@@ -124,7 +124,7 @@ class AdminToolsViewModelTest {
             perUserLimit = 1,
         )
 
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         vm.createVoucher(validVoucher)
         advanceUntilIdle()
 
@@ -134,7 +134,7 @@ class AdminToolsViewModelTest {
 
     @Test
     fun toggleVoucher_callsRepoAndEmitsSuccess() = runTest {
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         vm.toggleVoucher("KM2026", false)
         advanceUntilIdle()
 
@@ -145,7 +145,7 @@ class AdminToolsViewModelTest {
 
     @Test
     fun broadcastNotification_validationFailure_emitsError() = runTest {
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         vm.broadcastNotification("   ", "Nội dung")
         advanceUntilIdle()
 
@@ -158,7 +158,7 @@ class AdminToolsViewModelTest {
     fun broadcastNotification_success_callsRepoAndEmitsSuccessWithCount() = runTest {
         fakeRepository.broadcastCountToReturn = 120
 
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         vm.broadcastNotification("Bảo trì hệ thống", "Hệ thống sẽ bảo trì từ 0h đến 2h sáng mai.")
         advanceUntilIdle()
 
@@ -169,8 +169,30 @@ class AdminToolsViewModelTest {
     }
 
     @Test
+    fun reopenedBroadcastUsesTheConfirmedPayloadAndRequestIdAfterTimeout() = runTest {
+        val commands = testAdminPendingCommands()
+        val first = AdminToolsViewModel(fakeRepository, commands)
+        fakeRepository.failBroadcast = true
+        first.broadcastNotification(" Tiêu đề ", " Nội dung ")
+        advanceUntilIdle()
+        val original = checkNotNull(fakeRepository.lastBroadcastRequest)
+        assertTrue(first.broadcastActionState.value is ToolsActionUiState.Error)
+
+        val reopened = AdminToolsViewModel(fakeRepository, commands)
+        assertEquals(original, reopened.pendingBroadcast())
+        fakeRepository.failBroadcast = false
+        reopened.broadcastNotification(original.title, original.body)
+        advanceUntilIdle()
+        assertEquals(original, fakeRepository.lastBroadcastRequest)
+        assertTrue(reopened.broadcastActionState.value is ToolsActionUiState.Success)
+        reopened.broadcastNotification(original.title, original.body)
+        advanceUntilIdle()
+        assertTrue(original.requestId != fakeRepository.lastBroadcastRequest?.requestId)
+    }
+
+    @Test
     fun toggleFailure_refreshesAuthoritativeVoucherState() = runTest {
-        val vm = AdminToolsViewModel(fakeRepository)
+        val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
         advanceUntilIdle()
         val previous = fakeRepository.voucherLoads
         fakeRepository.failToggle = true
@@ -193,6 +215,7 @@ private class FakeAdminToolsRepository : AdminToolsRepository {
     var lastSavedDistrict: AdminDistrict? = null
     var lastBroadcastRequest: BroadcastNotificationRequest? = null
     var broadcastCountToReturn: Int = 0
+    var failBroadcast = false
     var failToggle = false
     var voucherLoads = 0
 
@@ -228,6 +251,7 @@ private class FakeAdminToolsRepository : AdminToolsRepository {
 
     override suspend fun broadcastSystemNotification(request: BroadcastNotificationRequest): Result<Int> {
         lastBroadcastRequest = request
+        if (failBroadcast) return Result.failure(IllegalStateException("Unknown commit result"))
         return Result.success(broadcastCountToReturn)
     }
 }

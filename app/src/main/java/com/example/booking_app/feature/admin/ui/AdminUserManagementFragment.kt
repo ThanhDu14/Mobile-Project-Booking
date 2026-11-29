@@ -44,7 +44,9 @@ class AdminUserManagementFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         adapter = AdminUserAdapter { user ->
-            showUserDetail(user)
+            viewLifecycleOwner.lifecycleScope.launch {
+                showUserDetail(user, viewModel.pendingRevokeReason(user.uid))
+            }
         }
 
         binding.recyclerUsers.layoutManager = LinearLayoutManager(requireContext())
@@ -84,8 +86,8 @@ class AdminUserManagementFragment : Fragment() {
         viewModel.loadUsers(binding.inputUserSearch.text?.toString()?.trim().orEmpty(), filter)
     }
 
-    private fun showUserDetail(user: AdminUserLookup) {
-        if (viewModel.actionState.value == AdminActionUiState.Loading) return
+    private fun showUserDetail(user: AdminUserLookup, pendingReason: String?) {
+        if (accountDialog?.isShowing == true || viewModel.actionState.value == AdminActionUiState.Loading) return
         val role = when (user.role) {
             "ADMIN" -> getString(R.string.admin_user_detail_admin)
             "OWNER" -> getString(R.string.admin_user_detail_owner)
@@ -109,8 +111,8 @@ class AdminUserManagementFragment : Fragment() {
                 confirmToggleLock(user)
             }
             .setNegativeButton(R.string.admin_cancel, null)
-        if (user.isOwnerOrApproved || viewModel.pendingRevokeReason(user.uid) != null) {
-            builder.setNeutralButton(R.string.admin_user_revoke_owner_button) { _, _ -> showRevokeOwnerDialog(user) }
+        if (user.isOwnerOrApproved || pendingReason != null) {
+            builder.setNeutralButton(R.string.admin_user_revoke_owner_button) { _, _ -> showRevokeOwnerDialog(user, pendingReason) }
         }
         accountDialog = builder.show()
     }
@@ -126,9 +128,9 @@ class AdminUserManagementFragment : Fragment() {
             .show()
     }
 
-    private fun showRevokeOwnerDialog(user: AdminUserLookup) {
+    private fun showRevokeOwnerDialog(user: AdminUserLookup, pendingReason: String?) {
         val dialogBinding = DialogAdminRevokeOwnerBinding.inflate(layoutInflater)
-        dialogBinding.inputRevokeReason.setText(viewModel.pendingRevokeReason(user.uid))
+        dialogBinding.inputRevokeReason.setText(pendingReason)
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setView(dialogBinding.root)
