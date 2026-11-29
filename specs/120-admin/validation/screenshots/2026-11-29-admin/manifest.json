@@ -1,0 +1,336 @@
+﻿{
+    "date":  "2026-11-29",
+    "device":  "V2247",
+    "api":  "35",
+    "environment":  "Android SDK via Auth/Firestore Emulator and Supabase Storage local",
+    "variants":  [
+                     {
+                         "id":  "phone-light",
+                         "tests":  7,
+                         "images":  [
+                                        {
+                                            "sha256":  "e76349afd138e60a4fcfc7182240a3e1da61dd844586181e8a0c2eba394d261a",
+                                            "file":  "phone-light/00-player-no-admin.png"
+                                        },
+                                        {
+                                            "sha256":  "03591318e1037a81eb43aa1c709aa28f0f49aa482014979c3f33b72dc0126665",
+                                            "file":  "phone-light/01-home.png"
+                                        },
+                                        {
+                                            "sha256":  "6f4051fa8c4e87633abb2a3496a9d081d766171a6c5d1245a816c3f9412b69d2",
+                                            "file":  "phone-light/02-queue.png"
+                                        },
+                                        {
+                                            "sha256":  "c6ac55928b4f9ffcd1345495ce65601c0844afb5baaffea158c5eb33a9cbe35e",
+                                            "file":  "phone-light/03-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "e4db43393da8c1693489e446a56e46e26195e27c1c4e4d3a8ee75d39aab2169e",
+                                            "file":  "phone-light/03-documents.png"
+                                        },
+                                        {
+                                            "sha256":  "bf6277f5fd2d972166594c8b422245d44b86e2d8433360c0202c2b0c23584ceb",
+                                            "file":  "phone-light/04-rejected.png"
+                                        },
+                                        {
+                                            "sha256":  "7fee7edcf8c15379b3ff5d48eea87f7da04fa22bfcbc29909e1d3e99e25e1ecc",
+                                            "file":  "phone-light/04-rejection-draft.png"
+                                        },
+                                        {
+                                            "sha256":  "ff35edfffe5fa03a4e89639b0256c6a1863c5d15eb77a20b313cb64adf8d8ce4",
+                                            "file":  "phone-light/05-approved.png"
+                                        },
+                                        {
+                                            "sha256":  "6804c655edf7989461a50486a57e87e0ee469956bd1b835805d6f727c7fba1d7",
+                                            "file":  "phone-light/05-reports.png"
+                                        },
+                                        {
+                                            "sha256":  "59716202d13d16151e64f50ce00f14bd033238204b0e096a4d848c6e4cf3af4d",
+                                            "file":  "phone-light/06-report-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "9cdc6950744c5d133379be2100faf05d27599a4c530823f1312f8bd12dc0d958",
+                                            "file":  "phone-light/07-users-search.png"
+                                        },
+                                        {
+                                            "sha256":  "bab44c0cb7199e7a6a60a811302e5285c7a0ae160348bc4d767337d535f628d1",
+                                            "file":  "phone-light/08-user-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "d7cd065c2f1b4c80fe164d9599bc66e89e390922fd62435489ec73e493cbc192",
+                                            "file":  "phone-light/09-venue-stats.png"
+                                        },
+                                        {
+                                            "sha256":  "54051f532e376d71f6a66bc734043bbf7adaa7d9211458e51840ef46e437b745",
+                                            "file":  "phone-light/09-venue-stats-empty.png"
+                                        },
+                                        {
+                                            "sha256":  "5c9eb86e3e805a73aaafd5fd10bb56fa85df0e50ef2cb0a080fd256cd302d034",
+                                            "file":  "phone-light/09-venue-unlock.png"
+                                        },
+                                        {
+                                            "sha256":  "226f40c27c75fa7683614361254aa4954e8daa50964b006456040908f7282eff",
+                                            "file":  "phone-light/10-amenities.png"
+                                        },
+                                        {
+                                            "sha256":  "0901ce5f0833d94186d146682ce175ba07b43f0d752f3ff30668ef2028e54090",
+                                            "file":  "phone-light/11-broadcast.png"
+                                        },
+                                        {
+                                            "sha256":  "f6ed8994e7d0c14e2573cdf11890f4ce334347dbda647def999e0ac51947679b",
+                                            "file":  "phone-light/12-voucher-form.png"
+                                        },
+                                        {
+                                            "sha256":  "0366c3436ada648490a0fe7683b774997fe2fa467bce4e2f22c538fa17c35d2d",
+                                            "file":  "phone-light/12-voucher-validation-fields.png"
+                                        }
+                                    ]
+                     },
+                     {
+                         "id":  "phone-dark",
+                         "tests":  7,
+                         "images":  [
+                                        {
+                                            "sha256":  "fec59c867fd091233a0307b076312954190752920453bd6143745cb517c73581",
+                                            "file":  "phone-dark/00-player-no-admin.png"
+                                        },
+                                        {
+                                            "sha256":  "87308d3f39eaff3169d807c7158c8e94c5d4d7da5f07b4c5a1a0fd2d83e991c9",
+                                            "file":  "phone-dark/01-home.png"
+                                        },
+                                        {
+                                            "sha256":  "2fdc1b49265d253ce48c1d96b22fc9fc834404fe7d86973e829d2e7d812c186b",
+                                            "file":  "phone-dark/02-queue.png"
+                                        },
+                                        {
+                                            "sha256":  "18da0ba885a5d0e7272850ff7e63bf03f1101acb002806b8361ef50fbdadaf77",
+                                            "file":  "phone-dark/03-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "cacf31bc928425d348f578685f45675d563b016ed062c5bb52c9745d2b8c55d2",
+                                            "file":  "phone-dark/03-documents.png"
+                                        },
+                                        {
+                                            "sha256":  "ae282d4403995c266c1591ac401def8b48dc027e393d6465c62b02caf22a77ce",
+                                            "file":  "phone-dark/04-rejected.png"
+                                        },
+                                        {
+                                            "sha256":  "acffcafb0501a5f7799e56f18c2c157c3d013598eac8724263788ba4155a2189",
+                                            "file":  "phone-dark/04-rejection-draft.png"
+                                        },
+                                        {
+                                            "sha256":  "14d85c9cc34d0116846c932d00d8c439a7246c36071eef7c3a61aedf8a2de1c2",
+                                            "file":  "phone-dark/05-approved.png"
+                                        },
+                                        {
+                                            "sha256":  "99863d09b071473e73474d9aec33f68ee5097dc991f648942e5247ccd64bc6b8",
+                                            "file":  "phone-dark/05-reports.png"
+                                        },
+                                        {
+                                            "sha256":  "d1a0a4b1e1e56c5a71fc3b446419e1c8a0c89dd753fb2aa255b1a926386cbf9f",
+                                            "file":  "phone-dark/06-report-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "d9fbeef926310322047c8dc52c0edbd30691e2665d5891c94f1d6e78be12d670",
+                                            "file":  "phone-dark/07-users-search.png"
+                                        },
+                                        {
+                                            "sha256":  "2d0f2a16d67789cb3771c8c7f434557eb19897a7dbf0783e2e9bc3ea7d53a8b0",
+                                            "file":  "phone-dark/08-user-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "f25720ff7e535cbbda7d7c895a94b5995b1228c7413ad13c997f55901ffd11b2",
+                                            "file":  "phone-dark/09-venue-stats.png"
+                                        },
+                                        {
+                                            "sha256":  "344f11b658f267c7263dda1039b0a37a9ab5da85251481f0c7cb324c6ed7e5a0",
+                                            "file":  "phone-dark/09-venue-stats-empty.png"
+                                        },
+                                        {
+                                            "sha256":  "a0d293a6b7ccc5eb401cc8a59e5d2c1ccee39715aab909234cedefda20d2bd12",
+                                            "file":  "phone-dark/09-venue-unlock.png"
+                                        },
+                                        {
+                                            "sha256":  "ae38db75f136a2f0b770b993e8138e4b2f748e19f64d35b19801a105cf4553d1",
+                                            "file":  "phone-dark/10-amenities.png"
+                                        },
+                                        {
+                                            "sha256":  "20d2e8b3c483bd2fbfbb0f6629194833e44d58aa6b409301cabff2e9d5bf550f",
+                                            "file":  "phone-dark/11-broadcast.png"
+                                        },
+                                        {
+                                            "sha256":  "edf5e14249ba9613bc0105394b7b982186acab0bdf6a2fa48a49f0a4e23f2c24",
+                                            "file":  "phone-dark/12-voucher-form.png"
+                                        },
+                                        {
+                                            "sha256":  "7e2339f196dc4af7eb94af7b8a01861ea6b1a9cae51ab3d5998449984174ccf2",
+                                            "file":  "phone-dark/12-voucher-validation-fields.png"
+                                        }
+                                    ]
+                     },
+                     {
+                         "id":  "tablet-light",
+                         "tests":  7,
+                         "images":  [
+                                        {
+                                            "sha256":  "030f14aee7381e72d58d03fb889405fc597b47e37446bec89b899a04f03263a7",
+                                            "file":  "tablet-light/00-player-no-admin.png"
+                                        },
+                                        {
+                                            "sha256":  "5b15331e5bb1f1c7715a2537479102080b799e6a6128b88e0c6d4f434a0e876e",
+                                            "file":  "tablet-light/01-home.png"
+                                        },
+                                        {
+                                            "sha256":  "3e8292a5845bbebeceaff7b75092063cf2a8e4e79c6e3e7025f65844bbce4bad",
+                                            "file":  "tablet-light/02-queue.png"
+                                        },
+                                        {
+                                            "sha256":  "86a90244a1f5d9642c29a30f9d9de8be9903faa1be9b86399cd8e212c64d133d",
+                                            "file":  "tablet-light/03-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "b54d9294d95e0cf8cd47923f381410a6d1fe87f4363cd51e6431caf4b868af1a",
+                                            "file":  "tablet-light/03-documents.png"
+                                        },
+                                        {
+                                            "sha256":  "415a34a562656e9a0a7f9aaf27676c943273f7c51ec466309939b7c5ba754234",
+                                            "file":  "tablet-light/04-rejected.png"
+                                        },
+                                        {
+                                            "sha256":  "9d338ece55cdc78bd9dee40d0e63724ce288afc246905abbe6ca20683beea4a7",
+                                            "file":  "tablet-light/04-rejection-draft.png"
+                                        },
+                                        {
+                                            "sha256":  "526bf3c8bf7e1678cd335f48cbd29032982310e8235b5c29db54287e81417e93",
+                                            "file":  "tablet-light/05-approved.png"
+                                        },
+                                        {
+                                            "sha256":  "8ac1228bf909d6b06c74b592c10c2d07e32ac327309db7c1a3764e09c169caa0",
+                                            "file":  "tablet-light/05-reports.png"
+                                        },
+                                        {
+                                            "sha256":  "73dcf060ca2575cc06c3e1f45c5d491fa605adfacede5eb72406e3de47da96d0",
+                                            "file":  "tablet-light/06-report-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "694da534efd2078d3ff74625343142f1d8b8ef4fb300463166475a0ca8fcb4ea",
+                                            "file":  "tablet-light/07-users-search.png"
+                                        },
+                                        {
+                                            "sha256":  "eb77e6babd7ad57b82c53b87020d570580e8c5afac807722e7a6dff14e5d7718",
+                                            "file":  "tablet-light/08-user-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "0f6e4e19278e5e4387146b9f7f131a76c0e488e23b6cabdd763f2272388d4a31",
+                                            "file":  "tablet-light/09-venue-stats.png"
+                                        },
+                                        {
+                                            "sha256":  "92427ebdc8a007cb9a48ea2e5ac6d361ba6660a8687ee0f3c959f39288cf896a",
+                                            "file":  "tablet-light/09-venue-stats-empty.png"
+                                        },
+                                        {
+                                            "sha256":  "ffb5dd308d9660f479f6ab0ad885c4fba316df189bcce753d9dc5aaf017328a7",
+                                            "file":  "tablet-light/09-venue-unlock.png"
+                                        },
+                                        {
+                                            "sha256":  "3764143d6d17bb1f26dda5ceecac7399c5a70ac31a44d1c417ffb724c20d3cd4",
+                                            "file":  "tablet-light/10-amenities.png"
+                                        },
+                                        {
+                                            "sha256":  "3a9a39497d128f86d5bd0d94284cfd907d2bc5f2a85f58789a43488ecb692093",
+                                            "file":  "tablet-light/11-broadcast.png"
+                                        },
+                                        {
+                                            "sha256":  "0ce9281f975199bfdbe10eb59783ccc1e1ffc775384005c71cf98dc8de0ec1bb",
+                                            "file":  "tablet-light/12-voucher-form.png"
+                                        },
+                                        {
+                                            "sha256":  "7a8af22183a57bfefbea5642faa91f003c78c7160ae912be432b66394a8f89d9",
+                                            "file":  "tablet-light/12-voucher-validation-fields.png"
+                                        }
+                                    ]
+                     },
+                     {
+                         "id":  "tablet-dark",
+                         "tests":  7,
+                         "images":  [
+                                        {
+                                            "sha256":  "6108f46d9ca680e6aaa883ff0ce9b0384ccbe1e69367190b955acd87a78160af",
+                                            "file":  "tablet-dark/00-player-no-admin.png"
+                                        },
+                                        {
+                                            "sha256":  "d6cfa60a7d296936ea898bbb538ecfc8e35ec21ac67f5340a8f4dee708425b81",
+                                            "file":  "tablet-dark/01-home.png"
+                                        },
+                                        {
+                                            "sha256":  "daf649303065362c8a318f44b52508cbc751d403cd48314428618d0ce3693c16",
+                                            "file":  "tablet-dark/02-queue.png"
+                                        },
+                                        {
+                                            "sha256":  "5ca19ac1c6c4c5685495d3fbadcf2e5baf83c7ae3e7b236c87c9b03d6b9ff072",
+                                            "file":  "tablet-dark/03-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "1112b9cbbe59c3cc2bbc2a519d2dd73de2a5733f81340b76d15e51d7622f42b4",
+                                            "file":  "tablet-dark/03-documents.png"
+                                        },
+                                        {
+                                            "sha256":  "2402c2571eb8f947408e94f4f060ff4eb38d6aad2af587c5385362761d2f9043",
+                                            "file":  "tablet-dark/04-rejected.png"
+                                        },
+                                        {
+                                            "sha256":  "6e2ea42501e42f29576e961c3b0ed03eb44a6b0fed435a991af113ea4b1e8317",
+                                            "file":  "tablet-dark/04-rejection-draft.png"
+                                        },
+                                        {
+                                            "sha256":  "948bfeff079c7ae3f8dc03f3bd0b5b54ce9ab765df116da7c2ab817e51ab2111",
+                                            "file":  "tablet-dark/05-approved.png"
+                                        },
+                                        {
+                                            "sha256":  "bbf7852cfe8997d8bf7b0be736f00f79cb6edc959159124ddc28f3170c642bc3",
+                                            "file":  "tablet-dark/05-reports.png"
+                                        },
+                                        {
+                                            "sha256":  "91976dfcd4d608fda1520a844635d66d9863436446f57471fdc098a21ec76ab8",
+                                            "file":  "tablet-dark/06-report-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "dea6413af75262ed1af2acc757ba9167780eb6139d6a25ee980fd3f3fce56e03",
+                                            "file":  "tablet-dark/07-users-search.png"
+                                        },
+                                        {
+                                            "sha256":  "d7a1faefd253548d912931371669e37dac203c0df0cc9583c4dbbac209be8dc2",
+                                            "file":  "tablet-dark/08-user-detail.png"
+                                        },
+                                        {
+                                            "sha256":  "91b45c22540e7c1187af17dca6cae5e5a8a1e68c57d8fab0605681e59272db2c",
+                                            "file":  "tablet-dark/09-venue-stats.png"
+                                        },
+                                        {
+                                            "sha256":  "6a776d4d57792ff2c0b222d1a19abf27e442cb874f51571aa0b25c9099fa3d80",
+                                            "file":  "tablet-dark/09-venue-stats-empty.png"
+                                        },
+                                        {
+                                            "sha256":  "f52b1aabe097e564c43a701335e2955ac2ffc5635d4d8271dd7219e7d06b1cc8",
+                                            "file":  "tablet-dark/09-venue-unlock.png"
+                                        },
+                                        {
+                                            "sha256":  "1fe5c0310a206dc6f04e99b219c34f82196c7e746d41d231d79d90bf5e1e0950",
+                                            "file":  "tablet-dark/10-amenities.png"
+                                        },
+                                        {
+                                            "sha256":  "c6a5fce98ee081f298fcf2096fd52d9b68bd618c45b949ba4ee43632b6493a59",
+                                            "file":  "tablet-dark/11-broadcast.png"
+                                        },
+                                        {
+                                            "sha256":  "d7c68c1c7226f38488df57c82940d9cfc0b0b26694ff37938b692427ae60edf9",
+                                            "file":  "tablet-dark/12-voucher-form.png"
+                                        },
+                                        {
+                                            "sha256":  "d02c70f0e43162313e02914b4a5af08c60b9f4f80252b57e27e29bdfe27efd43",
+                                            "file":  "tablet-dark/12-voucher-validation-fields.png"
+                                        }
+                                    ]
+                     }
+                 ]
+}

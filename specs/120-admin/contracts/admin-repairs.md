@@ -35,3 +35,9 @@ Nguồn: [gói quyết định đã duyệt](../../100-notification/backend-deci
 O2 duyệt 24/11/2026. `admin-revoke-owner` nhận UUID `requestId` cùng `uid` và `reason`. Transaction kiểm tra ADMIN hiện tại và journal `users/{uid}/ownerRevocationCommands/{requestId}` trước khi đổi role. Journal chỉ server đọc/ghi, lưu actorUid, reasonHash, createdAt và được dọn khi xóa tài khoản. Cùng actor/lý do trả thành công khi replay, khác actor/lý do trả 409. Role, journal, inbox và delivery job cùng transaction. Claims reconcile theo profile hiện tại kể cả khi replay.
 
 Android giữ UUID của yêu cầu lỗi trong vòng đời ViewModel; app và Edge Function cần được đồng bộ khi phát hành vì các caller cũ chưa gửi requestId.
+
+## Quyết định danh mục và thống kê cơ sở — 28/11/2026
+
+- Admin ngừng sử dụng và bật lại danh mục qua `isActive` tại đúng document `districts` hoặc `amenities`. ID giữ nguyên để cơ sở và hồ sơ cũ vẫn đọc được tham chiếu.
+- `venues/{venueId}/dailyStats/{yyyyMMdd}` dùng ngày Asia/Ho_Chi_Minh. `bookingCount` đếm đơn CONFIRMED, COMPLETED hoặc NO_SHOW theo ngày chơi. `paidRevenueVnd` cộng `total` của các đơn PAID trong tập đó. `updatedAt` là Firestore Timestamp. Job `daily-stats` chụp ngày trước lúc 00:15 giờ Việt Nam.
+- Luồng Admin truy vấn một document từ server theo cơ sở/ngày, hiển thị các số liệu có sẵn và thời điểm nếu có. Khi không có snapshot hoặc số liệu được hỗ trợ, ứng dụng hiện trạng thái rỗng. Feature 112 vẫn dùng projection của riêng luồng Owner.

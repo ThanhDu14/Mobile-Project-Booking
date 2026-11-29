@@ -1,0 +1,186 @@
+﻿deno.exe : Check owner-statistics-source/handler.test.ts
+At line:2 char:500
++ ... /functions; & $deno test -A --no-lock admin-integration.local.test.ts ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Check owner-sta...handler.test.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+Check owner-applications/handler.test.ts
+Check _shared/payment-voucher.test.ts
+Check _shared/notification-emulator.test.ts
+Check admin-integration.local.test.ts
+Check owner-photos.test.ts
+running 3 tests from ./owner-statistics-source/handler.test.ts
+statistics projection is venue-scoped, deduplicated and never returns QR or player identity ... ok (22ms)
+statistics rejects current PLAYER authority before reading any financial data ... ok (9ms)
+statistics rejects invalid calendar dates, reversed periods and more than 30 days ... ok (3ms)
+running 10 tests from ./owner-applications/handler.test.ts
+owner-applications rejects non-POST ... ok (19ms)
+additional venues have independent lifecycles, do not hide onboarding, and cannot be forged ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+additional venues have independent lifecycles, do not hide onboarding, and cannot be forged ... ok (711ms)
+concurrent additional submit/review creates one application and one venue; revocation during publication wins ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+concurrent additional submit/review creates one application and one venue; revocation during publication wins ... ok (9s)
+owner-applications creates once and returns committed result after retry ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications creates once and returns committed result after retry ... ok (72ms)
+owner-applications rejects changed payload and competing lifecycle IDs ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications rejects changed payload and competing lifecycle IDs ... ok (88ms)
+owner-applications serializes concurrent lifecycle submissions ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications serializes concurrent lifecycle submissions ... ok (2s)
+owner-applications resubmits the same rejected document and clears its old reason ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications resubmits the same rejected document and clears its old reason ... ok (50ms)
+owner-applications ignores client role and rejects invalid files/paths ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications ignores client role and rejects invalid files/paths ... ok (45ms)
+owner-applications serves authoritative current status ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications serves authoritative current status ... ok (46ms)
+owner-applications refuses inconsistent ownerStatus and trusted role ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+owner-applications refuses inconsistent ownerStatus and trusted role ... ok (41ms)
+running 13 tests from ./_shared/payment-voucher.test.ts
+payment-voucher: loadVoucher ưu tiên voucher cơ sở khi trùng mã với hệ thống ... ok (1ms)
+payment-voucher: loadVoucher rơi về systemVouchers và chuẩn hóa mã chữ thường ... ok (274µs)
+payment-voucher: loadVoucher trả null khi không có ở cả hai nơi hoặc mã rỗng ... ok (162µs)
+payment-voucher: loadVoucher hiểu maxDiscount/usageLimit/perUserLimit = 0 là không giới hạn, ngày dạng Date ... ok (264µs)
+payment-voucher: loadUserUsageCount và loadRedemption đọc dưới voucher ... ok (398µs)
+payment-voucher: checkVoucher hợp lệ ... ok (327µs)
+payment-voucher: checkVoucher trả đúng lý do từ chối ... ok (287µs)
+payment-voucher: checkVoucher biên: đúng bằng đơn tối thiểu và đúng giờ hết hạn vẫn hợp lệ ... ok (217µs)
+payment-voucher: reserveWrites tăng usedCount, userUsage.count và tạo redemption RESERVED ... ok (1ms)
+payment-voucher: reserveWrites với status USED dùng cho đơn chốt ngay (tại sân) ... ok (334µs)
+payment-voucher: commitWrites đổi RESERVED → USED kèm usedAt; đã USED hoặc không có thì không ghi ... ok (281µs)
+payment-voucher: releaseWrites giảm hai bộ đếm và xóa redemption RESERVED; USED thì giữ nguyên ... ok (276µs)
+payment-voucher: release/commit nhận VoucherRef (scope, venueId, code) đọc từ đơn ... ok (294µs)
+running 2 tests from ./_shared/notification-emulator.test.ts
+D1 emulator: source rollback, concurrent replay, competing claims and per-token partial recovery ... ok (4s)
+SYSTEM emulator: current ADMIN, all active roles, atomic job/inbox, replay and fake FCM failure ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+SYSTEM emulator: current ADMIN, all active roles, atomic job/inbox, replay and fake FCM failure ... ok (1s)
+running 5 tests from ./admin-integration.local.test.ts
+daily-stats projects real emulator booking documents once per local play date ... ok (93ms)
+a rejected applicant reads the reason and resubmits with the same private Storage objects ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+a rejected applicant reads the reason and resubmits with the same private Storage objects ... ok (559ms)
+R120 local Firebase: decisions, claim recovery, race, controls, moderation, voucher and broadcast ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[toErrorResponse] FirestoreError: Injected mid-batch failure
+    at file:///F:/CSC_HCMUS/Mobile/datcau/supabase/functions/admin-integration.local.test.ts:216:30
+    at async Module.runTransaction (file:///F:/CSC_HCMUS/Mobile/datcau/supabase/functions/_shared/firestore.ts:328:23)
+    at async handleAdminBroadcastNotification (file:///F:/CSC_HCMUS/Mobile/datcau/supabase/functions/admin-broadcast-notification/handler.ts:68:21)
+    at async file:///F:/CSC_HCMUS/Mobile/datcau/supabase/functions/admin-integration.local.test.ts:220:16
+    at async innerWrapped (ext:cli/40_test.js:300:5)
+    at async exitSanitizer (ext:cli/40_test.js:201:27)
+    at async outerWrapped (ext:cli/40_test.js:239:22) {
+  code: "UNKNOWN",
+  status: 503
+}
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+R120 local Firebase: decisions, claim recovery, race, controls, moderation, voucher and broadcast ... ok (7s)
+R120 voucher global: simultaneous system and venue code has one winner ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+R120 voucher global: simultaneous system and venue code has one winner ... ok (4s)
+R120 local Storage: both signed documents, denial, download and expiry ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+R120 local Storage: both signed documents, denial, download and expiry ... ok (2s)
+running 3 tests from ./owner-photos.test.ts
+approved owner signs only bounded images under an owned venue; others cannot sign ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+approved owner signs only bounded images under an owned venue; others cannot sign ... ok (24ms)
+publication copies only declared venue photos and rejects private documents ... ok (2ms)
+legacy repair migrates only venue photos and preserves private evidence ...
+------- post-test output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- post-test output end -----
+legacy repair migrates only venue photos and preserves private evidence ... ok (4ms)
+
+ok | 36 passed | 0 failed (35s)

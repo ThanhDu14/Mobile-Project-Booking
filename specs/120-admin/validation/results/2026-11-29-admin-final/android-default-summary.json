@@ -1,0 +1,18 @@
+﻿{
+    "command":  "lint testDebugUnitTest assembleDebug",
+    "suites":  272,
+    "tests":  1780,
+    "failures":  0,
+    "errors":  0,
+    "skipped":  2,
+    "passed":  1778,
+    "skippedCases":  [
+                         "com.example.booking_app.core.session.DataStoreSessionPrefsTest#dang xuat xoa du lieu phien nhung giu welcome_seen va moc dat lai mat khau",
+                         "com.example.booking_app.core.session.DataStoreSessionPrefsTest#luu va doc PendingSignup"
+                     ],
+    "lint":  "0 errors, 864 warnings",
+    "newRegressionCases":  [
+                               "com.example.booking_app.feature.account.data.AccountRepositoryImplTest#chọn hồ sơ onboarding mới nhất khi có cả chuỗi ISO và Timestamp",
+                               "com.example.booking_app.feature.admin.AdminReportsViewModelTest#submitAction_whenAnotherAdminClosesReport_refreshesCurrentStatus"
+                           ]
+}

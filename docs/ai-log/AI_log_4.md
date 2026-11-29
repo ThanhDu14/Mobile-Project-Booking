@@ -69,6 +69,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 63  | 2026-11-26 | Hoàn tất Feature 100 từ 43/56 đến 56/56, kiểm thử vivo và triển khai production theo giai đoạn | 10             |
 | 64  | 2026-11-27 | Kiểm thử hồi quy Feature 100 trên vivo, sửa hai lỗi Settings offline và mở lại T056 | 10             |
 | 65  | 2026-11-27 | Rà soát 36 mục giao diện OWNER, sửa 14 mục theo wireframe và kiểm thử hồi quy trên vivo | 11             |
+| 66  | 2026-11-28 | Đối chiếu spec Admin sau khi gộp các tính năng liên quan, sửa lỗi và kiểm thử trên vivo | 12             |
 
 ---
 
@@ -6196,5 +6197,91 @@ Tiếp tục qua các nhóm màn cho đến khi rà hết luồng OWNER. Báo c�
 - Vivo V2247 chạy các ca hồi quy ở phone/w600dp sáng/tối và cỡ chữ 135%. Xác nhận thao tác cuộn khi bàn phím mở để thấy nút lưu hồ sơ, nút mở buổi và nút tạo voucher. Kiểm thử bản đồ đạt 2/2 ca, hồ sơ đăng ký và thêm cơ sở đạt 2/2 ca. [Ma trận thiết bị](../validation/owner-ui-audit-2026-11-27/README.md#ma-trận-thiết-bị)
 - Khôi phục density 440, cỡ chữ 100%, giao diện sáng và thiết lập giữ sáng qua USB, gỡ các cổng USB reverse thử nghiệm. [Trạng thái thiết bị](../validation/owner-ui-audit-2026-11-27/device-settings-after.txt)
 - Còn thiếu bằng chứng cho quét QR bằng camera, lỗi mạng và retry trên từng màn, danh sách rất dài hoặc nhiều badge, đánh giá khách có nội dung dài, cắt ảnh đại diện và xác thực lại khi xóa tài khoản. [Ca còn thiếu bằng chứng](../validation/owner-ui-audit-2026-11-27/README.md#ca-còn-thiếu-bằng-chứng)
+
+---
+
+## Mục 66: Sửa và kiểm thử hồi quy Feature 120 trên vivo
+
+| Thông tin                | Nội dung |
+| ------------------------ | -------- |
+| Ngày                     | 2026-11-28 |
+| Người thực hiện          | Minh Nhựt |
+| Nhóm tính năng liên quan | 12 (120 quản trị), đối chiếu 010, 011, 050, 100, 110, 111 và 112 |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Mục đích                 | Đối chiếu spec với mã sau khi gộp các tính năng liên quan, sửa lỗi Admin và chạy lại trên điện thoại thật |
+| Nhánh Git                | `fix-feat/120-admin` |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Hoàn thiện Feature 120 – Admin để đáp ứng đầy đủ spec, hoạt động ổn định và có bằng chứng nghiệm thu trên điện thoại thật.
+
+Đọc specs/120-admin/spec.md, plan.md, tasks.md, repair-validation.md, contracts/, quickstart.md và validation/README.md. Tuân thủ hướng dẫn repository và các quyết định đã duyệt.
+
+Trước khi sửa, đối chiếu từng yêu cầu FR, acceptance scenario, success criterion và repair task R120 với code cùng bằng chứng kiểm thử hiện tại. Dấu [X] và báo cáo cũ là thông tin tham khảo; xác minh lại các điểm thiếu bằng chứng hoặc bị ảnh hưởng bởi thay đổi liên feature gần đây. Bổ sung task cụ thể cho phần còn thiếu.
+
+Kiểm tra và hoàn thiện toàn bộ phạm vi admin:
+- Dashboard và thống kê từ dữ liệu thật, trạng thái thiếu dữ liệu.
+- Hồ sơ chủ sân: hàng đợi, bộ lọc, phân trang, chi tiết, giấy tờ riêng tư, signed URL hết hạn, duyệt/từ chối và nộp lại.
+- Báo cáo: đọc target đúng quyền, resolve/dismiss, action phù hợp, target đã xóa hoặc thay đổi.
+- Người dùng: tìm kiếm, danh sách, chi tiết, khóa/mở khóa, thu hồi quyền owner và mở khóa venue.
+- Danh mục: đúng collection, CRUD và validation.
+- Voucher hệ thống: dữ liệu ngày giờ, phạm vi, điều kiện và uniqueness theo Feature 050.
+- Broadcast SYSTEM: recipient, requestId, replay, partial failure và tích hợp delivery hiện hành của Feature 100.
+- Phân quyền ADMIN ở navigation, repository, Rules và server; role/account bị thay đổi phải thu hồi quyền truy cập và dừng listener.
+- Race condition, double tap, retry, offline, lỗi server và phục hồi sau thao tác dang dở.
+
+Đối chiếu các thay đổi liên quan từ Feature 010/011/050/100/110/111/112 và các nguồn report. Kiểm tra caller admin tương thích API hiện hành, đặc biệt requestId khi thu hồi owner. Không tạo luồng song song với implementation dùng chung đã có.
+
+Về UI:
+- Mở trực tiếp các ảnh hợp lệ trong specs/120-admin/ui/.
+- Hoàn thiện bố cục, typography, spacing, nội dung tiếng Việt, validation và loading/empty/error/retry.
+- Kiểm tra light/dark, phone/w600dp, bàn phím, cuộn trang, back navigation và khả năng đọc/chạm.
+- Ảnh bước 8 đang được ghi nhận là ERR_CONNECTION_REFUSED. Dùng component và quy ước hiện có để hoàn thiện màn chi tiết người dùng; ghi rõ thiếu ảnh chuẩn đối chiếu, không dùng trang lỗi làm mẫu.
+
+Tôi cho phép build, cài và kiểm thử ứng dụng cô lập trên điện thoại thật đang kết nối, bằng tài khoản và dữ liệu demo. Ưu tiên SDK/repository thật kết nối local/emulator.
+
+Thực hiện các hành trình bằng thao tác trên thiết bị, gồm cả ADMIN và các tài khoản không có quyền. Kiểm tra kết quả ghi dữ liệu, notification, role và navigation sau thao tác. Lưu screenshot, log và kết quả; phân biệt bằng chứng dùng fake với luồng tích hợp thật.
+
+Với mỗi lỗi:
+1. Tái hiện và ghi nguyên nhân.
+2. Sửa trong phạm vi liên quan.
+3. Bổ sung kiểm thử hồi quy phù hợp.
+4. Chạy lại ca lỗi và luồng bị ảnh hưởng trên máy thật.
+
+Chạy đầy đủ các bộ kiểm thử admin, Rules, backend và integration liên quan, cùng build/lint. Chỉ coi lỗi chập chờn đã được xử lý khi xác định được nguyên nhân và kiểm chứng bản sửa. Khôi phục thiết lập thiết bị sau kiểm thử.
+
+Tiếp tục đến khi hết lỗi trong phạm vi có thể xử lý. Với quyết định nghiệp vụ/schema còn thiếu, chuẩn bị phương án cụ thể và hỏi gộp sớm; tiếp tục phần độc lập trong lúc chờ.
+
+Không tự deploy, thao tác dữ liệu thật, gửi thông báo tới người dùng thật, commit hoặc push Git.
+
+Cập nhật tasks.md, repair-validation.md và bằng chứng validation theo bản code cuối. Báo rõ yêu cầu đã đạt, lỗi đã sửa, kết quả máy thật và phần chưa kiểm chứng. Chỉ kết luận hoàn thành 100% khi toàn bộ tiêu chí bắt buộc có bằng chứng đạt và không còn blocker.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đối chiếu các FR, kịch bản và tiêu chí nghiệm thu với mã nguồn và log cũ. Mở 12 ảnh thiết kế. Ảnh bước 8 là trang lỗi, nên màn chi tiết tài khoản dùng hộp thoại Material đang có trong ứng dụng.
+- Sửa cách ghi ngày của voucher, giữ nguyên nội dung đã ẩn khi xử lý báo cáo tiếp theo, và nhận diện phản hồi trùng khóa khi Supabase Storage sao chép ảnh lần nữa. Khi cơ sở trong báo cáo bị xóa, màn hình tải lại trạng thái sau phản hồi từ server. Thêm ca cho phiên ADMIN còn claim cũ sau khi hồ sơ tài khoản đổi quyền.
+- Trên Vivo, mở Tài khoản của người có hồ sơ cũ làm app dừng vì `submittedAt` ở dạng chuỗi. Trang Tài khoản hiện đọc chuỗi ISO và Timestamp, rồi chọn hồ sơ theo ngày nộp. [Log tái hiện](../../specs/120-admin/validation/results/2026-11-29-admin-extended/device-phone-light-legacy-date-red.txt)
+- Ngừng sử dụng danh mục bằng `isActive=false` để giữ ID đang được tham chiếu. Thống kê cơ sở đọc snapshot theo ngày Việt Nam. Job `daily-stats` lấy số đơn và doanh thu đã thanh toán từ booking.
+- Chạy ứng dụng cô lập trên Vivo V2247 với SDK Android thật và dữ liệu demo. Báo cáo nghiệm thu ghi riêng các thao tác trên điện thoại, bài tích hợp Emulator/Storage và bài tiêm lỗi gửi thông báo. [Biên bản kiểm chứng](../../specs/120-admin/repair-validation.md)
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+| ---- | ---------- | ----- |
+| Phiên ADMIN và thao tác nhạy cảm | Kiểm tra profile hiện hành trong phiên, Rules và transaction server | Dừng quyền quản trị khi profile mất hiệu lực dù token cũ còn claim ADMIN. |
+| Hồ sơ chủ sân và báo cáo | Chấp nhận đúng phản hồi trùng khóa ảnh, kiểm tra trạng thái target trước khi ghi | Cho phép thử lại bước công khai ảnh và tránh lặp tác động kiểm duyệt. |
+| Danh mục và thống kê | Dùng `isActive` cho danh mục, đọc `dailyStats` theo ngày | Giữ tham chiếu cũ và chỉ hiện số đã có trong snapshot. |
+| Voucher và SYSTEM | Dùng chung kiểm tra mã với luồng Owner và giữ cơ chế enqueue của Feature 100 | Hai luồng voucher kiểm tra mã trong transaction. Broadcast dùng lại cùng requestId khi thử lại. |
+| Harness trên vivo | Dùng Auth/Firestore Emulator, Supabase Storage local và handler thật qua USB | Kiểm tra thao tác Android và dữ liệu ghi với tài khoản demo. |
+
+### Cách kiểm chứng
+
+- Firestore Rules đạt 353 ca và Deno Edge đạt 79 ca. Lượt tích hợp ngày 29/11 đạt 36 ca, gồm đọc lý do từ chối và nộp lại hồ sơ với tệp trong Storage local. [Rules và Edge](../../specs/120-admin/validation/results/2026-11-28-admin/) và [log tích hợp](../../specs/120-admin/validation/results/2026-11-29-admin/integration-and-dependencies.txt)
+- Lượt build mặc định cuối có 1.778 ca JVM đạt và hai ca DataStore bỏ qua trên Windows. Lint có 0 lỗi và 864 cảnh báo. [Kết quả cuối](../../specs/120-admin/validation/results/2026-11-29-admin-final/android-default-summary.json)
+- Build APK và instrumentation đạt. Vivo đạt 32/32 ca ở phone và w600dp, cả sáng lẫn tối. Người nộp thấy lý do trong Tài khoản và inbox, sửa tên cơ sở rồi đưa hồ sơ trở lại `PENDING` với claim `PLAYER`. Lưu 88 ảnh, trả density về 440 và gỡ USB reverse thử nghiệm. [Bằng chứng thiết bị](../../specs/120-admin/validation/README.md)
 
 ---
