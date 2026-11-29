@@ -16,6 +16,15 @@
     <string name="admin_user_confirm_unlock">Mở khóa tài khoản này?</string>
     <string name="admin_venue_status_locked">Đã khóa</string>
     <string name="admin_venue_unlock_current_status">Cơ sở đang bị khóa.</string>
+    <string name="admin_category_edit">Chỉnh sửa danh mục</string>
+    <string name="admin_category_save">Lưu</string>
+    <string name="admin_category_disable">Ngừng sử dụng</string>
+    <string name="admin_category_enable">Bật lại</string>
+    <string name="admin_category_disabled">Đã ngừng</string>
+    <string name="admin_category_empty">Danh mục này chưa có mục nào.</string>
+    <string name="admin_category_load_error">Không thể tải danh mục.</string>
+    <string name="admin_category_retry">Thử tải lại danh mục</string>
+    <string name="admin_category_name_invalid">Nhập tên danh mục từ 1 đến 100 ký tự.</string>
     <string name="admin_save_voucher">Lưu voucher</string>
     <string name="admin_recover_claims">Đồng bộ lại quyền</string>
     <string name="admin_stats_loading">Đang tải thống kê</string>

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { createTestEnv, seedCurrentAdmin } from './setup';
 
 let env: RulesTestEnvironment;
@@ -102,5 +102,9 @@ describe('Feature 120 US4 Admin Tools, Stats, Vouchers & Categories Rules Contra
     // Admin write allowed
     await assertSucceeds(setDoc(doc(adminDb, 'districts/quan-2'), { name: 'Quận 2', isActive: true }));
     await assertSucceeds(setDoc(doc(adminDb, 'amenities/PARKING'), { name: 'Bãi đỗ xe', isActive: true }));
+    await assertFails(setDoc(doc(adminDb, 'amenities/BLANK'), { name: '   ', isActive: true }));
+    await assertSucceeds(updateDoc(doc(adminDb, 'amenities/PARKING'), { isActive: false }));
+    await assertSucceeds(updateDoc(doc(adminDb, 'amenities/PARKING'), { isActive: true }));
+    await assertFails(deleteDoc(doc(adminDb, 'amenities/PARKING')));
   });
 });
