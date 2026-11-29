@@ -7,6 +7,7 @@ import { handleAdminManageVoucher } from "../../supabase/functions/admin-manage-
 import { handleAdminBroadcastNotification } from "../../supabase/functions/admin-broadcast-notification/handler.ts";
 import { handleOwnerDocs } from "../../supabase/functions/owner-docs/handler.ts";
 import { handleOwnerApplications } from "../../supabase/functions/owner-applications/handler.ts";
+import * as firestore from "../../supabase/functions/_shared/firestore.ts";
 
 const storage = Deno.env.get("SUPABASE_URL") ?? "";
 const expected = {
@@ -31,14 +32,59 @@ const handlers = new Map<string, (request: Request) => Promise<Response>>([
   ["/functions/v1/owner-docs", handleOwnerDocs],
   ["/functions/v1/owner-applications", handleOwnerApplications],
 ]);
+const loseRecoveryResponse = Deno.env.get("ADMIN_LOCAL_LOST_RESPONSE") === "1";
+const interruptedCommands = new Set<string>();
+const failedClaimDemoApplication = "00000000-0000-4000-8000-000000000122";
+const bridgePort = Number(Deno.env.get("ADMIN_LOCAL_BRIDGE_PORT") ?? "55431");
+if (!Number.isInteger(bridgePort) || bridgePort < 1024 || bridgePort > 65535) {
+  throw new Error("Invalid local admin bridge port");
+}
+const expiringDemoDocument = "ui-addition/00000000-0000-4000-8000-000000000121/license.jpg";
 
-Deno.serve({ hostname: "127.0.0.1", port: 55431 }, async (request) => {
+Deno.serve({ hostname: "127.0.0.1", port: bridgePort }, async (request) => {
   const url = new URL(request.url);
   const handler = handlers.get(url.pathname);
   if (handler) {
-    const response = await handler(request);
+    const documentRoute = url.pathname.endsWith("/owner-docs");
+    const reviewRoute = url.pathname.endsWith("/admin-review-application");
+    const recoveryRoute = loseRecoveryResponse &&
+      (url.pathname.endsWith("/admin-broadcast-notification") || url.pathname.endsWith("/admin-revoke-owner"))
+    const operation = request.method === "POST" && (documentRoute || recoveryRoute || reviewRoute)
+      ? await request.clone().json().catch(() => null) : null;
+    const response = reviewRoute && operation?.applicationId === failedClaimDemoApplication &&
+        operation?.decision === "APPROVE"
+      ? await handleAdminReviewApplication(request, {
+        firestore,
+        mergeClaims: () => Promise.reject(new Error("Injected demo Auth claim failure")),
+      })
+      : await handler(request);
+    if (documentRoute && response.ok && operation?.action === "SIGN_DOWNLOAD" && operation.path === expiringDemoDocument) {
+      const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const signed = await fetch(`${storage}/storage/v1/object/sign/owner-docs/${expiringDemoDocument}`, {
+        method: "POST", headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresIn: 3 }),
+      });
+      if (!signed.ok) return signed;
+      const result = await signed.json();
+      await response.body?.cancel();
+      return Response.json({ signedUrl: `${expected.PUBLIC_STORAGE_URL}/storage/v1${result.signedURL}`, expiresInSeconds: 3 });
+    }
+    const recoveryMarker = operation?.title ?? operation?.reason;
+    if (typeof recoveryMarker === "string" && recoveryMarker.startsWith("R120 recovery ") && response.ok) {
+      console.log("Demo recovery", url.pathname, operation.requestId);
+      if (!interruptedCommands.has(recoveryMarker)) {
+        interruptedCommands.add(recoveryMarker);
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        await response.body?.cancel();
+        return Response.json({ error: { code: "DEMO_LOST_RESPONSE", message: "Mất phản hồi kiểm thử" } }, { status: 503 });
+      }
+    }
     console.log(request.method, url.pathname, response.status);
-    return response;
+    // Recovery tests interrupt the forwarding route. End each request's TCP
+    // connection so a pooled socket cannot reach Edge after ADB removes it.
+    const headers = new Headers(response.headers);
+    headers.set("Connection", "close");
+    return new Response(response.body, { status: response.status, headers });
   }
   if (url.pathname.startsWith("/storage/v1/")) {
     return await fetch(new Request(new URL(url.pathname + url.search, storage), request));

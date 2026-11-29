@@ -7,7 +7,7 @@ import { handleDailyStats } from "./daily-stats/handler.ts";
 assert(fs.projectId()==="demo-admin-repair");
 assert(Deno.env.get("FIRESTORE_EMULATOR_HOST")==="127.0.0.1:18080");
 assert(Deno.env.get("FIREBASE_AUTH_EMULATOR_HOST")==="127.0.0.1:19099");
-for(const uid of ["ui-player","ui-reject","admin-local","admin-expiring"]) {
+for(const uid of ["ui-player","ui-reject","ui-addition","ui-claim","ui-race","admin-competitor","admin-local","admin-expiring"]) {
   try { await createUser({localId:uid,email:`${uid}@example.test`,password:"Test123456",emailVerified:true}); } catch (error) {
     if (!String(error).includes("EMAIL_EXISTS") && !String(error).includes("LOCAL_ID_EXISTS") && !String(error).includes("DUPLICATE_LOCAL_ID")) throw error;
   }
@@ -15,6 +15,10 @@ for(const uid of ["ui-player","ui-reject","admin-local","admin-expiring"]) {
 await mergeClaims("admin-local",{appRole:"ADMIN",role:"authenticated"});
 await mergeClaims("ui-player",{appRole:"PLAYER",role:"authenticated"});
 await mergeClaims("ui-reject",{appRole:"PLAYER",role:"authenticated"});
+await mergeClaims("ui-addition",{appRole:"OWNER",role:"authenticated"});
+await mergeClaims("ui-claim",{appRole:"PLAYER",role:"authenticated"});
+await mergeClaims("ui-race",{appRole:"PLAYER",role:"authenticated"});
+await mergeClaims("admin-competitor",{appRole:"ADMIN",role:"authenticated"});
 await mergeClaims("admin-expiring",{appRole:"ADMIN",role:"authenticated"});
 try { await createUser({localId:"ui-role-check",email:"eganvenven@gmail.com",password:"Test123456",emailVerified:true}); } catch(error) {
   if (!/EMAIL_EXISTS|LOCAL_ID_EXISTS|DUPLICATE_LOCAL_ID/.test(String(error))) throw error;
@@ -27,6 +31,15 @@ const documents=["ui-player/ui-application/one.jpg","ui-player/ui-application/tw
 const venuePhoto = "ui-player/ui-application/venue.jpg";
 const rejectedDocument = "ui-reject/00000000-0000-4000-8000-000000000120/one.jpg";
 const rejectedVenuePhoto = "ui-reject/00000000-0000-4000-8000-000000000120/venue.jpg";
+const additionId = "00000000-0000-4000-8000-000000000121";
+const additionPhoto = `ui-addition/${additionId}/venue.jpg`;
+const additionDocument = `ui-addition/${additionId}/license.jpg`;
+const claimId = "00000000-0000-4000-8000-000000000122";
+const claimPhoto = `ui-claim/${claimId}/venue.jpg`;
+const claimDocument = `ui-claim/${claimId}/license.jpg`;
+const upsert = (path: string, fields: Record<string, unknown>) => ({
+  update: { name: fs.documentName(path), fields: fs.encodeFields(fields) },
+});
 const storage=Deno.env.get("SUPABASE_URL") ?? "";
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(storage));
 const storageKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -62,13 +75,46 @@ const moderationReports = [
     }),
   },
 }));
-for(const path of [...documents, venuePhoto, rejectedDocument, rejectedVenuePhoto]) {
+for(const path of [...documents, venuePhoto, rejectedDocument, rejectedVenuePhoto, additionPhoto, additionDocument, claimPhoto, claimDocument]) {
   const upload=await fetch(`${storage}/storage/v1/object/owner-docs/${path}`,{method:"POST",headers:{Authorization:`Bearer ${storageKey}`,apikey:storageKey,"Content-Type":"image/jpeg","x-upsert":"true"},body:new Uint8Array([255,216,255,217])});
   assert(upload.ok,await upload.text());
 }
 await fs.commit([
   ...pagedApplications,
   ...moderationReports,
+  upsert("users/admin-competitor", { role: "ADMIN", ownerStatus: "NONE", accountStatus: "ACTIVE",
+    email: "admin-competitor@example.test", displayName: "Demo Competing Admin" }),
+  upsert("users/ui-race", { role: "PLAYER", ownerStatus: "PENDING", accountStatus: "ACTIVE",
+    email: "ui-race@example.test", displayName: "Demo Race Applicant" }),
+  {delete:fs.documentName("venues/00000000-0000-4000-8000-000000000123")},
+  upsert("ownerApplications/00000000-0000-4000-8000-000000000123", {
+    uid: "ui-race", purpose: "OWNER_ONBOARDING", status: "PENDING", submittedAt: now.toISOString(),
+    representativeName: "Demo Race Applicant", representativePhone: "0900000004",
+    venueDraft: { name: "UI Race Venue", address: "Local test address", districtId: "ui-district",
+      location: { latitude: 10.7, longitude: 106.6 }, phone: "0900000004", courtCount: 2,
+      openTime: "0600", closeTime: "2200" },
+  }),
+  upsert("users/ui-claim", { role: "PLAYER", ownerStatus: "PENDING", accountStatus: "ACTIVE",
+    email: "ui-claim@example.test", displayName: "Demo Claim Applicant" }),
+  {delete:fs.documentName("venues/00000000-0000-4000-8000-000000000122")},
+  upsert(`ownerApplications/${claimId}`, {
+    uid: "ui-claim", purpose: "OWNER_ONBOARDING", status: "PENDING", submittedAt: now.toISOString(),
+    representativeName: "Demo Claim Applicant", representativePhone: "0900000003", documentPaths: [claimDocument],
+    venueDraft: { name: "UI Claim Venue", address: "Local test address", districtId: "ui-district",
+      location: { latitude: 10.7, longitude: 106.6 }, phone: "0900000003", courtCount: 2,
+      openTime: "0600", closeTime: "2200", photoPaths: [claimPhoto] },
+  }),
+  upsert("users/ui-addition", { role: "OWNER", ownerStatus: "APPROVED", accountStatus: "ACTIVE",
+    email: "ui-addition@example.test", displayName: "Demo Venue Owner" }),
+  upsert("venues/ui-existing-venue", { ownerId: "ui-addition", name: "UI Existing Venue", status: "ACTIVE" }),
+  {delete:fs.documentName(`venues/${additionId}`)},
+  upsert(`ownerApplications/${additionId}`, {
+    uid: "ui-addition", purpose: "VENUE_ADDITION", status: "PENDING", submittedAt: now.toISOString(),
+    representativeName: "Demo Venue Owner", representativePhone: "0900000002", documentPaths: [additionDocument],
+    venueDraft: { name: "UI Additional Venue", address: "Local test address", districtId: "ui-district",
+      location: { latitude: 10.7, longitude: 106.6 }, phone: "0900000002", courtCount: 2,
+      openTime: "0600", closeTime: "2200", photoPaths: [additionPhoto] },
+  }),
   {update:{name:fs.documentName("venues/ui-report-venue"),fields:fs.encodeFields({name:"UI Report Target",address:"Địa chỉ demo",status:"ACTIVE"})}},
   {update:{name:fs.documentName("venues/ui-missing-venue"),fields:fs.encodeFields({name:"UI Missing Target",status:"ACTIVE"})}},
   {update:{name:fs.documentName("venues/ui-deleted-venue"),fields:fs.encodeFields({name:"UI Deleted Target",status:"ACTIVE"})}},

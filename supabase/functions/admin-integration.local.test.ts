@@ -179,6 +179,42 @@ Deno.test("R120 local Firebase: decisions, claim recovery, race, controls, moder
   assertEquals(race.map(r=>r.status).sort(),[200,409]);
   for(const r of race) await r.body?.cancel();
   assertEquals((await fs.list("users/race-local/notifications")).length,1);
+  const additionId = crypto.randomUUID();
+  const originalVenue = await fs.get("venues/approve-local");
+  const additional = application("player-local", additionId);
+  await storageFixtures(additional.venueDraft.photoPaths);
+  await fs.commit([fs.createWrite(`ownerApplications/${additionId}`, {
+    ...additional, purpose: "VENUE_ADDITION", venueDraft: { ...additional.venueDraft, name: "Additional demo venue" },
+  })]);
+  const additionDecision = { ...approveBody, applicationId: additionId };
+  const competingApproval = await Promise.all([
+    review(request(additionDecision)),
+    review(request(additionDecision, "admin-second")),
+  ]);
+  assertEquals(competingApproval.map((result) => result.status).sort(), [200, 409]);
+  await Promise.all(competingApproval.map((result) => result.body?.cancel()));
+  const reviewedAddition = await fs.get(`ownerApplications/${additionId}`);
+  const reviewingAdmin = String(reviewedAddition?.reviewedBy ?? "");
+  assert(["admin-local", "admin-second"].includes(reviewingAdmin));
+  assertEquals((await status(await review(request(additionDecision, reviewingAdmin)))).alreadyCommitted, true);
+  const applicantView = await status(await ownerApplications(request({
+    action: "STATUS", purpose: "VENUE_ADDITION", applicationId: additionId,
+  }, "player-local", "OWNER")));
+  assertEquals(applicantView.application.uid, "player-local");
+  assertEquals(applicantView.application.purpose, "VENUE_ADDITION");
+  assertEquals(applicantView.application.status, "APPROVED");
+  assertEquals(applicantView.role, "OWNER");
+  assertEquals((await getCustomClaims("player-local")).appRole, "OWNER");
+  const additionalVenue = await fs.get(`venues/${additionId}`);
+  assertEquals(additionalVenue?.ownerId, "player-local");
+  assertEquals(additionalVenue?.name, "Additional demo venue");
+  assertEquals(additionalVenue?.photoPaths, [`${additionId}/venue.jpg`]);
+  assertEquals(await fs.get("venues/approve-local"), originalVenue);
+  const notices = (await fs.list("users/player-local/notifications")).filter((notification) =>
+    (notification.data as Record<string, unknown> | undefined)?.applicationId === additionId
+  );
+  assertEquals(notices.length, 1);
+  assertEquals(notices[0].type, "OWNER_APPROVED");
   await status(await venue(request({venueId:"approve-local",status:"LOCKED"})));
   await status(await venue(request({venueId:"approve-local",status:"HIDDEN"})));
   await status(await venue(request({venueId:"approve-local",status:"ACTIVE"},"player-local","OWNER")),403);
@@ -298,5 +334,17 @@ Deno.test("R120 local Storage: both signed documents, denial, download and expir
   await new Promise(r=>setTimeout(r,2200));
   const expired=await fetch(`${base}/storage/v1${shortBody.signedURL}`);
   assert(expired.status>=400);await expired.body?.cancel();
-  await status(await docs(request({action:"SIGN_DOWNLOAD",applicationId:id,path:paths[1]},adminId)));
+  const reissue = () => docs(request({ action: "SIGN_DOWNLOAD", applicationId: id, path: paths[0] }, adminId));
+  const renewed = await status(await reissue());
+  const reloaded = await fetch(renewed.signedUrl);
+  assertEquals(reloaded.status, 200);
+  assert((await reloaded.arrayBuffer()).byteLength > 0);
+  const self = await status(await docs(request({ action: "SIGN_DOWNLOAD", applicationId: id, path: paths[0] }, playerId, "PLAYER")));
+  const selfDownload = await fetch(self.signedUrl);
+  assertEquals(selfDownload.status, 200);
+  await selfDownload.body?.cancel();
+  await fs.commit([fs.updateWrite(`users/${adminId}`, { accountStatus: "INACTIVE" })]);
+  const denied = await reissue();
+  assertEquals(denied.status, 403);
+  await denied.body?.cancel();
 });
