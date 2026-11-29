@@ -9,6 +9,8 @@ import com.example.booking_app.feature.admin.domain.model.AdminSystemStats
 import com.example.booking_app.feature.admin.domain.model.AdminSystemVoucher
 import com.example.booking_app.feature.admin.domain.model.BroadcastNotificationRequest
 import com.example.booking_app.feature.admin.domain.repository.AdminToolsRepository
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import io.github.jan.supabase.SupabaseClient
@@ -95,8 +97,8 @@ class AdminToolsRepositoryImpl @Inject constructor(
             val value = doc.getLong("value") ?: 0L
             val maxDiscount = doc.getLong("maxDiscount") ?: 0L
             val minOrderTotal = doc.getLong("minOrderTotal") ?: 0L
-            val validFrom = doc.getString("validFrom") ?: ""
-            val validTo = doc.getString("validTo") ?: ""
+            val validFrom = doc.readVoucherDate("validFrom")
+            val validTo = doc.readVoucherDate("validTo")
             val usageLimit = doc.getLong("usageLimit") ?: 0L
             val perUserLimit = doc.getLong("perUserLimit") ?: 0L
             val usedCount = doc.getLong("usedCount") ?: 0L
@@ -215,5 +217,11 @@ class AdminToolsRepositoryImpl @Inject constructor(
     companion object {
         private const val FUNCTION_BROADCAST = "admin-broadcast-notification"
         private const val FUNCTION_MANAGE_VOUCHER = "admin-manage-voucher"
+    }
+
+    private fun DocumentSnapshot.readVoucherDate(field: String): String = when (val value = get(field)) {
+        is Timestamp -> value.toDate().toInstant().toString()
+        is String -> value
+        else -> ""
     }
 }

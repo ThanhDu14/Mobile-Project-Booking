@@ -2,6 +2,7 @@ import { errorResponse, HttpError, verifyIdToken } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { createWrite, updateWrite } from "../_shared/firestore.ts";
 import { preparePromotionPublication } from "../_shared/promotion-notification.ts";
+import { requireUniqueVoucherCode } from "../_shared/voucher-uniqueness.ts";
 
 export interface OwnerCreateVoucherDeps {
   firestore: Pick<typeof defaultFirestore, "get" | "commit" | "runTransaction">;
@@ -69,9 +70,7 @@ export async function handleOwnerCreateVoucher(
           if (Object.entries(fields).every(([key,value])=>comparable(existing[key]) === comparable(value))) return;
           throw new HttpError(409, "VOUCHER_EXISTS", "Mã voucher đã tồn tại hoặc đã thay đổi. Hãy tải lại.");
         }
-        const system = await tx.get(`systemVouchers/${code}`);
-        const venues = await tx.query("vouchers", [{ field: "code", op: "EQUAL", value: code }], { allDescendants: true, limit: 1 });
-        if (existing || system || venues.length) throw new HttpError(409, "VOUCHER_EXISTS", "Mã voucher đã tồn tại trên hệ thống");
+        await requireUniqueVoucherCode(tx, code);
         const voucher = { ...fields, code, usedCount: 0, createdAt: now, updatedAt: now, publishedAt: null };
         const publication = await preparePromotionPublication(voucher, venueId, code, now);
         tx.write(createWrite(path, { ...voucher, ...(publication ? { publishedAt: now } : {}) }));
