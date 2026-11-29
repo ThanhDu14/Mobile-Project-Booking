@@ -70,6 +70,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 64  | 2026-11-27 | Kiểm thử hồi quy Feature 100 trên vivo, sửa hai lỗi Settings offline và mở lại T056 | 10             |
 | 65  | 2026-11-27 | Rà soát 36 mục giao diện OWNER, sửa 14 mục theo wireframe và kiểm thử hồi quy trên vivo | 11             |
 | 66  | 2026-11-28 | Đối chiếu spec Admin sau khi gộp các tính năng liên quan, sửa lỗi và kiểm thử trên vivo | 12             |
+| 67  | 2026-11-30 | Kiểm thử duyệt hồ sơ, kiểm duyệt và phục hồi thao tác Admin trên vivo | 12             |
 
 ---
 
@@ -6283,5 +6284,89 @@ Cập nhật tasks.md, repair-validation.md và bằng chứng validation theo b
 - Firestore Rules đạt 353 ca và Deno Edge đạt 79 ca. Lượt tích hợp ngày 29/11 đạt 36 ca, gồm đọc lý do từ chối và nộp lại hồ sơ với tệp trong Storage local. [Rules và Edge](../../specs/120-admin/validation/results/2026-11-28-admin/) và [log tích hợp](../../specs/120-admin/validation/results/2026-11-29-admin/integration-and-dependencies.txt)
 - Lượt build mặc định cuối có 1.778 ca JVM đạt và hai ca DataStore bỏ qua trên Windows. Lint có 0 lỗi và 864 cảnh báo. [Kết quả cuối](../../specs/120-admin/validation/results/2026-11-29-admin-final/android-default-summary.json)
 - Build APK và instrumentation đạt. Vivo đạt 32/32 ca ở phone và w600dp, cả sáng lẫn tối. Người nộp thấy lý do trong Tài khoản và inbox, sửa tên cơ sở rồi đưa hồ sơ trở lại `PENDING` với claim `PLAYER`. Lưu 88 ảnh, trả density về 440 và gỡ USB reverse thử nghiệm. [Bằng chứng thiết bị](../../specs/120-admin/validation/README.md)
+
+---
+
+## Mục 67: Kiểm thử duyệt hồ sơ, kiểm duyệt và phục hồi thao tác Admin trên vivo
+
+| Thông tin                | Nội dung |
+| ------------------------ | -------- |
+| Ngày                     | 2026-11-30 |
+| Người thực hiện          | Minh Nhựt |
+| Nhóm tính năng liên quan | 12 (120 quản trị), đối chiếu 010, 100 và 110 |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Mục đích                 | Kiểm chứng các ca còn thiếu của R120-23, R120-24 và R120-30 trên app cô lập và môi trường local |
+| Nhánh Git                | `fix-feat/120-admin` |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Tiếp tục hoàn thiện Feature 120, ưu tiên đóng R120-23, R120-24 và R120-30 trong specs/120-admin/tasks.md.
+
+Đọc repair-validation.md và bằng chứng mới nhất tại validation/results/2026-11-29-admin-final/. Kế thừa kết quả đã được xác minh, tập trung vào các khoảng trống còn lại.
+
+R120-23: hoàn thiện kiểm thử trên điện thoại thật cho:
+
+- Duyệt hồ sơ thêm cơ sở và xác minh đúng applicant, purpose, venue.
+- Signed URL hết hạn: xin URL mới, tải lại và xử lý lỗi/quyền truy cập.
+- Hai admin quyết định đồng thời, hồ sơ thay đổi hoặc được nộp lại trong lúc đang xét.
+- Lỗi cập nhật Auth claim và phục hồi qua retry, không tạo trùng venue/notification hoặc báo thành công sai.
+- Kiểm tra trạng thái cuối từ cả phía admin và người nộp hồ sơ.
+
+R120-24: lập bảng bao phủ từng targetType/action được contract hỗ trợ rồi kiểm tra các nhánh còn thiếu:
+
+- Đúng nguồn dữ liệu và quyền đọc target.
+- Target bị xóa, mất quyền, đã bị xử lý hoặc thay đổi trạng thái.
+- Resolve/dismiss, ẩn nội dung, khóa venue/user theo đúng loại.
+- Đồng bộ Auth sau khi khóa user; thao tác bị từ chối không có side effect.
+- Chỉ rõ ca nào chạy trên thiết bị, emulator hoặc backend.
+
+R120-30: kiểm tra bấm lặp, mất mạng, đóng/mở màn hình và mất tiến trình trên điện thoại thật:
+
+- Ưu tiên broadcast SYSTEM và thu hồi quyền owner.
+- Xác minh requestId và nội dung được giữ khi retry/phục hồi cùng thao tác.
+- Nếu server đã commit nhưng client chưa nhận kết quả, phục hồi phải đọc lại hoặc retry an toàn.
+- Không tạo thông báo trùng, mất lý do hoặc thu hồi lại quyền vừa được cấp lại.
+- Thao tác mới phải có requestId mới.
+
+Dùng app kiểm thử cô lập, tài khoản demo và local/emulator. Kiểm tra SDK/repository thật và dữ liệu cuối sau thao tác; bổ sung fake fault injection khi cần tái hiện lỗi khó xảy ra, đồng thời ghi rõ giới hạn bằng chứng.
+
+Với mỗi lỗi, tái hiện, sửa nguyên nhân, bổ sung kiểm thử hồi quy và chạy lại ca lỗi cùng luồng liên quan trên thiết bị. Nếu thiếu implementation cần thiết để đạt yêu cầu đã duyệt, triển khai luôn trong phạm vi đó.
+
+Giữ UI theo specs/120-admin/ui/ và các ngoại lệ đã ghi nhận. Không suy diễn thiết kế từ ảnh bước 8 bị lỗi. Khôi phục mạng, density và các thiết lập thiết bị sau kiểm thử.
+
+Sau thay đổi, chạy các bộ JVM, Rules, Edge/integration bị ảnh hưởng cùng build/lint. Chạy lại ma trận thiết bị khi thay đổi tác động UI hoặc hành vi chung. Lưu screenshot, log và kết quả của bản code cuối.
+
+Cập nhật tasks.md và repair-validation.md. Chỉ đóng task khi mọi phần phạm vi đã có bằng chứng. Tiếp tục kiểm tra các khoảng trống nghiệm thu phát hiện thêm; không kết luận hoàn thành 100% nếu còn lỗi hoặc ca bắt buộc chưa kiểm chứng.
+
+Không tự deploy, thao tác dữ liệu thật, gửi thông báo tới người dùng thật, commit hoặc push Git.
+
+Cuối lượt báo các mục đã đóng, lỗi đã sửa, kết quả máy thật, đường dẫn bằng chứng và blocker còn lại.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Vivo V2247 duyệt hồ sơ thêm cơ sở, tải lại chứng từ sau khi signed URL hết hạn và nhận 403 khi dùng tài khoản khác. Người nộp đọc lại hồ sơ, venue và inbox. Ca hai Admin gửi quyết định đồng thời qua repository Android trả một HTTP 200 và một HTTP 409.
+- Tái hiện hai lỗi trên Vivo. Android đòi trường `role` khi đọc phản hồi `SUBMIT` của Feature 110 dù server đã lưu hồ sơ. Báo cáo USER đã đóng cũng hiển thị sai nhãn của nút đồng bộ Auth. Android dùng kiểu phản hồi riêng cho `SUBMIT` và lấy vai trò từ `STATUS`. Nút trên báo cáo USER hiện dùng chuỗi đồng bộ đăng nhập. Màn hồ sơ đã xử lý đặt nút phục hồi claim ở thanh thao tác cố định để Admin có thể bấm sau khi gặp lỗi 503.
+- Ngắt riêng đường USB reverse tới Edge để thử gửi SYSTEM và thu hồi owner. Form và hộp thoại giữ nội dung khi mở lại. Sau khi Edge đã ghi, bridge tiêm lỗi phản hồi rồi app được dừng và mở lại. Hai thao tác dùng lại requestId cũ, lần gửi SYSTEM mới dùng ID khác và lần replay thu hồi giữ quyền OWNER vừa được cấp lại.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+| ---- | ---------- | ----- |
+| Repository nộp hồ sơ Feature 110 | Dùng kiểu phản hồi riêng cho `SUBMIT`, sau đó đọc `STATUS` | App nhận đúng kết quả nộp lại mà không đòi trường ngoài hợp đồng. |
+| Chi tiết báo cáo USER và bảng bao phủ kiểm duyệt | Giữ nhãn đồng bộ khi mở lại báo cáo đã xử lý. Ghi từng cặp target/action và tầng kiểm thử | Người dùng thấy đúng tác dụng của nút. Bảng chỉ ra các ca xác minh bằng Vivo, Rules hoặc handler local. |
+| Bridge local và bài Espresso | Đóng socket sau mỗi phản hồi. Tiêm lỗi Auth claim và lỗi phản hồi sau commit cho đúng ca demo | Ngắt USB reverse thực sự chặn lệnh mới. Hai lỗi tiêm cho phép kiểm tra retry trên handler thật. |
+| `tasks.md` và `repair-validation.md` | Ghi kết quả theo từng lượt và giữ các mục còn thiếu bằng chứng ở trạng thái mở | Phân biệt ca riêng đã đạt với ma trận cần chạy trên bản cuối. |
+
+### Cách kiểm chứng
+
+- Rules đạt 353 ca, Edge đạt 68 ca, tích hợp Firebase và Storage local đạt 5 ca, delivery đạt 2 ca với transport FCM giả. [Log kiểm thử](../../specs/120-admin/validation/results/2026-11-30-admin/)
+- Các ca riêng trên Vivo đã xác nhận duyệt thêm cơ sở, quyền đọc chứng từ và hai Admin cạnh tranh. Vivo đạt cả ba pha thử ngắt kết nối, bấm lặp và mở lại sau khi dừng app. Hai lệnh SYSTEM chủ động tạo hai inbox và hai job. Replay giữ đúng một inbox và một job thu hồi cùng lý do đã nhập. Firestore và Auth đều trả OWNER sau replay. [Dữ liệu Emulator](../../specs/120-admin/validation/results/2026-11-30-admin/demo-recovery-after.json)
+- Lịch `daily-stats` được pg_cron kích hoạt lúc 00:15 giờ Việt Nam. Lượt chạy dừng vì Vault local thiếu `project_url` và `cron_secret`. Ca gọi worker và đọc projection qua bài tích hợp đã đạt. [Biên bản kiểm chứng](../../specs/120-admin/repair-validation.md)
+
+- R120-23, R120-24 và R120-30 đã đóng sau các ca tập trung trên Vivo. Bản cuối đạt 1.783 ca JVM, 2 ca DataStore bỏ qua trên Windows và lint có 0 lỗi. Phone sáng đạt 12/12. Lượt đầy đủ trên các cấu hình còn lại bị gián đoạn. Sau khi đưa việc giải phóng Intent vào bước dọn sau mỗi ca, phone tối và w600dp tối đạt 3/3 ca chạy lại ở mỗi cấu hình. w600dp sáng đạt 2/3 vì ca kiểm duyệt mất focus. ADB ghi nhận cửa sổ nổi Messenger giữ focus. R120-31 theo dõi phần ma trận còn thiếu. Density, chế độ sáng/tối và thiết lập kết nối khớp trạng thái ban đầu. [Tasks](../../specs/120-admin/tasks.md), [ca hồ sơ](../../specs/120-admin/validation/results/2026-11-30-admin/device-claim-footer.txt) và [ca kiểm duyệt](../../specs/120-admin/validation/results/2026-11-30-admin/device-moderation-followup.txt)
 
 ---

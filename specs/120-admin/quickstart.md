@@ -53,6 +53,14 @@ Run the full Firestore suite from `firestore-tests` with `FIRESTORE_EMULATOR_HOS
 Inflation tests verify layout. `AdminLocalInteractionTest` exercises the app with the real SDK and local services.
 Use `-TestFilter 'com.example.booking_app.feature.admin.AdminLocalInteractionTest#paginateRejectedQueueAndModerateStaleVenues'` on the device script to repeat the pagination and report-conflict case in isolation.
 
+Use `-TestFilter` with the full class name `com.example.booking_app.feature.admin.AdminLocalInteractionTest` followed by `#approvesAdditionalVenueAndReadsBackAsApplicant`, `#competingAdminsDecideTheSameApplicationFromThePhone`, `#staleApprovalThenRecoversClaimWithoutRepeatingEffects` or `#moderatesSupportedTargetsAndRecoversAccountLock` for a focused run. Use the local bridge for the acceptance matrix. It shortens the Storage TTL to three seconds for the demo document after the real owner-docs permission check. The bridge injects a claim failure for demo application `00000000-0000-4000-8000-000000000122` on APPROVE. The RECOVER_CLAIMS request uses real Auth Emulator.
+
+For command recovery, start the local bridge with `ADMIN_LOCAL_LOST_RESPONSE=1`. Use `ADMIN_LOCAL_BRIDGE_PORT` if the default 55431 is occupied, and pass the same port to `-BackendPort`. Run these phases in order with the same unique `-RecoveryRun` and `-EvidenceRun`.
+
+1. `-RecoveryPhase offline` removes and restores only the ADB reverse mapping for the app's Edge port while each submission is open. Auth and Firestore remain reachable for checking that the offline attempts create no side effects. The device checks that reopening the form or dialog restores the previous payload.
+2. `-RecoveryPhase send -SkipInstall` retries the offline commands. The bridge lets the real handlers commit, then returns an injected 503 to simulate an unavailable success response. The device sends repeat taps while the first requests are in flight.
+3. Force-stop `com.example.booking_app.adminlocal` with `adb shell am force-stop`, then run `-RecoveryPhase resume -SkipInstall` without reseeding. Compare the device log tagged `AdminValidation` with the bridge request IDs. Inspect the emulator inbox, the revocation reason, and the owner role after replay.
+
 ## References
 
 - [Data model](data-model.md) — existing fields, states, mappings and gaps.

@@ -1,0 +1,35 @@
+{
+  "emulator": "demo-admin-repair",
+  "run": "nov30-acceptance",
+  "role": "OWNER",
+  "claim": "OWNER",
+  "ownerStatus": "APPROVED",
+  "system": [
+    {
+      "id": "sys_4850cc5e3a574b70e24c6fee0300c1f59b5183f7c1e43a3aee84a165224680cb",
+      "type": "SYSTEM",
+      "body": "Chỉ gửi trên Emulator",
+      "data": {}
+    },
+    {
+      "id": "sys_e178cda05e0f2f1bd0a0dbf011091c0c1191cf7aaab3627cd1d3ce6c0499afc2",
+      "type": "SYSTEM",
+      "body": "Chỉ gửi trên Emulator",
+      "data": {}
+    }
+  ],
+  "revoke": [
+    {
+      "id": "n_b4da0620b650ab9329b355fd48777a56ad53a7bf500903e37128217f66b65380",
+      "type": "OWNER_REVOKED",
+      "body": "Quyền chủ sân của bạn đã bị thu hồi bởi quản trị viên. Lý do: R120 recovery revoke nov30-acceptance",
+      "data": {
+        "reason": "R120 recovery revoke nov30-acceptance"
+      }
+    }
+  ],
+  "deliveryCounts": {
+    "system": 2,
+    "revoke": 1
+  }
+}

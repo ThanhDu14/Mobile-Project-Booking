@@ -34,7 +34,7 @@ Nguồn: [gói quyết định đã duyệt](../../100-notification/backend-deci
 
 O2 duyệt 24/11/2026. `admin-revoke-owner` nhận UUID `requestId` cùng `uid` và `reason`. Transaction kiểm tra ADMIN hiện tại và journal `users/{uid}/ownerRevocationCommands/{requestId}` trước khi đổi role. Journal chỉ server đọc/ghi, lưu actorUid, reasonHash, createdAt và được dọn khi xóa tài khoản. Cùng actor/lý do trả thành công khi replay, khác actor/lý do trả 409. Role, journal, inbox và delivery job cùng transaction. Claims reconcile theo profile hiện tại kể cả khi replay.
 
-Android giữ UUID của yêu cầu lỗi trong vòng đời ViewModel; app và Edge Function cần được đồng bộ khi phát hành vì các caller cũ chưa gửi requestId.
+Android lưu UUID và nội dung đã xác nhận trước khi gọi Edge Function. Dữ liệu nằm trong bộ nhớ riêng của ứng dụng, theo UID Admin và loại thao tác. Thu hồi owner còn được tách theo UID đích. Khi mở lại màn hình, Admin có thể tiếp tục yêu cầu đang chờ với nội dung đã lưu. Sau phản hồi thành công, thao tác mới nhận UUID mới. App và Edge Function cần được đồng bộ khi phát hành vì các caller cũ chưa gửi requestId.
 
 ## Quyết định danh mục và thống kê cơ sở — 28/11/2026
 

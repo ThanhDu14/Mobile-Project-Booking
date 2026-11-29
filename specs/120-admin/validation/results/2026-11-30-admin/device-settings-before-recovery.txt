@@ -1,0 +1,7 @@
+Physical density: 440
+Night mode: no
+
+0
+0
+1
+1800000
