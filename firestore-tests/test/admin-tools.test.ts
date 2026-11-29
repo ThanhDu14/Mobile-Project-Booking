@@ -57,6 +57,19 @@ afterAll(async () => {
 });
 
 describe('Feature 120 US4 Admin Tools, Stats, Vouchers & Categories Rules Contract', () => {
+  it('Only a current ADMIN may read daily venue snapshots and client writes are denied', async () => {
+    const path = 'venues/v1/dailyStats/20261128';
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(path).set({ bookingCount: 2, paidRevenueVnd: 120000, updatedAt: new Date() });
+    });
+    const adminDb = env.authenticatedContext('admin-uid', { appRole: 'ADMIN' }).firestore();
+    const playerDb = env.authenticatedContext('player-uid', { appRole: 'PLAYER' }).firestore();
+    const staleDb = env.authenticatedContext('player-uid', { appRole: 'ADMIN' }).firestore();
+    await assertSucceeds(getDoc(doc(adminDb, path)));
+    await assertFails(getDoc(doc(playerDb, path)));
+    await assertFails(getDoc(doc(staleDb, path)));
+    await assertFails(updateDoc(doc(adminDb, path), { bookingCount: 9 }));
+  });
   it('Admin reads systemStats; non-admin is denied', async () => {
     const adminDb = env.authenticatedContext('admin-uid', { appRole: 'ADMIN' }).firestore();
     const playerDb = env.authenticatedContext('player-uid', { appRole: 'PLAYER' }).firestore();

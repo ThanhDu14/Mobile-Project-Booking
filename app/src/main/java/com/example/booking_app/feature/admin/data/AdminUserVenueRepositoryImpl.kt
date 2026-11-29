@@ -7,7 +7,10 @@ import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminUserVenueRepository
+import com.example.booking_app.feature.admin.domain.repository.AdminVenueDailyStats
 import com.google.firebase.firestore.Source
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import com.google.firebase.firestore.FirebaseFirestore
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.functions.functions
@@ -184,6 +187,19 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
             ).body<AdminManageVenueResponse>()
         }
     }
+
+    override suspend fun getVenueDailyStats(venueId: String, day: LocalDate): Result<AdminVenueDailyStats?> =
+        adminRunCatching {
+            val key = day.format(DateTimeFormatter.BASIC_ISO_DATE)
+            val doc = firestore.collection("venues").document(venueId)
+                .collection("dailyStats").document(key).get(Source.SERVER).await()
+            if (!doc.exists()) return@adminRunCatching null
+            val bookings = (doc.get("bookingCount") as? Long)?.takeIf { it >= 0 }
+            val revenue = (doc.get("paidRevenueVnd") as? Long)?.takeIf { it >= 0 }
+            if (bookings == null && revenue == null) return@adminRunCatching null
+            val updatedAt = (doc.get("updatedAt") as? com.google.firebase.Timestamp)?.toDate()?.toInstant()
+            AdminVenueDailyStats(bookings, revenue, updatedAt)
+        }
 
     companion object {
         private const val FUNCTION_MANAGE_USER = "admin-manage-user"

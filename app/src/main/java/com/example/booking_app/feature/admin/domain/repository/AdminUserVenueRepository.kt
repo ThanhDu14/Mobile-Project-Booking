@@ -5,6 +5,14 @@ import com.example.booking_app.feature.admin.domain.model.AdminUserPage
 import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
+import java.time.Instant
+import java.time.LocalDate
+
+data class AdminVenueDailyStats(
+    val bookingCount: Long?,
+    val paidRevenueVnd: Long?,
+    val updatedAt: Instant?,
+)
 
 interface AdminUserVenueRepository {
     suspend fun lookupUser(query: String): Result<AdminUserLookup?>
@@ -12,5 +20,6 @@ interface AdminUserVenueRepository {
     suspend fun setAccountStatus(uid: String, status: UserAccountStatus): Result<Unit>
     suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<Unit>
     suspend fun getVenue(venueId: String): Result<AdminVenueItem?>
+    suspend fun getVenueDailyStats(venueId: String, day: LocalDate): Result<AdminVenueDailyStats?>
     suspend fun setVenueStatus(venueId: String, status: String): Result<Unit>
 }

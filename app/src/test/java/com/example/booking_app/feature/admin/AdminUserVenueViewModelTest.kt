@@ -199,6 +199,8 @@ class AdminUserVenueViewModelTest {
 }
 
 private class FakeAdminUserVenueRepository : AdminUserVenueRepository {
+    override suspend fun getVenueDailyStats(venueId: String, day: java.time.LocalDate):
+        Result<com.example.booking_app.feature.admin.domain.repository.AdminVenueDailyStats?> = Result.success(null)
     var userToReturn: AdminUserLookup? = null
     var venueToReturn: AdminVenueItem? = null
 

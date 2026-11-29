@@ -324,6 +324,11 @@ service cloud.firestore {
                         && validPayoutAccountChange()));
       allow delete: if isAdmin();
 
+      match /dailyStats/{day} {
+        allow get: if isAdmin();
+        allow list, write: if false;
+      }
+
       match /courts/{courtId} {
         allow read: if isAdmin() || (get(/databases/$(database)/documents/venues/$(venueId)).data.status == 'ACTIVE') || ownsVenue(venueId);
         // Server validates court fields/current authority and updates active courtCount atomically.

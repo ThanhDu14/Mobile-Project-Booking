@@ -12,6 +12,7 @@ import { handleAdminBroadcastNotification as broadcast } from "./admin-broadcast
 import { handleOwnerDocs as docs } from "./owner-docs/handler.ts";
 import { handleOwnerCreateVoucher as ownerVoucher } from "./owner-create-voucher/handler.ts";
 import { handleOwnerApplications as ownerApplications } from "./owner-applications/handler.ts";
+import { handleDailyStats } from "./daily-stats/handler.ts";
 
 // Explicit invocation only. Never skip tests or fall back to a hosted project.
 function requireLocal() {
@@ -25,6 +26,29 @@ async function status(response: Response, expected = 200) {
   return body;
 }
 const application = (uid: string, id: string, submittedAt = "2026-11-01T00:00:00Z") => ({uid,status:"PENDING",submittedAt,representativeName:"Test representative",representativePhone:"0900000000",venueDraft:{name:"Test venue",address:"Test address",districtId:"test-district",location:{latitude:10.7,longitude:106.6},phone:"0900000000",courtCount:2,openTime:"0600",closeTime:"2200",photoPaths:[`${uid}/${id}/venue.jpg`]},documentPaths:[]});
+
+Deno.test("daily-stats projects real emulator booking documents once per local play date", async () => {
+  requireLocal();
+  const now = new Date("2026-11-28T17:15:00Z");
+  const start = new Date("2026-11-27T17:00:00Z");
+  const id = crypto.randomUUID();
+  const venueId = `stats-local-${id}`;
+  await fs.commit([
+    fs.createWrite(`bookings/stats-paid-${id}`, { venueId, startAt: start, date: "20261128", status: "COMPLETED", paymentStatus: "PAID", total: 120000 }),
+    fs.createWrite(`bookings/stats-deposit-${id}`, { venueId, startAt: "2026-11-28T12:00:00+07:00", status: "CONFIRMED", paymentStatus: "DEPOSITED", total: 90000 }),
+    fs.createWrite(`bookings/stats-cancelled-${id}`, { venueId, date: "20261128", status: "CANCELLED", paymentStatus: "PAID", total: 80000 }),
+    fs.createWrite(`bookings/stats-next-day-${id}`, { venueId, startAt: new Date("2026-11-28T17:00:00Z"), date: "20261128", status: "COMPLETED", paymentStatus: "PAID", total: 70000 }),
+  ]);
+  const run = (secret: string) => handleDailyStats(new Request("http://127.0.0.1/daily-stats", {
+    method: "POST", headers: { "x-cron-secret": secret },
+  }), { now, cronSecret: "local-stats-secret" });
+  assertEquals((await run("different")).status, 401);
+  const path = `venues/${venueId}/dailyStats/20261128`;
+  assertEquals(await fs.get(path), null);
+  await status(await run("local-stats-secret"));
+  await status(await run("local-stats-secret"));
+  assertEquals(await fs.get(path), { bookingCount: 2, paidRevenueVnd: 120000, updatedAt: now });
+});
 
 async function storageFixtures(paths: string[]) {
   const base = Deno.env.get("SUPABASE_URL") ?? "";

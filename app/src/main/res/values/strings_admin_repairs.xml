@@ -25,6 +25,15 @@
     <string name="admin_category_load_error">Không thể tải danh mục.</string>
     <string name="admin_category_retry">Thử tải lại danh mục</string>
     <string name="admin_category_name_invalid">Nhập tên danh mục từ 1 đến 100 ký tự.</string>
+    <string name="admin_venue_stats_select_day">Chọn ngày thống kê</string>
+    <string name="admin_venue_stats_retry">Thử tải lại thống kê</string>
+    <string name="admin_venue_stats_loading">Đang tải thống kê ngày %1$s…</string>
+    <string name="admin_venue_stats_empty">Chưa có số liệu cơ sở ngày %1$s.</string>
+    <string name="admin_venue_stats_error">Không thể tải số liệu cơ sở ngày %1$s.</string>
+    <string name="admin_venue_stats_source">Thống kê cơ sở ngày %1$s</string>
+    <string name="admin_venue_stats_bookings">Số đơn đặt sân · %1$s</string>
+    <string name="admin_venue_stats_revenue">Doanh thu đã thanh toán · %1$s đ</string>
+    <string name="admin_venue_stats_updated">Cập nhật lúc %1$s</string>
     <string name="admin_save_voucher">Lưu voucher</string>
     <string name="admin_recover_claims">Đồng bộ lại quyền</string>
     <string name="admin_stats_loading">Đang tải thống kê</string>
