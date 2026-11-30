@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.format.bookingShortCode
 import com.example.booking_app.feature.owner.ui.setOwnerDialogInput
 import com.example.booking_app.databinding.FragmentOwnerBookingsBinding
 import com.example.booking_app.databinding.ItemOwnerBookingBinding
@@ -198,7 +199,7 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     private fun showDetails(detail: OwnerBookingDetail) {
         val booking = detail.booking
         val message = buildList {
-            add(getString(R.string.owner_bookings_details_body, booking.bookingId, booking.status.name, detail.slotCount))
+            add(getString(R.string.owner_bookings_details_body, bookingShortCode(booking.bookingId), booking.status.name, detail.slotCount))
             booking.displayAmountVnd?.let { add(getString(R.string.owner_bookings_amount_vnd, NUMBER_FORMAT.format(it))) }
             booking.depositAmountVnd?.let { add(getString(R.string.owner_booking_deposit, NUMBER_FORMAT.format(it))) }
             detail.refundVnd?.let { add(getString(R.string.owner_booking_refund, NUMBER_FORMAT.format(it))) }

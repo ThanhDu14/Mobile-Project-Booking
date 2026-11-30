@@ -49,6 +49,14 @@ class BookingCheckInViewModelTest {
         assertEquals("booking-123", viewModel.uiState.value.result)
     }
 
+    @Test fun keepsScannedCredentialCaseAndSelectedVenue() = runTest {
+        val viewModel = BookingCheckInViewModel(repository)
+        viewModel.submit("Sn-2812", paymentCollected = false, venueId = "venue-1", exactCredential = true)
+        advanceUntilIdle()
+
+        assertEquals(BookingCheckInInput("Sn-2812", false, "venue-1", true), repository.lastInput)
+    }
+
     @Test fun rejectsBlankCredentialWithoutCallingRepository() = runTest {
         val viewModel = BookingCheckInViewModel(repository)
         viewModel.submit("  ", paymentCollected = false)

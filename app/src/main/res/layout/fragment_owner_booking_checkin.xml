@@ -67,6 +67,17 @@
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/checkInVenue"
+                style="@style/Widget.SmashNow.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:minHeight="@dimen/touch_min"
+                android:text="@string/owner_checkin_all_venues"
+                app:icon="@drawable/ic_arrow_drop_down_24"
+                app:iconGravity="textEnd" />
+
             <!-- Manual Code Entry Row (Wireframe 4) -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -180,7 +191,7 @@
                         android:textAppearance="?attr/textAppearanceTitleMedium"
                         android:textColor="?attr/colorOnSurface"
                         android:textStyle="bold"
-                        tools:text="Trần Minh Khoa · #SN-41F7" />
+                        tools:text="Trần Minh Khoa · SN41F7" />
 
                     <TextView
                         android:id="@+id/successDetails"

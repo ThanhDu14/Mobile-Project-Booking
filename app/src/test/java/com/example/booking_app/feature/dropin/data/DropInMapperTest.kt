@@ -170,7 +170,7 @@ class DropInMapperTest {
         assertEquals(PaymentStatus.PAID, r.paymentStatus)
         assertEquals(120_000L, r.amount)
         assertEquals("tok", r.qrToken)
-        assertEquals("DI-7K3QXZ9M", r.ticketCode)
+        assertEquals("DI7K3QXZ9M", r.ticketCode)
         assertEquals(start, r.sessionStartAt)
         assertNull(r.cancelledBy)
         assertTrue(r.isActive)

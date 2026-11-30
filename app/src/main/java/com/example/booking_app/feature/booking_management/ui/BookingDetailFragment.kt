@@ -15,6 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.format.bookingShortCode
+import com.example.booking_app.core.format.bookingGroupCode
 import com.example.booking_app.databinding.FragmentBookingDetail060Binding
 import com.example.booking_app.feature.booking_management.domain.BookingBlockCalculator
 import com.example.booking_app.feature.booking_management.domain.BookingDetail
@@ -86,12 +88,8 @@ class BookingDetailFragment : Fragment(R.layout.fragment_booking_detail_060) {
         val timeFormat = SimpleDateFormat("HH:mm", locale)
         val dateFormat = SimpleDateFormat("dd/MM", locale)
 
-        val shortId = if (booking.bookingId.length >= 4) {
-            booking.bookingId.takeLast(4).uppercase()
-        } else {
-            booking.bookingId.uppercase()
-        }
-        binding.textBookingSubtitle.text = "#SN-$shortId"
+        val displayCode = bookingShortCode(booking.bookingId)
+        binding.textBookingSubtitle.text = displayCode
 
         val now = System.currentTimeMillis()
         val phase = BookingPresentation.phase(booking, now)
@@ -109,10 +107,10 @@ class BookingDetailFragment : Fragment(R.layout.fragment_booking_detail_060) {
             binding.cardCheckedIn.isVisible = false
             binding.imageBookingQr.setImageBitmap(qrBitmap)
             binding.textDetailStatus.setText(R.string.my_bookings_060_badge_confirmed)
-            binding.textQrCode.text = "SN-$shortId"
+            binding.textQrCode.text = displayCode
 
             val openCheckInTime = timeFormat.format(Date(booking.startAtMillis - 30 * 60 * 1000L))
-            binding.textQrInstructions.text = "Đưa mã cho chủ sân khi đến. Không quét được thì đọc mã chữ ở trên. Check-in mở từ $openCheckInTime, 30 phút trước giờ chơi."
+            binding.textQrInstructions.text = getString(R.string.my_bookings_060_qr_instructions, displayCode, openCheckInTime)
         } else if (phase == BookingPhase.CHECKED_IN && booking.checkedInAtMillis != null) {
             // Checked In Card (Mockup 2 Check-in)
             binding.cardQr.isVisible = false
@@ -186,7 +184,7 @@ class BookingDetailFragment : Fragment(R.layout.fragment_booking_detail_060) {
 
         if (booking.recurringGroupId != null) {
             binding.textRecurringGroup.isVisible = true
-            binding.textRecurringGroup.text = "Đơn đặt cố định theo tuần (Mã nhóm: ${booking.recurringGroupId})"
+            binding.textRecurringGroup.text = "Đơn đặt cố định theo tuần (Mã nhóm: ${bookingGroupCode(booking.recurringGroupId)})"
         } else {
             binding.textRecurringGroup.isVisible = false
         }

@@ -61,7 +61,7 @@
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:text="#SN-41F7"
+                android:text="SN41F7"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
                 android:textColor="@color/sn_ink_muted"
                 android:textStyle="bold" />

@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.format.bookingGroupCode
+import com.example.booking_app.core.format.bookingShortCode
 import com.example.booking_app.core.format.MoneyFormat
 import com.example.booking_app.databinding.FragmentPaymentReceiptBinding
 import com.example.booking_app.feature.booking_management.domain.ReceiptToMyBookingsArgs
@@ -99,7 +101,8 @@ class PaymentReceiptFragment : Fragment() {
         val rows = binding.amountRows
         rows.removeAllViews()
         val code = if (r.recurringGroupId != null) R.string.receipt_group_code else R.string.receipt_booking_code
-        rows.addView(row(getString(code), r.bookingId.take(8).uppercase()))
+        val displayedCode = r.recurringGroupId?.let(::bookingGroupCode) ?: bookingShortCode(r.bookingId)
+        rows.addView(row(getString(code), displayedCode))
         rows.addView(row(getString(R.string.receipt_payment_method), getString(methodLabel(r.option))))
         rows.addView(row(getString(R.string.payment_subtotal), vnd(r.subtotal)))
         if (r.discount > 0) {
