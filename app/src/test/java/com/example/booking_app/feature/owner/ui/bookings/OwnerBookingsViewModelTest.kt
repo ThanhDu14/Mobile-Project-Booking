@@ -27,6 +27,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -131,6 +132,18 @@ class OwnerBookingsViewModelTest {
         assertEquals(command, bookingRepository.lastCommand)
         assertEquals("Đã cập nhật booking", viewModel.uiState.value.actionMessage)
         assertFalse(viewModel.uiState.value.actionInProgress)
+        assertEquals("b1", viewModel.uiState.value.approvedBookingId)
+        viewModel.clearApproved()
+        assertNull(viewModel.uiState.value.approvedBookingId)
+    }
+
+    @Test
+    fun rejectDoesNotMarkBookingApproved() = runTest {
+        val viewModel = OwnerBookingsViewModel(venueRepository, bookingRepository)
+        advanceUntilIdle()
+        viewModel.submit(OwnerBookingCommand.Reject(OwnerFixtures.venue.id, "b1", "Trùng lịch"))
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.approvedBookingId)
     }
 
     @Test

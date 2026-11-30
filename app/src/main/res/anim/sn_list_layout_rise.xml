@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Danh sách hiện lần lượt từng dòng, chỉ chạy ở lần vẽ đầu (gắn cho mọi RecyclerView qua theme). -->
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android"
+    android:animation="@anim/sn_list_item_rise"
+    android:animationOrder="normal"
+    android:delay="15%" />

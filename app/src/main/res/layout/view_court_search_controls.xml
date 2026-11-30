@@ -417,6 +417,10 @@
         android:layout_height="wrap_content"
         android:indeterminate="true"
         android:visibility="gone" />
+    <!-- Lần tải đầu (chưa có kết quả) hiện skeleton; đã có kết quả thì chỉ chạy thanh tiến trình ở trên. -->
+    <include
+        android:id="@+id/loadingSkeleton"
+        layout="@layout/include_skeleton_list" />
     <TextView
         android:id="@+id/resultsMessage"
         android:layout_width="match_parent"

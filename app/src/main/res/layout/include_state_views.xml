@@ -9,8 +9,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.google.android.material.progressindicator.CircularProgressIndicator
+    <!-- Màn danh sách (content là RecyclerView) hiện skeleton; màn chi tiết/form hiện vòng xoay. -->
+    <include
         android:id="@+id/stateLoading"
+        layout="@layout/include_skeleton_list" />
+
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/stateSpinner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"

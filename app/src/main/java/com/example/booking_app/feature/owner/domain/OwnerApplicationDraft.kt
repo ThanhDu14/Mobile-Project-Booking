@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.owner.domain
 
+import com.example.booking_app.core.format.compactPhone
 import com.google.firebase.firestore.GeoPoint
 
 /** Applicant-owned fields used by Feature 110. Server-controlled review fields are intentionally absent. */
@@ -78,7 +79,7 @@ object OwnerApplicationValidation {
     }
 
     private fun MutableList<OwnerApplicationFieldError>.phone(value: String, field: String) {
-        val digits = value.filterNot(Char::isWhitespace)
+        val digits = compactPhone(value)
         when {
             digits.isEmpty() -> add(OwnerApplicationFieldError(field, "Nhập số điện thoại"))
             !phonePattern.matches(digits) -> add(OwnerApplicationFieldError(field, "Số điện thoại gồm 10–11 số, bắt đầu bằng 0 hoặc +84"))

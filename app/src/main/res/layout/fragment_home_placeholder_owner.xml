@@ -47,14 +47,12 @@
 
     <TextView
         android:id="@+id/emptyText"
+        style="@style/Widget.SmashNow.EmptyStateText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/screen_gutter"
-        android:layout_marginTop="@dimen/space_4"
-        android:gravity="center"
+        android:layout_marginTop="@dimen/space_6"
+        android:drawableTop="@drawable/ic_empty_store_48"
         android:text="@string/owner_home_empty_venue"
-        android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textColor="?attr/colorOnSurfaceVariant"
         android:visibility="gone" />
 
     <ScrollView
