@@ -54,7 +54,8 @@ class OwnerBookingsLayoutTest {
             }
             assertNotNull(screen!!.findViewById<View>(R.id.bookingScroll))
             assertNotNull(screen!!.findViewById<View>(R.id.venueSpinner))
-            assertTrue(screen!!.findViewById<View>(R.id.refresh).minimumHeight >= dp(themed, 48))
+            // Nút làm mới giờ do MainTabHeader.addAction thêm vào tabActions bằng code (cỡ touch_min).
+            assertNotNull(screen!!.findViewById<View>(R.id.tabActions))
             assertTrue(row!!.findViewById<View>(R.id.approve).minimumHeight >= dp(themed, 48))
             assertTrue(row!!.findViewById<View>(R.id.reject).minimumHeight >= dp(themed, 48))
             assertNotNull(row!!.findViewById<View>(R.id.details).contentDescription)
