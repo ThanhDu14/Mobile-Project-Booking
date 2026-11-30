@@ -81,7 +81,7 @@ T("Q5: MOCK_PAY → PAID, AT_VENUE → UNPAID; có qrToken, ticketCode, promoted
   assertEquals([unpaid.status, unpaid.paymentStatus, unpaid.amount], ["REGISTERED", "UNPAID", 100000]);
   for (const r of [paid, unpaid]) {
     assertEquals(String(r.qrToken).length, 43);
-    assertMatch(String(r.ticketCode), /^DI-[A-HJ-NP-Z2-9]{8}$/);
+    assertMatch(String(r.ticketCode), /^DI[A-HJ-NP-Z2-9]{8}$/);
     assertEquals((r.promotedAt as Date).getTime(), serverNow.getTime());
     assertEquals((r.registeredAt as Date).getTime(), serverNow.getTime());
   }

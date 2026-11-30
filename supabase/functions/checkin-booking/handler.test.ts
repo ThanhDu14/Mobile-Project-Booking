@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { handleCheckinBooking } from "./handler.ts";
 import { bearer, emulatorToken } from "../_shared/testing.ts";
-import type { Write } from "../_shared/firestore.ts";
+import { decodeFields, type QueryFilter, type QueryOptions, type Write } from "../_shared/firestore.ts";
 
 Deno.test("checkin-booking: rejects non-POST requests", async () => {
   const req = new Request("https://localhost/checkin-booking", { method: "GET" });
@@ -31,17 +31,34 @@ Deno.env.set("FIREBASE_AUTH_EMULATOR_HOST", Deno.env.get("FIREBASE_AUTH_EMULATOR
 
 function fakeFirestore(store: Record<string, Record<string, unknown>>) {
   const commits: Write[] = [];
+  const queries: { collection: string; filters: QueryFilter[] }[] = [];
   return {
     commits,
+    queries,
     firestore: {
       get: async (path: string) => store[path] ?? null,
-      commit: async (writes: Write[]) => { commits.push(...writes); },
-      query: async (collection: string, filters: { field: string; value: unknown }[]) =>
-        Object.entries(store)
+      commit: async (writes: Write[]) => {
+        commits.push(...writes);
+        for (const { update } of writes) {
+          if (!update) continue;
+          const path = update.name.split("/documents/")[1];
+          Object.assign(store[path], decodeFields(update.fields));
+        }
+      },
+      query: async (collection: string, filters: QueryFilter[], options: QueryOptions = {}) => {
+        queries.push({ collection, filters });
+        const cursor = options.startAfter?.[0];
+        const after = cursor && "referenceValue" in cursor ? cursor.referenceValue : "";
+        return Object.entries(store)
           .filter(([path, data]) =>
-            path.startsWith(`${collection}/`) && filters.every((f) => data[f.field] === f.value))
-          .map(([path, data]) => ({ id: path.split("/").pop()!, data })),
-    } as never,
+            path.startsWith(`${collection}/`) && path > after && filters.every((f) => data[f.field] === f.value))
+          .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+          .slice(0, options.limit)
+          .map(([path, data]) => ({
+            id: path.split("/").pop()!, path, data, cursorValues: [{ referenceValue: path }],
+          }));
+      },
+    },
   };
 }
 
@@ -97,6 +114,105 @@ Deno.test("checkin-booking: mã không tồn tại → BOOKING_NOT_FOUND", async
   const { firestore } = fakeFirestore(seed());
   const res = await handleCheckinBooking(checkinAs("owner-a", { bookingId: "khong-co" }), { firestore });
   assertEquals(res.status, 404);
+});
+
+function seedShortCode() {
+  const store = seed();
+  store["bookings/legacy-2812"] = { ...store["bookings/booking-1"], qrToken: "qr-2812" };
+  return store;
+}
+
+Deno.test("checkin-booking: mã chữ của đơn cũ và QR trả cùng đơn, chỉ check-in một lần", async () => {
+  const store = seedShortCode();
+  Object.assign(store["bookings/legacy-2812"], { paymentMethod: "AT_VENUE", paymentStatus: "UNPAID" });
+  const { firestore, commits } = fakeFirestore(store);
+  for (const bookingId of ["SN2812", " #sn2812 ", "SN-2812", " #sn-2812 ", "qr-2812"]) {
+    const response = await handleCheckinBooking(checkinAs("owner-a", { bookingId }), { firestore });
+    assertEquals(response.status, 200);
+    const result = await response.json();
+    assertEquals(result.bookingId, "legacy-2812");
+    assertEquals(result.requiresPaymentConfirmation, true);
+  }
+  assertEquals(commits.length, 0);
+  const confirmed = await handleCheckinBooking(
+    checkinAs("owner-a", { bookingId: "legacy-2812", confirmPayment: true }), { firestore },
+  );
+  assertEquals(confirmed.status, 200);
+  await confirmed.body?.cancel();
+  const retry = await handleCheckinBooking(checkinAs("owner-a", { bookingId: "SN2812" }), { firestore });
+  assertEquals(retry.status, 409);
+  assertEquals((await retry.json()).error.code, "ALREADY_CHECKED_IN");
+  assertEquals(commits.length, 1);
+});
+
+Deno.test("checkin-booking: legacy ID containing separators resolves with both display formats", async () => {
+  const store = seed();
+  Object.assign(store["bookings/booking-1"], { paymentMethod: "AT_VENUE", paymentStatus: "UNPAID" });
+  const { firestore, commits } = fakeFirestore(store);
+  for (const bookingId of ["SNING1", "SN-NG-1"]) {
+    const response = await handleCheckinBooking(checkinAs("owner-a", { bookingId }), { firestore });
+    assertEquals(response.status, 200);
+    assertEquals((await response.json()).bookingId, "booking-1");
+  }
+  assertEquals(commits.length, 0);
+});
+
+Deno.test("checkin-booking: mã trùng qua nhiều trang hoặc nhiều cơ sở dừng trước khi ghi", async () => {
+  for (const secondVenue of ["venue-a", "venue-b"]) {
+    const store = seedShortCode();
+    store["venues/venue-b"] = { ownerId: "owner-a", status: "ACTIVE" };
+    store["bookings/zz-old-2812"] = { venueId: secondVenue, status: "CANCELLED" };
+    for (let n = 0; n < 132; n++) store[`bookings/page-${n}-5000`] = { venueId: "venue-a" };
+    const { firestore, commits } = fakeFirestore(store);
+    const response = await handleCheckinBooking(checkinAs("owner-a", { bookingId: "SN2812" }), { firestore });
+    assertEquals(response.status, 409);
+    assertEquals((await response.json()).error.code, "AMBIGUOUS_BOOKING_CODE");
+    assertEquals(commits.length, 0);
+    if (secondVenue === "venue-b") {
+      const selected = await handleCheckinBooking(
+        checkinAs("owner-a", { bookingId: "SN-2812", venueId: "venue-a" }), { firestore },
+      );
+      assertEquals(selected.status, 200);
+      assertEquals((await selected.json()).bookingId, "legacy-2812");
+    }
+  }
+});
+
+Deno.test("checkin-booking: mã ngắn không dò đơn ngoài quyền của chủ sân", async () => {
+  const { firestore, queries, commits } = fakeFirestore(seedShortCode());
+  for (const venueId of [undefined, "venue-a"]) {
+    const response = await handleCheckinBooking(
+      checkinAs("owner-b", { bookingId: "SN-2812", venueId }), { firestore },
+    );
+    assertEquals(response.status, 404);
+    assertEquals((await response.json()).error.code, "BOOKING_NOT_FOUND");
+  }
+  assertEquals(queries.some(({ collection }) => collection === "bookings"), false);
+  assertEquals(commits.length, 0);
+});
+
+Deno.test("checkin-booking: phân biệt mã sai định dạng và mã ngắn không tồn tại", async () => {
+  const { firestore, commits } = fakeFirestore(seedShortCode());
+  for (const [bookingId, status, code] of [
+    ["#SN-28/12", 400, "INVALID_BOOKING_ID"],
+    ["SN-9999", 404, "BOOKING_NOT_FOUND"],
+  ] as const) {
+    const response = await handleCheckinBooking(checkinAs("owner-a", { bookingId }), { firestore });
+    assertEquals(response.status, status);
+    assertEquals((await response.json()).error.code, code);
+  }
+  assertEquals(commits.length, 0);
+});
+
+Deno.test("checkin-booking: quét QR giữ nguyên token có hình dạng mã ngắn", async () => {
+  const store = seedShortCode();
+  store["bookings/booking-1"].qrToken = "SN-2812";
+  const { firestore } = fakeFirestore(store);
+  const response = await handleCheckinBooking(
+    checkinAs("owner-a", { bookingId: "SN-2812", exactCredential: true }), { firestore },
+  );
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).bookingId, "booking-1");
 });
 
 Deno.test("checkin-booking: preview cash still owed does not check in; explicit confirmation updates amounts",async()=>{

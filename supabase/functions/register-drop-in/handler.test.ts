@@ -189,7 +189,7 @@ Deno.test("201 MOCK_PAY: response đúng contract, không có qrToken; đăng k�
     amount: 120000,
     registeredAt: NOW.toISOString(),
   });
-  assertMatch(ticketCode, /^DI-[A-HJ-NP-Z2-9]{8}$/);
+  assertMatch(ticketCode, /^DI[A-HJ-NP-Z2-9]{8}$/);
   assertEquals(r.body.session, { registeredCount: 10, capacity: 12, status: "OPEN" });
   assert(!r.text.includes("qrToken"), "response không được chứa qrToken");
 
@@ -330,7 +330,7 @@ Deno.test("E11: ghi đè bản CANCELLED cũ → 201, qrToken/ticketCode mới, 
   const reg = env.fs.read(regPath("u1"))!;
   assertEquals([reg.status, reg.paymentStatus, reg.amount], ["REGISTERED", "PAID", 60000]);
   assertMatch(String(reg.qrToken), /^[A-Za-z0-9_-]{43}$/);
-  assertMatch(String(reg.ticketCode), /^DI-[A-HJ-NP-Z2-9]{8}$/);
+  assertMatch(String(reg.ticketCode), /^DI[A-HJ-NP-Z2-9]{8}$/);
   assertEquals([reg.cancelledAt, reg.cancelledBy, reg.refundAmount, reg.cancelRequestId], [null, null, null, null]);
   assertEquals(reg.legacyField, undefined, "ghi đè cả document");
   assertEquals((reg.createdAt as Date).toISOString(), "2026-11-01T00:00:00.000Z", "giữ createdAt cũ");

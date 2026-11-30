@@ -547,7 +547,7 @@ Deno.test({
   fn: async () => {
     const start = new Date("2099-12-01T01:00:00Z"),
       end = new Date("2099-12-01T02:00:00Z");
-    async function fixture() {
+    async function fixture(ticketCode = "DI-ABCDEFGH") {
       await seed();
       await fs.commit([
         fs.createWrite("dropInSessions/window", {
@@ -563,7 +563,7 @@ Deno.test({
           venueId: "v1",
           userId: "player",
           status: "REGISTERED",
-          ticketCode: "DI-ABCDEFGH",
+          ticketCode,
           qrToken: "x".repeat(43),
           paymentStatus: "UNPAID",
           amount: 50000,
@@ -575,6 +575,24 @@ Deno.test({
         firestore: fs,
         clock: () => new Date(instant),
       });
+    for (const stored of ["DI-ABCDEFGH", "DIABCDEFGH"]) {
+      await fixture(stored);
+      const compact = await scan(start.getTime(), " diabcdefgh ");
+      assertEquals(compact.status, 200);
+      assertEquals((await compact.json()).registrationId, "player");
+    }
+    await fixture();
+    await fs.commit([fs.createWrite("dropInSessions/window/registrations/duplicate", {
+      sessionId: "window",
+      userId: "duplicate",
+      status: "REGISTERED",
+      ticketCode: "DIABCDEFGH",
+    })]);
+    const ambiguous = await scan(start.getTime(), "DIABCDEFGH");
+    assertEquals(ambiguous.status, 409);
+    assertEquals((await ambiguous.json()).error.code, "AMBIGUOUS_TICKET_CODE");
+    assertEquals((await fs.get("dropInSessions/window/registrations/player"))?.status, "REGISTERED");
+    assertEquals((await fs.get("dropInSessions/window/registrations/duplicate"))?.status, "REGISTERED");
     for (
       const [instant, status] of [
         [start.getTime() - 1800001, 400],

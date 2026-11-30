@@ -191,7 +191,7 @@ Giống [tasks 080](../080-drop-in-session/tasks.md#quy-ước-đường-dẫn):
 
 - [x] T026 [P] [US2] Test Deno `FN/_shared/waitlist.test.ts`, gọi `promoteFromWaitlist` trực tiếp trong `runTransaction` trên Emulator (fixture T007):
   - **Q4:** chờ A(2), B(1); trả 1 chỗ → B lên, A giữ `waitlistTicket` và vị trí 1; trả tiếp 2 chỗ → A lên; `registeredCount == 10` sau mỗi bước.
-  - **Q5:** lượt `MOCK_PAY` → `PAID`; `AT_VENUE` → `UNPAID`; có `qrToken` (43 ký tự), `ticketCode` (`^DI-[A-HJ-NP-Z2-9]{8}$`), `promotedAt = registeredAt = serverNow`; `amount` theo giá lúc vào hàng chờ dù `session.pricePerPerson` đã đổi.
+  - **Q5:** lượt `MOCK_PAY` → `PAID`; `AT_VENUE` → `UNPAID`; có `qrToken` (43 ký tự), `ticketCode` (`^DI[A-HJ-NP-Z2-9]{8}$`), `promotedAt = registeredAt = serverNow`; `amount` theo giá lúc vào hàng chờ dù `session.pricePerPerson` đã đổi.
   - **Q8:** người chờ cả `W1` và `W2` (trùng giờ), được đẩy lên `W1` → lượt `W2` thành `CANCELLED`, `cancelledBy = SYSTEM`, `waitlistEndReason = AUTO_LEFT_OVERLAP`; `W2.waitlistTickets` bỏ số vé đó, `waitlistCount` giảm; `promoted[0].autoLeftSessionIds` chứa `W2`.
   - **Q9:** còn 25 phút trước giờ bắt đầu, có người chờ → không đẩy ai; chỗ trống giữ cho đăng ký thường; `status` về `OPEN`.
   - **Q13:** tăng `capacity` thêm 3 rồi gọi `promoteFromWaitlist` → đẩy lên tối đa 3 chỗ theo thứ tự vé (AC 2.5).

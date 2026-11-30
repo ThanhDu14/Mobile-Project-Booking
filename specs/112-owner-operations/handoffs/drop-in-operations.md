@@ -22,7 +22,7 @@
 { "venueId": "<venueId>", "sessionId": "<sessionId>", "credential": "<qrToken hoặc ticketCode>" }
 ```
 
-QR của app 080 chứa trực tiếp `qrToken` (43 ký tự base64url từ `newQrToken()`); nhập tay dùng `ticketCode` dạng `DI-XXXXXXXX` từ `newTicketCode()`. Server trim khoảng trắng; mã vé không phân biệt hoa/thường, token QR giữ nguyên hoa/thường. Không chấp nhận UID làm credential.
+QR của app 080 chứa trực tiếp `qrToken` gồm 43 ký tự base64url từ `newQrToken()`. Mã vé mới có dạng `DIXXXXXXXX`. Server cũng nhận mã cũ `DI-XXXXXXXX` và bỏ khoảng trắng hai đầu. Mã vé không phân biệt hoa/thường. Token QR giữ nguyên hoa/thường.
 
 Sau khi xác minh owner được duyệt, quyền sở hữu venue và quan hệ session/venue, server tìm đúng một đăng ký theo `qrToken` hoặc `ticketCode` trong `dropInSessions/{sessionId}/registrations`. Đọc trạng thái và chuyển `REGISTERED` → `CHECKED_IN` trong cùng transaction; từ chối mã sai, khác buổi, đã dùng, đã hủy, đang chờ hoặc buổi không còn hoạt động. Response thành công gồm `success`, `registrationId` (UID tìm được), `sessionId`, `status`, `checkedInAt`; không trả QR/token/mã vé. Không thay đổi việc phát hành vé của C.
 

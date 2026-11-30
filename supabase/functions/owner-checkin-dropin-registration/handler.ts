@@ -33,10 +33,9 @@ export async function handleOwnerCheckinDropIn(
     if (!sessionId || sessionId.includes("/")) {
       throw new HttpError(400, "INVALID_SESSION_ID", "Thiếu sessionId");
     }
-    const ticketCode = credential.toUpperCase();
-    const isTicketCode = /^DI-[A-HJ-NP-Z2-9]{8}$/.test(ticketCode);
+    const ticketSuffix = /^DI-?([A-HJ-NP-Z2-9]{8})$/.exec(credential.toUpperCase())?.[1];
     const isQrToken = /^[A-Za-z0-9_-]{43}$/.test(credential);
-    if (!isTicketCode && !isQrToken) {
+    if (!ticketSuffix && !isQrToken) {
       throw new HttpError(
         400,
         "INVALID_CREDENTIAL",
@@ -67,13 +66,14 @@ export async function handleOwnerCheckinDropIn(
         if (now.getTime() < start - 30 * 60_000) throw new HttpError(400,"TOO_EARLY","Chỉ check-in từ 30 phút trước giờ bắt đầu buổi");
         if (now.getTime() >= end) throw new HttpError(400,"TOO_LATE","Buổi chơi đã kết thúc thời gian check-in");
 
-        // C renders the raw qrToken; manual tickets use DI-XXXXXXXX. Resolve only
-        // inside this authorized session, never treat an untrusted credential as a UID.
-        const matches = await tx.query("registrations", [{
-          field: isTicketCode ? "ticketCode" : "qrToken",
-          op: "EQUAL",
-          value: isTicketCode ? ticketCode : credential,
-        }], { parent: `dropInSessions/${sessionId}`, limit: 2 });
+        // Match both stored formats in the authorized session. QR tokens stay exact.
+        const filters: defaultFirestore.QueryFilter[] = ticketSuffix
+          ? [{ field: "ticketCode", op: "IN", value: [`DI${ticketSuffix}`, `DI-${ticketSuffix}`] }]
+          : [{ field: "qrToken", op: "EQUAL", value: credential }];
+        const matches = await tx.query("registrations", filters, { parent: `dropInSessions/${sessionId}`, limit: 2 });
+        if (matches.length > 1 && ticketSuffix) {
+          throw new HttpError(409, "AMBIGUOUS_TICKET_CODE", "Mã vé bị trùng. Hãy quét mã QR trên vé.");
+        }
         const match = matches[0];
         const registration = match?.data;
         if (

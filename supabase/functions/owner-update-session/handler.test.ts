@@ -109,6 +109,7 @@ class Store {
           [...this.docs].filter(([path, data]) =>
             path.startsWith(prefix) && path.split("/").at(-2) === collection && filters.every((filter) => {
               if (filter.op === "LESS_THAN") return data[filter.field] instanceof Date && (data[filter.field] as Date) < (filter.value as Date);
+              if (filter.op === "IN") return (filter.value as unknown[]).includes(data[filter.field]);
               assertEquals(filter.op, "EQUAL");
               return data[filter.field] === filter.value;
             })
@@ -508,13 +509,13 @@ Deno.test("owner check-in fails closed for duplicate credentials or mismatched r
       store.docs.set(`${path}/registrations/u2`, { ...reg, userId: "u2" });
     }
     const before = structuredClone(store.docs);
-    assertEquals(
-      (await handleOwnerCheckinDropIn(
-        request({ venueId: "v1", sessionId, credential: "DI-ABCDEFGH" }),
-        checkInAtStart(store, path),
-      )).status,
-      404,
+    const response = await handleOwnerCheckinDropIn(
+      request({ venueId: "v1", sessionId, credential: "DIABCDEFGH" }),
+      checkInAtStart(store, path),
     );
+    assertEquals(response.status, scenario === "duplicate" ? 409 : 404);
+    assertEquals((await response.json()).error.code,
+      scenario === "duplicate" ? "AMBIGUOUS_TICKET_CODE" : "REGISTRATION_NOT_FOUND");
     assertEquals(store.docs, before);
   }
 });
