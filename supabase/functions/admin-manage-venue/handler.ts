@@ -59,7 +59,7 @@ export async function handleAdminManageVenue(
       if (currentStatus === targetStatus) {
         return { alreadyCommitted: true };
       }
-      const allowed = targetStatus === "LOCKED" ? ["ACTIVE", "HIDDEN"].includes(currentStatus) : currentStatus === "LOCKED";
+      const allowed = targetStatus === "LOCKED" ? ["ACTIVE", "HIDDEN", "SETUP"].includes(currentStatus) : currentStatus === "LOCKED";
       if (!allowed) throw new HttpError(409, "VENUE_STATUS_CONFLICT", "Trạng thái cơ sở đã thay đổi. Hãy tải lại.");
 
       const nowIso = new Date().toISOString();

@@ -16,6 +16,8 @@
     <string name="owner_location_not_selected">Chưa chọn tọa độ</string>
     <string name="owner_location_coordinates">Vĩ độ, kinh độ</string>
     <string name="owner_court_count">Số sân</string>
+    <string name="owner_court_count_helper">Số sân cầu lông đưa lên app. Có thể thêm/bớt sau khi được duyệt.</string>
+    <string name="owner_form_errors_summary">Còn %d mục chưa hợp lệ. Xem các ô báo đỏ.</string>
     <string name="owner_apply_open_time">Mở cửa</string>
     <string name="owner_apply_close_time">Đóng cửa</string>
     <string name="owner_section_representative">Người đại diện</string>

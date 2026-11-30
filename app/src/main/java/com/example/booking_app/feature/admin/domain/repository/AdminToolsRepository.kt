@@ -9,6 +9,8 @@ import com.example.booking_app.feature.admin.domain.model.BroadcastNotificationR
 interface AdminToolsRepository {
     suspend fun getSystemStats(): Result<AdminSystemStats>
     suspend fun getSystemStats(date: String): Result<AdminSystemStats> = getSystemStats()
+    suspend fun getLiveStats(range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange): Result<com.example.booking_app.feature.admin.domain.model.AdminLiveStats> =
+        Result.failure(UnsupportedOperationException())
     suspend fun getSystemVouchers(): Result<List<AdminSystemVoucher>>
     suspend fun createSystemVoucher(voucher: AdminSystemVoucher): Result<Unit>
     suspend fun updateSystemVoucher(voucher: AdminSystemVoucher): Result<Unit> = Result.failure(UnsupportedOperationException())

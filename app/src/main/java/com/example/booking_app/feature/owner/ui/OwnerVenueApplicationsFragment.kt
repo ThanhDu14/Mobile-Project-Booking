@@ -13,9 +13,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
 import com.example.booking_app.databinding.FragmentOwnerVenueApplicationsBinding
+import com.example.booking_app.databinding.ItemOwnerVenueApplicationBinding
+import android.content.res.ColorStateList
+import androidx.core.content.ContextCompat
 import com.example.booking_app.feature.owner.domain.OwnerApplicationSnapshot
 import com.example.booking_app.feature.owner.domain.OwnerOnboardingRepository
-import com.google.android.material.button.MaterialButton
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,21 +41,32 @@ class OwnerVenueApplicationsFragment : Fragment(R.layout.fragment_owner_venue_ap
     private val viewModel: OwnerVenueApplicationsViewModel by viewModels()
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentOwnerVenueApplicationsBinding.bind(view)
-        binding.backButton.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.retry.setOnClickListener { viewModel.refresh() }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
                     binding.progress.isVisible = state.loading
-                    binding.message.text = state.error ?: if (state.applications.isEmpty() && !state.loading) getString(R.string.owner_applications_empty) else ""
+                    val message = state.error ?: if (state.applications.isEmpty() && !state.loading) getString(R.string.owner_applications_empty) else null
+                    binding.message.text = message
+                    binding.message.isVisible = message != null
                     binding.applications.removeAllViews()
                     state.applications.forEach { app ->
-                        binding.applications.addView(MaterialButton(requireContext()).apply {
-                            val label = when (app.status.name) { "PENDING" -> R.string.owner_status_pending; "REJECTED" -> R.string.owner_status_rejected; else -> R.string.owner_status_approved }
-                            text = getString(R.string.owner_application_row, app.draft.venue.name, getString(label))
-                            minHeight = resources.getDimensionPixelSize(R.dimen.touch_target_min)
-                            setOnClickListener { findNavController().navigate(R.id.ownerApplicationStatusFragment, Bundle().apply { putString("applicationId", app.applicationId) }) }
-                        })
+                        val row = ItemOwnerVenueApplicationBinding.inflate(layoutInflater, binding.applications, false)
+                        val (label, background, foreground) = when (app.status.name) {
+                            "PENDING" -> Triple(R.string.owner_status_pending, R.color.sn_lamp_container, R.color.sn_on_lamp_container)
+                            "REJECTED" -> Triple(R.string.owner_status_rejected, R.color.sn_danger, R.color.sn_on_danger)
+                            else -> Triple(R.string.owner_status_approved, R.color.sn_court_container, R.color.sn_on_court_container)
+                        }
+                        row.venueName.text = app.draft.venue.name
+                        row.status.setText(label)
+                        row.status.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(requireContext(), background))
+                        row.status.setTextColor(ContextCompat.getColor(requireContext(), foreground))
+                        row.root.contentDescription = getString(R.string.owner_application_row, app.draft.venue.name, getString(label))
+                        row.root.setOnClickListener {
+                            findNavController().navigate(R.id.ownerApplicationStatusFragment, Bundle().apply { putString("applicationId", app.applicationId) })
+                        }
+                        binding.applications.addView(row.root)
                     }
                 }
             }

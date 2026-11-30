@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.admin.ui
 
+import com.example.booking_app.core.ui.header.MainTabHeader
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -29,6 +30,7 @@ class AdminToolsDashboardFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: AdminToolsViewModel by viewModels()
+    private val sessionViewModel: AdminSessionViewModel by viewModels()
     private lateinit var categoryAdapter: AdminCategoryAdapter
 
     override fun onCreateView(
@@ -42,9 +44,23 @@ class AdminToolsDashboardFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.header.tabTitle.setText(R.string.admin_tools_dashboard_title)
+        MainTabHeader.bindWithoutAccount(binding.header)
 
-        binding.buttonManageVenues.setOnClickListener { findNavController().navigate(R.id.action_dashboard_to_venue_mgmt) }
-        binding.buttonRetryCategories.setOnClickListener { viewModel.loadDistricts() }
+        binding.cardNavVenues.setOnClickListener { findNavController().navigate(R.id.action_dashboard_to_venue_mgmt) }
+        binding.buttonSignOut.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.account_sign_out_confirm_title)
+                .setMessage(R.string.account_sign_out_confirm_message)
+                .setPositiveButton(R.string.account_sign_out) { _, _ -> sessionViewModel.signOut() }
+                .setNegativeButton(R.string.account_cancel, null)
+                .show()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                sessionViewModel.isSigningOut.collect { busy -> binding.buttonSignOut.isEnabled = !busy }
+            }
+        }
         binding.cardNavBroadcast.setOnClickListener {
             findNavController().navigate(R.id.action_dashboard_to_broadcast)
         }
@@ -78,8 +94,7 @@ class AdminToolsDashboardFragment : Fragment() {
 
         binding.buttonAddCategory.setOnClickListener {
             val name = binding.inputAddCategory.text?.toString()?.trim().orEmpty()
-            if (name.length in 1..100) {
-                binding.layoutAddCategory.error = null
+            if (name.isNotBlank()) {
                 val newDistrict = AdminDistrict(
                     id = "cat_${System.currentTimeMillis()}",
                     name = name,
@@ -87,8 +102,7 @@ class AdminToolsDashboardFragment : Fragment() {
                     kind = viewModel.categoryKind,
                 )
                 viewModel.saveDistrict(newDistrict)
-            } else {
-                binding.layoutAddCategory.error = getString(R.string.admin_category_name_invalid)
+                Toast.makeText(requireContext(), "Đang thêm $name...", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -103,28 +117,20 @@ class AdminToolsDashboardFragment : Fragment() {
     }
 
     private fun showEditCategoryDialog(item: AdminDistrict) {
-        if (viewModel.districtActionState.value == ToolsActionUiState.Loading) return
         val input = com.google.android.material.textfield.TextInputEditText(requireContext()).apply {
             setText(item.name)
         }
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.admin_category_edit)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Chỉnh sửa danh mục")
             .setView(input)
-            .setPositiveButton(R.string.admin_category_save, null)
-            .setNeutralButton(if (item.isActive) R.string.admin_category_disable else R.string.admin_category_enable) { _, _ ->
-                viewModel.saveDistrict(item.copy(isActive = !item.isActive))
+            .setPositiveButton("Lưu") { _, _ ->
+                val newName = input.text?.toString()?.trim().orEmpty()
+                if (newName.isNotBlank()) {
+                    viewModel.saveDistrict(item.copy(name = newName))
+                }
             }
             .setNegativeButton(R.string.admin_cancel, null)
             .show()
-        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val name = input.text?.toString()?.trim().orEmpty()
-            if (name.length !in 1..100) {
-                input.error = getString(R.string.admin_category_name_invalid)
-                return@setOnClickListener
-            }
-            viewModel.saveDistrict(item.copy(name = name))
-            dialog.dismiss()
-        }
     }
 
     private fun observeViewModel() {
@@ -140,16 +146,21 @@ class AdminToolsDashboardFragment : Fragment() {
                 }
                 launch {
                     viewModel.districtsState.collect { state ->
-                        binding.progressCategories.isVisible = state == DistrictsUiState.Loading
-                        val hasError = state is DistrictsUiState.Error
-                        binding.buttonRetryCategories.isVisible = hasError
-                        binding.textCategoryState.isVisible = state == DistrictsUiState.Empty || hasError
-                        if (binding.textCategoryState.isVisible) {
-                            binding.textCategoryState.setText(
-                                if (hasError) R.string.admin_category_load_error else R.string.admin_category_empty,
-                            )
+                        when (state) {
+                            DistrictsUiState.Loading -> {
+                                categoryAdapter.submitList(emptyList())
+                                binding.progressCategories.isVisible = true
+                            }
+                            is DistrictsUiState.Content -> {
+                                binding.progressCategories.isVisible = false
+                                categoryAdapter.submitList(state.districts)
+                            }
+                            else -> {
+                                categoryAdapter.submitList(emptyList())
+                                binding.layoutAddCategory.error = (state as? DistrictsUiState.Error)?.message
+                                binding.progressCategories.isVisible = false
+                            }
                         }
-                        categoryAdapter.submitList((state as? DistrictsUiState.Content)?.districts.orEmpty())
                     }
                 }
                 launch {

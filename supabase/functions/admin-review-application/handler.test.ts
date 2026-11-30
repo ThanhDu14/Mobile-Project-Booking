@@ -6,7 +6,7 @@ for (const decision of ["APPROVE", "REJECT"]) {
   Deno.test(`venue addition ${decision} preserves approved owner and existing venues; retry is idempotent`, () => adminFixture(async ({records,request}) => {
     records.set("users/player", {role:"OWNER",ownerStatus:"APPROVED",accountStatus:"ACTIVE"});
     records.set("venues/existing", {ownerId:"player",name:"Existing",status:"ACTIVE"});
-    records.set("ownerApplications/addition", {uid:"player",purpose:"VENUE_ADDITION",status:"PENDING",submittedAt:"2026-11-20T01:00:00Z",venueDraft:{name:"New venue",photoPaths:[]}});
+    records.set("ownerApplications/addition", {uid:"player",purpose:"VENUE_ADDITION",status:"PENDING",submittedAt:"2026-11-20T01:00:00Z",venueDraft:{name:"New venue",photoPaths:[],courtCount:3}});
     const fs = await import("../_shared/firestore.ts");
     let claims = 0;
     const deps = {firestore:fs,mergeClaims:async()=>{claims++;}};
@@ -16,6 +16,13 @@ for (const decision of ["APPROVE", "REJECT"]) {
     assertEquals(records.get("users/player"), {role:"OWNER",ownerStatus:"APPROVED",accountStatus:"ACTIVE"});
     assertEquals(records.get("venues/existing"), {ownerId:"player",name:"Existing",status:"ACTIVE"});
     assertEquals(records.has("venues/addition"),decision === "APPROVE");
+    if (decision === "APPROVE") {
+      // Cơ sở mới ẩn với người chơi tới khi chủ sân tạo đủ 3 sân đã khai, thêm bảng giá và tài khoản nhận tiền.
+      const venue = records.get("venues/addition") as Record<string, unknown>;
+      assertEquals(venue.status, "SETUP");
+      assertEquals(venue.courtCount, 0);
+      assertEquals(venue.declaredCourtCount, 3);
+    }
     const count = records.size;
     const retry = await handleAdminReviewApplication(request(body),deps);
     assertEquals(retry.status,200); await retry.body?.cancel();

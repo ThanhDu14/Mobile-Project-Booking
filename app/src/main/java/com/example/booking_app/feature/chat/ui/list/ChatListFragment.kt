@@ -15,7 +15,10 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.booking_app.R
+import com.example.booking_app.core.session.AccountAvatarSource
+import com.example.booking_app.core.session.AccountEntryNavigator
 import com.example.booking_app.core.session.AuthNavigator
+import com.example.booking_app.core.ui.header.MainTabHeader
 import com.example.booking_app.core.ui.EmptyStateSpec
 import com.example.booking_app.core.ui.UiState
 import com.example.booking_app.core.ui.render
@@ -36,6 +39,8 @@ import javax.inject.Inject
 open class ChatListFragment : Fragment(R.layout.fragment_chat_list) {
 
     @Inject lateinit var authNavigator: AuthNavigator
+    @Inject lateinit var avatarSource: AccountAvatarSource
+    @Inject lateinit var accountEntryNavigator: AccountEntryNavigator
 
     private val viewModel: ChatListViewModel by viewModels()
 
@@ -51,12 +56,18 @@ open class ChatListFragment : Fragment(R.layout.fragment_chat_list) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentChatListBinding.bind(view)
 
-        binding.toolbar.isVisible = !isEmbedded
-        binding.toolbarDivider.isVisible = !isEmbedded
-        binding.toolbar.setTitle(
-            if (viewModel.mode == ChatMode.OWNER) R.string.chat_title_owner else R.string.chat_title_list,
-        )
-        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+        // OWNER = màn gốc tab "Tin nhắn" của chủ sân: header tab chung (chuông, avatar), không có nút back.
+        val isOwnerTab = viewModel.mode == ChatMode.OWNER && !isEmbedded
+        binding.header.root.isVisible = isOwnerTab
+        binding.toolbar.isVisible = !isEmbedded && !isOwnerTab
+        binding.toolbarDivider.isVisible = !isEmbedded && !isOwnerTab
+        if (isOwnerTab) {
+            binding.header.tabTitle.setText(R.string.chat_title_owner)
+            MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
+        } else {
+            binding.toolbar.setTitle(R.string.chat_title_list)
+            binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+        }
 
         adapter = ChatAdapter(
             mode = viewModel.mode,

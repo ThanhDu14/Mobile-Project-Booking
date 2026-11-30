@@ -34,7 +34,7 @@ class OwnerVouchersFragment : Fragment(R.layout.fragment_owner_vouchers) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerVouchersBinding.bind(view)
-        binding.back.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.retry.setOnClickListener { viewModel.refresh() }
         binding.createVoucher.setOnClickListener {
             selectedVenueId?.let { id ->
@@ -53,6 +53,9 @@ class OwnerVouchersFragment : Fragment(R.layout.fragment_owner_vouchers) {
     }
 
     override fun onDestroyView() {
+        // View mới cần gán lại adapter cho ô chọn cơ sở.
+        selectedVenueId = null
+        venueCount = -1
         _binding = null
         super.onDestroyView()
     }

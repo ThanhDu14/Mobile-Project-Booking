@@ -74,4 +74,24 @@
     <string name="owner_price_per_hour_helper">Chia hết cho 2.000 đ</string>
     <string name="owner_price_per_hour_value">%1$s đ/giờ</string>
     <string name="owner_price_days_time">%1$s · %2$s–%3$s</string>
+    <string name="owner_payout_title">Tài khoản nhận tiền</string>
+    <string name="owner_payout_sandbox_note">Bản thử nghiệm: người chơi chỉ giả lập chuyển khoản, không có tiền thật vào tài khoản này.</string>
+    <string name="owner_payout_bank">Ngân hàng</string>
+    <string name="owner_payout_account_number">Số tài khoản</string>
+    <string name="owner_payout_holder">Tên chủ tài khoản</string>
+    <string name="owner_payout_save">Lưu tài khoản nhận tiền</string>
+    <string name="owner_payout_none">Chưa có tài khoản: người chơi chỉ thanh toán tại sân được</string>
+    <string name="owner_payout_current">Đang nhận chuyển khoản: %1$s · %2$s</string>
+    <!-- Thiết lập cơ sở mới trước khi hiển thị với người chơi -->
+    <string name="owner_status_setup">Chưa mở · Cần thiết lập</string>
+    <string name="owner_setup_title">Hoàn tất thiết lập để mở cơ sở</string>
+    <string name="owner_setup_progress">Người chơi chưa thấy cơ sở này. Đã xong %1$d/3 bước.</string>
+    <string name="owner_setup_step_courts">Thêm sân</string>
+    <string name="owner_setup_step_courts_count">Thêm đủ %1$d sân (đã có %2$d/%1$d)</string>
+    <string name="owner_setup_step_prices">Thêm bảng giá</string>
+    <string name="owner_setup_step_payout">Thêm tài khoản nhận tiền</string>
+    <string name="owner_setup_step_done">%1$s (đã xong)</string>
+    <string name="owner_setup_publish">Mở cơ sở cho người chơi</string>
+    <string name="owner_setup_publish_pending">Hoàn tất 3 bước để mở cơ sở</string>
+    <string name="owner_setup_visibility_note">Cơ sở đang thiết lập. Mở cơ sở từ thẻ ở tab Cơ sở sau khi đã có sân, bảng giá và tài khoản nhận tiền.</string>
 </resources>

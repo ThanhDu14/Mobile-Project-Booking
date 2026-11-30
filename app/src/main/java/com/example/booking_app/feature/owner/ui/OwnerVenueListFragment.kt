@@ -37,6 +37,7 @@ class OwnerVenueListFragment : Fragment(R.layout.fragment_owner_venue_list) {
     private val adapter = OwnerVenueAdapter(
         onOpen = { venue -> findNavController().navigate(OwnerVenueListFragmentDirections.actionOwnerVenueListToDetail(venue.id)) },
         onHide = { viewModel.hide(it.id) },
+        onPublish = { viewModel.publish(it) },
         onToggleRecurring = { viewModel.toggleRecurring(it) },
         onNavigate = { venue, section ->
             val destination = when(section) {

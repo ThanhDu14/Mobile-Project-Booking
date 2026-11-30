@@ -96,6 +96,21 @@ class AdminToolsViewModel @Inject constructor(
         }
     }
 
+    private val _liveStats = kotlinx.coroutines.flow.MutableStateFlow<LiveStatsUiState>(LiveStatsUiState.Loading(com.example.booking_app.feature.admin.domain.model.AdminStatsRange.TODAY))
+    val liveStats: kotlinx.coroutines.flow.StateFlow<LiveStatsUiState> = _liveStats
+    private var liveStatsJob: kotlinx.coroutines.Job? = null
+
+    /** Đếm trực tiếp người dùng, cơ sở, đơn đặt và tiền đã thu trong [range]. */
+    fun loadLiveStats(range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange = _liveStats.value.range) {
+        liveStatsJob?.cancel()
+        _liveStats.value = LiveStatsUiState.Loading(range)
+        liveStatsJob = viewModelScope.launch {
+            repository.getLiveStats(range)
+                .onSuccess { _liveStats.value = LiveStatsUiState.Content(range, it) }
+                .onFailure { _liveStats.value = LiveStatsUiState.Error(range, it.localizedMessage ?: "Không tải được thống kê") }
+        }
+    }
+
     fun loadVouchers() {
         _vouchersState.value = SystemVouchersUiState.Loading
         viewModelScope.launch {
@@ -262,4 +277,11 @@ class AdminToolsViewModel @Inject constructor(
         loadVouchers()
         loadDistricts()
     }
+}
+
+sealed interface LiveStatsUiState {
+    val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange
+    data class Loading(override val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange) : LiveStatsUiState
+    data class Content(override val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange, val stats: com.example.booking_app.feature.admin.domain.model.AdminLiveStats) : LiveStatsUiState
+    data class Error(override val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange, val message: String) : LiveStatsUiState
 }

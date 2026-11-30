@@ -38,7 +38,7 @@ class OwnerDropInFragment : Fragment(R.layout.fragment_owner_dropin) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerDropinBinding.bind(view)
-        binding.back.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.refresh.setOnClickListener { viewModel.refresh() }
         binding.createSession.setOnClickListener { findNavController().navigate(R.id.action_ownerDropIn_to_form,
             Bundle().apply { putString("venueId", viewModel.uiState.value.selectedVenueId) }) }
@@ -61,6 +61,9 @@ class OwnerDropInFragment : Fragment(R.layout.fragment_owner_dropin) {
     }
 
     override fun onDestroyView() {
+        // View mới cần gán lại adapter cho ô chọn cơ sở.
+        venueId = null
+        venueCount = -1
         _binding = null
         super.onDestroyView()
     }

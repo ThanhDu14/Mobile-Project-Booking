@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.admin.ui
 
+import com.example.booking_app.core.ui.header.MainTabHeader
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
@@ -29,6 +30,8 @@ class AdminApplicationQueueFragment : Fragment(R.layout.fragment_admin_applicati
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentAdminApplicationQueueBinding.bind(view)
+        binding.header.tabTitle.setText(R.string.admin_queue_title)
+        MainTabHeader.bindWithoutAccount(binding.header)
         binding.chipGroupStatus.check(when (viewModel.queueStatus) {
             "APPROVED" -> R.id.chipApproved
             "REJECTED" -> R.id.chipRejected

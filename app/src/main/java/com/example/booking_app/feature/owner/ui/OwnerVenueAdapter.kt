@@ -18,6 +18,7 @@ import com.example.booking_app.feature.owner.domain.model.OwnerVenue
 class OwnerVenueAdapter(
     private val onOpen: (OwnerVenue) -> Unit,
     private val onHide: (OwnerVenue) -> Unit,
+    private val onPublish: (OwnerVenue) -> Unit = {},
     private val onToggleRecurring: (OwnerVenue) -> Unit,
     private val onNavigate: (OwnerVenue, String) -> Unit = { _, _ -> },
     private val photoUrl: (OwnerVenue) -> String? = { null },
@@ -40,6 +41,7 @@ class OwnerVenueAdapter(
             val (label, background, foreground) = when (item.status) {
                 "ACTIVE" -> Triple(R.string.owner_status_active, R.color.sn_court_container, R.color.sn_on_court_container)
                 "HIDDEN" -> Triple(R.string.owner_hidden_label, R.color.sn_lamp_container, R.color.sn_on_lamp_container)
+                OwnerVenue.STATUS_SETUP -> Triple(R.string.owner_status_setup, R.color.sn_lamp_container, R.color.sn_on_lamp_container)
                 else -> Triple(R.string.owner_locked_label, R.color.sn_danger, R.color.sn_on_danger)
             }
             binding.status.setText(label)
@@ -60,6 +62,35 @@ class OwnerVenueAdapter(
             binding.dropIns.setOnClickListener { onNavigate(item,"dropin") }
             binding.vouchers.setOnClickListener { onNavigate(item,"vouchers") }
             binding.statistics.setOnClickListener { onNavigate(item,"statistics") }
+            bindSetup(item)
+        }
+
+        private fun bindSetup(item: OwnerVenue) {
+            binding.setupPanel.isVisible = item.inSetup
+            if (!item.inSetup) return
+            val context = binding.root.context
+            val steps = listOf(
+                Triple(binding.setupCourts, item.hasCourts, R.string.owner_setup_step_courts) to { onNavigate(item, "courts") },
+                Triple(binding.setupPrices, item.hasPrices, R.string.owner_setup_step_prices) to { onNavigate(item, "prices") },
+                Triple(binding.setupPayout, item.hasPayout, R.string.owner_setup_step_payout) to { onOpen(item) },
+            )
+            steps.forEach { (step, open) ->
+                val (view, done, label) = step
+                val text = if (label == R.string.owner_setup_step_courts)
+                    context.getString(R.string.owner_setup_step_courts_count, item.requiredCourtCount, minOf(item.courtCount, item.requiredCourtCount))
+                else context.getString(label)
+                view.text = text
+                view.contentDescription = if (done) context.getString(R.string.owner_setup_step_done, text) else text
+                view.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    if (done) R.drawable.ic_setup_done_20 else R.drawable.ic_setup_todo_20, 0, R.drawable.ic_chevron_right_20, 0)
+                view.paintFlags = if (done) view.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                    else view.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
+                view.setOnClickListener { open() }
+            }
+            binding.setupProgress.text = context.getString(R.string.owner_setup_progress, steps.count { it.first.second })
+            binding.publish.isEnabled = item.readyToPublish
+            binding.publish.setText(if (item.readyToPublish) R.string.owner_setup_publish else R.string.owner_setup_publish_pending)
+            binding.publish.setOnClickListener { onPublish(item) }
         }
     }
 

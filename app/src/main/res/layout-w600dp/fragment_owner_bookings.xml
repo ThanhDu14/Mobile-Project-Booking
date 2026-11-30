@@ -6,47 +6,26 @@
     android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
-    <!-- Header: Đơn đặt & Cơ sở (Tablet) -->
-    <LinearLayout
+    <!-- Header dùng chung của màn gốc tab (view_main_tab_header); ô chọn cơ sở ở hàng dưới. -->
+    <include
+        android:id="@+id/header"
+        layout="@layout/view_main_tab_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/space_8"
-        android:paddingTop="@dimen/space_6">
+        android:layout_marginHorizontal="@dimen/space_8" />
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+    <FrameLayout
+        style="@style/Widget.SmashNow.VenuePickerBox"
+        android:layout_marginStart="@dimen/space_8"
+        android:layout_marginEnd="@dimen/space_8">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:accessibilityHeading="true"
-                android:text="@string/owner_bookings_title"
-                android:textAppearance="?attr/textAppearanceHeadlineLarge"
-                android:textColor="?attr/colorOnSurface"
-                android:textStyle="bold" />
-
-            <Spinner
-                android:id="@+id/venueSpinner"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/touch_min"
-                android:contentDescription="@string/owner_calendar_select_venue" />
-        </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/refresh"
-            style="?attr/materialIconButtonStyle"
-            android:layout_width="wrap_content"
+        <Spinner
+            android:id="@+id/venueSpinner"
+            android:layout_width="match_parent"
             android:layout_height="@dimen/touch_min"
-            android:contentDescription="@string/booking_refresh_action"
-            android:minHeight="@dimen/touch_min"
-            app:icon="@drawable/ic_refresh_24"
-            app:iconTint="?attr/colorOnSurface" />
-    </LinearLayout>
+            android:contentDescription="@string/owner_calendar_select_venue" />
+    </FrameLayout>
+
 
     <!-- Filter Chips (Tablet) -->
     <com.google.android.material.button.MaterialButtonToggleGroup

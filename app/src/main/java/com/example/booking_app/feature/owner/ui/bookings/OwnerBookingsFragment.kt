@@ -1,5 +1,9 @@
 package com.example.booking_app.feature.owner.ui.bookings
 
+import javax.inject.Inject
+import com.example.booking_app.core.ui.header.MainTabHeader
+import com.example.booking_app.core.session.AccountEntryNavigator
+import com.example.booking_app.core.session.AccountAvatarSource
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -34,6 +38,9 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
+    @Inject lateinit var avatarSource: AccountAvatarSource
+    @Inject lateinit var accountEntryNavigator: AccountEntryNavigator
+
     private val viewModel: OwnerBookingsViewModel by viewModels()
     private var _binding: FragmentOwnerBookingsBinding? = null
     private val binding get() = checkNotNull(_binding)
@@ -44,7 +51,9 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerBookingsBinding.bind(view)
-        binding.refresh.setOnClickListener { viewModel.refresh() }
+        binding.header.tabTitle.setText(R.string.owner_bookings_title)
+        MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
+        MainTabHeader.addAction(binding.header, "refresh", R.drawable.ic_refresh_24, R.string.booking_refresh_action) { viewModel.refresh() }
         binding.filterGroup.isSingleSelection = true
         binding.filterPending.setOnClickListener { viewModel.selectFilter(OwnerBookingFilter.PENDING) }
         binding.filterUpcoming.setOnClickListener { viewModel.selectFilter(OwnerBookingFilter.UPCOMING) }
@@ -78,6 +87,9 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     }
 
     override fun onDestroyView() {
+        // View mới cần gán lại adapter cho ô chọn cơ sở.
+        renderedVenueId = null
+        renderedVenueCount = -1
         _binding = null
         super.onDestroyView()
     }

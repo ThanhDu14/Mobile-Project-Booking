@@ -1,14 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Danh sách hồ sơ mở thêm cơ sở của chủ sân (màn con của tab Cơ sở). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:padding="24dp" android:orientation="vertical" android:background="?attr/colorSurface">
-    <com.google.android.material.button.MaterialButton android:id="@+id/backButton"
-        android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/owner_back" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/owner_venue_applications" android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-    <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-    <TextView android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <LinearLayout android:id="@+id/applications" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.SmashNow.ScreenToolbar"
+        app:title="@string/owner_venue_applications">
+
+        <ImageButton
+            android:id="@+id/retry"
+            style="@style/Widget.SmashNow.ToolbarAction"
+            android:minWidth="@dimen/touch_min"
+            android:minHeight="@dimen/touch_min"
+            android:contentDescription="@string/owner_refresh"
+            android:src="@drawable/ic_refresh_24" />
+    </com.google.android.material.appbar.MaterialToolbar>
+
+    <ProgressBar
+        android:id="@+id/progress"
+        android:layout_width="@dimen/touch_min"
+        android:layout_height="@dimen/touch_min"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="@dimen/space_4"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:gravity="center"
+        android:paddingHorizontal="@dimen/screen_gutter"
+        android:paddingVertical="@dimen/space_4"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/screen_gutter"
+        android:paddingBottom="@dimen/space_6">
+
+        <LinearLayout
+            android:id="@+id/applications"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </ScrollView>
-    <com.google.android.material.button.MaterialButton android:id="@+id/retry" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/owner_refresh" />
 </LinearLayout>

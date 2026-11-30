@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.admin.ui
 
+import androidx.core.view.isVisible
+import com.example.booking_app.core.ui.header.MainTabHeader
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
 import com.example.booking_app.databinding.FragmentAdminHomeBinding
 import com.example.booking_app.feature.admin.domain.model.ReportStatus
+import com.example.booking_app.feature.admin.domain.model.AdminStatsRange
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -39,6 +42,13 @@ class AdminHomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.header.tabTitle.setText(R.string.admin_home_title)
+        MainTabHeader.bindWithoutAccount(binding.header)
+        binding.header.tabSubtitle.setText(R.string.admin_home_role_badge)
+        binding.header.tabSubtitle.isVisible = true
+        MainTabHeader.addAction(binding.header, "broadcast", R.drawable.ic_admin_broadcast_megaphone, R.string.admin_broadcast_title) {
+            findNavController().navigate(R.id.adminBroadcastFragment)
+        }
 
         binding.cardPendingApplications.setOnClickListener {
             findNavController().navigate(R.id.adminApplicationQueueFragment)
@@ -48,21 +58,25 @@ class AdminHomeFragment : Fragment() {
             findNavController().navigate(R.id.adminReportQueueFragment)
         }
 
-        binding.buttonNotifications.setOnClickListener {
-            findNavController().navigate(R.id.adminBroadcastFragment)
+        binding.buttonSelectDate.setOnClickListener { anchor ->
+            val popup = androidx.appcompat.widget.PopupMenu(requireContext(), anchor)
+            AdminStatsRange.entries.forEachIndexed { index, range -> popup.menu.add(0, index, index, rangeLabel(range)) }
+            popup.setOnMenuItemClickListener { item ->
+                toolsViewModel.loadLiveStats(AdminStatsRange.entries[item.itemId]); true
+            }
+            popup.show()
         }
-
-        binding.buttonSelectDate.setOnClickListener {
-            val current = java.time.LocalDate.parse(toolsViewModel.statsDate, java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
-            android.app.DatePickerDialog(requireContext(), { _, year, month, day ->
-                toolsViewModel.loadStats(java.time.LocalDate.of(year, month + 1, day).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE))
-            }, current.year, current.monthValue - 1, current.dayOfMonth).show()
+        binding.textDailyStatsHeader.setOnClickListener { toolsViewModel.loadLiveStats() }
+        // Ô "Cơ sở hoạt động" mở thẳng màn Quản lý cơ sở.
+        (binding.textStatActiveVenues.parent as? View)?.let { tile ->
+            tile.isClickable = true
+            tile.setOnClickListener { findNavController().navigate(R.id.adminVenueManagementFragment) }
         }
 
         // Tải dữ liệu thực tế
         appsViewModel.selectStatus("PENDING")
         reportsViewModel.selectStatus(false)
-        toolsViewModel.loadStats()
+        if (toolsViewModel.liveStats.value !is LiveStatsUiState.Content) toolsViewModel.loadLiveStats()
 
         observeData()
     }
@@ -73,6 +87,7 @@ class AdminHomeFragment : Fragment() {
                 launch {
                     appsViewModel.queueState.collect { state ->
                         binding.textPendingCount.text = if (state is AdminQueueState.Empty) "0" else "—"
+                        if (state is AdminQueueState.Empty) binding.textPendingSub.text = "Không có hồ sơ chờ duyệt"
                         if (state is AdminQueueState.Content) {
                             val count = state.applications.count { it.status == "PENDING" || it.status == "RESUBMITTED" }
                             binding.textPendingCount.text = if (count >= 30) "≥$count" else count.toString()
@@ -87,6 +102,7 @@ class AdminHomeFragment : Fragment() {
                 launch {
                     reportsViewModel.queueState.collect { state ->
                         binding.textOpenReportsCount.text = if (state is AdminReportQueueState.Empty) "0" else "—"
+                        if (state is AdminReportQueueState.Empty) binding.textOpenReportsSub.text = "Không có báo cáo mở"
                         if (state is AdminReportQueueState.Content) {
                             val openCount = state.reports.count { it.status == ReportStatus.OPEN }
                             binding.textOpenReportsCount.text = if (openCount >= 30) "≥$openCount" else openCount.toString()
@@ -99,27 +115,38 @@ class AdminHomeFragment : Fragment() {
                     }
                 }
                 launch {
-                    toolsViewModel.statsState.collect { state ->
-                        val stats = (state as? SystemStatsUiState.Content)?.stats
-                        binding.textStatNewUsers.text = stats?.metrics?.get("totalUsers")?.toString() ?: "—"
-                        binding.textStatBookings.text = stats?.metrics?.get("totalBookings")?.toString() ?: "—"
-                        binding.textStatActiveVenues.text = stats?.metrics?.get("totalVenues")?.toString() ?: "—"
-                        binding.textStatDropins.text = stats?.metrics?.get("totalRevenue")?.toString() ?: "—"
-                        binding.textDailyStatsHeader.text = when (state) {
-                            SystemStatsUiState.Loading -> getString(R.string.admin_stats_loading)
-                            SystemStatsUiState.Empty -> "Chưa có thống kê ngày "+toolsViewModel.statsDate
-                            is SystemStatsUiState.Error -> state.message+" · Chạm để thử lại"
-                            is SystemStatsUiState.Content -> stats?.let { "Số liệu ngày " + java.time.LocalDate.parse(it.date, java.time.format.DateTimeFormatter.BASIC_ISO_DATE).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) }
-                        }
-                        val updated = stats?.updatedAt?.let { value ->
-                            runCatching { java.time.OffsetDateTime.parse(value).atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm z")) }.getOrNull()
-                        }
-                        binding.textStatsSource.text = if (stats == null) "Chưa có nguồn số liệu" else "Nguồn: thống kê hệ thống · Cập nhật: ${updated ?: "Chưa có thời điểm"}"
-                        binding.textDailyStatsHeader.setOnClickListener { toolsViewModel.loadStats() }
-                    }
+                    toolsViewModel.liveStats.collect(::renderLiveStats)
                 }
             }
         }
+    }
+
+    private fun rangeLabel(range: AdminStatsRange) = getString(when (range) {
+        AdminStatsRange.TODAY -> R.string.admin_stats_range_today
+        AdminStatsRange.WEEK -> R.string.admin_stats_range_week
+        AdminStatsRange.MONTH -> R.string.admin_stats_range_month
+    })
+
+    private fun renderLiveStats(state: LiveStatsUiState) {
+        if (_binding == null) return
+        val label = rangeLabel(state.range)
+        binding.buttonSelectDate.text = label
+        val stats = (state as? LiveStatsUiState.Content)?.stats
+        val number = java.text.NumberFormat.getInstance(java.util.Locale.forLanguageTag("vi-VN"))
+        binding.textStatNewUsers.text = stats?.newUsers?.let(number::format) ?: "—"
+        binding.textStatBookings.text = stats?.bookings?.let(number::format) ?: "—"
+        binding.textStatActiveVenues.text = stats?.venuesActive?.let(number::format) ?: "—"
+        binding.textStatDropins.text = stats?.collected?.let(number::format) ?: "—"
+        binding.textDailyStatsHeader.text = when (state) {
+            is LiveStatsUiState.Loading -> getString(R.string.admin_stats_loading)
+            is LiveStatsUiState.Error -> getString(R.string.admin_stats_error, state.message)
+            is LiveStatsUiState.Content -> getString(R.string.admin_stats_live_header, label)
+        }
+        binding.textStatsSource.text = stats?.let {
+            val time = java.time.Instant.ofEpochMilli(it.computedAtMillis).atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM"))
+            getString(R.string.admin_stats_footer, it.totalUsers, it.venuesSetup, it.venuesHidden, it.venuesLocked, time)
+        } ?: ""
     }
 
     override fun onDestroyView() {

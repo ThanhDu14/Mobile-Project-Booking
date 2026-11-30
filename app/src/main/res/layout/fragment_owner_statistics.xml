@@ -7,55 +7,30 @@
     android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
-    <!-- Header: quay lại · Thống kê · làm mới; chọn cơ sở ở hàng dưới. -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="@dimen/space_1"
-        android:paddingTop="@dimen/space_3"
-        android:paddingEnd="@dimen/space_2">
-
-        <ImageButton
-            android:id="@+id/back"
-            android:layout_width="@dimen/touch_min"
-            android:layout_height="@dimen/touch_min"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/owner_back"
-            android:minWidth="@dimen/touch_min"
-            android:minHeight="@dimen/touch_min"
-            android:src="@drawable/ic_arrow_back_24"
-            app:tint="?attr/colorOnSurface" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/space_2"
-            android:layout_weight="1"
-            android:accessibilityHeading="true"
-            android:text="@string/owner_statistics_title"
-            android:textAppearance="?attr/textAppearanceTitleLarge"
-            android:textColor="?attr/colorOnSurface"
-            android:textStyle="bold" />
+    <!-- Màn con: ScreenToolbar (quay lại · Thống kê · làm mới); chọn cơ sở ở hàng dưới. -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.SmashNow.ScreenToolbar"
+        app:title="@string/owner_statistics_title">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/refresh"
             style="?attr/materialIconButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/touch_min"
+            android:layout_gravity="end|center_vertical"
             android:contentDescription="@string/booking_refresh_action"
             android:minHeight="@dimen/touch_min"
             app:icon="@drawable/ic_refresh_24"
             app:iconTint="?attr/colorOnSurface" />
-    </LinearLayout>
+    </com.google.android.material.appbar.MaterialToolbar>
+
 
     <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/screen_gutter"
-        android:layout_marginTop="@dimen/space_2"
-        android:background="@drawable/bg_owner_link_row">
+        style="@style/Widget.SmashNow.VenuePickerBox"
+        android:layout_marginStart="@dimen/screen_gutter"
+        android:layout_marginTop="0dp"
+        android:layout_marginEnd="@dimen/screen_gutter">
 
         <Spinner
             android:id="@+id/venueSpinner"

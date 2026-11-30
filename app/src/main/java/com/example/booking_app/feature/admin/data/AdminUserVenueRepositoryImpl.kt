@@ -85,6 +85,8 @@ data class AdminManageVenueResponse(
 )
 
 @Singleton
+private const val MAX_VENUES = 500L
+
 class AdminUserVenueRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val supabase: SupabaseClient,
@@ -177,6 +179,31 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
             status = doc.getString("status") ?: "ACTIVE",
             ownerId = doc.getString("ownerId").orEmpty(),
         )
+    }
+
+    override suspend fun listVenues(): Result<List<AdminVenueItem>> = adminRunCatching {
+        val docs = firestore.collection("venues").limit(MAX_VENUES).get(com.google.firebase.firestore.Source.SERVER).await().documents
+        // Tên chủ sân: đọc users theo lô 30 id (giới hạn whereIn của Firestore).
+        val owners = mutableMapOf<String, Pair<String, String>>()
+        docs.mapNotNull { it.getString("ownerId")?.takeIf(String::isNotBlank) }.distinct().chunked(30).forEach { ids ->
+            firestore.collection("users").whereIn(com.google.firebase.firestore.FieldPath.documentId(), ids).get().await()
+                .documents.forEach { owners[it.id] = it.getString("displayName").orEmpty() to it.getString("email").orEmpty() }
+        }
+        docs.map { doc ->
+            val ownerId = doc.getString("ownerId").orEmpty()
+            AdminVenueItem(
+                venueId = doc.id,
+                name = doc.getString("name").orEmpty(),
+                address = doc.getString("address").orEmpty(),
+                status = doc.getString("status") ?: "ACTIVE",
+                ownerId = ownerId,
+                courtCount = (doc.getLong("courtCount") ?: 0L).toInt(),
+                minPricePerHour = doc.getLong("minPricePerHour") ?: 0L,
+                phone = doc.getString("phone").orEmpty(),
+                ownerName = owners[ownerId]?.first.orEmpty(),
+                ownerEmail = owners[ownerId]?.second.orEmpty(),
+            )
+        }.sortedBy { it.name.lowercase() }
     }
 
     override suspend fun setVenueStatus(venueId: String, status: String): Result<Unit> = adminRunCatching {
