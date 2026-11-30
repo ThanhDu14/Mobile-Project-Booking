@@ -1,0 +1,8 @@
+
+ RUN  v5.1.0 F:/CSC_HCMUS/Mobile/datcau/firestore-tests
+
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  10:46:57
+   Duration  16.01s (tests 79%, import 20%, transform 1%)

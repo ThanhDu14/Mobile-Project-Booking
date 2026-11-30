@@ -204,3 +204,12 @@ Verification 2026-11-21: [current local CI, physical phone and backend evidence]
 - [x] T074 Build/lint and test the integrated OWNER tab and PLAYER↔OWNER chat on the connected Android phone with authorized TEST data; capture sanitized evidence, compare restart/mode/deep-link behavior and report unavailable two-device/FCM/SLA checks; do not commit/push or change reviewer checklist markers.
 
 Verification: [OWNER chat integration, physical Android, hosted TEST data and local test results](../../docs/validation/owner-chat-2026-11-21/README.md). Feature 100 FCM delivery, two-device SLA and unexecuted physical scenarios remain explicitly unverified there; the existing 091 reviewer/SLA tasks are unchanged.
+
+## Phase 14: OWNER history and chat notifications on the integrated branch
+
+- [X] T075 Fix timestamp ties and realtime history gaps. Keep the reading position on incoming messages and cancel stale pagination on session changes. Verify 65 same-timestamp messages and 35 reconnect arrivals with Firestore SDK on the physical phone.
+- [X] T076 Reuse Feature 100 delivery and validate the DIRECT producer, owner inbox, server-confirmed route and deleted-chat fallback. Verify duplicate replay, mute/viewing suppression, account status and membership with local Emulator and Android checks.
+- [X] T077 Verify posted Android PendingIntent dispatch across foreground, background and Activity reopening, and record the distinction between this lifecycle test and the DIRECT SDK journey.
+- [ ] T078 Verify FCM delivery and actual notification-shade tap into an authorized OWNER chat after process death. Track remaining physical UI acceptance with 091 T055/T058 and Feature 100 T056.
+
+Verification: [OWNER chat follow-up, local backend and physical-device evidence](../../docs/validation/owner-chat-2026-11-30/README.md).
