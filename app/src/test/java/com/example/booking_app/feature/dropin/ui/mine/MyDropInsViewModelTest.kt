@@ -346,6 +346,19 @@ class MyDropInsViewModelTest {
     }
 
     @Test
+    fun `gui danh gia xong - nut doi sang Xem danh gia ma khong can tai lai`() = runTest {
+        load.pastResults += Result.success(Page(listOf(item("p1", -3)), null))
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(ReviewEligibility.CAN_WRITE, (vm.uiState.value as MyDropInsUiState.Content).past.single().reviewEligibility)
+
+        reviews.myReview.value = review("p1_$FAKE_UID")
+        advanceUntilIdle()
+
+        assertEquals(ReviewEligibility.CAN_VIEW, (vm.uiState.value as MyDropInsUiState.Content).past.single().reviewEligibility)
+    }
+
+    @Test
     fun `bam nut danh gia - phat su kien mo man hinh danh gia cua buoi`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()

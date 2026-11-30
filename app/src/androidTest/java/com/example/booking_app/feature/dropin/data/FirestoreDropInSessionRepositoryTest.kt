@@ -227,6 +227,23 @@ class FirestoreDropInSessionRepositoryTest {
     }
 
     @Test
+    fun phanTrang_coLocGia_startAfter_khongTrungKhongSot() = runBlocking {
+        // Lọc giá thêm bất đẳng thức thứ hai: con trỏ phải mang cả giá (orderBy startAt, price, id). Mọi buổi cùng giờ,
+        // giá giảm dần theo i, nên thứ tự đúng là theo giá (ngược với id); con trỏ mang sai giá thì trang 2 trùng hoặc sót.
+        (0 until Page.PAGE_SIZE + 5).forEach { i ->
+            session("g_%02d".format(i), day = tomorrow.plusDays(2), hour = 6,
+                slot = TimeSlot.MORNING, district = "q8", level = "BEGINNER", price = 59_000L - i * 100)
+        }
+        session("g_dat", day = tomorrow.plusDays(2), hour = 6, slot = TimeSlot.MORNING, district = "q8", level = "BEGINNER", price = 90_000)
+        val filter = DropInFilter(districtIds = setOf("q8"), maxPrice = 60_000)
+        val first = repository.page(filter, null).getOrThrow()
+        assertEquals(Page.PAGE_SIZE, first.items.size)
+        val second = repository.page(filter, first.next).getOrThrow()
+        assertFalse(second.canLoadMore)
+        assertEquals((Page.PAGE_SIZE + 4 downTo 0).map { "${PREFIX}_g_%02d".format(it) }, (first.items + second.items).map { it.id })
+    }
+
+    @Test
     fun observe_docTenSanCon_vaCapNhatRealtime() = runBlocking {
         val id = "${PREFIX}_t_morning"
         val initial = withTimeout(10_000) { repository.observe(id).filterNotNull().first() }

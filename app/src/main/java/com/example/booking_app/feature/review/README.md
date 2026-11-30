@@ -102,13 +102,15 @@ Dùng cho chi tiết đơn trong "Lịch đặt của tôi" (spec 060, B). Injec
    )
    ```
 
+   Action trên chỉ chạy khi màn gọi nằm cùng graph với `writeReviewFragment` (nav_review); màn ở graph khác phải dùng deep link bên dưới, nếu không app crash `IllegalArgumentException ... cannot be found from the current destination`.
+
    Đã có đánh giá thì màn hình hiện nội dung đã gửi, có nút "Sửa" (còn trong 7 ngày) và "Xóa đánh giá". Muốn mở thẳng chế độ sửa thì truyền thêm `"mode" to WriteReviewMode.EDIT`:
 
    ```kotlin
    bundleOf("bookingId" to bookingId, "mode" to WriteReviewMode.EDIT)
    ```
 
-   Hoặc deep link `smashnow://review/write/{bookingId}` (thông báo `REVIEW_REMINDER` của spec 100 cũng dùng link này).
+   Hoặc deep link `smashnow://review/write/{bookingId}` (thông báo `REVIEW_REMINDER` của spec 100 cũng dùng link này); buổi vãng lai dùng `smashnow://review/write/session/{sessionId}`.
 
 ## Tổng quan điểm và nút "Xem tất cả" ở chi tiết sân
 

@@ -34,8 +34,8 @@ enum class CancelReason { EARLY, LATE, SESSION_CHANGED, AT_VENUE, PROMOTED_GRACE
 /** Cảnh báo ở màn hình xác nhận, chỉ nhắc, không chặn (FR-012). */
 enum class DropInWarning { OVERLAP_DROP_IN, OVERLAP_BOOKING, LEVEL_MISMATCH }
 
-/** Con trỏ phân trang theo `orderBy startAt` (kèm ID để không trùng). */
-data class DropInCursor(val startAt: Instant, val id: String)
+/** Con trỏ phân trang theo `orderBy startAt` (kèm ID để không trùng); [price] chỉ có khi lọc giá tối đa. */
+data class DropInCursor(val startAt: Instant, val id: String, val price: Long? = null)
 
 data class Page<T>(val items: List<T>, val next: DropInCursor?) {
     val canLoadMore: Boolean get() = next != null

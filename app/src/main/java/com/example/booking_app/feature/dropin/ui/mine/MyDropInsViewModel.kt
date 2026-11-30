@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -215,8 +214,9 @@ class MyDropInsViewModel @Inject constructor(
     }
 
     /**
-     * Đọc đánh giá của mình (`reviews/{sessionId}_{uid}`) cho các lượt đã check-in chưa đọc, để biết hiện nút "Đánh giá"
-     * hay "Xem đánh giá". Đọc lỗi thì coi như chưa có đánh giá: server vẫn chặn đánh giá trùng (`ALREADY_REVIEWED`).
+     * Theo dõi đánh giá của mình (`reviews/{sessionId}_{uid}`) cho các lượt đã check-in, để biết hiện nút "Đánh giá"
+     * hay "Xem đánh giá"; theo dõi liên tục để gửi xong quay lại là nút đổi ngay. Đọc lỗi thì coi như chưa có đánh giá:
+     * server vẫn chặn đánh giá trùng (`ALREADY_REVIEWED`).
      */
     private fun loadReviews() {
         val pending = loaded.past.orEmpty()
@@ -225,14 +225,9 @@ class MyDropInsViewModel @Inject constructor(
             .filter { reviewRequested.add(it) }
         pending.forEach { sessionId ->
             reviewJobs += viewModelScope.launch {
-                val review = try {
-                    reviewRepository.observeMyReview(reviewRepository.dropInReviewId(sessionId)).first()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-                update { it.copy(reviews = it.reviews + (sessionId to review)) }
+                reviewRepository.observeMyReview(reviewRepository.dropInReviewId(sessionId))
+                    .catch { emit(null) }
+                    .collect { review -> update { it.copy(reviews = it.reviews + (sessionId to review)) } }
             }
         }
     }
