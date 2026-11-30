@@ -219,11 +219,14 @@ export async function handleAdminReviewApplication(
           photoPaths: publishedPhotos,
           // The declared count stays in venueDraft; no configured courts exist at approval.
           courtCount: 0,
+          // Số sân đã khai trong hồ sơ: chủ sân phải tạo đủ số sân này mới mở được cơ sở (SETUP → ACTIVE).
+          declaredCourtCount: typeof draft.courtCount === "number" && Number.isInteger(draft.courtCount) && draft.courtCount > 0 ? draft.courtCount : 1,
           minPricePerHour: 0,
           ratingAvg: 0.0,
           ratingCount: 0,
           acceptsRecurring: true,
-          status: "ACTIVE",
+          // Ẩn với người chơi cho tới khi chủ sân thêm sân, bảng giá, tài khoản nhận tiền rồi tự mở.
+          status: "SETUP",
           createdAt: nowIso,
           updatedAt: nowIso,
         };

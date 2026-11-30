@@ -51,7 +51,7 @@ class OwnerSlotBlockFragment : Fragment(R.layout.fragment_owner_slot_block) {
             adapter = gridAdapter
         }
 
-        binding.back.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         // Ngày hiện "dd/MM/yyyy", ViewModel vẫn nhận "yyyyMMdd".
         binding.date.setOnClickListener {
             val current = parseRawDate(viewModel.uiState.value.selectedDate) ?: LocalDate.now(VIETNAM_ZONE)

@@ -29,6 +29,7 @@ class AdminSystemVouchersFragment : Fragment() {
     private val viewModel: AdminToolsViewModel by viewModels()
     private lateinit var adapter: AdminSystemVoucherAdapter
     private var editingVoucher: AdminSystemVoucher? = null
+    private var savingForm = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -47,6 +48,7 @@ class AdminSystemVouchersFragment : Fragment() {
         }
 
         adapter = AdminSystemVoucherAdapter(onEdit = ::editVoucher) { voucher, isChecked ->
+            savingForm = false
             viewModel.toggleVoucher(voucher.code, isChecked)
         }
 
@@ -72,6 +74,10 @@ class AdminSystemVouchersFragment : Fragment() {
         binding.buttonCreateVoucher.setOnClickListener {
             createVoucherFromForm()
         }
+        binding.switchVoucherPercent.setOnCheckedChangeListener { _, percent ->
+            binding.layoutVoucherMaxDiscount.isVisible = percent
+            binding.inputVoucherDiscount.setHint(if (percent) R.string.admin_voucher_percent_hint else R.string.admin_voucher_discount_hint)
+        }
 
         observeViewModel()
     }
@@ -90,16 +96,19 @@ class AdminSystemVouchersFragment : Fragment() {
         val minOrder = minOrderStr.toLongOrNull()
         val usageLimit = binding.inputVoucherUsageLimit.text?.toString()?.toLongOrNull()
         val perUserLimit = binding.inputVoucherPerUserLimit.text?.toString()?.toLongOrNull()
-        if (discount == null || minOrder == null || usageLimit == null || perUserLimit == null) {
+        val percent = binding.switchVoucherPercent.isChecked
+        val cap = if (percent) binding.inputVoucherMaxDiscount.text?.toString()?.trim().orEmpty().ifEmpty { "0" }.toLongOrNull()
+            else discount
+        if (discount == null || minOrder == null || usageLimit == null || perUserLimit == null || cap == null) {
             Toast.makeText(requireContext(), R.string.admin_voucher_invalid_numbers, Toast.LENGTH_LONG).show()
             return
         }
 
         val newVoucher = AdminSystemVoucher(
             code = code,
-            type = editingVoucher?.type ?: "FIXED",
+            type = if (percent) "PERCENT" else "FIXED",
             value = discount,
-            maxDiscount = editingVoucher?.takeIf { it.type in setOf("PERCENT", "PERCENTAGE") }?.maxDiscount ?: discount,
+            maxDiscount = cap,
             minOrderTotal = minOrder,
             validFrom = binding.inputVoucherValidFrom.text?.toString()?.trim().orEmpty(),
             validTo = binding.inputVoucherValidTo.text?.toString()?.trim().orEmpty(),
@@ -109,6 +118,7 @@ class AdminSystemVouchersFragment : Fragment() {
             isActive = editingVoucher?.isActive ?: true,
         )
 
+        savingForm = true
         if (editingVoucher == null) viewModel.createVoucher(newVoucher) else viewModel.updateVoucher(newVoucher)
     }
 
@@ -117,6 +127,8 @@ class AdminSystemVouchersFragment : Fragment() {
         editingVoucher = voucher
         binding.inputVoucherCode.setText(voucher.code)
         binding.inputVoucherCode.isEnabled = false
+        binding.switchVoucherPercent.isChecked = voucher.type in setOf("PERCENT", "PERCENTAGE")
+        binding.inputVoucherMaxDiscount.setText(voucher.maxDiscount.toString())
         binding.inputVoucherDiscount.setText(voucher.value.toString())
         binding.inputVoucherMinOrder.setText(voucher.minOrderTotal.toString())
         binding.inputVoucherValidFrom.setText(voucher.validFrom)
@@ -180,13 +192,18 @@ class AdminSystemVouchersFragment : Fragment() {
             ToolsActionUiState.Idle -> Unit
             ToolsActionUiState.Loading -> Unit
             is ToolsActionUiState.Success -> {
-                editingVoucher = null
-                binding.inputVoucherCode.isEnabled = true
-                binding.buttonCreateVoucher.setText(R.string.admin_voucher_create_button)
+                if (savingForm) {
+                    editingVoucher = null
+                    binding.inputVoucherCode.isEnabled = true
+                    binding.buttonCreateVoucher.setText(R.string.admin_voucher_create_button)
+                    binding.switchVoucherPercent.isChecked = false
+                    binding.inputVoucherCode.text?.clear()
+                    binding.inputVoucherDiscount.text?.clear()
+                    binding.inputVoucherMinOrder.text?.clear()
+                    binding.inputVoucherMaxDiscount.text?.clear()
+                }
+                savingForm = false
                 Toast.makeText(requireContext(), state.message, Toast.LENGTH_SHORT).show()
-                binding.inputVoucherCode.text?.clear()
-                binding.inputVoucherDiscount.text?.clear()
-                binding.inputVoucherMinOrder.text?.clear()
                 viewModel.clearVoucherActionState()
             }
             is ToolsActionUiState.Error -> {

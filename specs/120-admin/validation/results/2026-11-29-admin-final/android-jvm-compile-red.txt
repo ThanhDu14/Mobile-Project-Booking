@@ -1,0 +1,4 @@
+﻿e: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/test/java/com/example/booking_app/feature/account/data/AccountRepositoryImplTest.kt:37:54 Argument type mismatch: actual type is 'Any', but 'MockKMatcherScope.DynamicCall' was expected.
+FAILURE: Build failed with an exception.
+Execution failed for task ':app:compileDebugUnitTestKotlin' (registered by plugin 'com.android.internal.application').
+BUILD FAILED in 11m 59s

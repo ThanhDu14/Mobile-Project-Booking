@@ -50,7 +50,7 @@ class OwnerApplicationStatusFragment : Fragment(R.layout.fragment_owner_applicat
             viewModel.initialize(additionalVenue = true, applicationId = it)
         }
         if (arguments?.getString("applicationId") == null && arguments?.getString("mode") != "current") viewModel.initialize(forceNew = true)
-        binding.backButton.setOnClickListener { findNavController().navigateUp() }
+        binding.statusHeader.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.statusAction.setOnClickListener { continueForCurrentState() }
         binding.statusMessage.setOnClickListener { viewModel.refreshStatus() }
         viewModel.refreshStatus()

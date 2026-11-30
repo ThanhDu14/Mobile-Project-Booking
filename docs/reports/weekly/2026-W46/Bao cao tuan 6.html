@@ -1,0 +1,410 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Báo cáo tuần 6 (06/11</title><style>
+:root{--bg:#f7f8fa;--fg:#1d2330;--muted:#5d6678;--card:#ffffff;--line:#dfe3ea;--accent:#0f7b5f;--code:#eef1f5;--th:#f0f3f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161c;--fg:#e4e8ef;--muted:#9aa3b2;--card:#1b1f27;--line:#2d3340;--accent:#4cc9a0;--code:#252a34;--th:#222733}}
+:root[data-theme="dark"]{--bg:#13161c;--fg:#e4e8ef;--muted:#9aa3b2;--card:#1b1f27;--line:#2d3340;--accent:#4cc9a0;--code:#252a34;--th:#222733}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:1.9rem;line-height:1.25;margin:0 0 .6em}
+h2{font-size:1.4rem;margin:2em 0 .6em;padding-bottom:.3em;border-bottom:2px solid var(--line)}
+h3{font-size:1.15rem;margin:1.6em 0 .5em}
+h4{font-size:1rem;margin:1.4em 0 .4em}
+a{color:var(--accent)}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font-size:.88em;word-break:break-word}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;white-space:pre-wrap}
+pre code{background:none;padding:0}
+.table-wrap{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:.9rem}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:1em 0}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+figure img{width:100%;height:auto;display:block;border-radius:6px}
+figcaption{font-size:.75rem;color:var(--muted);margin-top:6px;word-break:break-all}
+.appendix{margin-top:3em;padding-top:1em;border-top:3px double var(--line)}
+.log{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 20px 20px;margin:1.5em 0}
+@media print{body{background:#fff}.log,figure{break-inside:avoid}}
+</style></head><body><main><h1>Báo cáo tuần 6 (06/11 – 13/11/2026) – Nhóm 6 SmashNow</h1>
+<p>Tuần 6 theo <a href="https://github.com/ThanhDu14/Mobile-Project-Booking/blob/main/docs/team-contract.md#4-kế-hoạch-10-tuần">team contract</a>, họp 13/11, không có mốc. Kế hoạch tuần lấy từ mục 4 của Báo cáo tuần 5. Số liệu tính từ 18:00 06/11 đến 18:00 13/11/2026, chốt lúc 14:35 thứ Sáu 13/11 (<code>main</code> ở <code>aea3e66</code>); commit và PR sau thời điểm này chưa có trong báo cáo.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thành viên</th>
+<th>MSSV</th>
+<th>Họ tên</th>
+<th>GitHub</th>
+<th>Nhóm tính năng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 (A)</td>
+<td>24120288</td>
+<td>Nguyễn Thành Dự</td>
+<td>ThanhDu14</td>
+<td>01 Tài khoản · 02 Tìm kiếm sân · 03 Chi tiết sân</td>
+</tr>
+<tr>
+<td>2 (B)</td>
+<td>24120184</td>
+<td>Lê Quốc Hưng</td>
+<td>LqHung06</td>
+<td>04 Đặt sân · 05 Thanh toán và khuyến mãi · 06 Quản lý lịch đặt</td>
+</tr>
+<tr>
+<td>3 (C)</td>
+<td>24120294</td>
+<td>Nguyễn Đức Duy</td>
+<td>DucDuyNguyen15-IT</td>
+<td>07 Đánh giá và yêu thích · 08 Đặt lịch vãng lai · 09 Cộng đồng và chat</td>
+</tr>
+<tr>
+<td>4 (D)</td>
+<td>24120211</td>
+<td>Lê Công Minh Nhựt</td>
+<td>lecongminhnhut</td>
+<td>10 Thông báo · 11 Quản lý sân (chủ sân) · 12 Quản trị (admin)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>1. Công việc đã hoàn thành</h2>
+<h3>1.1. Việc của từng thành viên</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thành viên</th>
+<th>Công việc</th>
+<th>Minh chứng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 – Nguyễn Thành Dự</td>
+<td><strong>Đóng phần code spec 030</strong> (chi tiết sân): US5 khách được mời đăng nhập, thao tác chờ tự chạy lại sau khi đăng nhập, trái tim yêu thích (dùng <code>FavoriteRepository</code> của 070), nút chat; US6 cơ sở tạm ngừng hoặc không còn tồn tại; Polish: giao diện máy tính bảng hai cột, rà TalkBack, Espresso <code>CourtDetailFlowTest</code>, README nhóm 03. Sửa lỗi gộp <code>MainActivity</code> sau merge 120 làm <code>main</code> không biên dịch được. <strong>Spec 020 đợt 1</strong> (nền): chuẩn hóa tên tiếng Việt và sinh <code>nameKeywords</code> (Kotlin và TS dùng chung file vector), Rules <code>users/{uid}/searchHistory</code>, mở đọc <code>districts</code>/<code>amenities</code> cho khách, 13 index, bộ seed <code>search-demo</code> 30 cơ sở. <strong>Spec 020 đợt 2</strong>: domain tìm kiếm (2C) và <strong>US1 tìm sân theo tên hoặc quận</strong> trên tab Tìm kiếm (gợi ý quận khi gõ, bộ lọc quận). Cấp quyền <code>datastore.indexAdmin</code> cho service account để tạo được index trên project thật. Thống nhất với B dùng SePay Test mode cho nạp ví 050. Review và merge PR #61 (C), #64 (D); review #59 (C)</td>
+<td>PR #51 (merge 07/11), #56 (merge 11/11); commit <code>9d0ad8f</code> … <code>c290bbe</code>. Spec 020: 8 commit <code>ec7ea52</code> … <code>44c1470</code> trên nhánh <code>feature/020-court-search-impl</code>, <strong>chưa push</strong> lúc chốt số liệu</td>
+</tr>
+<tr>
+<td>2 – Lê Quốc Hưng</td>
+<td><strong>Cài đặt spec 060</strong> (lịch đặt của tôi): danh sách 5 tab có đếm số realtime, chi tiết đơn (tiền, chính sách hủy, vé QR), màn hủy có báo giá hoàn tiền và Edge Function <code>player-cancel-booking</code>, sinh <code>qrToken</code> khi chủ sân duyệt, Edge Function <code>complete-bookings</code> chuyển đơn sang COMPLETED/NO_SHOW, hiển thị đơn nhiều khối giờ. Thêm lát cắt tạm của 040: nút "Xác nhận đặt sân" tạo đơn PENDING thật để thử 060 khi chưa có 050. Sửa thông báo đăng nhập khi đặt sân từ chi tiết sân; nối tab Lịch đặt. Nhánh <code>feature/booking-upcoming-reader</code> (đọc lịch sắp tới, chưa có PR). Review và merge PR #51 (A), #54 (D), #62, #63 (C)</td>
+<td>PR #55 (merge 10/11); commit <code>630b8e3</code> … <code>bbbc717</code>, <code>6758a94</code></td>
+</tr>
+<tr>
+<td>3 – Nguyễn Đức Duy</td>
+<td><strong>Đóng phần code spec 070</strong>: US2 ảnh đánh giá (bucket <code>review-photos</code>), US4 chủ sân phản hồi, US5 sửa/xóa, US6 danh sách đánh giá của sân. <strong>Dựng CI GitHub Actions</strong> (Android lint + unit test + build, Edge Functions <code>deno check</code> + <code>deno test</code> trên Emulator, Firestore Rules) và job giữ Supabase hoạt động; sửa các lỗi có sẵn trên <code>main</code> làm CI đỏ (Lint <code>DiffUtilEquals</code> của 040, test ghi cứng ngày của 112, lỗi TypeScript ở <code>_shared/firestore.ts</code>). <strong>Cài đặt spec 080</strong> (vãng lai) US1–US5: danh sách, bộ lọc, chi tiết buổi; đăng ký 1–4 người, vé QR, thêm người; Lượt vãng lai của tôi; hủy đăng ký (<code>cancel-drop-in</code>); đánh giá buổi chơi; Espresso luồng đăng ký. Sửa theo nhờ của A và B: khách xem được đánh giá <code>VISIBLE</code> (VD-6), chủ sân chỉ đọc đơn của cơ sở mình (T012). Deploy <code>register-drop-in</code>, <code>cancel-drop-in</code>, <code>review</code> lên project thật. Review và merge PR #56 (A)</td>
+<td>PR #57, #58, #59, #61, #62, #63 (đã merge), #60 (đóng, gộp vào #59); commit <code>84f2662</code> … <code>0e7d0cb</code></td>
+</tr>
+<tr>
+<td>4 – Lê Công Minh Nhựt</td>
+<td><strong>Cài đặt spec 120</strong> (quản trị): duyệt hồ sơ chủ sân (<code>admin-review-application</code>), kiểm duyệt báo cáo vi phạm (<code>admin-moderate-report</code>), quản lý người dùng (khóa/mở khóa, thu hồi quyền chủ sân, cơ sở vi phạm), thống kê, voucher hệ thống, broadcast thông báo, danh mục; giao diện theo 12 wireframe với BottomNav 5 tab admin. Rà soát lại 120 (PR #64): mở giấy tờ bằng signed URL, sửa truy vấn và phân trang, bỏ override ADMIN theo email, tạo index trên Firebase. <strong>Đồng bộ spec 112 với 080</strong>: <code>owner-update-session</code>, hoàn tiền khi chủ sân hủy buổi, check-in bằng QR hoặc mã vé. Review và merge PR #55 (B), #57, #58 (C)</td>
+<td>PR #54 (merge 10/11), #64 (merge 13/11); commit <code>dd97b37</code> … <code>5b02336</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Việc chung tuần 6:</strong></p>
+<ul>
+<li>CI GitHub Actions: <strong>đã có trên <code>main</code></strong> từ 11/11 (PR #58, C làm). Cả 5 lần chạy CI trên <code>main</code> từ 11/11 đều xanh.</li>
+<li>Merge PR #51 (luồng M2 Trang chủ → chi tiết sân → đặt sân): đã merge 07/11.</li>
+<li>Mỗi người review ít nhất 1 PR của người khác: đạt (A: #59, #61, #64; B: #51, #54, #62, #63; C: #56; D: #55, #57, #58).</li>
+<li>Deploy Rules và index lên <code>mobile-22e6c</code>: C deploy Edge Function và index cho 080; D tạo index cho 120 sau khi A cấp quyền <code>datastore.indexAdmin</code> (13/11). Chưa thấy ghi nhận deploy toàn bộ <code>firestore.rules</code> mới.</li>
+<li>Thống nhất project ID cho Firebase Emulator: chưa có quyết định chung; CI và test Edge Function của C dùng <code>demo-smashnow</code>.</li>
+<li>Chốt M20 (từ tuần 3), cập nhật spec 060, 080, 090, 112 theo thanh dưới 5 tab: chưa thấy ghi nhận trong repo.</li>
+</ul>
+<p><strong>So với kế hoạch tuần 6:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thành viên</th>
+<th>Việc theo kế hoạch</th>
+<th>Kết quả</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 – Nguyễn Thành Dự</td>
+<td>02: tab Tìm kiếm (tìm theo tên/quận, bộ lọc, sắp xếp, lịch sử); sửa 2 lỗi HIGH của spec 022; spec 030 US5–US6 và Polish. Tồn tuần 5: CI, kiểm thử tay 011 (T100, T103, T114) và 030 (Q9, Q10)</td>
+<td>030 US5, US6, Polish xong (PR #56); còn 7 task kiểm thử. 020: phần nền và US1 tìm theo tên/quận xong nhưng chưa push; bộ lọc chỉ có quận. <strong>Chưa làm</strong>: bộ lọc giá/giờ/tiện ích, sắp xếp, lịch sử tìm kiếm; 2 lỗi HIGH của 022; kiểm thử tay 011, 030. CI do C làm</td>
+</tr>
+<tr>
+<td>2 – Lê Quốc Hưng</td>
+<td>05: thanh toán giả lập, đặt cọc, voucher; helper xóa tài khoản phần đơn đặt sân; header dùng chung cho tab Lịch đặt. Tồn tuần 5: test 2 người đặt cùng slot, sửa Lint <code>DiffUtilEquals</code></td>
+<td><strong>Làm thêm</strong>: spec 060 (42/48 task, lịch tuần 7 theo team contract). <strong>Chưa làm</strong>: 050 (0/42 task); chưa có kết quả test 2 người đặt cùng slot trong log. Lint <code>DiffUtilEquals</code> đã được C sửa trong PR #58</td>
+</tr>
+<tr>
+<td>3 – Nguyễn Đức Duy</td>
+<td>08: danh sách, chi tiết buổi vãng lai, đăng ký; Rules cho khách đọc đánh giá <code>VISIBLE</code>, deep link <code>smashnow://review/venue/{venueId}</code> và <code>smashnow://dropin/list</code>. Tồn tuần 5: báo cáo đánh giá (070), Supabase local</td>
+<td>Spec 080 xong US1–US5 (69/72 task), vượt kế hoạch (US3 vé, US4 hủy là việc tuần 7). Rules đánh giá cho khách xong (VD-6). 070 còn 10 task (T038, T041 cần Docker cho Supabase local). Supabase local chạy được trong CI</td>
+</tr>
+<tr>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Chuyển sang spec 120; Rules đọc <code>amenities</code>, <code>districts</code></td>
+<td>Spec 120 xong (75/75 task, PR #54, #64). Rules <code>amenities</code>, <code>districts</code> trên <code>main</code> vẫn yêu cầu đã đăng nhập (<code>isInitialized()</code>), khách chưa đọc được; A đã sửa thành đọc công khai trong nhánh 020 (T207), chưa push. Rules <code>venues</code> cho chi tiết sân (VD-1b, VD-3, VD-4, VD-10) vẫn <code>[BLOCKED: D]</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.2. Trạng thái spec</h3>
+<p>✅ có · — chưa có. Số task lấy theo dòng <code>- [x]</code> trong <code>tasks.md</code> trên <code>main</code> (<code>aea3e66</code>), hoặc trên nhánh nếu ghi rõ.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Spec</th>
+<th>plan.md</th>
+<th>tasks.md</th>
+<th>Mã ứng dụng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>010-account-auth</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (81/83 task)</td>
+</tr>
+<tr>
+<td><code>011-account-profile</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge, có US8 avatar (PR #51, tuần này; 105/114 task, còn kiểm thử tay)</td>
+</tr>
+<tr>
+<td><code>020-court-search</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Trang chủ (US5) đã merge (PR #51). Phần nền, 2C và US1 trên nhánh <code>feature/020-court-search-impl</code> chưa push (38/121 task đã tick; T040–T055 của US1 có code nhưng chưa tick). Trên <code>main</code>: 4/111</td>
+</tr>
+<tr>
+<td><code>021-court-map</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>022-ai-court-search</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>030-court-detail</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge US1–US6 và Polish (PR #51, #56, tuần này; 71/78 task, còn 7 task kiểm thử)</td>
+</tr>
+<tr>
+<td><code>040-booking-slot-grid</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (41/43 task); thêm lát cắt tạo đơn PENDING (PR #55)</td>
+</tr>
+<tr>
+<td><code>041-weekly-recurring-booking</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (43/44 task)</td>
+</tr>
+<tr>
+<td><code>050-payment-voucher</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>— (đã chọn SePay Test mode cho nạp ví, đang làm)</td>
+</tr>
+<tr>
+<td><code>060-my-bookings</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (PR #55, tuần này; 42/48 task, còn hủy theo chuỗi và test tích hợp)</td>
+</tr>
+<tr>
+<td><code>070-review-favorite</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge US1–US6 (PR #57, tuần này; 68/78 task)</td>
+</tr>
+<tr>
+<td><code>080-drop-in-session</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge US1–US5 và Polish (PR #59, #61, #62, #63, tuần này; 69/72 task)</td>
+</tr>
+<tr>
+<td><code>081</code>, <code>090</code>, <code>091</code>, <code>100</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>110-owner-onboarding</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (35/35 task)</td>
+</tr>
+<tr>
+<td><code>111-owner-venue-setup</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (39/39 task)</td>
+</tr>
+<tr>
+<td><code>112-owner-operations</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (58/58 task); đồng bộ phần vãng lai với 080 (tuần này)</td>
+</tr>
+<tr>
+<td><code>120-admin</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Đã merge (PR #54, #64, tuần này; 75/75 task)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Có mã trên <code>main</code>: 13 spec (010, 011, 020 phần Trang chủ, 030, 040, 041, 060, 070, 080, 110, 111, 112, 120), tăng từ 8 spec ở tuần 5. Còn 7 spec chưa có mã: 021, 022, 050, 081, 090, 091, 100.</p>
+<h3>1.3. Kết quả kiểm thử</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kiểm thử</th>
+<th>Kết quả</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>./gradlew lint testDebugUnitTest assembleDebug</code> trên <code>main</code> (<code>aea3e66</code>, chạy lại lúc chốt số liệu)</td>
+<td>Unit test <strong>1183/1183</strong> đạt; <strong>Lint 0 lỗi Error</strong> (793 cảnh báo); <code>assembleDebug</code> build được. Lệnh gộp <code>BUILD SUCCESSFUL</code> (tuần 5: Lint 1 Error, 618 test)</td>
+</tr>
+<tr>
+<td>CI GitHub Actions trên <code>main</code> (từ 11/11)</td>
+<td>5/5 lần chạy xanh cả 3 job (Android, Edge Functions, Firestore Rules)</td>
+</tr>
+<tr>
+<td>Nhánh <code>feature/020-court-search-impl</code> (A) sau khi merge <code>main</code> mới nhất: unit test, build</td>
+<td>1260/1260 (gói <code>feature.search</code> 67 test); <code>assembleDebug</code> đạt</td>
+</tr>
+<tr>
+<td>Spec 030 (A), PR #56</td>
+<td>Unit test 939/940 (32 test mới của 030 xanh; test đỏ của 112 đã được sửa sau đó); <code>firestore-tests</code> 191/198 (VD-1b, VD-3, VD-4, VD-10 <code>[BLOCKED: D]</code>, VD-6 <code>[BLOCKED: C]</code> nay đã sửa)</td>
+</tr>
+<tr>
+<td>Spec 060 (B), PR #55</td>
+<td>Unit test cho bộ tính khối giờ, <code>BookingConfirmSliceTest</code> (4), <code>RefundPolicyTest</code>, repository, ViewModel; test handler <code>complete-bookings</code>, <code>owner-approve-booking</code>; 7 test Rules PENDING. Mục "kết quả lint/test trước khi merge" trong PR còn để TODO; CI lúc đó chưa có</td>
+</tr>
+<tr>
+<td>Spec 070 (C), PR #57</td>
+<td>Unit test 965/966; Deno <code>review/</code> 65/65. Test SQL bucket ảnh chưa chạy (cần Docker)</td>
+</tr>
+<tr>
+<td>Spec 080 (C), PR #59, #62, #63</td>
+<td>Deno 102/102 (review, register/cancel-drop-in, <code>_shared/dropin</code>) trên Emulator; 20 người đăng ký cùng lúc 10/10 lần đúng sức chứa; lint + 1163 unit test + build xanh; <code>firestore-tests</code> 220/224 (4 ca <code>[BLOCKED: D]</code>); thử trên máy ảo: Q8, Q9, tab Sắp tới, chế độ tối</td>
+</tr>
+<tr>
+<td>Spec 120 (D), PR #64</td>
+<td>JVM 129 test đạt (2 bỏ qua trên Windows); 7 bộ test Edge admin 40 đạt; tích hợp Emulator/Supabase local 3 đạt; <strong>instrumentation trên máy thật Vivo 24/24</strong>; Firestore Rules 223 đạt, 4 ca đỏ là VD-* của 030 (mục 3)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>2. Thống kê commit</h2>
+<p>Commit nội dung (không tính merge commit), lấy từ mọi nhánh trên <code>origin</code>, từ 18:00 06/11 đến 18:00 13/11/2026. Chi tiết ở <a href="Git%20Commit%20Log%20Total.md">Git Commit Log Total</a>.</p>
+<pre><code class="language-bash">git fetch --all
+git shortlog -sne --no-merges --remotes --since=&quot;2026-11-06 18:00&quot; --until=&quot;2026-11-13 18:00&quot;
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thành viên</th>
+<th>Commit nội dung</th>
+<th>PR đã mở</th>
+<th>PR đã merge</th>
+<th>Merge PR của người khác</th>
+<th>Review PR của người khác</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 – Nguyễn Thành Dự</td>
+<td>5 (thêm 8 chưa push)</td>
+<td>1 (#56)</td>
+<td>2 (#51, #56)</td>
+<td>#61, #64</td>
+<td>#59, #61, #64</td>
+</tr>
+<tr>
+<td>2 – Lê Quốc Hưng</td>
+<td>24 (<code>git shortlog</code> ra 43, xem ghi chú)</td>
+<td>1 (#55)</td>
+<td>1 (#55)</td>
+<td>#51, #54, #62, #63</td>
+<td>#51, #54, #62, #63</td>
+</tr>
+<tr>
+<td>3 – Nguyễn Đức Duy</td>
+<td>40</td>
+<td>7 (#57–#63)</td>
+<td>6 (#57, #58, #59, #61, #62, #63)</td>
+<td>#56</td>
+<td>#56</td>
+</tr>
+<tr>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>6</td>
+<td>2 (#54, #64)</td>
+<td>2 (#54, #64)</td>
+<td>#55, #57, #58</td>
+<td>#55, #57, #58</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Hưng</strong>: <code>git shortlog</code> đếm 43, nhưng 19 trong số đó là bản sao của commit cũ (của cả 4 người, từ 19/10 đến 06/11), được tạo lại dưới tên Hưng lúc 00:19 08/11 khi viết lại lịch sử nhánh <code>060-my-bookings</code>, rồi vào <code>main</code> qua PR #55. Báo cáo không tính 19 bản sao này (mục 3).</li>
+<li><strong>Dự</strong>: 5 commit trên <code>origin</code> là spec 030 (PR #56). 8 commit spec 020 (nền, 2C, US1) và tab Cơ sở của chủ sân ở trên máy, chưa push lúc chốt; push trước 18:00 thì được tính 13.</li>
+<li>3 commit đầu của Nhựt (18:14–22:01 06/11) làm sau mốc chốt tuần 5, tính vào tuần này. PR #54 mở 19:35 06/11, merge 10/11.</li>
+<li>PR #59 được GitHub đánh dấu đã merge khi merge PR #61 (nhánh của #61 tách từ #59), nên không có người bấm merge; A đã approve cả hai.</li>
+<li>Cả 4 người đều đủ 5 commit/tuần theo team contract (Dự vừa đủ 5 tính trên <code>origin</code>).</li>
+</ul>
+<h2>3. Vấn đề gặp phải và cách giải quyết</h2>
+<ul>
+<li><strong>Lịch sử nhánh <code>060-my-bookings</code> bị viết lại, tạo bản sao commit của người khác trên <code>main</code> (chưa giải quyết).</strong> Lúc 00:19 08/11, 25 commit được tạo lại với tác giả là Hưng, cùng ngày giờ mới; 19 commit là bản sao của commit cũ (ví dụ <code>4e06716</code> là bản sao của <code>d2017c8</code> của Dự, <code>0cf4c29</code> của <code>d6c2875</code> của Duy, <code>fd04f99</code> của <code>ea73618</code> của Nhựt). PR #55 merge nhánh này nên <code>main</code> có cả bản gốc lẫn bản sao, làm <code>git log</code>, <code>git blame</code> và số liệu commit bị nhiễu. Không mất code. Cách giải quyết: không rebase hoặc đổi tác giả trên nhánh đã push; cập nhật nhánh bằng <code>git merge origin/main</code>. Đề xuất không sửa lịch sử <code>main</code> (force push ảnh hưởng cả 4 người), chỉ ghi chú trong Git Commit Log; cần chốt trong buổi họp.</li>
+<li><strong>Rules tạm cho người chơi tự tạo đơn PENDING (PR #55).</strong> Để thử 060 với dữ liệu thật khi chưa có 050, Rules <code>bookings</code> cho phép chủ đơn tự tạo đơn PENDING từ app. Đây là lỗ hổng nếu để lâu (tự đặt giá, bỏ qua giữ chỗ). Cách giải quyết: B gỡ quy tắc này ngay khi 050 xác nhận đơn ở server. Ngoài ra còn 23 document HOLD cũ của 041 trên project thật chưa dọn (chờ quyết định T045).</li>
+<li><strong>Rules <code>venues</code> làm 4 test chi tiết sân vẫn đỏ (chưa giải quyết).</strong> VD-1b, VD-3, VD-4, VD-10 <code>[BLOCKED: D]</code>: khách mở cơ sở không tồn tại thấy "Sân tạm ngừng hoạt động" thay vì "Sân không còn tồn tại", người đã đăng nhập mở cơ sở <code>HIDDEN</code> thấy lỗi chung. CI bỏ qua các ca <code>[BLOCKED: X]</code> qua biến <code>SKIP_BLOCKED</code> nên vẫn xanh. D cần sửa Rules <code>venues</code> theo research R10 của spec 030. VD-6 (khách đọc đánh giá) C đã sửa (<code>635b246</code>).</li>
+<li><strong>Khách chưa đọc được <code>districts</code>, <code>amenities</code> trên <code>main</code>.</strong> Rules dùng <code>isInitialized()</code> (phải có vai trò trong token), nên khách thấy lỗi ở tên quận, tiện ích và bộ lọc khu vực. A đổi thành <code>allow read: if true</code> (T207 spec 020) và sửa <code>districts.test.ts</code>; có trong nhánh 020, chưa push.</li>
+<li><strong>Xung đột khi gộp <code>MainActivity.kt</code> và <code>firestore.indexes.json</code> lặp lại.</strong> Merge 120 admin (<code>8499389</code>) gộp sai <code>MainActivity.kt</code> (còn <code>tab_account</code> cũ, <code>when</code> thiếu nhánh) làm <code>main</code> không biên dịch được; A sửa trong <code>9d0ad8f</code> (PR #56). Ngày 13/11, khi gộp <code>main</code> vào nhánh 020 lại xung đột: <code>tab_search</code> (A) với <code>tab_drop_in</code> (C), và index <code>venues</code> (A) với <code>dropInSessions</code> (C). Cách giải quyết: giữ cả hai bên, chạy lại unit test và build (1260/1260). Nên merge <code>main</code> vào nhánh thường xuyên và để CI chặn PR không biên dịch được (CI giờ đã có).</li>
+<li><strong>Lỗi có sẵn trên <code>main</code> làm CI đỏ ngay từ đầu.</strong> Lint <code>DiffUtilEquals</code> ở <code>SlotMatrixRowAdapter.kt</code> (040), <code>OwnerBookingsViewModelTest</code> ghi cứng ngày 06/11 (112), 4 lỗi TypeScript ở <code>_shared/firestore.ts</code>. Cách giải quyết: C sửa trong cùng PR #58 dựng CI; <code>main</code> giờ Lint 0 lỗi Error, 1183/1183 test đạt.</li>
+<li><strong>Dữ liệu cơ sở mới tạo làm sai kết quả tìm kiếm (chưa giải quyết).</strong> Khi xem lại để làm 020, A phát hiện Edge Function duyệt đơn ghi <code>minPricePerHour: 0</code> thay vì <code>null</code>, nên cơ sở mới hiện "từ 0 đ/giờ" và đứng đầu khi sắp theo giá; màn sửa cơ sở của chủ sân không ghi lại <code>nameKeywords</code> khi đổi tên, nên cơ sở đổi tên không tìm được (T212). Cần D sửa (đưa vào kế hoạch tuần 7).</li>
+<li><strong>Nhiều người đăng ký vãng lai cùng lúc bị <code>503 BUSY</code> trên Emulator.</strong> Các transaction cùng đọc một buổi kẹt nhau tới "Transaction lock timeout". Cách giải quyết: C xếp hàng request theo từng buổi trong <code>register-drop-in</code>, thử lại 8 lần khi <code>ABORTED</code>; 20 người đăng ký cùng lúc 10/10 lần đúng sức chứa.</li>
+<li><strong>Không tạo được index trên project thật.</strong> Service account <code>firebase-adminsdk</code> thiếu quyền tạo index. Cách giải quyết: A (owner project) cấp vai trò <code>roles/datastore.indexAdmin</code> ngày 13/11.</li>
+<li><strong>Máy của Duy gặp sự cố màn hình xanh (11/11).</strong> Repo trên máy hỏng; C khôi phục repo và AI log (mục 31, 36 của <code>AI_log_3.md</code>) trước khi làm tiếp.</li>
+<li><strong>Bảng mục lục của AI log chưa khớp thân file.</strong> <code>AI_log_2.md</code> thiếu dòng mục 41; <code>AI_log_3.md</code> bảng mới đến mục 30 trong khi thân file đến mục 38. B, C cần bổ sung.</li>
+</ul>
+<h2>4. Kế hoạch tuần 7 (16/11 – 22/11)</h2>
+<p>Việc tuần 6 theo kế hoạch còn dở:</p>
+<ul>
+<li>Thành viên 1: push nhánh 020 và mở PR (nền, 2C, US1); 020 US2 (lọc giá, giờ trống, tiện ích), US3 (sắp xếp, khoảng cách), US4 (lịch sử tìm kiếm); sửa 2 lỗi HIGH của spec 022; kiểm thử tay 011 và 030 (T070–T072, T076 trên Emulator).</li>
+<li>Thành viên 2: nhóm 05 (050): thanh toán giả lập, đặt cọc, voucher, rồi gỡ Rules tạm tạo đơn PENDING; <strong>test 2 người đặt cùng slot</strong>; helper xóa tài khoản phần đơn đặt sân.</li>
+<li>Thành viên 3: 070 còn T009, T025, T038, T041, T073–T078; 080 còn T020, T065 (các kịch bản Q còn lại, ảnh minh chứng).</li>
+<li>Thành viên 4: Rules <code>venues</code> cho VD-1b, VD-3, VD-4, VD-10; <code>minPricePerHour = null</code> khi duyệt cơ sở mới; ghi <code>nameKeywords</code> khi đổi tên cơ sở (T212 của 020).</li>
+<li>Việc chung: chốt project ID cho Firebase Emulator; deploy <code>firestore.rules</code> mới lên <code>mobile-22e6c</code>; chốt M20; cập nhật spec 060, 090, 112 theo thanh dưới 5 tab.</li>
+</ul>
+<p>Việc tuần 7 theo team contract:</p>
+<ul>
+<li>Thành viên 1: nhóm 02: bản đồ marker, gợi ý sân gần (spec 021). Nhóm 03 (thư viện ảnh, bảng giá) đã xong ở spec 030. Hỗ trợ B phần nạp ví qua SePay Test mode (Edge Function <code>wallet-topup-create</code>, <code>sepay-webhook</code>) theo đã thống nhất ngày 13/11.</li>
+<li>Thành viên 2: nhóm 06 phần lớn đã xong ở 060 tuần này; làm nốt hủy theo chuỗi (T021, T028, T037) và test tích hợp transaction (T042), dọn HOLD cũ của 041.</li>
+<li>Thành viên 3: nhóm 08: hàng chờ (spec 081). Hủy và vé QR đã xong ở 080.</li>
+<li>Thành viên 4: nhóm 10: FCM, thông báo đặt/hủy/nhắc lịch (spec 100).</li>
+<li>Việc chung: không rebase hoặc đổi tác giả trên nhánh đã push; mọi PR phải xanh CI và có ít nhất 1 approve trước khi merge; mỗi người review ít nhất 1 PR của người khác.</li>
+</ul>
+<h2>5. Log AI trong tuần</h2>
+<p>Xem <a href="AI%20Usage%20Declaration.md">AI Usage Declaration</a> và chat log trong thư mục này:</p>
+<ul>
+<li><a href="AI_log_1.md">AI_log_1</a> – A: mục 39–41 (spec 030 US5, US6, Polish; spec 020 đợt 1 và đợt 2)</li>
+<li><a href="AI_log_2.md">AI_log_2</a> – B: mục 35–41 (spec 060)</li>
+<li><a href="AI_log_3.md">AI_log_3</a> – C: mục 30–38 (spec 070 US2–US6, CI, spec 080)</li>
+<li><a href="AI_log_4.md">AI_log_4</a> – D: mục 39–47 (spec 120, đồng bộ 112 với 080)</li>
+</ul>
+<h2>6. Minh chứng</h2>
+<p>Tuần này không đóng gói bộ ảnh chụp app. Minh chứng chạy thử nằm trong repo và PR:</p>
+<ul>
+<li>CI: lịch sử chạy GitHub Actions của <code>main</code> và từng PR ở tab Actions của repo.</li>
+<li>Spec 030: kết quả kiểm thử và checklist ở mục 5 của <code>specs/030-court-detail/quickstart.md</code> (PR #56).</li>
+<li>Spec 080: kết quả thử trên máy ảo trong mô tả PR #61, #63 và mục 34–38 của <code>AI_log_3.md</code>.</li>
+<li>Spec 120: kết quả instrumentation trên máy thật trong mô tả PR #64 và mục 47 của <code>AI_log_4.md</code>.</li>
+</ul>
+<h2>7. Video demo</h2>
+<p>Chưa quay video tuần này. Các luồng có thể demo trên emulator: chi tiết sân (yêu thích, sân tạm ngừng), tab Tìm kiếm theo tên/quận (nhánh 020), Lịch đặt của tôi và hủy đơn, đăng ký vãng lai và vé QR, các màn quản trị.</p></main></body></html>

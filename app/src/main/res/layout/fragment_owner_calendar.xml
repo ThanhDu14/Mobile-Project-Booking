@@ -6,24 +6,36 @@
     android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
-    <!-- Top Header: Title & Day/Week Toggle (Wireframe 3) -->
+    <!-- Header dùng chung của màn gốc tab; hàng dưới: chọn cơ sở · Ngày/Tuần. -->
+    <include
+        android:id="@+id/header"
+        layout="@layout/view_main_tab_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_gutter" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/screen_gutter"
-        android:paddingTop="@dimen/space_4">
+        android:paddingHorizontal="@dimen/screen_gutter">
 
-        <TextView
+        <FrameLayout
+            style="@style/Widget.SmashNow.VenuePickerBox"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:accessibilityHeading="true"
-            android:text="@string/owner_calendar_title"
-            android:textAppearance="?attr/textAppearanceHeadlineMedium"
-            android:textColor="?attr/colorOnSurface"
-            android:textStyle="bold" />
+            android:layout_marginStart="0dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginEnd="@dimen/space_2">
+
+            <Spinner
+                android:id="@+id/venueSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/touch_min"
+                android:contentDescription="@string/owner_calendar_select_venue" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -54,28 +66,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/screen_gutter">
-
-        <Spinner
-            android:id="@+id/venueSpinner"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/touch_min"
-            android:layout_weight="1"
-            android:contentDescription="@string/owner_calendar_select_venue" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/refresh"
-            style="@style/Widget.SmashNow.Button.Text"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/touch_min"
-            android:minHeight="@dimen/touch_min"
-            android:text="@string/common_retry" />
-    </LinearLayout>
 
     <!-- Date Navigator: ‹ Thứ Sáu, 09/10 › (Wireframe 3) -->
     <LinearLayout

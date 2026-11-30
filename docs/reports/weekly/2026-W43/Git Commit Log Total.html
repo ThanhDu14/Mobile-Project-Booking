@@ -1,0 +1,2565 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Git Commit Log Total</title><style>
+:root{--bg:#f7f8fa;--fg:#1d2330;--muted:#5d6678;--card:#ffffff;--line:#dfe3ea;--accent:#0f7b5f;--code:#eef1f5;--th:#f0f3f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161c;--fg:#e4e8ef;--muted:#9aa3b2;--card:#1b1f27;--line:#2d3340;--accent:#4cc9a0;--code:#252a34;--th:#222733}}
+:root[data-theme="dark"]{--bg:#13161c;--fg:#e4e8ef;--muted:#9aa3b2;--card:#1b1f27;--line:#2d3340;--accent:#4cc9a0;--code:#252a34;--th:#222733}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:1.9rem;line-height:1.25;margin:0 0 .6em}
+h2{font-size:1.4rem;margin:2em 0 .6em;padding-bottom:.3em;border-bottom:2px solid var(--line)}
+h3{font-size:1.15rem;margin:1.6em 0 .5em}
+h4{font-size:1rem;margin:1.4em 0 .4em}
+a{color:var(--accent)}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font-size:.88em;word-break:break-word}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;white-space:pre-wrap}
+pre code{background:none;padding:0}
+.table-wrap{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:.9rem}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:1em 0}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+figure img{width:100%;height:auto;display:block;border-radius:6px}
+figcaption{font-size:.75rem;color:var(--muted);margin-top:6px;word-break:break-all}
+.appendix{margin-top:3em;padding-top:1em;border-top:3px double var(--line)}
+.log{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 20px 20px;margin:1.5em 0}
+@media print{body{background:#fff}.log,figure{break-inside:avoid}}
+</style></head><body><main><h1>Git Commit Log Total – Nhóm 6 SmashNow</h1>
+<p>Danh sách toàn bộ commit của repo <a href="https://github.com/ThanhDu14/Mobile-Project-Booking">ThanhDu14/Mobile-Project-Booking</a> từ commit đầu tiên (03/10/2026) đến ngày xuất file (23/10/2026), gồm danh sách tổng và danh sách riêng của từng thành viên.</p>
+<h2>1. Git username tương ứng với sinh viên</h2>
+<p>Một số bạn commit bằng hai tên khác nhau (tên cấu hình trên máy và tên tài khoản GitHub khi bấm merge trên web). Bảng dưới gom các tên đó về đúng người, đối chiếu bằng email commit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thành viên</th>
+<th>MSSV</th>
+<th>Họ tên</th>
+<th>Git username (tên trong commit)</th>
+<th>Tài khoản GitHub</th>
+<th>Email commit</th>
+<th>Nhóm tính năng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 (A)</td>
+<td>24120288</td>
+<td>Nguyễn Thành Dự</td>
+<td><code>Thanhdu14</code>, <code>Nguyen Thanh Du</code></td>
+<td><a href="https://github.com/ThanhDu14">ThanhDu14</a></td>
+<td>thanhdunguyen561@gmail.com</td>
+<td>01 Tài khoản · 02 Tìm kiếm sân · 03 Chi tiết sân</td>
+</tr>
+<tr>
+<td>2 (B)</td>
+<td>24120184</td>
+<td>Lê Quốc Hưng</td>
+<td><code>LqHung06</code>, <code>Lê Quốc Hưng</code></td>
+<td><a href="https://github.com/LqHung06">LqHung06</a></td>
+<td>hungj2020@gmail.com</td>
+<td>04 Đặt sân · 05 Thanh toán và khuyến mãi · 06 Quản lý lịch đặt</td>
+</tr>
+<tr>
+<td>3 (C)</td>
+<td>24120294</td>
+<td>Nguyễn Đức Duy</td>
+<td><code>DucDuyNguyen15-IT</code>, <code>DuckDee</code></td>
+<td><a href="https://github.com/DucDuyNguyen15-IT">DucDuyNguyen15-IT</a></td>
+<td>nguyenduycn06@gmail.com</td>
+<td>07 Đánh giá và yêu thích · 08 Đặt lịch vãng lai · 09 Cộng đồng và chat</td>
+</tr>
+<tr>
+<td>4 (D)</td>
+<td>24120211</td>
+<td>Lê Công Minh Nhựt</td>
+<td><code>Nhut</code>, <code>lecongminhnhut</code></td>
+<td><a href="https://github.com/lecongminhnhut">lecongminhnhut</a></td>
+<td>lecongminhnhut6533@gmail.com</td>
+<td>10 Thông báo · 11 Quản lý sân (chủ sân) · 12 Quản trị (admin)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>2. Tổng hợp</h2>
+<p>Tổng cộng <strong>137 commit</strong>: 103 commit nội dung và 34 merge commit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thành viên</th>
+<th>Commit nội dung</th>
+<th>Merge commit</th>
+<th>Tổng</th>
+<th>Commit nội dung tuần 1 (03/10–11/10)</th>
+<th>Commit nội dung tuần 2 (12/10–16/10)</th>
+<th>Commit nội dung tuần 3 (16/10–23/10)</th>
+<th>PR đã mở</th>
+<th>PR đã merge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 – Nguyễn Thành Dự</td>
+<td>39</td>
+<td>13</td>
+<td>52</td>
+<td>10</td>
+<td>12</td>
+<td>17</td>
+<td>17</td>
+<td>16</td>
+</tr>
+<tr>
+<td>2 – Lê Quốc Hưng</td>
+<td>21</td>
+<td>10</td>
+<td>31</td>
+<td>8</td>
+<td>5</td>
+<td>8</td>
+<td>6</td>
+<td>5</td>
+</tr>
+<tr>
+<td>3 – Nguyễn Đức Duy</td>
+<td>24</td>
+<td>8</td>
+<td>32</td>
+<td>9</td>
+<td>5</td>
+<td>10</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>19</td>
+<td>3</td>
+<td>22</td>
+<td>8</td>
+<td>5</td>
+<td>6</td>
+<td>11</td>
+<td>11</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Commit nội dung</strong>: commit có một cha, gồm cả commit do GitHub tạo khi bấm <em>Squash and merge</em> (tính cho người bấm merge).</li>
+<li><strong>Merge commit</strong>: commit có hai cha (merge PR hoặc merge <code>main</code> vào nhánh). Theo <a href="https://github.com/ThanhDu14/Mobile-Project-Booking/blob/main/docs/team-contract.md#3-thống-kê-commit">team contract</a>, số liệu tính cam kết hằng tuần không gồm merge commit.</li>
+<li><strong>Tuần 3</strong> tính từ sau mốc chốt số liệu của báo cáo tuần 1–2 (16/10/2026, 09:00) đến hết 23/10/2026, để không đếm trùng commit với báo cáo trước.</li>
+<li>Không gồm commit trong <code>git stash</code>. Dữ liệu lấy từ mọi nhánh trên <code>origin</code>, nên commit đã vào <code>main</code> chỉ được đếm một lần.</li>
+</ul>
+<p>Lệnh tạo lại dữ liệu:</p>
+<pre><code class="language-bash">git fetch --all --prune
+git log --branches --remotes --tags --reverse --date=format:'%Y-%m-%d %H:%M' --format='%h | %ad | %an | %s'
+git shortlog -sne --branches --remotes --no-merges
+</code></pre>
+<h2>3. Toàn bộ commit theo thời gian</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Thời gian</th>
+<th>Hash</th>
+<th>Git username</th>
+<th>Thành viên</th>
+<th>Loại</th>
+<th>Nội dung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-10-03 10:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5f119c3"><code>5f119c3</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>first commit</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2026-10-03 12:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6296d6e"><code>6296d6e</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat: set up spec-kit and docs</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2026-10-03 21:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1b1a650"><code>1b1a650</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #1 from ThanhDu14/set-up-projects</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2026-10-05 10:27</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9a01850"><code>9a01850</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs: phân công tuần 1-2, đặc tả CSDL và chuyển sang Firebase Spark + Supabase</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2026-10-05 10:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/84a6e22"><code>84a6e22</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(search): đồng bộ tính năng AI Assistant vào proposal và nhóm 02</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2026-10-05 10:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/59cbd8d"><code>59cbd8d</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Squash merge (GitHub)</td>
+<td>docs(search): đồng bộ tính năng AI Assistant vào proposal và nhóm 02 (#3)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2026-10-05 11:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/499805c"><code>499805c</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge branch 'main' into set-up-projects</td>
+</tr>
+<tr>
+<td>8</td>
+<td>2026-10-05 11:11</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/33afac7"><code>33afac7</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Squash merge (GitHub)</td>
+<td>docs: phân công tuần 1-2, đặc tả CSDL và chuyển sang Firebase Spark + Supabase (#2)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>2026-10-05 11:15</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/a9f2296"><code>a9f2296</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge branch 'main' of https://github.com/ThanhDu14/Mobile-Project-Booking into Hung</td>
+</tr>
+<tr>
+<td>10</td>
+<td>2026-10-05 12:20</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b69f7ff"><code>b69f7ff</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs: đồng bộ AI Assistant vào constitution, CSDL và phân công</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2026-10-05 12:20</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1c56569"><code>1c56569</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(auth): spec 010 đăng ký/đăng nhập và spec 011 hồ sơ tài khoản</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2026-10-05 18:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f85df00"><code>f85df00</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #5 from ThanhDu14/feature/01-account-specs</td>
+</tr>
+<tr>
+<td>13</td>
+<td>2026-10-05 18:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/13c3bd1"><code>13c3bd1</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #4 from ThanhDu14/docs/ai-assistant-sync</td>
+</tr>
+<tr>
+<td>14</td>
+<td>2026-10-05 18:56</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/fe5988b"><code>fe5988b</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge branch 'main' of https://github.com/ThanhDu14/Mobile-Project-Booking into Hung</td>
+</tr>
+<tr>
+<td>15</td>
+<td>2026-10-05 21:25</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c896df2"><code>c896df2</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>chore: cập nhật Spec Kit lên 1.1.1.dev0</td>
+</tr>
+<tr>
+<td>16</td>
+<td>2026-10-05 22:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/410a3bf"><code>410a3bf</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(review): spec 070 đánh giá sân và sân yêu thích (specify + clarify)</td>
+</tr>
+<tr>
+<td>17</td>
+<td>2026-10-05 22:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cac7018"><code>cac7018</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(review): plan spec 070 (research, data model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>18</td>
+<td>2026-10-05 22:15</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/57a81d0"><code>57a81d0</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(review): tasks spec 070 (78 task theo user story)</td>
+</tr>
+<tr>
+<td>19</td>
+<td>2026-10-05 22:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/42cd8dd"><code>42cd8dd</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Squash merge (GitHub)</td>
+<td>Feature/07 review favorite (#6)</td>
+</tr>
+<tr>
+<td>20</td>
+<td>2026-10-05 23:23</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b08bd6a"><code>b08bd6a</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(search): spec 020 tìm kiếm sân và spec 022 tìm sân thông minh (AI)</td>
+</tr>
+<tr>
+<td>21</td>
+<td>2026-10-05 23:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0d5ddf4"><code>0d5ddf4</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge branch 'main' of https://github.com/ThanhDu14/Mobile-Project-Booking into Hung</td>
+</tr>
+<tr>
+<td>22</td>
+<td>2026-10-06 00:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cd35b30"><code>cd35b30</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>chore: add Antigravity (agy) skills for Spec Kit</td>
+</tr>
+<tr>
+<td>23</td>
+<td>2026-10-06 01:12</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/be229f7"><code>be229f7</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(spec): add booking slot grid spec (040)</td>
+</tr>
+<tr>
+<td>24</td>
+<td>2026-10-06 01:38</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/eee0388"><code>eee0388</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(spec): add weekly recurring booking spec (041)</td>
+</tr>
+<tr>
+<td>25</td>
+<td>2026-10-06 07:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c868d62"><code>c868d62</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>Chore: Add Codex skills</td>
+</tr>
+<tr>
+<td>26</td>
+<td>2026-10-06 09:33</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/eaa9338"><code>eaa9338</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs: bổ sung ai_log.md</td>
+</tr>
+<tr>
+<td>27</td>
+<td>2026-10-06 09:50</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6a4d2d9"><code>6a4d2d9</code></a></td>
+<td>lecongminhnhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Squash merge (GitHub)</td>
+<td>Chore: Add Codex skills (#8)</td>
+</tr>
+<tr>
+<td>28</td>
+<td>2026-10-06 10:03</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/06be2d2"><code>06be2d2</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #9 from ThanhDu14/feature/02-court-search</td>
+</tr>
+<tr>
+<td>29</td>
+<td>2026-10-06 10:44</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4c3e828"><code>4c3e828</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(court): spec 030 chi tiết sân và log AI</td>
+</tr>
+<tr>
+<td>30</td>
+<td>2026-10-06 10:45</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/55ccd3a"><code>55ccd3a</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(search): spec 021 bản đồ sân, sân gần bạn và log AI</td>
+</tr>
+<tr>
+<td>31</td>
+<td>2026-10-06 18:02</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cd2c5ee"><code>cd2c5ee</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): spec 080 đặt lịch chơi vãng lai theo lượt (specify + clarify)</td>
+</tr>
+<tr>
+<td>32</td>
+<td>2026-10-06 18:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0f778d2"><code>0f778d2</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): spec 081 hàng chờ buổi vãng lai (specify + clarify)</td>
+</tr>
+<tr>
+<td>33</td>
+<td>2026-10-06 20:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/178ab74"><code>178ab74</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Merge</td>
+<td>chore: merge main into feature/10-notification</td>
+</tr>
+<tr>
+<td>34</td>
+<td>2026-10-06 20:27</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/958c336"><code>958c336</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge main into Hung: keep Codex skill syntax in .agents</td>
+</tr>
+<tr>
+<td>35</td>
+<td>2026-10-06 20:28</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/972e389"><code>972e389</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(community): spec 090 nhóm/CLB và bảng tin cộng đồng (specify + clarify)</td>
+</tr>
+<tr>
+<td>36</td>
+<td>2026-10-06 20:34</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b3fea26"><code>b3fea26</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(community): spec 091 chat nhóm và chat với chủ sân (specify + clarify)</td>
+</tr>
+<tr>
+<td>37</td>
+<td>2026-10-06 21:08</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/fad177c"><code>fad177c</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(spec): add and clarify mock payment &amp; voucher spec (050)</td>
+</tr>
+<tr>
+<td>38</td>
+<td>2026-10-06 21:08</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/706e368"><code>706e368</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(ai-log): log spec 050 specify and clarify sessions in AI_log_2</td>
+</tr>
+<tr>
+<td>39</td>
+<td>2026-10-06 21:36</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/543fa63"><code>543fa63</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(spec): add and clarify booking management spec 060</td>
+</tr>
+<tr>
+<td>40</td>
+<td>2026-10-06 22:00</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4002e70"><code>4002e70</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #10 from ThanhDu14/feature/03-court-detail</td>
+</tr>
+<tr>
+<td>41</td>
+<td>2026-10-06 22:01</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0964491"><code>0964491</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #14 from ThanhDu14/Hung</td>
+</tr>
+<tr>
+<td>42</td>
+<td>2026-10-06 22:11</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/fccf986"><code>fccf986</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(notification): specify notification requirements</td>
+</tr>
+<tr>
+<td>43</td>
+<td>2026-10-06 22:14</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4e08da5"><code>4e08da5</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #13 from ThanhDu14/feature/09-community-chat</td>
+</tr>
+<tr>
+<td>44</td>
+<td>2026-10-06 23:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/aa3587b"><code>aa3587b</code></a></td>
+<td>lecongminhnhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Merge</td>
+<td>Merge branch 'main' into feature/02-court-map</td>
+</tr>
+<tr>
+<td>45</td>
+<td>2026-10-06 23:34</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/18d53d2"><code>18d53d2</code></a></td>
+<td>lecongminhnhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Merge</td>
+<td>Merge pull request #11 from ThanhDu14/feature/02-court-map</td>
+</tr>
+<tr>
+<td>46</td>
+<td>2026-10-07 21:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9ff8e42"><code>9ff8e42</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Feature/10 notification (#15)</td>
+</tr>
+<tr>
+<td>47</td>
+<td>2026-10-07 22:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4736247"><code>4736247</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>docs(notification): add requirements checklist</td>
+</tr>
+<tr>
+<td>48</td>
+<td>2026-10-08 00:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/7736f4b"><code>7736f4b</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): specify owner onboarding requirements</td>
+</tr>
+<tr>
+<td>49</td>
+<td>2026-10-08 09:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4e68cbd"><code>4e68cbd</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): specify owner venue setup requirements</td>
+</tr>
+<tr>
+<td>50</td>
+<td>2026-10-08 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/d6109bd"><code>d6109bd</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): specify owner operations requirements</td>
+</tr>
+<tr>
+<td>51</td>
+<td>2026-10-08 10:26</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/086a93f"><code>086a93f</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(admin): specify admin requirements</td>
+</tr>
+<tr>
+<td>52</td>
+<td>2026-10-09 07:49</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5a13b95"><code>5a13b95</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #18 from ThanhDu14/feature/12-admin-specs</td>
+</tr>
+<tr>
+<td>53</td>
+<td>2026-10-09 07:50</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c8453e6"><code>c8453e6</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #16 from ThanhDu14/feature/10-notification</td>
+</tr>
+<tr>
+<td>54</td>
+<td>2026-10-13 18:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/323cb7d"><code>323cb7d</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Squash merge (GitHub)</td>
+<td>spec(booking): standardize 30-minute slot duration across specs and schema (#19)</td>
+</tr>
+<tr>
+<td>55</td>
+<td>2026-10-13 20:38</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0c56d5c"><code>0c56d5c</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(spec): đồng bộ 20 spec và đặc tả CSDL sau khi chốt slot 30 phút</td>
+</tr>
+<tr>
+<td>56</td>
+<td>2026-10-14 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/44d0d4c"><code>44d0d4c</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(design): thêm wireframe SmashNow vào từng spec</td>
+</tr>
+<tr>
+<td>57</td>
+<td>2026-10-14 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/7d83302"><code>7d83302</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore: bỏ qua google-services.json trong git</td>
+</tr>
+<tr>
+<td>58</td>
+<td>2026-10-14 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/3e2762b"><code>3e2762b</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore: bỏ qua google-services.json trong git</td>
+</tr>
+<tr>
+<td>59</td>
+<td>2026-10-14 10:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/359e293"><code>359e293</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore(firebase): thêm plugin google-services và Firebase BoM</td>
+</tr>
+<tr>
+<td>60</td>
+<td>2026-10-14 11:03</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/d8802b5"><code>d8802b5</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #21 from ThanhDu14/chore/firebase-gradle-setup</td>
+</tr>
+<tr>
+<td>61</td>
+<td>2026-10-14 11:04</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0dff3cf"><code>0dff3cf</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #20 from ThanhDu14/fix/specs-consistency</td>
+</tr>
+<tr>
+<td>62</td>
+<td>2026-10-14 10:49</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/85c5348"><code>85c5348</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore(firestore): thêm cấu hình Firebase, Rules nền và test Emulator</td>
+</tr>
+<tr>
+<td>63</td>
+<td>2026-10-14 11:26</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0fdf462"><code>0fdf462</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore(supabase): khởi tạo Supabase local và Third-party Auth Firebase</td>
+</tr>
+<tr>
+<td>64</td>
+<td>2026-10-15 00:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/444325e"><code>444325e</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): plan kỹ thuật spec 080 (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>65</td>
+<td>2026-10-15 00:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/671b6dd"><code>671b6dd</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): chia task triển khai spec 080</td>
+</tr>
+<tr>
+<td>66</td>
+<td>2026-10-15 00:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6be7cc0"><code>6be7cc0</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log plan và tasks spec 080</td>
+</tr>
+<tr>
+<td>67</td>
+<td>2026-10-15 01:19</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b852fb0"><code>b852fb0</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): plan kỹ thuật spec 081 hàng chờ (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>68</td>
+<td>2026-10-15 01:19</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2fe972c"><code>2fe972c</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log analyze spec 080 và plan spec 081</td>
+</tr>
+<tr>
+<td>69</td>
+<td>2026-10-15 08:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/42e8397"><code>42e8397</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Feature/08 drop in (#24)</td>
+</tr>
+<tr>
+<td>70</td>
+<td>2026-10-15 08:42</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1404aff"><code>1404aff</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Squash merge (GitHub)</td>
+<td>chore(firestore): thêm cấu hình Firebase, Rules nền và test Emulator (#22)</td>
+</tr>
+<tr>
+<td>71</td>
+<td>2026-10-15 08:54</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6ebef19"><code>6ebef19</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Squash merge (GitHub)</td>
+<td>chore(supabase): khởi tạo Supabase local và Third-party Auth Firebase (#23)</td>
+</tr>
+<tr>
+<td>72</td>
+<td>2026-10-15 22:28</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0510b51"><code>0510b51</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(040): technical plan for booking slot grid (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>73</td>
+<td>2026-10-15 22:53</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/53a5e25"><code>53a5e25</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(notification): add notification implementation plan</td>
+</tr>
+<tr>
+<td>74</td>
+<td>2026-10-15 22:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c105e5e"><code>c105e5e</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(041): technical plan for weekly recurring booking</td>
+</tr>
+<tr>
+<td>75</td>
+<td>2026-10-15 23:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2b78b22"><code>2b78b22</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(050): technical plan for payment and mock voucher</td>
+</tr>
+<tr>
+<td>76</td>
+<td>2026-10-15 23:26</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/846a187"><code>846a187</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(060): technical plan for my bookings management</td>
+</tr>
+<tr>
+<td>77</td>
+<td>2026-10-15 23:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/bbfe6fb"><code>bbfe6fb</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #26 from ThanhDu14/060-my-bookings</td>
+</tr>
+<tr>
+<td>78</td>
+<td>2026-10-15 23:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9e3cad8"><code>9e3cad8</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #25 from ThanhDu14/feature/100-notification-plan</td>
+</tr>
+<tr>
+<td>79</td>
+<td>2026-10-15 23:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f00b409"><code>f00b409</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): add owner onboarding implementation plan</td>
+</tr>
+<tr>
+<td>80</td>
+<td>2026-10-15 23:58</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e511e0b"><code>e511e0b</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(account): plan kỹ thuật và chia task spec 010 đăng ký, đăng nhập</td>
+</tr>
+<tr>
+<td>81</td>
+<td>2026-10-15 23:58</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e9118ab"><code>e9118ab</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(account): plan kỹ thuật và chia task spec 011 hồ sơ, quản lý tài khoản</td>
+</tr>
+<tr>
+<td>82</td>
+<td>2026-10-15 23:58</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/8c0a1da"><code>8c0a1da</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log plan, tasks, analyze spec 010 và 011</td>
+</tr>
+<tr>
+<td>83</td>
+<td>2026-10-16 00:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/98c8d0b"><code>98c8d0b</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): add owner venue setup implementation plan</td>
+</tr>
+<tr>
+<td>84</td>
+<td>2026-10-16 00:43</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2cb0533"><code>2cb0533</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): add owner operations implementation plan</td>
+</tr>
+<tr>
+<td>85</td>
+<td>2026-10-16 01:05</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/945fbc9"><code>945fbc9</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(admin): add admin implementation plan</td>
+</tr>
+<tr>
+<td>86</td>
+<td>2026-10-16 07:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/3c6a82b"><code>3c6a82b</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #31 from ThanhDu14/feature/120-admin-plan</td>
+</tr>
+<tr>
+<td>87</td>
+<td>2026-10-16 07:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cfe2312"><code>cfe2312</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #27 from ThanhDu14/feature/01-account-plan</td>
+</tr>
+<tr>
+<td>88</td>
+<td>2026-10-16 09:05</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/58a2f96"><code>58a2f96</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(report): hồ sơ nộp bài tuần 1-2 (AI Usage Declaration, Git Commit Log Total, báo cáo tuần)</td>
+</tr>
+<tr>
+<td>89</td>
+<td>2026-10-16 10:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b68dae4"><code>b68dae4</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): chia task triển khai spec 081 hàng chờ</td>
+</tr>
+<tr>
+<td>90</td>
+<td>2026-10-16 10:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/8e0cc9d"><code>8e0cc9d</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): cập nhật đường dẫn test Rules theo firestore-tests trên main</td>
+</tr>
+<tr>
+<td>91</td>
+<td>2026-10-16 10:13</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c2b4c07"><code>c2b4c07</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(dropin): sửa tasks spec 081 theo kết quả speckit-analyze</td>
+</tr>
+<tr>
+<td>92</td>
+<td>2026-10-16 10:15</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f2bf108"><code>f2bf108</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(review): đồng bộ tasks 070, 080 với spec 010 và cấu hình Firebase, Supabase trên main</td>
+</tr>
+<tr>
+<td>93</td>
+<td>2026-10-16 10:43</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/baa60f7"><code>baa60f7</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(community): plan kỹ thuật spec 090 nhóm/CLB và bảng tin (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>94</td>
+<td>2026-10-16 10:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/28a7a8c"><code>28a7a8c</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(community): chia task triển khai spec 090</td>
+</tr>
+<tr>
+<td>95</td>
+<td>2026-10-16 10:50</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/538c24c"><code>538c24c</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(community): sửa plan, tasks spec 090 theo kết quả speckit-analyze</td>
+</tr>
+<tr>
+<td>96</td>
+<td>2026-10-16 10:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2aa2183"><code>2aa2183</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(chat): plan kỹ thuật spec 091 chat nhóm và chat với chủ sân</td>
+</tr>
+<tr>
+<td>97</td>
+<td>2026-10-16 11:03</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/22b4a44"><code>22b4a44</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(chat): chia task triển khai spec 091</td>
+</tr>
+<tr>
+<td>98</td>
+<td>2026-10-16 11:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9fd6479"><code>9fd6479</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Commit</td>
+<td>docs(chat): sửa plan, tasks spec 091 theo kết quả speckit-analyze</td>
+</tr>
+<tr>
+<td>99</td>
+<td>2026-10-19 12:37</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4a751e7"><code>4a751e7</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(auth): thêm chế độ khách cho spec 010 và 011</td>
+</tr>
+<tr>
+<td>100</td>
+<td>2026-10-19 12:37</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cfb8dbf"><code>cfb8dbf</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(search): thêm plan, research, data-model, contracts và tasks spec 020</td>
+</tr>
+<tr>
+<td>101</td>
+<td>2026-10-19 13:14</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2feffcc"><code>2feffcc</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore(core): thêm Hilt, phiên đăng nhập, điều hướng, chế độ khách và theme SmashNow</td>
+</tr>
+<tr>
+<td>102</td>
+<td>2026-10-19 13:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9cc0d36"><code>9cc0d36</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm validation, AuthError, AuthRepository, on-signup và chuỗi giao diện đăng nhập</td>
+</tr>
+<tr>
+<td>103</td>
+<td>2026-10-19 14:09</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/ca7b1bd"><code>ca7b1bd</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm Edge Function on-signup, xác thực token dùng chung và Rules cho users</td>
+</tr>
+<tr>
+<td>104</td>
+<td>2026-10-19 14:28</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1a892c6"><code>1a892c6</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm màn hình đăng nhập email theo wireframe</td>
+</tr>
+<tr>
+<td>105</td>
+<td>2026-10-19 14:34</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2b3017f"><code>2b3017f</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm đăng nhập Google, bước Hoàn tất tài khoản và liên kết tài khoản</td>
+</tr>
+<tr>
+<td>106</td>
+<td>2026-10-19 14:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/267310b"><code>267310b</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge branch 'feature/01-account-signup-server' into feature/01-account-auth-domain</td>
+</tr>
+<tr>
+<td>107</td>
+<td>2026-10-19 18:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cad575e"><code>cad575e</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #32 from ThanhDu14/feature/09-community-chat</td>
+</tr>
+<tr>
+<td>108</td>
+<td>2026-10-19 18:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/147d852"><code>147d852</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #33 from ThanhDu14/feature/01-account-guest-mode</td>
+</tr>
+<tr>
+<td>109</td>
+<td>2026-10-19 18:08</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e4ddadf"><code>e4ddadf</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #34 from ThanhDu14/feature/02-court-search-plan</td>
+</tr>
+<tr>
+<td>110</td>
+<td>2026-10-19 18:56</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cedb9f2"><code>cedb9f2</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(040): generate implementation tasks for booking slot grid</td>
+</tr>
+<tr>
+<td>111</td>
+<td>2026-10-19 19:02</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/698731f"><code>698731f</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(040): refine tasks and contracts after speckit-analyze</td>
+</tr>
+<tr>
+<td>112</td>
+<td>2026-10-19 19:14</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e0db6d4"><code>e0db6d4</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(041): generate implementation tasks for weekly recurring booking</td>
+</tr>
+<tr>
+<td>113</td>
+<td>2026-10-19 19:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9e7c055"><code>9e7c055</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(041): refine spec entities, standardize Safe Args, and update AI log</td>
+</tr>
+<tr>
+<td>114</td>
+<td>2026-10-19 19:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/137372d"><code>137372d</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(050): generate tasks.md and update AI log</td>
+</tr>
+<tr>
+<td>115</td>
+<td>2026-10-19 19:39</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/86fc56e"><code>86fc56e</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(050): standardize HoldToPaymentArgs across 050/060, refine voucher attributes and update AI log</td>
+</tr>
+<tr>
+<td>116</td>
+<td>2026-10-19 19:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6227fa0"><code>6227fa0</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(060): generate tasks.md and update AI log</td>
+</tr>
+<tr>
+<td>117</td>
+<td>2026-10-19 19:56</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f6a7802"><code>f6a7802</code></a></td>
+<td>LqHung06</td>
+<td>2 – Lê Quốc Hưng</td>
+<td>Commit</td>
+<td>docs(060): refine data-model and tasks after speckit-analyze, update AI log</td>
+</tr>
+<tr>
+<td>118</td>
+<td>2026-10-19 20:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5b920df"><code>5b920df</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(notification): refine notification implementation tasks</td>
+</tr>
+<tr>
+<td>119</td>
+<td>2026-10-19 20:30</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/190128a"><code>190128a</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): add owner onboarding implementation tasks</td>
+</tr>
+<tr>
+<td>120</td>
+<td>2026-10-19 21:11</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/ec76893"><code>ec76893</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>fix(owner): refine venue setup tasks after analysis</td>
+</tr>
+<tr>
+<td>121</td>
+<td>2026-10-19 21:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5b74ed1"><code>5b74ed1</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(owner): add owner operations implementation tasks</td>
+</tr>
+<tr>
+<td>122</td>
+<td>2026-10-19 21:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9037fc8"><code>9037fc8</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>feat(admin): add admin implementation tasks</td>
+</tr>
+<tr>
+<td>123</td>
+<td>2026-10-19 23:23</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b587f94"><code>b587f94</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #35 from ThanhDu14/feature/01-account-core</td>
+</tr>
+<tr>
+<td>124</td>
+<td>2026-10-19 23:24</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/52f2a8e"><code>52f2a8e</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #37 from ThanhDu14/feature/120-admin-tasks</td>
+</tr>
+<tr>
+<td>125</td>
+<td>2026-10-19 23:25</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/680dd77"><code>680dd77</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge pull request #36 from ThanhDu14/060-my-bookings</td>
+</tr>
+<tr>
+<td>126</td>
+<td>2026-10-19 23:27</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/33bc991"><code>33bc991</code></a></td>
+<td>DuckDee</td>
+<td>3 – Nguyễn Đức Duy</td>
+<td>Merge</td>
+<td>Merge pull request #38 from ThanhDu14/feature/01-account-guest-mode</td>
+</tr>
+<tr>
+<td>127</td>
+<td>2026-10-19 23:30</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0f11a11"><code>0f11a11</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Merge</td>
+<td>Merge remote-tracking branch 'origin/main' into feature/01-account-auth-domain</td>
+</tr>
+<tr>
+<td>128</td>
+<td>2026-10-19 23:46</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/417b843"><code>417b843</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm đăng ký email, màn hình chờ khởi tạo và banner xác minh email</td>
+</tr>
+<tr>
+<td>129</td>
+<td>2026-10-19 23:49</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/933f589"><code>933f589</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm màn hình quên mật khẩu</td>
+</tr>
+<tr>
+<td>130</td>
+<td>2026-10-19 23:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/aecd299"><code>aecd299</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>feat(auth): thêm đăng nhập bằng số điện thoại và mã OTP</td>
+</tr>
+<tr>
+<td>131</td>
+<td>2026-10-20 00:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/7ca49ca"><code>7ca49ca</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore(auth): hoàn thiện spec 010 (tài liệu CSDL, README, Espresso, sửa layout)</td>
+</tr>
+<tr>
+<td>132</td>
+<td>2026-10-20 00:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/acb6b51"><code>acb6b51</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log implement spec 010 (US1, US3, US5, Polish)</td>
+</tr>
+<tr>
+<td>133</td>
+<td>2026-10-20 01:18</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6e8c8ea"><code>6e8c8ea</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>fix(auth): dùng Sign in with Google để máy chưa có tài khoản Google vẫn đăng nhập được</td>
+</tr>
+<tr>
+<td>134</td>
+<td>2026-10-20 13:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cd385d1"><code>cd385d1</code></a></td>
+<td>Nhut</td>
+<td>4 – Lê Công Minh Nhựt</td>
+<td>Commit</td>
+<td>fix(admin): correct requirement traceability matrix</td>
+</tr>
+<tr>
+<td>135</td>
+<td>2026-10-23 08:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5a67404"><code>5a67404</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>chore: bỏ qua file zip báo cáo tuần</td>
+</tr>
+<tr>
+<td>136</td>
+<td>2026-10-23 08:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f4091d8"><code>f4091d8</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>test(auth): chạy được Espresso đăng ký/đăng nhập trên Firebase Emulator</td>
+</tr>
+<tr>
+<td>137</td>
+<td>2026-10-23 08:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0ea1a42"><code>0ea1a42</code></a></td>
+<td>Thanhdu14</td>
+<td>1 – Nguyễn Thành Dự</td>
+<td>Commit</td>
+<td>docs(auth): ghi kết quả T005, T075, T076 và thêm ảnh chụp M1, M12, M18</td>
+</tr>
+</tbody>
+</table></div>
+<h2>4. Commit của từng thành viên</h2>
+<h3>Thành viên 1 (A): 24120288 – Nguyễn Thành Dự</h3>
+<p>Git username: <code>Thanhdu14</code>, <code>Nguyen Thanh Du</code> · 39 commit nội dung, 13 merge commit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Thời gian</th>
+<th>Hash</th>
+<th>Git username</th>
+<th>Loại</th>
+<th>Nội dung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-10-03 10:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5f119c3"><code>5f119c3</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>first commit</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2026-10-03 12:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6296d6e"><code>6296d6e</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat: set up spec-kit and docs</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2026-10-03 21:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1b1a650"><code>1b1a650</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #1 from ThanhDu14/set-up-projects</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2026-10-05 10:27</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9a01850"><code>9a01850</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs: phân công tuần 1-2, đặc tả CSDL và chuyển sang Firebase Spark + Supabase</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2026-10-05 11:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/499805c"><code>499805c</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge branch 'main' into set-up-projects</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2026-10-05 11:11</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/33afac7"><code>33afac7</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Squash merge (GitHub)</td>
+<td>docs: phân công tuần 1-2, đặc tả CSDL và chuyển sang Firebase Spark + Supabase (#2)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2026-10-05 12:20</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b69f7ff"><code>b69f7ff</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs: đồng bộ AI Assistant vào constitution, CSDL và phân công</td>
+</tr>
+<tr>
+<td>8</td>
+<td>2026-10-05 12:20</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1c56569"><code>1c56569</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(auth): spec 010 đăng ký/đăng nhập và spec 011 hồ sơ tài khoản</td>
+</tr>
+<tr>
+<td>9</td>
+<td>2026-10-05 23:23</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b08bd6a"><code>b08bd6a</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(search): spec 020 tìm kiếm sân và spec 022 tìm sân thông minh (AI)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>2026-10-06 09:33</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/eaa9338"><code>eaa9338</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs: bổ sung ai_log.md</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2026-10-06 10:44</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4c3e828"><code>4c3e828</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(court): spec 030 chi tiết sân và log AI</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2026-10-06 10:45</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/55ccd3a"><code>55ccd3a</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(search): spec 021 bản đồ sân, sân gần bạn và log AI</td>
+</tr>
+<tr>
+<td>13</td>
+<td>2026-10-07 21:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9ff8e42"><code>9ff8e42</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Feature/10 notification (#15)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>2026-10-13 20:38</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0c56d5c"><code>0c56d5c</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(spec): đồng bộ 20 spec và đặc tả CSDL sau khi chốt slot 30 phút</td>
+</tr>
+<tr>
+<td>15</td>
+<td>2026-10-14 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/44d0d4c"><code>44d0d4c</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(design): thêm wireframe SmashNow vào từng spec</td>
+</tr>
+<tr>
+<td>16</td>
+<td>2026-10-14 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/7d83302"><code>7d83302</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore: bỏ qua google-services.json trong git</td>
+</tr>
+<tr>
+<td>17</td>
+<td>2026-10-14 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/3e2762b"><code>3e2762b</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore: bỏ qua google-services.json trong git</td>
+</tr>
+<tr>
+<td>18</td>
+<td>2026-10-14 10:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/359e293"><code>359e293</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore(firebase): thêm plugin google-services và Firebase BoM</td>
+</tr>
+<tr>
+<td>19</td>
+<td>2026-10-14 10:49</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/85c5348"><code>85c5348</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore(firestore): thêm cấu hình Firebase, Rules nền và test Emulator</td>
+</tr>
+<tr>
+<td>20</td>
+<td>2026-10-14 11:26</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0fdf462"><code>0fdf462</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore(supabase): khởi tạo Supabase local và Third-party Auth Firebase</td>
+</tr>
+<tr>
+<td>21</td>
+<td>2026-10-15 08:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/42e8397"><code>42e8397</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Feature/08 drop in (#24)</td>
+</tr>
+<tr>
+<td>22</td>
+<td>2026-10-15 08:42</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1404aff"><code>1404aff</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Squash merge (GitHub)</td>
+<td>chore(firestore): thêm cấu hình Firebase, Rules nền và test Emulator (#22)</td>
+</tr>
+<tr>
+<td>23</td>
+<td>2026-10-15 08:54</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6ebef19"><code>6ebef19</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Squash merge (GitHub)</td>
+<td>chore(supabase): khởi tạo Supabase local và Third-party Auth Firebase (#23)</td>
+</tr>
+<tr>
+<td>24</td>
+<td>2026-10-15 23:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/bbfe6fb"><code>bbfe6fb</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #26 from ThanhDu14/060-my-bookings</td>
+</tr>
+<tr>
+<td>25</td>
+<td>2026-10-15 23:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9e3cad8"><code>9e3cad8</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #25 from ThanhDu14/feature/100-notification-plan</td>
+</tr>
+<tr>
+<td>26</td>
+<td>2026-10-15 23:58</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e511e0b"><code>e511e0b</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(account): plan kỹ thuật và chia task spec 010 đăng ký, đăng nhập</td>
+</tr>
+<tr>
+<td>27</td>
+<td>2026-10-15 23:58</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e9118ab"><code>e9118ab</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(account): plan kỹ thuật và chia task spec 011 hồ sơ, quản lý tài khoản</td>
+</tr>
+<tr>
+<td>28</td>
+<td>2026-10-15 23:58</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/8c0a1da"><code>8c0a1da</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log plan, tasks, analyze spec 010 và 011</td>
+</tr>
+<tr>
+<td>29</td>
+<td>2026-10-16 07:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/3c6a82b"><code>3c6a82b</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #31 from ThanhDu14/feature/120-admin-plan</td>
+</tr>
+<tr>
+<td>30</td>
+<td>2026-10-16 07:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cfe2312"><code>cfe2312</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #27 from ThanhDu14/feature/01-account-plan</td>
+</tr>
+<tr>
+<td>31</td>
+<td>2026-10-16 09:05</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/58a2f96"><code>58a2f96</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(report): hồ sơ nộp bài tuần 1-2 (AI Usage Declaration, Git Commit Log Total, báo cáo tuần)</td>
+</tr>
+<tr>
+<td>32</td>
+<td>2026-10-19 12:37</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4a751e7"><code>4a751e7</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(auth): thêm chế độ khách cho spec 010 và 011</td>
+</tr>
+<tr>
+<td>33</td>
+<td>2026-10-19 12:37</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cfb8dbf"><code>cfb8dbf</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(search): thêm plan, research, data-model, contracts và tasks spec 020</td>
+</tr>
+<tr>
+<td>34</td>
+<td>2026-10-19 13:14</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2feffcc"><code>2feffcc</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore(core): thêm Hilt, phiên đăng nhập, điều hướng, chế độ khách và theme SmashNow</td>
+</tr>
+<tr>
+<td>35</td>
+<td>2026-10-19 13:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9cc0d36"><code>9cc0d36</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm validation, AuthError, AuthRepository, on-signup và chuỗi giao diện đăng nhập</td>
+</tr>
+<tr>
+<td>36</td>
+<td>2026-10-19 14:09</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/ca7b1bd"><code>ca7b1bd</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm Edge Function on-signup, xác thực token dùng chung và Rules cho users</td>
+</tr>
+<tr>
+<td>37</td>
+<td>2026-10-19 14:28</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/1a892c6"><code>1a892c6</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm màn hình đăng nhập email theo wireframe</td>
+</tr>
+<tr>
+<td>38</td>
+<td>2026-10-19 14:34</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2b3017f"><code>2b3017f</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm đăng nhập Google, bước Hoàn tất tài khoản và liên kết tài khoản</td>
+</tr>
+<tr>
+<td>39</td>
+<td>2026-10-19 14:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/267310b"><code>267310b</code></a></td>
+<td>Thanhdu14</td>
+<td>Merge</td>
+<td>Merge branch 'feature/01-account-signup-server' into feature/01-account-auth-domain</td>
+</tr>
+<tr>
+<td>40</td>
+<td>2026-10-19 23:23</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b587f94"><code>b587f94</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #35 from ThanhDu14/feature/01-account-core</td>
+</tr>
+<tr>
+<td>41</td>
+<td>2026-10-19 23:24</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/52f2a8e"><code>52f2a8e</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #37 from ThanhDu14/feature/120-admin-tasks</td>
+</tr>
+<tr>
+<td>42</td>
+<td>2026-10-19 23:25</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/680dd77"><code>680dd77</code></a></td>
+<td>Nguyen Thanh Du</td>
+<td>Merge</td>
+<td>Merge pull request #36 from ThanhDu14/060-my-bookings</td>
+</tr>
+<tr>
+<td>43</td>
+<td>2026-10-19 23:30</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0f11a11"><code>0f11a11</code></a></td>
+<td>Thanhdu14</td>
+<td>Merge</td>
+<td>Merge remote-tracking branch 'origin/main' into feature/01-account-auth-domain</td>
+</tr>
+<tr>
+<td>44</td>
+<td>2026-10-19 23:46</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/417b843"><code>417b843</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm đăng ký email, màn hình chờ khởi tạo và banner xác minh email</td>
+</tr>
+<tr>
+<td>45</td>
+<td>2026-10-19 23:49</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/933f589"><code>933f589</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm màn hình quên mật khẩu</td>
+</tr>
+<tr>
+<td>46</td>
+<td>2026-10-19 23:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/aecd299"><code>aecd299</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>feat(auth): thêm đăng nhập bằng số điện thoại và mã OTP</td>
+</tr>
+<tr>
+<td>47</td>
+<td>2026-10-20 00:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/7ca49ca"><code>7ca49ca</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore(auth): hoàn thiện spec 010 (tài liệu CSDL, README, Espresso, sửa layout)</td>
+</tr>
+<tr>
+<td>48</td>
+<td>2026-10-20 00:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/acb6b51"><code>acb6b51</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log implement spec 010 (US1, US3, US5, Polish)</td>
+</tr>
+<tr>
+<td>49</td>
+<td>2026-10-20 01:18</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6e8c8ea"><code>6e8c8ea</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>fix(auth): dùng Sign in with Google để máy chưa có tài khoản Google vẫn đăng nhập được</td>
+</tr>
+<tr>
+<td>50</td>
+<td>2026-10-23 08:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5a67404"><code>5a67404</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>chore: bỏ qua file zip báo cáo tuần</td>
+</tr>
+<tr>
+<td>51</td>
+<td>2026-10-23 08:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f4091d8"><code>f4091d8</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>test(auth): chạy được Espresso đăng ký/đăng nhập trên Firebase Emulator</td>
+</tr>
+<tr>
+<td>52</td>
+<td>2026-10-23 08:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0ea1a42"><code>0ea1a42</code></a></td>
+<td>Thanhdu14</td>
+<td>Commit</td>
+<td>docs(auth): ghi kết quả T005, T075, T076 và thêm ảnh chụp M1, M12, M18</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Thành viên 2 (B): 24120184 – Lê Quốc Hưng</h3>
+<p>Git username: <code>LqHung06</code>, <code>Lê Quốc Hưng</code> · 21 commit nội dung, 10 merge commit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Thời gian</th>
+<th>Hash</th>
+<th>Git username</th>
+<th>Loại</th>
+<th>Nội dung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-10-05 10:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/84a6e22"><code>84a6e22</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(search): đồng bộ tính năng AI Assistant vào proposal và nhóm 02</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2026-10-05 10:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/59cbd8d"><code>59cbd8d</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Squash merge (GitHub)</td>
+<td>docs(search): đồng bộ tính năng AI Assistant vào proposal và nhóm 02 (#3)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2026-10-05 11:15</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/a9f2296"><code>a9f2296</code></a></td>
+<td>LqHung06</td>
+<td>Merge</td>
+<td>Merge branch 'main' of https://github.com/ThanhDu14/Mobile-Project-Booking into Hung</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2026-10-05 18:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f85df00"><code>f85df00</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #5 from ThanhDu14/feature/01-account-specs</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2026-10-05 18:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/13c3bd1"><code>13c3bd1</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #4 from ThanhDu14/docs/ai-assistant-sync</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2026-10-05 18:56</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/fe5988b"><code>fe5988b</code></a></td>
+<td>LqHung06</td>
+<td>Merge</td>
+<td>Merge branch 'main' of https://github.com/ThanhDu14/Mobile-Project-Booking into Hung</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2026-10-05 23:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0d5ddf4"><code>0d5ddf4</code></a></td>
+<td>LqHung06</td>
+<td>Merge</td>
+<td>Merge branch 'main' of https://github.com/ThanhDu14/Mobile-Project-Booking into Hung</td>
+</tr>
+<tr>
+<td>8</td>
+<td>2026-10-06 00:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cd35b30"><code>cd35b30</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>chore: add Antigravity (agy) skills for Spec Kit</td>
+</tr>
+<tr>
+<td>9</td>
+<td>2026-10-06 01:12</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/be229f7"><code>be229f7</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(spec): add booking slot grid spec (040)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>2026-10-06 01:38</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/eee0388"><code>eee0388</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(spec): add weekly recurring booking spec (041)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2026-10-06 20:27</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/958c336"><code>958c336</code></a></td>
+<td>LqHung06</td>
+<td>Merge</td>
+<td>Merge main into Hung: keep Codex skill syntax in .agents</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2026-10-06 21:08</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/fad177c"><code>fad177c</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(spec): add and clarify mock payment &amp; voucher spec (050)</td>
+</tr>
+<tr>
+<td>13</td>
+<td>2026-10-06 21:08</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/706e368"><code>706e368</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(ai-log): log spec 050 specify and clarify sessions in AI_log_2</td>
+</tr>
+<tr>
+<td>14</td>
+<td>2026-10-06 21:36</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/543fa63"><code>543fa63</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(spec): add and clarify booking management spec 060</td>
+</tr>
+<tr>
+<td>15</td>
+<td>2026-10-06 22:14</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4e08da5"><code>4e08da5</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #13 from ThanhDu14/feature/09-community-chat</td>
+</tr>
+<tr>
+<td>16</td>
+<td>2026-10-13 18:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/323cb7d"><code>323cb7d</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Squash merge (GitHub)</td>
+<td>spec(booking): standardize 30-minute slot duration across specs and schema (#19)</td>
+</tr>
+<tr>
+<td>17</td>
+<td>2026-10-15 22:28</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0510b51"><code>0510b51</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(040): technical plan for booking slot grid (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>18</td>
+<td>2026-10-15 22:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c105e5e"><code>c105e5e</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(041): technical plan for weekly recurring booking</td>
+</tr>
+<tr>
+<td>19</td>
+<td>2026-10-15 23:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2b78b22"><code>2b78b22</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(050): technical plan for payment and mock voucher</td>
+</tr>
+<tr>
+<td>20</td>
+<td>2026-10-15 23:26</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/846a187"><code>846a187</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(060): technical plan for my bookings management</td>
+</tr>
+<tr>
+<td>21</td>
+<td>2026-10-19 18:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cad575e"><code>cad575e</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #32 from ThanhDu14/feature/09-community-chat</td>
+</tr>
+<tr>
+<td>22</td>
+<td>2026-10-19 18:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/147d852"><code>147d852</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #33 from ThanhDu14/feature/01-account-guest-mode</td>
+</tr>
+<tr>
+<td>23</td>
+<td>2026-10-19 18:08</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e4ddadf"><code>e4ddadf</code></a></td>
+<td>Lê Quốc Hưng</td>
+<td>Merge</td>
+<td>Merge pull request #34 from ThanhDu14/feature/02-court-search-plan</td>
+</tr>
+<tr>
+<td>24</td>
+<td>2026-10-19 18:56</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cedb9f2"><code>cedb9f2</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(040): generate implementation tasks for booking slot grid</td>
+</tr>
+<tr>
+<td>25</td>
+<td>2026-10-19 19:02</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/698731f"><code>698731f</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(040): refine tasks and contracts after speckit-analyze</td>
+</tr>
+<tr>
+<td>26</td>
+<td>2026-10-19 19:14</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/e0db6d4"><code>e0db6d4</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(041): generate implementation tasks for weekly recurring booking</td>
+</tr>
+<tr>
+<td>27</td>
+<td>2026-10-19 19:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9e7c055"><code>9e7c055</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(041): refine spec entities, standardize Safe Args, and update AI log</td>
+</tr>
+<tr>
+<td>28</td>
+<td>2026-10-19 19:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/137372d"><code>137372d</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(050): generate tasks.md and update AI log</td>
+</tr>
+<tr>
+<td>29</td>
+<td>2026-10-19 19:39</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/86fc56e"><code>86fc56e</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(050): standardize HoldToPaymentArgs across 050/060, refine voucher attributes and update AI log</td>
+</tr>
+<tr>
+<td>30</td>
+<td>2026-10-19 19:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6227fa0"><code>6227fa0</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(060): generate tasks.md and update AI log</td>
+</tr>
+<tr>
+<td>31</td>
+<td>2026-10-19 19:56</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f6a7802"><code>f6a7802</code></a></td>
+<td>LqHung06</td>
+<td>Commit</td>
+<td>docs(060): refine data-model and tasks after speckit-analyze, update AI log</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Thành viên 3 (C): 24120294 – Nguyễn Đức Duy</h3>
+<p>Git username: <code>DucDuyNguyen15-IT</code>, <code>DuckDee</code> · 24 commit nội dung, 8 merge commit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Thời gian</th>
+<th>Hash</th>
+<th>Git username</th>
+<th>Loại</th>
+<th>Nội dung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-10-05 21:25</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c896df2"><code>c896df2</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>chore: cập nhật Spec Kit lên 1.1.1.dev0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2026-10-05 22:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/410a3bf"><code>410a3bf</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(review): spec 070 đánh giá sân và sân yêu thích (specify + clarify)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2026-10-05 22:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cac7018"><code>cac7018</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(review): plan spec 070 (research, data model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2026-10-05 22:15</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/57a81d0"><code>57a81d0</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(review): tasks spec 070 (78 task theo user story)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2026-10-05 22:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/42cd8dd"><code>42cd8dd</code></a></td>
+<td>DuckDee</td>
+<td>Squash merge (GitHub)</td>
+<td>Feature/07 review favorite (#6)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2026-10-06 10:03</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/06be2d2"><code>06be2d2</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #9 from ThanhDu14/feature/02-court-search</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2026-10-06 18:02</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cd2c5ee"><code>cd2c5ee</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): spec 080 đặt lịch chơi vãng lai theo lượt (specify + clarify)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>2026-10-06 18:52</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0f778d2"><code>0f778d2</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): spec 081 hàng chờ buổi vãng lai (specify + clarify)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>2026-10-06 20:28</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/972e389"><code>972e389</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(community): spec 090 nhóm/CLB và bảng tin cộng đồng (specify + clarify)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>2026-10-06 20:34</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b3fea26"><code>b3fea26</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(community): spec 091 chat nhóm và chat với chủ sân (specify + clarify)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2026-10-06 22:00</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4002e70"><code>4002e70</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #10 from ThanhDu14/feature/03-court-detail</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2026-10-06 22:01</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0964491"><code>0964491</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #14 from ThanhDu14/Hung</td>
+</tr>
+<tr>
+<td>13</td>
+<td>2026-10-09 07:49</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5a13b95"><code>5a13b95</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #18 from ThanhDu14/feature/12-admin-specs</td>
+</tr>
+<tr>
+<td>14</td>
+<td>2026-10-09 07:50</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c8453e6"><code>c8453e6</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #16 from ThanhDu14/feature/10-notification</td>
+</tr>
+<tr>
+<td>15</td>
+<td>2026-10-14 11:03</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/d8802b5"><code>d8802b5</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #21 from ThanhDu14/chore/firebase-gradle-setup</td>
+</tr>
+<tr>
+<td>16</td>
+<td>2026-10-14 11:04</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/0dff3cf"><code>0dff3cf</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #20 from ThanhDu14/fix/specs-consistency</td>
+</tr>
+<tr>
+<td>17</td>
+<td>2026-10-15 00:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/444325e"><code>444325e</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): plan kỹ thuật spec 080 (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>18</td>
+<td>2026-10-15 00:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/671b6dd"><code>671b6dd</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): chia task triển khai spec 080</td>
+</tr>
+<tr>
+<td>19</td>
+<td>2026-10-15 00:40</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6be7cc0"><code>6be7cc0</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log plan và tasks spec 080</td>
+</tr>
+<tr>
+<td>20</td>
+<td>2026-10-15 01:19</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b852fb0"><code>b852fb0</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): plan kỹ thuật spec 081 hàng chờ (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>21</td>
+<td>2026-10-15 01:19</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2fe972c"><code>2fe972c</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(ai-log): ghi log analyze spec 080 và plan spec 081</td>
+</tr>
+<tr>
+<td>22</td>
+<td>2026-10-16 10:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/b68dae4"><code>b68dae4</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): chia task triển khai spec 081 hàng chờ</td>
+</tr>
+<tr>
+<td>23</td>
+<td>2026-10-16 10:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/8e0cc9d"><code>8e0cc9d</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): cập nhật đường dẫn test Rules theo firestore-tests trên main</td>
+</tr>
+<tr>
+<td>24</td>
+<td>2026-10-16 10:13</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c2b4c07"><code>c2b4c07</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(dropin): sửa tasks spec 081 theo kết quả speckit-analyze</td>
+</tr>
+<tr>
+<td>25</td>
+<td>2026-10-16 10:15</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f2bf108"><code>f2bf108</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(review): đồng bộ tasks 070, 080 với spec 010 và cấu hình Firebase, Supabase trên main</td>
+</tr>
+<tr>
+<td>26</td>
+<td>2026-10-16 10:43</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/baa60f7"><code>baa60f7</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(community): plan kỹ thuật spec 090 nhóm/CLB và bảng tin (research, data-model, contracts, quickstart)</td>
+</tr>
+<tr>
+<td>27</td>
+<td>2026-10-16 10:48</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/28a7a8c"><code>28a7a8c</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(community): chia task triển khai spec 090</td>
+</tr>
+<tr>
+<td>28</td>
+<td>2026-10-16 10:50</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/538c24c"><code>538c24c</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(community): sửa plan, tasks spec 090 theo kết quả speckit-analyze</td>
+</tr>
+<tr>
+<td>29</td>
+<td>2026-10-16 10:59</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2aa2183"><code>2aa2183</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(chat): plan kỹ thuật spec 091 chat nhóm và chat với chủ sân</td>
+</tr>
+<tr>
+<td>30</td>
+<td>2026-10-16 11:03</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/22b4a44"><code>22b4a44</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(chat): chia task triển khai spec 091</td>
+</tr>
+<tr>
+<td>31</td>
+<td>2026-10-16 11:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9fd6479"><code>9fd6479</code></a></td>
+<td>DucDuyNguyen15-IT</td>
+<td>Commit</td>
+<td>docs(chat): sửa plan, tasks spec 091 theo kết quả speckit-analyze</td>
+</tr>
+<tr>
+<td>32</td>
+<td>2026-10-19 23:27</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/33bc991"><code>33bc991</code></a></td>
+<td>DuckDee</td>
+<td>Merge</td>
+<td>Merge pull request #38 from ThanhDu14/feature/01-account-guest-mode</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Thành viên 4 (D): 24120211 – Lê Công Minh Nhựt</h3>
+<p>Git username: <code>Nhut</code>, <code>lecongminhnhut</code> · 19 commit nội dung, 3 merge commit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Thời gian</th>
+<th>Hash</th>
+<th>Git username</th>
+<th>Loại</th>
+<th>Nội dung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2026-10-06 07:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/c868d62"><code>c868d62</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>Chore: Add Codex skills</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2026-10-06 09:50</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/6a4d2d9"><code>6a4d2d9</code></a></td>
+<td>lecongminhnhut</td>
+<td>Squash merge (GitHub)</td>
+<td>Chore: Add Codex skills (#8)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2026-10-06 20:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/178ab74"><code>178ab74</code></a></td>
+<td>Nhut</td>
+<td>Merge</td>
+<td>chore: merge main into feature/10-notification</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2026-10-06 22:11</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/fccf986"><code>fccf986</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(notification): specify notification requirements</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2026-10-06 23:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/aa3587b"><code>aa3587b</code></a></td>
+<td>lecongminhnhut</td>
+<td>Merge</td>
+<td>Merge branch 'main' into feature/02-court-map</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2026-10-06 23:34</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/18d53d2"><code>18d53d2</code></a></td>
+<td>lecongminhnhut</td>
+<td>Merge</td>
+<td>Merge pull request #11 from ThanhDu14/feature/02-court-map</td>
+</tr>
+<tr>
+<td>7</td>
+<td>2026-10-07 22:32</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4736247"><code>4736247</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>docs(notification): add requirements checklist</td>
+</tr>
+<tr>
+<td>8</td>
+<td>2026-10-08 00:10</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/7736f4b"><code>7736f4b</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): specify owner onboarding requirements</td>
+</tr>
+<tr>
+<td>9</td>
+<td>2026-10-08 09:06</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/4e68cbd"><code>4e68cbd</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): specify owner venue setup requirements</td>
+</tr>
+<tr>
+<td>10</td>
+<td>2026-10-08 09:55</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/d6109bd"><code>d6109bd</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): specify owner operations requirements</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2026-10-08 10:26</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/086a93f"><code>086a93f</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(admin): specify admin requirements</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2026-10-15 22:53</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/53a5e25"><code>53a5e25</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(notification): add notification implementation plan</td>
+</tr>
+<tr>
+<td>13</td>
+<td>2026-10-15 23:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/f00b409"><code>f00b409</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): add owner onboarding implementation plan</td>
+</tr>
+<tr>
+<td>14</td>
+<td>2026-10-16 00:21</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/98c8d0b"><code>98c8d0b</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): add owner venue setup implementation plan</td>
+</tr>
+<tr>
+<td>15</td>
+<td>2026-10-16 00:43</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/2cb0533"><code>2cb0533</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): add owner operations implementation plan</td>
+</tr>
+<tr>
+<td>16</td>
+<td>2026-10-16 01:05</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/945fbc9"><code>945fbc9</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(admin): add admin implementation plan</td>
+</tr>
+<tr>
+<td>17</td>
+<td>2026-10-19 20:07</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5b920df"><code>5b920df</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(notification): refine notification implementation tasks</td>
+</tr>
+<tr>
+<td>18</td>
+<td>2026-10-19 20:30</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/190128a"><code>190128a</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): add owner onboarding implementation tasks</td>
+</tr>
+<tr>
+<td>19</td>
+<td>2026-10-19 21:11</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/ec76893"><code>ec76893</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>fix(owner): refine venue setup tasks after analysis</td>
+</tr>
+<tr>
+<td>20</td>
+<td>2026-10-19 21:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5b74ed1"><code>5b74ed1</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(owner): add owner operations implementation tasks</td>
+</tr>
+<tr>
+<td>21</td>
+<td>2026-10-19 21:57</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/9037fc8"><code>9037fc8</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>feat(admin): add admin implementation tasks</td>
+</tr>
+<tr>
+<td>22</td>
+<td>2026-10-20 13:35</td>
+<td><a href="https://github.com/ThanhDu14/Mobile-Project-Booking/commit/cd385d1"><code>cd385d1</code></a></td>
+<td>Nhut</td>
+<td>Commit</td>
+<td>fix(admin): correct requirement traceability matrix</td>
+</tr>
+</tbody>
+</table></div></main></body></html>

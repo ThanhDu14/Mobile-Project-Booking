@@ -60,6 +60,22 @@ T("C1 tin chữ hợp lệ: NORMAL, createdAt server, lastMessage đúng, unread
   await assertChatInvariant(s.chatId);
 });
 
+T("011 tài khoản LOCKED hoặc đang xóa không tạo tin, unread hay thông báo", async () => {
+  const s = await direct("account-state");
+  for (const [fields, code] of [
+    [{ accountStatus: "LOCKED", deletionRequestedAt: null }, "ACCOUNT_LOCKED"],
+    [{ accountStatus: "ACTIVE", deletionRequestedAt: new Date() }, "ACCOUNT_DELETING"],
+  ] as const) {
+    await firestore.commit([firestore.updateWrite(`users/${s.p}`, fields)]);
+    const messageId = crypto.randomUUID();
+    const response = await send(s.deps, s.p, { chatId: s.chatId, messageId, text: "Demo" });
+    assertEquals([response.status, response.body.error?.code], [403, code]);
+    assertEquals(await firestore.get(`chats/${s.chatId}/messages/${messageId}`), null);
+  }
+  assertEquals((await firestore.get(chatPath(s.chatId)))?.unreadCounts, { [s.p]: 0, [s.o]: 0 });
+  assertEquals(await firestore.query("notifications", [], { parent: `users/${s.o}` }), []);
+});
+
 T("H1 DIRECT: atomic inbox/job survives muted/viewing, excludes sender; replay and callback failure cannot duplicate", async () => {
   const s = await direct("h1");
   await firestore.commit([firestore.updateWrite(participantPath(s.chatId, s.o), { muted: true, viewingUntil: new Date(Date.now() + 60000) })]);

@@ -42,13 +42,14 @@ export async function handleAdminManageVenue(
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const venueId = typeof body.venueId === "string" ? body.venueId.trim() : "";
-    if (!venueId) {
+    if (!venueId || venueId.includes("/")) {
       throw new HttpError(400, "INVALID_VENUE_ID", "Mã cơ sở không hợp lệ");
     }
 
     const targetStatus = validateVenueStatus(body.status);
 
     const outcome = await deps.firestore.runTransaction(async (tx) => {
+      requireCurrentAdmin({ profile: await tx.get(`users/${admin.uid}`) });
       const venue = await tx.get(`venues/${venueId}`);
       if (!venue) {
         throw new HttpError(404, "VENUE_NOT_FOUND", "Không tìm thấy cơ sở");
@@ -58,6 +59,8 @@ export async function handleAdminManageVenue(
       if (currentStatus === targetStatus) {
         return { alreadyCommitted: true };
       }
+      const allowed = targetStatus === "LOCKED" ? ["ACTIVE", "HIDDEN", "SETUP"].includes(currentStatus) : currentStatus === "LOCKED";
+      if (!allowed) throw new HttpError(409, "VENUE_STATUS_CONFLICT", "Trạng thái cơ sở đã thay đổi. Hãy tải lại.");
 
       const nowIso = new Date().toISOString();
       tx.write(updateWrite(`venues/${venueId}`, {

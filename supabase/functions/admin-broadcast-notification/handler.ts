@@ -66,6 +66,7 @@ export async function handleAdminBroadcastNotification(
     for (let i = 0; i < activeUsers.length; i += batchSize) {
       const chunk = activeUsers.slice(i, i + batchSize);
       const count = await deps.firestore.runTransaction(async tx => {
+        requireCurrentAdmin({ profile: await tx.get(`users/${admin.uid}`) });
         const groups = await Promise.all(chunk.map(async (user) => {
           const uid = String(user.__documentId ?? "");
           if (!uid) throw new HttpError(503, "MISSING_RECIPIENT_ID", "Không thể xác định người nhận");

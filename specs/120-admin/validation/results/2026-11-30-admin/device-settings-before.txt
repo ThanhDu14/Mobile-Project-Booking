@@ -1,0 +1,9 @@
+List of devices attached
+10ADBY2GH30038C        device product:V2247T model:V2247 device:V2247 transport_id:3
+
+Physical density: 440
+Night mode: no
+
+0
+0
+1

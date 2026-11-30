@@ -2,6 +2,7 @@ package com.example.booking_app.core.session
 
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -28,7 +29,10 @@ class FirestoreUserProfileReader @Inject constructor(
 
     private fun observe(uid: String): Flow<MyProfile?> = callbackFlow {
         val registration = firestore.collection("users").document(uid)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                if (error == null && snapshot != null && !snapshot.exists() && snapshot.metadata.isFromCache) {
+                    return@addSnapshotListener
+                }
                 // Lỗi quyền (tài khoản chưa khởi tạo) hoặc mạng: coi như chưa có hồ sơ, không đóng flow.
                 trySend(if (error != null) null else snapshot?.toProfile())
             }

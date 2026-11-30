@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.admin.ui
 
+import com.example.booking_app.core.ui.header.MainTabHeader
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -29,6 +30,7 @@ class AdminToolsDashboardFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: AdminToolsViewModel by viewModels()
+    private val sessionViewModel: AdminSessionViewModel by viewModels()
     private lateinit var categoryAdapter: AdminCategoryAdapter
 
     override fun onCreateView(
@@ -42,8 +44,23 @@ class AdminToolsDashboardFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.header.tabTitle.setText(R.string.admin_tools_dashboard_title)
+        MainTabHeader.bindWithoutAccount(binding.header)
 
-        binding.buttonManageVenues.setOnClickListener { findNavController().navigate(R.id.action_dashboard_to_venue_mgmt) }
+        binding.cardNavVenues.setOnClickListener { findNavController().navigate(R.id.action_dashboard_to_venue_mgmt) }
+        binding.buttonSignOut.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.account_sign_out_confirm_title)
+                .setMessage(R.string.account_sign_out_confirm_message)
+                .setPositiveButton(R.string.account_sign_out) { _, _ -> sessionViewModel.signOut() }
+                .setNegativeButton(R.string.account_cancel, null)
+                .show()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                sessionViewModel.isSigningOut.collect { busy -> binding.buttonSignOut.isEnabled = !busy }
+            }
+        }
         binding.cardNavBroadcast.setOnClickListener {
             findNavController().navigate(R.id.action_dashboard_to_broadcast)
         }

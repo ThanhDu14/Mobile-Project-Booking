@@ -61,14 +61,17 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 55  | 2026-11-21 | Tích hợp tin nhắn OWNER với module chat 091, sửa lỗi phiên/outbox và kiểm thử Firebase/Supabase trên máy thật                                                                                                      | 09, 11         |
 | 56  | 2026-11-22 | Triển khai domain, repository inbox/preference và Rules Feature 100; kiểm thử, ghi quyết định và đề xuất job phục hồi push                                                                                         | 10             |
 | 57  | 2026-11-22 | Tiếp tục Feature 100: inbox/settings Android, route an toàn và kiểm thử phone/w600dp light/dark; lưu ảnh và kết quả                                                                                                | 10             |
-| 58  | 2026-11-22 | Tiếp tục Feature 100: routing review, quyền thông báo, kiểm thử xóa tài khoản/index, sửa Timestamp và bổ sung đề xuất delivery từng token | 10             |
-| 59  | 2026-11-23 | Tiếp tục Feature 100: cache DataStore theo UID, routing nhóm, rà token/delivery, sửa planner và kiểm thử phone/w600dp light/dark | 10             |
-| 60  | 2026-11-23 | Tiếp tục Feature 100: chốt quyết định backend/FCM, triển khai W1, token/presence, push an toàn và kiểm chứng tiến độ 36/56 | 10             |
-| 61  | 2026-11-24 | Tiếp tục Feature 100: kiểm chứng booking W1, chốt B1/B2, triển khai reminder và xác minh tiến độ 39/56 | 10             |
-| 62  | 2026-11-24 | Tiếp tục Feature 100: D3/R1/H1, kiểm thử vivo và xác minh tiến độ 41/56 | 10             |
-| 63  | 2026-11-26 | Hoàn tất Feature 100 từ 43/56 đến 56/56, kiểm thử vivo và triển khai production theo giai đoạn | 10             |
-| 64  | 2026-11-27 | Kiểm thử hồi quy Feature 100 trên vivo, sửa hai lỗi Settings offline và mở lại T056 | 10             |
-| 65  | 2026-11-27 | Rà soát 36 mục giao diện OWNER, sửa 14 mục theo wireframe và kiểm thử hồi quy trên vivo | 11             |
+| 58  | 2026-11-22 | Tiếp tục Feature 100: routing review, quyền thông báo, kiểm thử xóa tài khoản/index, sửa Timestamp và bổ sung đề xuất delivery từng token                                                                          | 10             |
+| 59  | 2026-11-23 | Tiếp tục Feature 100: cache DataStore theo UID, routing nhóm, rà token/delivery, sửa planner và kiểm thử phone/w600dp light/dark                                                                                   | 10             |
+| 60  | 2026-11-23 | Tiếp tục Feature 100: chốt quyết định backend/FCM, triển khai W1, token/presence, push an toàn và kiểm chứng tiến độ 36/56                                                                                         | 10             |
+| 61  | 2026-11-24 | Tiếp tục Feature 100: kiểm chứng booking W1, chốt B1/B2, triển khai reminder và xác minh tiến độ 39/56                                                                                                             | 10             |
+| 62  | 2026-11-24 | Tiếp tục Feature 100: D3/R1/H1, kiểm thử vivo và xác minh tiến độ 41/56                                                                                                                                            | 10             |
+| 63  | 2026-11-26 | Hoàn tất Feature 100 từ 43/56 đến 56/56, kiểm thử vivo và triển khai production theo giai đoạn                                                                                                                     | 10             |
+| 64  | 2026-11-27 | Kiểm thử hồi quy Feature 100 trên vivo, sửa hai lỗi Settings offline và mở lại T056                                                                                                                                | 10             |
+| 65  | 2026-11-27 | Rà soát 36 mục giao diện OWNER, sửa 14 mục theo wireframe và kiểm thử hồi quy trên vivo                                                                                                                            | 11             |
+| 66  | 2026-11-28 | Đối chiếu spec Admin sau khi gộp các tính năng liên quan, sửa lỗi và kiểm thử trên vivo                                                                                                                            | 12             |
+| 67  | 2026-11-30 | Kiểm thử duyệt hồ sơ, kiểm duyệt và phục hồi thao tác Admin trên vivo                                                                                                                                              | 12             |
+| 68  | 2026-11-30 | Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120                                                                                                                                                           | 12             |
 
 ---
 
@@ -5536,7 +5539,7 @@ Khi hoàn tất, tóm tắt phần đã triển khai, kết quả kiểm thử, 
 | Thông tin                | Nội dung                                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ngày                     | 2026-11-22                                                                                                                                   |
-| Người thực hiện          | Minh Nhựt                                                                                                                                   |
+| Người thực hiện          | Minh Nhựt                                                                                                                                    |
 | Nhóm tính năng liên quan | 10 (100 thông báo); đối chiếu 011 tài khoản, booking/drop-in, 070 đánh giá, 091 chat và các nguồn owner/admin                                |
 | Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                                                                  |
 | Mục đích                 | Hoàn thiện luồng Android xem và cài đặt thông báo, kiểm thử repository/state/route, đối chiếu ảnh trên điện thoại và ghi rõ phần còn bị chặn |
@@ -5600,14 +5603,14 @@ Chạy kiểm thử phù hợp, assembleDebug và lintDebug sau thay đổi. C�
 
 ## Mục 58: Tiếp tục Feature 100, hoàn thiện quyền thông báo và kiểm chứng producer
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-22 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo); đối chiếu 011 tài khoản, 070 đánh giá, 090 nhóm, 091 chat và các nguồn owner/admin |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Thông tin                | Nội dung                                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-22                                                                                                                                |
+| Người thực hiện          | Minh Nhựt                                                                                                                                 |
+| Nhóm tính năng liên quan | 10 (100 thông báo); đối chiếu 011 tài khoản, 070 đánh giá, 090 nhóm, 091 chat và các nguồn owner/admin                                    |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                                                               |
 | Mục đích                 | Bổ sung routing và quyền Android, kiểm chứng xóa tài khoản/index, sửa kiểu createdAt ở producer và chuẩn bị các đề xuất backend còn thiếu |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                                                                   |
 
 ### Prompt đã dùng
 
@@ -5648,17 +5651,17 @@ Cập nhật tasks.md và implementation-review.md theo bằng chứng thực t�
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| `FirestoreNotificationRouteResolver`, `NotificationType` và route tests | Thêm route review và đọc tên sự kiện cũ | Dùng identifier đã xác nhận, kiểm tra lại nguồn/quyền và giữ fallback cho dữ liệu cũ hoặc nguồn không còn truy cập được. |
-| Producer `review`, reply tests và contract tích hợp 070 | Chuẩn hóa REVIEW_REPLIED theo duyệt của người dùng | Thống nhất tên với spec; Android vẫn nhận REVIEW_REPLY đã lưu. |
-| `NotificationSettingsFragment`, permission policy, manifest và resource | Thêm xin quyền, xử lý từ chối và quay về từ OS settings | Quyền hệ điều hành không ngăn người dùng đọc inbox hoặc sửa preference. |
-| `NotificationPermissionUiTest` và `validate-permission.ps1` | Thêm kiểm thử máy thật trên package cô lập | Kiểm tra từ chối/cấp quyền, tạo lại màn hình, mở cài đặt thật và cập nhật trạng thái khi quay về. |
-| Delete-account và Firestore query tests | Thêm ca dọn nhiều batch, phân trang có Timestamp trùng và dữ liệu cũ sai kiểu | Xác minh dọn đúng tài khoản, không lặp mục qua trang và thấy rõ ảnh hưởng của chuỗi thời gian. |
-| Ba handler admin và producer regression tests | Sửa riêng notification.createdAt sang Date/Timestamp | Giữ thời điểm gốc, retry không nhân đôi thông báo hoặc đặt lại isRead. |
-| `plan-timestamp-repair.ts`, planner tests và đề xuất chuyển đổi | Chuẩn bị kế hoạch offline để review | Chỉ sửa createdAt với precondition updateTime; giữ nguyên nội dung và trạng thái đọc, chưa thực thi trên dữ liệu thật. |
-| `delivery-state-proposal.md` | Bổ sung receipt từng token và bảng identity/transaction | Làm rõ giới hạn phục hồi sau crash, phần đã gửi thành công và những quyết định từng producer còn thiếu; chưa tạo storage mới. |
-| `tasks.md`, `implementation-review.md` và `validation/` | Cập nhật task cùng bằng chứng cuối | Phân biệt phần đã kiểm chứng với routing, DataStore và backend còn bị chặn; giữ nguyên hai PNG và tài liệu UI gốc. |
+| Phần                                                                    | Quyết định                                                                    | Lý do                                                                                                                         |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `FirestoreNotificationRouteResolver`, `NotificationType` và route tests | Thêm route review và đọc tên sự kiện cũ                                       | Dùng identifier đã xác nhận, kiểm tra lại nguồn/quyền và giữ fallback cho dữ liệu cũ hoặc nguồn không còn truy cập được.      |
+| Producer `review`, reply tests và contract tích hợp 070                 | Chuẩn hóa REVIEW_REPLIED theo duyệt của người dùng                            | Thống nhất tên với spec; Android vẫn nhận REVIEW_REPLY đã lưu.                                                                |
+| `NotificationSettingsFragment`, permission policy, manifest và resource | Thêm xin quyền, xử lý từ chối và quay về từ OS settings                       | Quyền hệ điều hành không ngăn người dùng đọc inbox hoặc sửa preference.                                                       |
+| `NotificationPermissionUiTest` và `validate-permission.ps1`             | Thêm kiểm thử máy thật trên package cô lập                                    | Kiểm tra từ chối/cấp quyền, tạo lại màn hình, mở cài đặt thật và cập nhật trạng thái khi quay về.                             |
+| Delete-account và Firestore query tests                                 | Thêm ca dọn nhiều batch, phân trang có Timestamp trùng và dữ liệu cũ sai kiểu | Xác minh dọn đúng tài khoản, không lặp mục qua trang và thấy rõ ảnh hưởng của chuỗi thời gian.                                |
+| Ba handler admin và producer regression tests                           | Sửa riêng notification.createdAt sang Date/Timestamp                          | Giữ thời điểm gốc, retry không nhân đôi thông báo hoặc đặt lại isRead.                                                        |
+| `plan-timestamp-repair.ts`, planner tests và đề xuất chuyển đổi         | Chuẩn bị kế hoạch offline để review                                           | Chỉ sửa createdAt với precondition updateTime; giữ nguyên nội dung và trạng thái đọc, chưa thực thi trên dữ liệu thật.        |
+| `delivery-state-proposal.md`                                            | Bổ sung receipt từng token và bảng identity/transaction                       | Làm rõ giới hạn phục hồi sau crash, phần đã gửi thành công và những quyết định từng producer còn thiếu; chưa tạo storage mới. |
+| `tasks.md`, `implementation-review.md` và `validation/`                 | Cập nhật task cùng bằng chứng cuối                                            | Phân biệt phần đã kiểm chứng với routing, DataStore và backend còn bị chặn; giữ nguyên hai PNG và tài liệu UI gốc.            |
 
 ### Cách kiểm chứng
 
@@ -5673,14 +5676,14 @@ Cập nhật tasks.md và implementation-review.md theo bằng chứng thực t�
 
 ## Mục 59: Tiếp tục Feature 100, cache DataStore theo UID và routing nhóm
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-23 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo); đối chiếu 011 tài khoản, 090 nhóm, 070 đánh giá, 091 chat và các nguồn owner/admin |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Thông tin                | Nội dung                                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-23                                                                                                                    |
+| Người thực hiện          | Minh Nhựt                                                                                                                     |
+| Nhóm tính năng liên quan | 10 (100 thông báo); đối chiếu 011 tài khoản, 090 nhóm, 070 đánh giá, 091 chat và các nguồn owner/admin                        |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                                                   |
 | Mục đích                 | Triển khai cache và routing đã được duyệt, rà lifecycle token và thiết kế delivery, kiểm chứng planner offline cùng giao diện |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                                                       |
 
 ### Prompt đã dùng
 
@@ -5720,17 +5723,17 @@ Cập nhật tasks.md và implementation-review.md theo kết quả thực tế.
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| `FirestoreNotificationRouteResolver` và `NotificationGroupRouteTest` | Thêm route nhóm theo duyệt của người dùng | Kiểm tra nhóm, membership quản trị và bài nguồn; giữ fallback khi không mở được nội dung. |
-| `NotificationPreferenceCache.kt`, `NotificationModule` và model snapshot | Thêm cache có UID và thông tin nguồn dữ liệu | Tách giá trị đã lưu khỏi kết quả server để UI biết lúc nào phải khóa chỉnh sửa. |
-| `FirestoreNotificationPreferencesRepository` | Thêm cache fallback và chuyển mutation sang transaction | Firestore giữ quyền quyết định, bảo toàn key khác và tránh ghi chờ offline. |
-| `DataStoreSessionPrefs.clearOnSignOut()` | Dọn namespace cache và tăng epoch | Xóa dữ liệu cục bộ cả khi xóa tài khoản, ngăn request cũ ghi lại sau cleanup, giữ các key phiên khác theo quy ước. |
-| `NotificationSettingsViewModel`, Fragment và resource cảnh báo | Hiển thị cache ở chế độ chỉ đọc, retry để chỉnh sửa | Người dùng thấy cài đặt đã lưu và biết cần tải server lại; nhóm/checkbox/theme giữ theo thiết kế đã duyệt. |
-| JVM, Rules/transport và `NotificationUiTest` | Thêm ca cache, quyền nhóm và transaction lỗi mạng | Kiểm chứng UID isolation, cleanup, lỗi đọc/ghi, trạng thái chỉ đọc và mở lại chỉnh sửa sau retry. |
-| Planner Timestamp, tests và đề xuất chuyển đổi | Kiểm tra project, duplicate, kiểu dữ liệu và updateTime | Kế hoạch có thể review trước khi thực thi; giữ đúng thời điểm và precondition, chưa đọc hoặc sửa dữ liệu thật. |
-| `delivery-state-proposal.md` và `decision-review-2026-11-23.md` | Bổ sung thiết kế, bằng chứng và lựa chọn chưa chốt | Làm rõ token lifecycle, transaction của producer và giới hạn phục hồi; giữ schema chưa duyệt ở dạng đề xuất. |
-| `tasks.md`, `implementation-review.md`, data-model/research/plan và `validation/` | Ghi quyết định, task và bằng chứng mới | Đóng T012/T039 sau kiểm chứng, lưu rõ phần còn mở và ma trận UI mới, giữ nguyên tài liệu/ảnh UI gốc. |
+| Phần                                                                              | Quyết định                                              | Lý do                                                                                                              |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `FirestoreNotificationRouteResolver` và `NotificationGroupRouteTest`              | Thêm route nhóm theo duyệt của người dùng               | Kiểm tra nhóm, membership quản trị và bài nguồn; giữ fallback khi không mở được nội dung.                          |
+| `NotificationPreferenceCache.kt`, `NotificationModule` và model snapshot          | Thêm cache có UID và thông tin nguồn dữ liệu            | Tách giá trị đã lưu khỏi kết quả server để UI biết lúc nào phải khóa chỉnh sửa.                                    |
+| `FirestoreNotificationPreferencesRepository`                                      | Thêm cache fallback và chuyển mutation sang transaction | Firestore giữ quyền quyết định, bảo toàn key khác và tránh ghi chờ offline.                                        |
+| `DataStoreSessionPrefs.clearOnSignOut()`                                          | Dọn namespace cache và tăng epoch                       | Xóa dữ liệu cục bộ cả khi xóa tài khoản, ngăn request cũ ghi lại sau cleanup, giữ các key phiên khác theo quy ước. |
+| `NotificationSettingsViewModel`, Fragment và resource cảnh báo                    | Hiển thị cache ở chế độ chỉ đọc, retry để chỉnh sửa     | Người dùng thấy cài đặt đã lưu và biết cần tải server lại; nhóm/checkbox/theme giữ theo thiết kế đã duyệt.         |
+| JVM, Rules/transport và `NotificationUiTest`                                      | Thêm ca cache, quyền nhóm và transaction lỗi mạng       | Kiểm chứng UID isolation, cleanup, lỗi đọc/ghi, trạng thái chỉ đọc và mở lại chỉnh sửa sau retry.                  |
+| Planner Timestamp, tests và đề xuất chuyển đổi                                    | Kiểm tra project, duplicate, kiểu dữ liệu và updateTime | Kế hoạch có thể review trước khi thực thi; giữ đúng thời điểm và precondition, chưa đọc hoặc sửa dữ liệu thật.     |
+| `delivery-state-proposal.md` và `decision-review-2026-11-23.md`                   | Bổ sung thiết kế, bằng chứng và lựa chọn chưa chốt      | Làm rõ token lifecycle, transaction của producer và giới hạn phục hồi; giữ schema chưa duyệt ở dạng đề xuất.       |
+| `tasks.md`, `implementation-review.md`, data-model/research/plan và `validation/` | Ghi quyết định, task và bằng chứng mới                  | Đóng T012/T039 sau kiểm chứng, lưu rõ phần còn mở và ma trận UI mới, giữ nguyên tài liệu/ảnh UI gốc.               |
 
 ### Cách kiểm chứng
 
@@ -5746,14 +5749,14 @@ Cập nhật tasks.md và implementation-review.md theo kết quả thực tế.
 
 ## Mục 60: Tiếp tục Feature 100, triển khai backend W1 và luồng FCM đã được duyệt
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-23 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo); phối hợp 011 tài khoản, 081 hàng chờ, 091 chat, 110 hồ sơ chủ sân, 112 vận hành và 120 quản trị |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Thông tin                | Nội dung                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-23                                                                                                                      |
+| Người thực hiện          | Minh Nhựt                                                                                                                       |
+| Nhóm tính năng liên quan | 10 (100 thông báo); phối hợp 011 tài khoản, 081 hàng chờ, 091 chat, 110 hồ sơ chủ sân, 112 vận hành và 120 quản trị             |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                                                     |
 | Mục đích                 | Chốt quyết định backend/FCM trước khi triển khai, nối producer W1, kiểm chứng bằng fake/emulator và ghi phần còn thiếu contract |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                                                         |
 
 ### Prompt đã dùng
 
@@ -5800,22 +5803,22 @@ Giữ UI theo specs/100-notification/ui/ và các ngoại lệ đã được duy
 - Thêm coordinator đăng ký/refresh token bằng transaction, kiểm tra UID và epoch, giữ token máy khác. Khi đổi UID phải xoay token trước đăng ký; retry lỗi đăng ký dùng lại lần xoay SDK đã thành công để tránh lặp onNewToken. Hook đăng xuất cũ dừng registration trước bước gỡ token, không thêm hook gỡ trùng. Metadata cục bộ chỉ lưu UID/hash/trạng thái xoay cùng installationId và đã loại khỏi backup. Inbox và preference vẫn hoạt động khi chưa được cấp quyền OS.
 - Đổi chat presence sang lease theo installation. Rời một máy chỉ xóa lease của máy đó; worker ngăn push cho cả tài khoản khi bất kỳ máy nào đang xem chat. Muted/viewing vẫn nằm trong danh sách người nhận inbox. Có cleanup presence khi xóa participant, purge và xóa tài khoản. Callback chat còn chạy sau commit và chưa có durable enqueue/fanout, nên T048 vẫn mở.
 - Tạo channel theo quy ước Android và giữ cấu hình channel đã có. Payload FCM chỉ chứa recipientUid/notificationId; service kiểm tra UID/quyền OS, hiển thị nội dung generic PRIVATE và dùng PendingIntent bất biến. Chạm push tải inbox của đúng tài khoản từ SERVER, kể cả thông báo ngoài trang đầu, rồi dùng resolver và title/body đã lưu. Giữ BOOKING_NEW luôn bật, PROMOTION mặc định tắt; tắt push không ngăn lưu inbox.
-- Hoàn thành thêm T006, T007, T008, T011, T014, T017, T020, T049, T051, T052 và T053, đưa tiến độ lên 36/56. T004/T005 còn thiếu quyết định ngoài W1; T013/T035 vẫn thiếu contract cho BOOKING_NEW, PROMOTION, REVIEW_NEW và OWNER_*. Người dùng yêu cầu trình bày tin nhắn trực tiếp trong cuộc hội thoại, nêu việc A/B/C cần cập nhật và phần còn phải chốt contract. File tin nhắn riêng đã được bỏ, chưa gửi cho ai.
+- Hoàn thành thêm T006, T007, T008, T011, T014, T017, T020, T049, T051, T052 và T053, đưa tiến độ lên 36/56. T004/T005 còn thiếu quyết định ngoài W1; T013/T035 vẫn thiếu contract cho BOOKING*NEW, PROMOTION, REVIEW_NEW và OWNER*\*. Người dùng yêu cầu trình bày tin nhắn trực tiếp trong cuộc hội thoại, nêu việc A/B/C cần cập nhật và phần còn phải chốt contract. File tin nhắn riêng đã được bỏ, chưa gửi cho ai.
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| `backend-decision-package.md`, CSDL và contract nguồn | Ghi phạm vi đã duyệt, giữ riêng phần ngoài W1 | Có căn cứ triển khai schema, token policy, presence và SYSTEM; tránh coi phê duyệt một đợt là phê duyệt toàn bộ producer. |
-| `notification-enqueue.ts` và các producer W1 | Nối inbox/job trong transaction, giữ UUID inbox cũ | Tránh trùng thông báo và tránh mất enqueue khi tiến trình chết sau commit nghiệp vụ. |
-| `notification-worker.ts`, `notification-fcm.ts` và `notification-delivery/` | Thêm xử lý theo từng token và endpoint có cron secret | Phục hồi partial success/crash, giới hạn retry và giữ inbox khi FCM lỗi; không tạo HTTP event envelope cho callback chưa được duyệt. |
-| `FcmSignOutHook`, `NotificationTokenEngine` và coordinator/store | Phối hợp registration với session và hook đăng xuất hiện có | Kiểm tra đổi tài khoản, giữ token máy khác, tránh ghi chờ offline và tránh vòng lặp xoay token khi đăng ký lỗi. |
-| `FirestoreChatRepository`, chat helpers và Rules presence | Tách lease theo installation, thêm cleanup và kiểm tra suppression | Một máy rời chat không xóa trạng thái máy đang xem; vẫn giữ giới hạn callback chat chưa bền vững. |
-| Channel, messaging service, push renderer và inbox lookup/navigation | Hiển thị push generic và tải lại đúng inbox khi chạm | Không đưa title/body nguồn lên lock screen, kiểm tra UID trước hiển thị và trước truy vấn, giữ fallback khi không mở được nguồn. |
-| Rules token/job/receipt và `firestore.indexes.json` | Thêm quyền theo quyết định cùng index cho query worker thực tế | Client, kể cả ADMIN, không truy cập job/receipt; token mutation bảo toàn phạm vi own-user và hỗ trợ removal legacy. |
-| Account deletion và cron SQL | Thêm dọn receipt/job; chuẩn bị lịch worker để review | Cleanup phải bao phủ storage mới. SQL chưa được áp dụng vì Supabase local cần Docker daemon đang chưa hoạt động. |
-| `validate-backend.ps1`, tests và `validation/backend-2026-11-23/` | Lưu harness, log, kết quả và screenshot | Có thể đối chiếu từng kiểm tra đã chạy, phân biệt fake/emulator với dữ liệu thật và ma trận UI cũ. |
-| Tin nhắn phối hợp A/B/C | Bỏ file riêng, trình bày trực tiếp trong cuộc hội thoại | Nêu rõ code/contract mỗi người cần cập nhật, tách phần đã duyệt khỏi phần cần chốt trước khi triển khai. |
+| Phần                                                                        | Quyết định                                                         | Lý do                                                                                                                                |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `backend-decision-package.md`, CSDL và contract nguồn                       | Ghi phạm vi đã duyệt, giữ riêng phần ngoài W1                      | Có căn cứ triển khai schema, token policy, presence và SYSTEM; tránh coi phê duyệt một đợt là phê duyệt toàn bộ producer.            |
+| `notification-enqueue.ts` và các producer W1                                | Nối inbox/job trong transaction, giữ UUID inbox cũ                 | Tránh trùng thông báo và tránh mất enqueue khi tiến trình chết sau commit nghiệp vụ.                                                 |
+| `notification-worker.ts`, `notification-fcm.ts` và `notification-delivery/` | Thêm xử lý theo từng token và endpoint có cron secret              | Phục hồi partial success/crash, giới hạn retry và giữ inbox khi FCM lỗi; không tạo HTTP event envelope cho callback chưa được duyệt. |
+| `FcmSignOutHook`, `NotificationTokenEngine` và coordinator/store            | Phối hợp registration với session và hook đăng xuất hiện có        | Kiểm tra đổi tài khoản, giữ token máy khác, tránh ghi chờ offline và tránh vòng lặp xoay token khi đăng ký lỗi.                      |
+| `FirestoreChatRepository`, chat helpers và Rules presence                   | Tách lease theo installation, thêm cleanup và kiểm tra suppression | Một máy rời chat không xóa trạng thái máy đang xem; vẫn giữ giới hạn callback chat chưa bền vững.                                    |
+| Channel, messaging service, push renderer và inbox lookup/navigation        | Hiển thị push generic và tải lại đúng inbox khi chạm               | Không đưa title/body nguồn lên lock screen, kiểm tra UID trước hiển thị và trước truy vấn, giữ fallback khi không mở được nguồn.     |
+| Rules token/job/receipt và `firestore.indexes.json`                         | Thêm quyền theo quyết định cùng index cho query worker thực tế     | Client, kể cả ADMIN, không truy cập job/receipt; token mutation bảo toàn phạm vi own-user và hỗ trợ removal legacy.                  |
+| Account deletion và cron SQL                                                | Thêm dọn receipt/job; chuẩn bị lịch worker để review               | Cleanup phải bao phủ storage mới. SQL chưa được áp dụng vì Supabase local cần Docker daemon đang chưa hoạt động.                     |
+| `validate-backend.ps1`, tests và `validation/backend-2026-11-23/`           | Lưu harness, log, kết quả và screenshot                            | Có thể đối chiếu từng kiểm tra đã chạy, phân biệt fake/emulator với dữ liệu thật và ma trận UI cũ.                                   |
+| Tin nhắn phối hợp A/B/C                                                     | Bỏ file riêng, trình bày trực tiếp trong cuộc hội thoại            | Nêu rõ code/contract mỗi người cần cập nhật, tách phần đã duyệt khỏi phần cần chốt trước khi triển khai.                             |
 
 ### Cách kiểm chứng
 
@@ -5832,14 +5835,14 @@ Giữ UI theo specs/100-notification/ui/ và các ngoại lệ đã được duy
 
 ## Mục 61: Tiếp tục Feature 100, kiểm chứng booking W1 và triển khai nhắc lịch
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-24 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo); phối hợp 050 thanh toán, 060 quản lý lịch đặt và 112 vận hành chủ sân |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Thông tin                | Nội dung                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-24                                                                                           |
+| Người thực hiện          | Minh Nhựt                                                                                            |
+| Nhóm tính năng liên quan | 10 (100 thông báo); phối hợp 050 thanh toán, 060 quản lý lịch đặt và 112 vận hành chủ sân            |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                          |
 | Mục đích                 | Rà nguồn booking, chốt contract B1/B2, triển khai reminder và kiểm chứng bằng emulator cùng FCM fake |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                              |
 
 ### Prompt đã dùng
 
@@ -5883,17 +5886,17 @@ Chạy kiểm thử phù hợp với phạm vi thay đổi. Cập nhật tasks.m
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| Gói quyết định booking, CSDL và contract 050/060/100 | Ghi phê duyệt B1/B2 trước triển khai | Chốt identity, recipient, lịch nhắc, đổi giờ và chạy trễ; giữ riêng phần payment chưa có nguồn. |
-| `booking-notification.ts` | Thêm helper BOOKING_NEW và hàm lấy giờ sớm nhất | Tái sử dụng shared writer, lấy owner từ server và không đoán transaction payment. |
-| `booking-reminders/handler.ts` và `index.ts` | Thêm scheduler theo B2 | Kiểm tra nguồn trong cùng transaction enqueue, chống trùng khi replay hoặc chạy đồng thời. |
-| `_shared/firestore.ts` | Bổ sung cursor query tùy chọn, giữ Timestamp/reference thô | Phân trang ổn định qua nhiều document trùng thời gian và không làm tròn nanosecond. |
-| `notification-worker.ts` | Kiểm tra lại nguồn của BOOKING_REMINDER trước gửi | Tránh gửi nhắc cũ sau đổi giờ, hủy hoặc qua giờ bắt đầu; inbox vẫn giữ nội dung đã lưu. |
-| `firestore.indexes.json`, config và cron SQL | Thêm index và cấu hình endpoint/lịch chạy để review | Khớp query thực tế; SQL chưa áp dụng vì Docker daemon chưa hoạt động. |
-| `booking-reminders/handler.test.ts` | Thêm kiểm thử W1, helper B1 và reminder B2 | Kiểm tra recipient/type, tự hủy, hoàn tiền, replay, rollback, concurrency và lỗi FCM trên emulator. |
-| `validate-backend.ps1` và `validation/booking-2026-11-24/` | Thêm suite Booking, lưu log và hash | Có lệnh tái hiện và phân biệt các ca đã qua với lỗi fixture ban đầu. |
-| `tasks.md`, `implementation-review.md` và báo cáo booking | Ghi 39/56 task, bằng chứng và phần bị chặn | Không đóng T018 bằng kết quả transaction mô phỏng, không tính ma trận UI cũ thành kiểm thử mới. |
+| Phần                                                       | Quyết định                                                 | Lý do                                                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Gói quyết định booking, CSDL và contract 050/060/100       | Ghi phê duyệt B1/B2 trước triển khai                       | Chốt identity, recipient, lịch nhắc, đổi giờ và chạy trễ; giữ riêng phần payment chưa có nguồn.     |
+| `booking-notification.ts`                                  | Thêm helper BOOKING_NEW và hàm lấy giờ sớm nhất            | Tái sử dụng shared writer, lấy owner từ server và không đoán transaction payment.                   |
+| `booking-reminders/handler.ts` và `index.ts`               | Thêm scheduler theo B2                                     | Kiểm tra nguồn trong cùng transaction enqueue, chống trùng khi replay hoặc chạy đồng thời.          |
+| `_shared/firestore.ts`                                     | Bổ sung cursor query tùy chọn, giữ Timestamp/reference thô | Phân trang ổn định qua nhiều document trùng thời gian và không làm tròn nanosecond.                 |
+| `notification-worker.ts`                                   | Kiểm tra lại nguồn của BOOKING_REMINDER trước gửi          | Tránh gửi nhắc cũ sau đổi giờ, hủy hoặc qua giờ bắt đầu; inbox vẫn giữ nội dung đã lưu.             |
+| `firestore.indexes.json`, config và cron SQL               | Thêm index và cấu hình endpoint/lịch chạy để review        | Khớp query thực tế; SQL chưa áp dụng vì Docker daemon chưa hoạt động.                               |
+| `booking-reminders/handler.test.ts`                        | Thêm kiểm thử W1, helper B1 và reminder B2                 | Kiểm tra recipient/type, tự hủy, hoàn tiền, replay, rollback, concurrency và lỗi FCM trên emulator. |
+| `validate-backend.ps1` và `validation/booking-2026-11-24/` | Thêm suite Booking, lưu log và hash                        | Có lệnh tái hiện và phân biệt các ca đã qua với lỗi fixture ban đầu.                                |
+| `tasks.md`, `implementation-review.md` và báo cáo booking  | Ghi 39/56 task, bằng chứng và phần bị chặn                 | Không đóng T018 bằng kết quả transaction mô phỏng, không tính ma trận UI cũ thành kiểm thử mới.     |
 
 ### Cách kiểm chứng
 
@@ -5908,14 +5911,14 @@ Chạy kiểm thử phù hợp với phạm vi thay đổi. Cập nhật tasks.m
 
 ## Mục 62: Tiếp tục Feature 100, tích hợp drop-in/review/DIRECT chat và kiểm thử trên máy thật
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-24 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo); phối hợp 070 đánh giá, 080/081 vãng lai/hàng chờ và 091 chat |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer` |
+| Thông tin                | Nội dung                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-24                                                                                                                |
+| Người thực hiện          | Minh Nhựt                                                                                                                 |
+| Nhóm tính năng liên quan | 10 (100 thông báo); phối hợp 070 đánh giá, 080/081 vãng lai/hàng chờ và 091 chat                                          |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                                               |
 | Mục đích                 | Triển khai producer đã được duyệt, bổ sung kiểm thử transaction và kiểm chứng inbox/settings/push handler trên điện thoại |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                                                   |
 
 ### Prompt đã dùng
 
@@ -5966,18 +5969,18 @@ Kết thúc bằng số task hoàn thành trên tổng số, các task vừa đ�
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| Gói quyết định D3/R1/H1, CSDL và contract 070/080/091/100 | Ghi phê duyệt và phạm vi trước triển khai | Chốt identity, generation và transaction cho từng producer, giữ riêng GROUP fanout cùng nguồn chưa duyệt. |
-| `_shared/notification-enqueue.ts` | Thêm helper inbox ID tất định, dùng lại shared writer | Giữ chung cách xác định event/inbox/job và kiểm tra người nhận trong transaction nguồn. |
-| `register-drop-in/handler.ts` | Ghi DROPIN_REGISTERED cùng đăng ký, kiểm tra request cũ, bỏ callback | Giữ inbox/job cùng kết quả nghiệp vụ và tránh phát lại thông báo cho một lần đăng ký. |
-| `review/handler.ts`, data model và Rules tests | Thêm generation, enqueue create/first reply, bỏ callback | Phân biệt xóa/tạo lại; giữ replay, sửa phản hồi và dữ liệu legacy theo R1. Client không được ghi generation. |
-| `chat-send/handler.ts` | Enqueue trong transaction cho DIRECT; giữ GROUP chưa hoàn tất | H1 chỉ duyệt DIRECT, còn GROUP cần thiết kế fanout/outbox riêng. |
-| Worker và các bộ kiểm thử backend | Bổ sung bảng preference 19 loại và kiểm tra nguồn/retry/rollback | Xác minh inbox vẫn được lưu khi push tắt, actor/recipient đúng và token đã thành công không gửi lại khi retry. |
-| `NotificationPushHandler`, service và instrumentation | Tách handler dùng chung, thêm kiểm thử payload local | Kiểm tra UID, logout, permission và nội dung chung trên điện thoại mà không gọi FCM thật. |
-| `NotificationFragment` và `NotificationUiTest` | Sửa xóa hàng cũ khi logout, thêm paging/account-switch và chờ dialog | Hai lỗi phát hiện được sửa trước lượt nghiệm thu UI cuối. |
-| Harness thiết bị và `validation/continuation-2026-11-24/` | Lưu log, screenshot, kết quả/hash; khôi phục density/quyền trong finally | Có bằng chứng cho từng cấu hình và tách các lượt lỗi khỏi kết quả đạt. |
-| `tasks.md`, `implementation-review.md`, quickstart và đề xuất delivery | Ghi 41/56 task, phần đã làm và blocker | Chỉ đóng T021/T043; tiếp tục giữ các task chưa đủ contract hoặc bằng chứng ở trạng thái mở. |
+| Phần                                                                   | Quyết định                                                               | Lý do                                                                                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Gói quyết định D3/R1/H1, CSDL và contract 070/080/091/100              | Ghi phê duyệt và phạm vi trước triển khai                                | Chốt identity, generation và transaction cho từng producer, giữ riêng GROUP fanout cùng nguồn chưa duyệt.      |
+| `_shared/notification-enqueue.ts`                                      | Thêm helper inbox ID tất định, dùng lại shared writer                    | Giữ chung cách xác định event/inbox/job và kiểm tra người nhận trong transaction nguồn.                        |
+| `register-drop-in/handler.ts`                                          | Ghi DROPIN_REGISTERED cùng đăng ký, kiểm tra request cũ, bỏ callback     | Giữ inbox/job cùng kết quả nghiệp vụ và tránh phát lại thông báo cho một lần đăng ký.                          |
+| `review/handler.ts`, data model và Rules tests                         | Thêm generation, enqueue create/first reply, bỏ callback                 | Phân biệt xóa/tạo lại; giữ replay, sửa phản hồi và dữ liệu legacy theo R1. Client không được ghi generation.   |
+| `chat-send/handler.ts`                                                 | Enqueue trong transaction cho DIRECT; giữ GROUP chưa hoàn tất            | H1 chỉ duyệt DIRECT, còn GROUP cần thiết kế fanout/outbox riêng.                                               |
+| Worker và các bộ kiểm thử backend                                      | Bổ sung bảng preference 19 loại và kiểm tra nguồn/retry/rollback         | Xác minh inbox vẫn được lưu khi push tắt, actor/recipient đúng và token đã thành công không gửi lại khi retry. |
+| `NotificationPushHandler`, service và instrumentation                  | Tách handler dùng chung, thêm kiểm thử payload local                     | Kiểm tra UID, logout, permission và nội dung chung trên điện thoại mà không gọi FCM thật.                      |
+| `NotificationFragment` và `NotificationUiTest`                         | Sửa xóa hàng cũ khi logout, thêm paging/account-switch và chờ dialog     | Hai lỗi phát hiện được sửa trước lượt nghiệm thu UI cuối.                                                      |
+| Harness thiết bị và `validation/continuation-2026-11-24/`              | Lưu log, screenshot, kết quả/hash; khôi phục density/quyền trong finally | Có bằng chứng cho từng cấu hình và tách các lượt lỗi khỏi kết quả đạt.                                         |
+| `tasks.md`, `implementation-review.md`, quickstart và đề xuất delivery | Ghi 41/56 task, phần đã làm và blocker                                   | Chỉ đóng T021/T043; tiếp tục giữ các task chưa đủ contract hoặc bằng chứng ở trạng thái mở.                    |
 
 ### Cách kiểm chứng
 
@@ -5993,14 +5996,14 @@ Kết thúc bằng số task hoàn thành trên tổng số, các task vừa đ�
 
 ## Mục 63: Hoàn tất Feature 100, kiểm thử vivo và triển khai production theo giai đoạn
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-26 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo), phối hợp 050 thanh toán/voucher, 070 sân yêu thích, 090 nhóm và 091 chat |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement` |
+| Thông tin                | Nội dung                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-26                                                                                                            |
+| Người thực hiện          | Minh Nhựt                                                                                                             |
+| Nhóm tính năng liên quan | 10 (100 thông báo), phối hợp 050 thanh toán/voucher, 070 sân yêu thích, 090 nhóm và 091 chat                          |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`                                                                                   |
 | Mục đích                 | Hoàn tất F1/P2/B1 và routing, kiểm chứng trên emulator và điện thoại thật, triển khai backend theo phạm vi được duyệt |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                                               |
 
 ### Prompt đã dùng
 
@@ -6050,14 +6053,14 @@ Cuối lượt báo số task hoàn thành, task vừa đóng, kết quả đi�
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| Producer GROUP chat/GROUP_ACTIVITY, outbox và worker | Dùng F1 với snapshot và quét theo trang, bỏ callback cũ | Giữ replay an toàn, kiểm tra đúng người nhận và lưu inbox khi push bị suppression. |
-| Producer PROMOTION và lịch phát voucher | Dùng hợp đồng checkout Feature 050 và `publishedAt` | Xét đúng lượt khả dụng theo UID và chỉ phát lần đầu cho follower đủ điều kiện. |
-| Checkout tại sân, webhook và Rules trong repo | Nối helper B1 trong transaction, giữ inbox ID, chuyển APK nhánh này sang Edge Function | Booking, slot, redemption và notification được ghi cùng nhau. |
-| Routing và chi tiết dự phòng | Giữ route đã xác nhận và lưu quyết định title/body | Dùng được nội dung thông báo khi nguồn thiếu, quyền bị thu hồi hoặc đích chưa được chốt. |
-| Harness thiết bị và backend demo | Tách phase nhóm và payment, lưu log và ảnh | Đối chiếu kết quả Firebase SDK qua USB với ma trận UI, payload injection và fake FCM. |
-| Deploy và cron production | Giới hạn Rules production ở notification, token và presence, giữ hai cron tạm dừng | Tiếp tục hỗ trợ APK cũ trong giai đoạn triển khai và giữ kiểm thử push ở môi trường demo. |
+| Phần                                                 | Quyết định                                                                             | Lý do                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Producer GROUP chat/GROUP_ACTIVITY, outbox và worker | Dùng F1 với snapshot và quét theo trang, bỏ callback cũ                                | Giữ replay an toàn, kiểm tra đúng người nhận và lưu inbox khi push bị suppression.        |
+| Producer PROMOTION và lịch phát voucher              | Dùng hợp đồng checkout Feature 050 và `publishedAt`                                    | Xét đúng lượt khả dụng theo UID và chỉ phát lần đầu cho follower đủ điều kiện.            |
+| Checkout tại sân, webhook và Rules trong repo        | Nối helper B1 trong transaction, giữ inbox ID, chuyển APK nhánh này sang Edge Function | Booking, slot, redemption và notification được ghi cùng nhau.                             |
+| Routing và chi tiết dự phòng                         | Giữ route đã xác nhận và lưu quyết định title/body                                     | Dùng được nội dung thông báo khi nguồn thiếu, quyền bị thu hồi hoặc đích chưa được chốt.  |
+| Harness thiết bị và backend demo                     | Tách phase nhóm và payment, lưu log và ảnh                                             | Đối chiếu kết quả Firebase SDK qua USB với ma trận UI, payload injection và fake FCM.     |
+| Deploy và cron production                            | Giới hạn Rules production ở notification, token và presence, giữ hai cron tạm dừng     | Tiếp tục hỗ trợ APK cũ trong giai đoạn triển khai và giữ kiểm thử push ở môi trường demo. |
 
 ### Cách kiểm chứng
 
@@ -6070,14 +6073,14 @@ Cuối lượt báo số task hoàn thành, task vừa đóng, kết quả đi�
 
 ## Mục 64: Kiểm thử hồi quy Feature 100 trên vivo và sửa Settings offline
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-27 |
-| Người thực hiện          | Minh Nhựt |
-| Nhóm tính năng liên quan | 10 (100 thông báo) |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement` |
+| Thông tin                | Nội dung                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-27                                                                                                  |
+| Người thực hiện          | Minh Nhựt                                                                                                   |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                                                                          |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`                                                                         |
 | Mục đích                 | Kiểm thử hồi quy Feature 100 trên điện thoại thật, sửa lỗi phát hiện và cập nhật trạng thái theo bằng chứng |
-| Nhánh Git                | `feat/100-notification` |
+| Nhánh Git                | `feat/100-notification`                                                                                     |
 
 ### Prompt đã dùng
 
@@ -6118,12 +6121,12 @@ Cập nhật tasks.md và implementation-review.md theo bằng chứng. Báo cá
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| `TaskAwait.kt` và repository Settings | Ánh xạ `UNAVAILABLE` sang lỗi mạng, `DEADLINE_EXCEEDED` sang timeout. Đọc profile từ server trước khi ghi | Cho phép đọc cache khi mất kết nối, giữ lỗi quyền riêng và chặn transaction ghi lúc SDK offline. |
-| Kiểm thử Android và harness lấy ảnh | Dùng SDK thật cho ba hành trình, repository giả cho ma trận UI. Kiểm tra mã thoát khi `adb pull` | Tách bằng chứng theo lớp và lưu đủ ảnh quyền. |
-| Quyết định nguồn và routing | Giữ các hợp đồng đã duyệt và fallback chi tiết đã lưu | Đối chiếu hồi quy theo đúng hành vi được duyệt. |
-| `tasks.md` và `implementation-review.md` | Ghi kết quả T039 và mở lại T056 | Phản ánh ca chạm trực tiếp từ khay vivo còn thiếu bằng chứng. |
+| Phần                                     | Quyết định                                                                                                | Lý do                                                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `TaskAwait.kt` và repository Settings    | Ánh xạ `UNAVAILABLE` sang lỗi mạng, `DEADLINE_EXCEEDED` sang timeout. Đọc profile từ server trước khi ghi | Cho phép đọc cache khi mất kết nối, giữ lỗi quyền riêng và chặn transaction ghi lúc SDK offline. |
+| Kiểm thử Android và harness lấy ảnh      | Dùng SDK thật cho ba hành trình, repository giả cho ma trận UI. Kiểm tra mã thoát khi `adb pull`          | Tách bằng chứng theo lớp và lưu đủ ảnh quyền.                                                    |
+| Quyết định nguồn và routing              | Giữ các hợp đồng đã duyệt và fallback chi tiết đã lưu                                                     | Đối chiếu hồi quy theo đúng hành vi được duyệt.                                                  |
+| `tasks.md` và `implementation-review.md` | Ghi kết quả T039 và mở lại T056                                                                           | Phản ánh ca chạm trực tiếp từ khay vivo còn thiếu bằng chứng.                                    |
 
 ### Cách kiểm chứng
 
@@ -6136,14 +6139,14 @@ Cập nhật tasks.md và implementation-review.md theo bằng chứng. Báo cá
 
 ## Mục 65: Rà soát và chỉnh giao diện OWNER trên vivo
 
-| Thông tin                | Nội dung |
-| ------------------------ | -------- |
-| Ngày                     | 2026-11-27 |
-| Người thực hiện          | Minh Nhựt |
+| Thông tin                | Nội dung                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-27                                                                                                     |
+| Người thực hiện          | Minh Nhựt                                                                                                      |
 | Nhóm tính năng liên quan | 11 (110 đăng ký chủ sân, 111 thiết lập cơ sở, 112 vận hành), đối chiếu các màn dùng chung 011, 070, 091 và 100 |
-| Công cụ AI               | Codex (GPT-6), `$speckit-implement` |
-| Mục đích                 | Đối chiếu giao diện OWNER với wireframe, sửa lỗi bố cục và kiểm thử lại trên điện thoại thật |
-| Nhánh Git                | `main` |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`                                                                            |
+| Mục đích                 | Đối chiếu giao diện OWNER với wireframe, sửa lỗi bố cục và kiểm thử lại trên điện thoại thật                   |
+| Nhánh Git                | `main`                                                                                                         |
 
 ### Prompt đã dùng
 
@@ -6182,13 +6185,13 @@ Tiếp tục qua các nhóm màn cho đến khi rà hết luồng OWNER. Báo c�
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần | Quyết định | Lý do |
-| ---- | ---------- | ----- |
-| Form OWNER và Sửa hồ sơ | Dùng chung xử lý IME, bổ sung nhãn nổi và lề ở các form bị ảnh hưởng | Giữ ô đang nhập và nút lưu trong vùng thao tác khi bàn phím mở. |
-| Tài khoản, Sửa hồ sơ và Thống kê | Cho nhãn nút xuống dòng và căn đều chiều cao nhóm nút cần chỉnh | Hiển thị đủ chữ ở cỡ chữ 135% và giữ đường viền liền mạch. |
-| Danh sách booking và hộp thoại nhập lý do | Dùng cặp màu cảnh báo của theme và lề chung cho ô lý do | Cải thiện độ đọc ở giao diện tối và khoảng cách khi nhập lý do. |
-| Danh sách đăng ký vãng lai | Bỏ kết quả cập nhật từ coroutine đã bị hủy | Tránh hiển thị lỗi kỹ thuật của lượt tải sân cũ. |
-| APK cô lập và harness trên vivo | Dùng Auth/Firestore Emulator, Supabase local và dữ liệu demo qua USB, dùng fixture cho UI thông báo | Gắn kết quả với đúng nguồn dữ liệu và lưu riêng log của từng lượt chạy. |
+| Phần                                      | Quyết định                                                                                          | Lý do                                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Form OWNER và Sửa hồ sơ                   | Dùng chung xử lý IME, bổ sung nhãn nổi và lề ở các form bị ảnh hưởng                                | Giữ ô đang nhập và nút lưu trong vùng thao tác khi bàn phím mở.         |
+| Tài khoản, Sửa hồ sơ và Thống kê          | Cho nhãn nút xuống dòng và căn đều chiều cao nhóm nút cần chỉnh                                     | Hiển thị đủ chữ ở cỡ chữ 135% và giữ đường viền liền mạch.              |
+| Danh sách booking và hộp thoại nhập lý do | Dùng cặp màu cảnh báo của theme và lề chung cho ô lý do                                             | Cải thiện độ đọc ở giao diện tối và khoảng cách khi nhập lý do.         |
+| Danh sách đăng ký vãng lai                | Bỏ kết quả cập nhật từ coroutine đã bị hủy                                                          | Tránh hiển thị lỗi kỹ thuật của lượt tải sân cũ.                        |
+| APK cô lập và harness trên vivo           | Dùng Auth/Firestore Emulator, Supabase local và dữ liệu demo qua USB, dùng fixture cho UI thông báo | Gắn kết quả với đúng nguồn dữ liệu và lưu riêng log của từng lượt chạy. |
 
 ### Cách kiểm chứng
 
@@ -6196,5 +6199,214 @@ Tiếp tục qua các nhóm màn cho đến khi rà hết luồng OWNER. Báo c�
 - Vivo V2247 chạy các ca hồi quy ở phone/w600dp sáng/tối và cỡ chữ 135%. Xác nhận thao tác cuộn khi bàn phím mở để thấy nút lưu hồ sơ, nút mở buổi và nút tạo voucher. Kiểm thử bản đồ đạt 2/2 ca, hồ sơ đăng ký và thêm cơ sở đạt 2/2 ca. [Ma trận thiết bị](../validation/owner-ui-audit-2026-11-27/README.md#ma-trận-thiết-bị)
 - Khôi phục density 440, cỡ chữ 100%, giao diện sáng và thiết lập giữ sáng qua USB, gỡ các cổng USB reverse thử nghiệm. [Trạng thái thiết bị](../validation/owner-ui-audit-2026-11-27/device-settings-after.txt)
 - Còn thiếu bằng chứng cho quét QR bằng camera, lỗi mạng và retry trên từng màn, danh sách rất dài hoặc nhiều badge, đánh giá khách có nội dung dài, cắt ảnh đại diện và xác thực lại khi xóa tài khoản. [Ca còn thiếu bằng chứng](../validation/owner-ui-audit-2026-11-27/README.md#ca-còn-thiếu-bằng-chứng)
+
+---
+
+## Mục 66: Sửa và kiểm thử hồi quy Feature 120 trên vivo
+
+| Thông tin                | Nội dung                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-28                                                                                                |
+| Người thực hiện          | Minh Nhựt                                                                                                 |
+| Nhóm tính năng liên quan | 12 (120 quản trị), đối chiếu 010, 011, 050, 100, 110, 111 và 112                                          |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                               |
+| Mục đích                 | Đối chiếu spec với mã sau khi gộp các tính năng liên quan, sửa lỗi Admin và chạy lại trên điện thoại thật |
+| Nhánh Git                | `fix-feat/120-admin`                                                                                      |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Hoàn thiện Feature 120 – Admin để đáp ứng đầy đủ spec, hoạt động ổn định và có bằng chứng nghiệm thu trên điện thoại thật.
+
+Đọc specs/120-admin/spec.md, plan.md, tasks.md, repair-validation.md, contracts/, quickstart.md và validation/README.md. Tuân thủ hướng dẫn repository và các quyết định đã duyệt.
+
+Trước khi sửa, đối chiếu từng yêu cầu FR, acceptance scenario, success criterion và repair task R120 với code cùng bằng chứng kiểm thử hiện tại. Dấu [X] và báo cáo cũ là thông tin tham khảo; xác minh lại các điểm thiếu bằng chứng hoặc bị ảnh hưởng bởi thay đổi liên feature gần đây. Bổ sung task cụ thể cho phần còn thiếu.
+
+Kiểm tra và hoàn thiện toàn bộ phạm vi admin:
+- Dashboard và thống kê từ dữ liệu thật, trạng thái thiếu dữ liệu.
+- Hồ sơ chủ sân: hàng đợi, bộ lọc, phân trang, chi tiết, giấy tờ riêng tư, signed URL hết hạn, duyệt/từ chối và nộp lại.
+- Báo cáo: đọc target đúng quyền, resolve/dismiss, action phù hợp, target đã xóa hoặc thay đổi.
+- Người dùng: tìm kiếm, danh sách, chi tiết, khóa/mở khóa, thu hồi quyền owner và mở khóa venue.
+- Danh mục: đúng collection, CRUD và validation.
+- Voucher hệ thống: dữ liệu ngày giờ, phạm vi, điều kiện và uniqueness theo Feature 050.
+- Broadcast SYSTEM: recipient, requestId, replay, partial failure và tích hợp delivery hiện hành của Feature 100.
+- Phân quyền ADMIN ở navigation, repository, Rules và server; role/account bị thay đổi phải thu hồi quyền truy cập và dừng listener.
+- Race condition, double tap, retry, offline, lỗi server và phục hồi sau thao tác dang dở.
+
+Đối chiếu các thay đổi liên quan từ Feature 010/011/050/100/110/111/112 và các nguồn report. Kiểm tra caller admin tương thích API hiện hành, đặc biệt requestId khi thu hồi owner. Không tạo luồng song song với implementation dùng chung đã có.
+
+Về UI:
+- Mở trực tiếp các ảnh hợp lệ trong specs/120-admin/ui/.
+- Hoàn thiện bố cục, typography, spacing, nội dung tiếng Việt, validation và loading/empty/error/retry.
+- Kiểm tra light/dark, phone/w600dp, bàn phím, cuộn trang, back navigation và khả năng đọc/chạm.
+- Ảnh bước 8 đang được ghi nhận là ERR_CONNECTION_REFUSED. Dùng component và quy ước hiện có để hoàn thiện màn chi tiết người dùng; ghi rõ thiếu ảnh chuẩn đối chiếu, không dùng trang lỗi làm mẫu.
+
+Tôi cho phép build, cài và kiểm thử ứng dụng cô lập trên điện thoại thật đang kết nối, bằng tài khoản và dữ liệu demo. Ưu tiên SDK/repository thật kết nối local/emulator.
+
+Thực hiện các hành trình bằng thao tác trên thiết bị, gồm cả ADMIN và các tài khoản không có quyền. Kiểm tra kết quả ghi dữ liệu, notification, role và navigation sau thao tác. Lưu screenshot, log và kết quả; phân biệt bằng chứng dùng fake với luồng tích hợp thật.
+
+Với mỗi lỗi:
+1. Tái hiện và ghi nguyên nhân.
+2. Sửa trong phạm vi liên quan.
+3. Bổ sung kiểm thử hồi quy phù hợp.
+4. Chạy lại ca lỗi và luồng bị ảnh hưởng trên máy thật.
+
+Chạy đầy đủ các bộ kiểm thử admin, Rules, backend và integration liên quan, cùng build/lint. Chỉ coi lỗi chập chờn đã được xử lý khi xác định được nguyên nhân và kiểm chứng bản sửa. Khôi phục thiết lập thiết bị sau kiểm thử.
+
+Tiếp tục đến khi hết lỗi trong phạm vi có thể xử lý. Với quyết định nghiệp vụ/schema còn thiếu, chuẩn bị phương án cụ thể và hỏi gộp sớm; tiếp tục phần độc lập trong lúc chờ.
+
+Không tự deploy, thao tác dữ liệu thật, gửi thông báo tới người dùng thật, commit hoặc push Git.
+
+Cập nhật tasks.md, repair-validation.md và bằng chứng validation theo bản code cuối. Báo rõ yêu cầu đã đạt, lỗi đã sửa, kết quả máy thật và phần chưa kiểm chứng. Chỉ kết luận hoàn thành 100% khi toàn bộ tiêu chí bắt buộc có bằng chứng đạt và không còn blocker.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đối chiếu các FR, kịch bản và tiêu chí nghiệm thu với mã nguồn và log cũ. Mở 12 ảnh thiết kế. Ảnh bước 8 là trang lỗi, nên màn chi tiết tài khoản dùng hộp thoại Material đang có trong ứng dụng.
+- Sửa cách ghi ngày của voucher, giữ nguyên nội dung đã ẩn khi xử lý báo cáo tiếp theo, và nhận diện phản hồi trùng khóa khi Supabase Storage sao chép ảnh lần nữa. Khi cơ sở trong báo cáo bị xóa, màn hình tải lại trạng thái sau phản hồi từ server. Thêm ca cho phiên ADMIN còn claim cũ sau khi hồ sơ tài khoản đổi quyền.
+- Trên Vivo, mở Tài khoản của người có hồ sơ cũ làm app dừng vì `submittedAt` ở dạng chuỗi. Trang Tài khoản hiện đọc chuỗi ISO và Timestamp, rồi chọn hồ sơ theo ngày nộp. [Log tái hiện](../../specs/120-admin/validation/results/2026-11-29-admin-extended/device-phone-light-legacy-date-red.txt)
+- Ngừng sử dụng danh mục bằng `isActive=false` để giữ ID đang được tham chiếu. Thống kê cơ sở đọc snapshot theo ngày Việt Nam. Job `daily-stats` lấy số đơn và doanh thu đã thanh toán từ booking.
+- Chạy ứng dụng cô lập trên Vivo V2247 với SDK Android thật và dữ liệu demo. Báo cáo nghiệm thu ghi riêng các thao tác trên điện thoại, bài tích hợp Emulator/Storage và bài tiêm lỗi gửi thông báo. [Biên bản kiểm chứng](../../specs/120-admin/repair-validation.md)
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                             | Quyết định                                                                       | Lý do                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Phiên ADMIN và thao tác nhạy cảm | Kiểm tra profile hiện hành trong phiên, Rules và transaction server              | Dừng quyền quản trị khi profile mất hiệu lực dù token cũ còn claim ADMIN.                       |
+| Hồ sơ chủ sân và báo cáo         | Chấp nhận đúng phản hồi trùng khóa ảnh, kiểm tra trạng thái target trước khi ghi | Cho phép thử lại bước công khai ảnh và tránh lặp tác động kiểm duyệt.                           |
+| Danh mục và thống kê             | Dùng `isActive` cho danh mục, đọc `dailyStats` theo ngày                         | Giữ tham chiếu cũ và chỉ hiện số đã có trong snapshot.                                          |
+| Voucher và SYSTEM                | Dùng chung kiểm tra mã với luồng Owner và giữ cơ chế enqueue của Feature 100     | Hai luồng voucher kiểm tra mã trong transaction. Broadcast dùng lại cùng requestId khi thử lại. |
+| Harness trên vivo                | Dùng Auth/Firestore Emulator, Supabase Storage local và handler thật qua USB     | Kiểm tra thao tác Android và dữ liệu ghi với tài khoản demo.                                    |
+
+### Cách kiểm chứng
+
+- Firestore Rules đạt 353 ca và Deno Edge đạt 79 ca. Lượt tích hợp ngày 29/11 đạt 36 ca, gồm đọc lý do từ chối và nộp lại hồ sơ với tệp trong Storage local. [Rules và Edge](../../specs/120-admin/validation/results/2026-11-28-admin/) và [log tích hợp](../../specs/120-admin/validation/results/2026-11-29-admin/integration-and-dependencies.txt)
+- Lượt build mặc định cuối có 1.778 ca JVM đạt và hai ca DataStore bỏ qua trên Windows. Lint có 0 lỗi và 864 cảnh báo. [Kết quả cuối](../../specs/120-admin/validation/results/2026-11-29-admin-final/android-default-summary.json)
+- Build APK và instrumentation đạt. Vivo đạt 32/32 ca ở phone và w600dp, cả sáng lẫn tối. Người nộp thấy lý do trong Tài khoản và inbox, sửa tên cơ sở rồi đưa hồ sơ trở lại `PENDING` với claim `PLAYER`. Lưu 88 ảnh, trả density về 440 và gỡ USB reverse thử nghiệm. [Bằng chứng thiết bị](../../specs/120-admin/validation/README.md)
+
+---
+
+## Mục 67: Kiểm thử duyệt hồ sơ, kiểm duyệt và phục hồi thao tác Admin trên vivo
+
+| Thông tin                | Nội dung                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                      |
+| Người thực hiện          | Minh Nhựt                                                                                       |
+| Nhóm tính năng liên quan | 12 (120 quản trị), đối chiếu 010, 100 và 110                                                    |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                                     |
+| Mục đích                 | Kiểm chứng các ca còn thiếu của R120-23, R120-24 và R120-30 trên app cô lập và môi trường local |
+| Nhánh Git                | `fix-feat/120-admin`                                                                            |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Tiếp tục hoàn thiện Feature 120, ưu tiên đóng R120-23, R120-24 và R120-30 trong specs/120-admin/tasks.md.
+
+Đọc repair-validation.md và bằng chứng mới nhất tại validation/results/2026-11-29-admin-final/. Kế thừa kết quả đã được xác minh, tập trung vào các khoảng trống còn lại.
+
+R120-23: hoàn thiện kiểm thử trên điện thoại thật cho:
+
+- Duyệt hồ sơ thêm cơ sở và xác minh đúng applicant, purpose, venue.
+- Signed URL hết hạn: xin URL mới, tải lại và xử lý lỗi/quyền truy cập.
+- Hai admin quyết định đồng thời, hồ sơ thay đổi hoặc được nộp lại trong lúc đang xét.
+- Lỗi cập nhật Auth claim và phục hồi qua retry, không tạo trùng venue/notification hoặc báo thành công sai.
+- Kiểm tra trạng thái cuối từ cả phía admin và người nộp hồ sơ.
+
+R120-24: lập bảng bao phủ từng targetType/action được contract hỗ trợ rồi kiểm tra các nhánh còn thiếu:
+
+- Đúng nguồn dữ liệu và quyền đọc target.
+- Target bị xóa, mất quyền, đã bị xử lý hoặc thay đổi trạng thái.
+- Resolve/dismiss, ẩn nội dung, khóa venue/user theo đúng loại.
+- Đồng bộ Auth sau khi khóa user; thao tác bị từ chối không có side effect.
+- Chỉ rõ ca nào chạy trên thiết bị, emulator hoặc backend.
+
+R120-30: kiểm tra bấm lặp, mất mạng, đóng/mở màn hình và mất tiến trình trên điện thoại thật:
+
+- Ưu tiên broadcast SYSTEM và thu hồi quyền owner.
+- Xác minh requestId và nội dung được giữ khi retry/phục hồi cùng thao tác.
+- Nếu server đã commit nhưng client chưa nhận kết quả, phục hồi phải đọc lại hoặc retry an toàn.
+- Không tạo thông báo trùng, mất lý do hoặc thu hồi lại quyền vừa được cấp lại.
+- Thao tác mới phải có requestId mới.
+
+Dùng app kiểm thử cô lập, tài khoản demo và local/emulator. Kiểm tra SDK/repository thật và dữ liệu cuối sau thao tác; bổ sung fake fault injection khi cần tái hiện lỗi khó xảy ra, đồng thời ghi rõ giới hạn bằng chứng.
+
+Với mỗi lỗi, tái hiện, sửa nguyên nhân, bổ sung kiểm thử hồi quy và chạy lại ca lỗi cùng luồng liên quan trên thiết bị. Nếu thiếu implementation cần thiết để đạt yêu cầu đã duyệt, triển khai luôn trong phạm vi đó.
+
+Giữ UI theo specs/120-admin/ui/ và các ngoại lệ đã ghi nhận. Không suy diễn thiết kế từ ảnh bước 8 bị lỗi. Khôi phục mạng, density và các thiết lập thiết bị sau kiểm thử.
+
+Sau thay đổi, chạy các bộ JVM, Rules, Edge/integration bị ảnh hưởng cùng build/lint. Chạy lại ma trận thiết bị khi thay đổi tác động UI hoặc hành vi chung. Lưu screenshot, log và kết quả của bản code cuối.
+
+Cập nhật tasks.md và repair-validation.md. Chỉ đóng task khi mọi phần phạm vi đã có bằng chứng. Tiếp tục kiểm tra các khoảng trống nghiệm thu phát hiện thêm; không kết luận hoàn thành 100% nếu còn lỗi hoặc ca bắt buộc chưa kiểm chứng.
+
+Không tự deploy, thao tác dữ liệu thật, gửi thông báo tới người dùng thật, commit hoặc push Git.
+
+Cuối lượt báo các mục đã đóng, lỗi đã sửa, kết quả máy thật, đường dẫn bằng chứng và blocker còn lại.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Vivo V2247 duyệt hồ sơ thêm cơ sở, tải lại chứng từ sau khi signed URL hết hạn và nhận 403 khi dùng tài khoản khác. Người nộp đọc lại hồ sơ, venue và inbox. Ca hai Admin gửi quyết định đồng thời qua repository Android trả một HTTP 200 và một HTTP 409.
+- Tái hiện hai lỗi trên Vivo. Android đòi trường `role` khi đọc phản hồi `SUBMIT` của Feature 110 dù server đã lưu hồ sơ. Báo cáo USER đã đóng cũng hiển thị sai nhãn của nút đồng bộ Auth. Android dùng kiểu phản hồi riêng cho `SUBMIT` và lấy vai trò từ `STATUS`. Nút trên báo cáo USER hiện dùng chuỗi đồng bộ đăng nhập. Màn hồ sơ đã xử lý đặt nút phục hồi claim ở thanh thao tác cố định để Admin có thể bấm sau khi gặp lỗi 503.
+- Ngắt riêng đường USB reverse tới Edge để thử gửi SYSTEM và thu hồi owner. Form và hộp thoại giữ nội dung khi mở lại. Sau khi Edge đã ghi, bridge tiêm lỗi phản hồi rồi app được dừng và mở lại. Hai thao tác dùng lại requestId cũ, lần gửi SYSTEM mới dùng ID khác và lần replay thu hồi giữ quyền OWNER vừa được cấp lại.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                             | Quyết định                                                                                    | Lý do                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Repository nộp hồ sơ Feature 110                 | Dùng kiểu phản hồi riêng cho `SUBMIT`, sau đó đọc `STATUS`                                    | App nhận đúng kết quả nộp lại mà không đòi trường ngoài hợp đồng.                                       |
+| Chi tiết báo cáo USER và bảng bao phủ kiểm duyệt | Giữ nhãn đồng bộ khi mở lại báo cáo đã xử lý. Ghi từng cặp target/action và tầng kiểm thử     | Người dùng thấy đúng tác dụng của nút. Bảng chỉ ra các ca xác minh bằng Vivo, Rules hoặc handler local. |
+| Bridge local và bài Espresso                     | Đóng socket sau mỗi phản hồi. Tiêm lỗi Auth claim và lỗi phản hồi sau commit cho đúng ca demo | Ngắt USB reverse thực sự chặn lệnh mới. Hai lỗi tiêm cho phép kiểm tra retry trên handler thật.         |
+| `tasks.md` và `repair-validation.md`             | Ghi kết quả theo từng lượt và giữ các mục còn thiếu bằng chứng ở trạng thái mở                | Phân biệt ca riêng đã đạt với ma trận cần chạy trên bản cuối.                                           |
+
+### Cách kiểm chứng
+
+- Rules đạt 353 ca, Edge đạt 68 ca, tích hợp Firebase và Storage local đạt 5 ca, delivery đạt 2 ca với transport FCM giả. [Log kiểm thử](../../specs/120-admin/validation/results/2026-11-30-admin/)
+- Các ca riêng trên Vivo đã xác nhận duyệt thêm cơ sở, quyền đọc chứng từ và hai Admin cạnh tranh. Vivo đạt cả ba pha thử ngắt kết nối, bấm lặp và mở lại sau khi dừng app. Hai lệnh SYSTEM chủ động tạo hai inbox và hai job. Replay giữ đúng một inbox và một job thu hồi cùng lý do đã nhập. Firestore và Auth đều trả OWNER sau replay. [Dữ liệu Emulator](../../specs/120-admin/validation/results/2026-11-30-admin/demo-recovery-after.json)
+- Lịch `daily-stats` được pg_cron kích hoạt lúc 00:15 giờ Việt Nam. Lượt chạy dừng vì Vault local thiếu `project_url` và `cron_secret`. Ca gọi worker và đọc projection qua bài tích hợp đã đạt. [Biên bản kiểm chứng](../../specs/120-admin/repair-validation.md)
+
+- R120-23, R120-24 và R120-30 đã đóng sau các ca tập trung trên Vivo. Bản cuối đạt 1.783 ca JVM, 2 ca DataStore bỏ qua trên Windows và lint có 0 lỗi. Phone sáng đạt 12/12. Lượt đầy đủ trên các cấu hình còn lại bị gián đoạn. Sau khi đưa việc giải phóng Intent vào bước dọn sau mỗi ca, phone tối và w600dp tối đạt 3/3 ca chạy lại ở mỗi cấu hình. w600dp sáng đạt 2/3 vì ca kiểm duyệt mất focus. ADB ghi nhận cửa sổ nổi Messenger giữ focus. R120-31 theo dõi phần ma trận còn thiếu. Density, chế độ sáng/tối và thiết lập kết nối khớp trạng thái ban đầu. [Tasks](../../specs/120-admin/tasks.md), [ca hồ sơ](../../specs/120-admin/validation/results/2026-11-30-admin/device-claim-footer.txt) và [ca kiểm duyệt](../../specs/120-admin/validation/results/2026-11-30-admin/device-moderation-followup.txt)
+
+---
+
+## Mục 68: Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120
+
+| Thông tin                | Nội dung                                           |
+| ------------------------ | -------------------------------------------------- |
+| Ngày                     | 2026-11-30                                         |
+| Người thực hiện          | Minh Nhựt                                          |
+| Nhóm tính năng liên quan | 12 (120 quản trị)                                  |
+| Công cụ AI               | Codex (GPT-6), `$humanizer:humanizer`              |
+| Mục đích                 | Chạy đủ ma trận Espresso trên vivo để chốt R120-31 |
+| Nhánh Git                | `fix-feat/120-admin`                               |
+
+### Prompt đã dùng
+
+```text
+còn 1 task feat 120 chưa xong, hãy chạy kiểm thử trên điện thoại thật.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đối chiếu `tasks.md` và báo cáo lượt trước, xác định R120-31 là mục duy nhất còn mở. Lần trước, ca kiểm duyệt ở w600dp sáng bị gián đoạn khi cửa sổ nổi Messenger giữ focus.
+- Hash APK app khớp lượt trước, còn APK test có hash khác. Chạy lại cả bốn cấu hình với cùng một cặp APK để có kết quả đầy đủ cho bản được kiểm tra.
+- Phone tối dừng trước Espresso ở lượt đầu vì Firestore Emulator trả HTTP 500 khi nạp fixture. Sau khi w600dp sáng và tối chạy xong, chạy lại toàn bộ 12 ca phone tối. Lượt chạy lại đạt và ca kiểm duyệt cũng qua ở cả bốn cấu hình.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                             | Quyết định                                                                    | Lý do                                                                      |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Cặp APK `adminlocal` và bộ Espresso quản trị                     | Dùng cùng cặp APK cho cả bốn cấu hình, lưu SHA-256                            | Kết quả của các cấu hình có thể đối chiếu với cùng một bản app và bộ test. |
+| Auth/Firestore Emulator, Edge Function và Supabase Storage local | Tái sử dụng môi trường demo                                                   | Các thao tác quản trị chạy qua SDK và backend local với dữ liệu kiểm thử.  |
+| `tasks.md` và `repair-validation.md`                             | Đóng R120-31 sau khi kiểm tra kết quả, bổ sung ma trận và liên kết bằng chứng | Mỗi cấu hình có đủ 12 ca đạt và log riêng.                                 |
+
+### Cách kiểm chứng
+
+- Vivo V2247 chạy Android 15 đạt 12/12 ở từng cấu hình phone sáng, phone tối, w600dp sáng và w600dp tối. Tổng cộng 48/48 ca, 0 bỏ qua và 108 ảnh. Hai lượt w600dp dùng density override trên cùng điện thoại. [Ma trận và ảnh](../../specs/120-admin/repair-validation.md#chốt-ma-trận-r120-31) · [SHA-256 APK](../../specs/120-admin/validation/results/r120-31-final/apk-sha256.txt)
+- Đối chiếu [log lỗi fixture](../../specs/120-admin/validation/results/r120-31-final/phone-dark.txt) với [log phone tối chạy lại](../../specs/120-admin/validation/results/r120-31-final/phone-dark-retry.txt). Chỉ tính lượt đã chạy đủ 12 ca vào kết quả.
+- Sau kiểm thử, thiết bị về density 440, chế độ sáng và thời gian tắt màn hình ban đầu. USB reverse đã được gỡ. Kiểm tra lại `tasks.md` cho kết quả 0 mục mở. [Thiết lập thiết bị](../../specs/120-admin/validation/results/r120-31-final/device-settings-after.txt) · [Tasks](../../specs/120-admin/tasks.md)
 
 ---

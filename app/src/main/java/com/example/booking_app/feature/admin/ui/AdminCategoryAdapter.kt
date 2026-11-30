@@ -1,6 +1,5 @@
 package com.example.booking_app.feature.admin.ui
 
-import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -32,12 +31,12 @@ class AdminCategoryAdapter(
         private val onEditClick: (AdminDistrict) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        @SuppressLint("SetTextI18n")
         fun bind(item: AdminDistrict) {
             binding.textCategoryName.text = item.name
-            binding.textCategoryVenueCount.text = ""
+            binding.textCategoryVenueCount.text = if (item.isActive) "" else
+                itemView.context.getString(R.string.admin_category_disabled)
 
-            binding.imageEditCategory.setOnClickListener {
+            binding.root.setOnClickListener {
                 onEditClick(item)
             }
         }
@@ -45,7 +44,7 @@ class AdminCategoryAdapter(
 
     companion object DiffCallback : DiffUtil.ItemCallback<AdminDistrict>() {
         override fun areItemsTheSame(oldItem: AdminDistrict, newItem: AdminDistrict): Boolean {
-            return oldItem.id == newItem.id
+            return oldItem.id == newItem.id && oldItem.kind == newItem.kind
         }
 
         override fun areContentsTheSame(oldItem: AdminDistrict, newItem: AdminDistrict): Boolean {

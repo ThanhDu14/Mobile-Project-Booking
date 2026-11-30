@@ -11,35 +11,26 @@
         android:orientation="vertical">
 
         <!-- Top Header with Title and Open/Closed Segmented Toggle -->
-        <RelativeLayout
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="88dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
+            android:orientation="vertical"
             android:paddingHorizontal="16dp"
-            android:paddingTop="20dp"
             android:paddingBottom="8dp">
 
-            <TextView
-                android:id="@+id/textReportQueueTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentStart="true"
-                android:layout_centerVertical="true"
-                android:text="@string/admin_report_queue_title"
-                android:textAppearance="?attr/textAppearanceHeadlineMedium"
-                android:textStyle="bold" />
+            <include
+                android:id="@+id/header"
+                layout="@layout/view_main_tab_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
             <com.google.android.material.button.MaterialButtonToggleGroup
                 android:id="@+id/toggleGroupStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="56dp"
+                android:layout_marginTop="@dimen/space_2"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
                 app:checkedButton="@id/buttonTabOpen"
                 app:singleSelection="true">
 
@@ -61,7 +52,7 @@
                     android:text="@string/admin_report_tab_closed"
                     android:textSize="13sp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
-        </RelativeLayout>
+        </LinearLayout>
 
         <!-- Filter Chips Row (Tất cả, Bài đăng, Tin nhắn, Đánh giá, Cơ sở, Người dùng) -->
         <FrameLayout

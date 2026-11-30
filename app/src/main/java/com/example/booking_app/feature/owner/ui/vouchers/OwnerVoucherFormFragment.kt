@@ -38,6 +38,7 @@ class OwnerVoucherFormFragment : Fragment(R.layout.fragment_owner_voucher_form) 
         view.keepFormAboveKeyboard()
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerVoucherFormBinding.bind(view)
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         populated = savedInstanceState?.getBoolean("populated") ?: populated
         binding.code.isEnabled = editingCode == null
         binding.type.adapter = ArrayAdapter.createFromResource(requireContext(), R.array.owner_voucher_types, android.R.layout.simple_spinner_dropdown_item)

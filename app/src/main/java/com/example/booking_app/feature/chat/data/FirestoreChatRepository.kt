@@ -33,13 +33,18 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
@@ -303,42 +308,49 @@ class FirestoreChatRepository @Inject constructor(
 
     override fun observeMessages(chatId: String): Flow<List<ChatMessage>> {
         val uid = sessionManager.currentUid() ?: return flowOf(emptyList())
-        return callbackFlow {
-            val listener = firestore.collection(COLLECTION_CHATS).document(chatId)
-                .collection(COLLECTION_MESSAGES)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .limit(PAGE_SIZE)
-                .addSnapshotListener { snapshot, error ->
-                    when {
-                        error?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                            close(ChatError.NotParticipant())
-                        error != null -> close(error.toChatError())
-                        else -> {
-                            val list = snapshot?.documents.orEmpty()
-                                .map { MessageDto.fromMap(it.id, it.data.orEmpty()).toDomain(uid) }
-                                .reversed()
-                            trySend(list)
-                        }
-                    }
-                }
-            awaitClose { listener.remove() }
+        val query = orderedMessages(chatId)
+        return flow {
+            // Bootstrap with a bounded read, then keep that boundary fixed for this screen.
+            // A moving limit drops rows and can miss a whole batch after reconnecting.
+            val initial = messageSnapshots(query.limit(PAGE_SIZE)).first { snapshot ->
+                emit(snapshot.toMessages(uid))
+                !snapshot.metadata.isFromCache && !snapshot.isEmpty
+            }
+            messageSnapshots(query.endAt(initial.documents.last())).collect { snapshot ->
+                if (!snapshot.metadata.isFromCache) emit(snapshot.toMessages(uid))
+            }
         }
     }
 
-    override suspend fun loadOlder(chatId: String, before: Instant): Result<List<ChatMessage>> {
+    private fun orderedMessages(chatId: String): Query =
+        firestore.collection(COLLECTION_CHATS).document(chatId)
+            .collection(COLLECTION_MESSAGES)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .orderBy(FieldPath.documentId(), Query.Direction.DESCENDING)
+
+    private fun messageSnapshots(query: Query): Flow<QuerySnapshot> = callbackFlow {
+        val listener = query.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+            when {
+                error?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED -> close(ChatError.NotParticipant())
+                error != null -> close(error.toChatError())
+                snapshot != null -> trySend(snapshot)
+            }
+        }
+        awaitClose { listener.remove() }
+    }
+
+    private fun QuerySnapshot.toMessages(uid: String): List<ChatMessage> =
+        documents.map { MessageDto.fromMap(it.id, it.data.orEmpty()).toDomain(uid) }.reversed()
+
+    override suspend fun loadOlder(chatId: String, before: Instant, beforeId: String): Result<List<ChatMessage>> {
         val uid = sessionManager.currentUid() ?: return Result.failure(ChatError.Unauthenticated())
         return try {
-            val snapshot = firestore.collection(COLLECTION_CHATS).document(chatId)
-                .collection(COLLECTION_MESSAGES)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .startAfter(Timestamp(before.epochSecond, before.nano))
+            val snapshot = orderedMessages(chatId)
+                .startAfter(Timestamp(before.epochSecond, before.nano), beforeId)
                 .limit(PAGE_SIZE)
-                .get()
+                .get(Source.SERVER)
                 .awaitWithTimeout()
-            val messages = snapshot.documents
-                .map { MessageDto.fromMap(it.id, it.data.orEmpty()).toDomain(uid) }
-                .reversed()
-            Result.success(messages)
+            Result.success(snapshot.toMessages(uid))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

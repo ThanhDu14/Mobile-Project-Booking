@@ -1,0 +1,6 @@
+11-30 01:16:56.901 24142 24176 I AdminValidation: EdgeLink nov30-acceptance broadcast down
+11-30 01:17:06.294 24142 24176 I AdminValidation: Offline broadcast nov30-acceptance requestId=b9f94789-77a8-4e21-bb33-b27b80719511
+11-30 01:17:10.279 24142 24176 I AdminValidation: EdgeLink nov30-acceptance broadcast up
+11-30 01:17:14.383 24142 24176 I AdminValidation: EdgeLink nov30-acceptance revocation down
+11-30 01:17:16.937 24142 24176 I AdminValidation: Offline revocation nov30-acceptance requestId=db9aec0f-805f-4f8d-b3dc-41530384dd6c
+11-30 01:17:20.936 24142 24176 I AdminValidation: EdgeLink nov30-acceptance revocation up

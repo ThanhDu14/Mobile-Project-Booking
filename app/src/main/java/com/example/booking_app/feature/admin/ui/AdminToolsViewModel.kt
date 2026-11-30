@@ -2,6 +2,8 @@ package com.example.booking_app.feature.admin.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.booking_app.feature.admin.data.AdminPendingCommands
+import com.example.booking_app.feature.admin.data.adminRunCatching
 import com.example.booking_app.feature.admin.domain.model.AdminDistrict
 import com.example.booking_app.feature.admin.domain.model.AdminCategoryKind
 import kotlinx.coroutines.Job
@@ -47,6 +49,7 @@ sealed interface ToolsActionUiState {
 @HiltViewModel
 class AdminToolsViewModel @Inject constructor(
     private val repository: AdminToolsRepository,
+    private val pendingCommands: AdminPendingCommands,
 ) : ViewModel() {
 
     private val _statsState = MutableStateFlow<SystemStatsUiState>(SystemStatsUiState.Loading)
@@ -90,6 +93,21 @@ class AdminToolsViewModel @Inject constructor(
                         error.localizedMessage ?: "Không thể tải thống kê hệ thống"
                     )
                 }
+        }
+    }
+
+    private val _liveStats = kotlinx.coroutines.flow.MutableStateFlow<LiveStatsUiState>(LiveStatsUiState.Loading(com.example.booking_app.feature.admin.domain.model.AdminStatsRange.TODAY))
+    val liveStats: kotlinx.coroutines.flow.StateFlow<LiveStatsUiState> = _liveStats
+    private var liveStatsJob: kotlinx.coroutines.Job? = null
+
+    /** Đếm trực tiếp người dùng, cơ sở, đơn đặt và tiền đã thu trong [range]. */
+    fun loadLiveStats(range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange = _liveStats.value.range) {
+        liveStatsJob?.cancel()
+        _liveStats.value = LiveStatsUiState.Loading(range)
+        liveStatsJob = viewModelScope.launch {
+            repository.getLiveStats(range)
+                .onSuccess { _liveStats.value = LiveStatsUiState.Content(range, it) }
+                .onFailure { _liveStats.value = LiveStatsUiState.Error(range, it.localizedMessage ?: "Không tải được thống kê") }
         }
     }
 
@@ -209,12 +227,16 @@ class AdminToolsViewModel @Inject constructor(
         }
     }
 
-    private var pendingBroadcast: BroadcastNotificationRequest? = null
+    suspend fun pendingBroadcast(): BroadcastNotificationRequest? =
+        adminRunCatching {
+            pendingCommands.read("broadcast")?.let { (id, title, body) ->
+                BroadcastNotificationRequest(title, body, id)
+            }
+        }.getOrNull()
 
     fun broadcastNotification(title: String, body: String) {
         if (_broadcastActionState.value == ToolsActionUiState.Loading) return
-        val req = pendingBroadcast?.takeIf { it.title == title && it.body == body }
-            ?: BroadcastNotificationRequest(title = title, body = body).also { pendingBroadcast = it }
+        val req = BroadcastNotificationRequest(title = title.trim(), body = body.trim())
         val err = req.validate()
         if (err != null) {
             _broadcastActionState.value = ToolsActionUiState.Error(err)
@@ -223,9 +245,10 @@ class AdminToolsViewModel @Inject constructor(
 
         _broadcastActionState.value = ToolsActionUiState.Loading
         viewModelScope.launch {
-            repository.broadcastSystemNotification(req)
+            pendingCommands.send("broadcast", requestId = req.requestId, payload = listOf(req.title, req.body)) { id ->
+                repository.broadcastSystemNotification(req.copy(requestId = id))
+            }
                 .onSuccess { count ->
-                    pendingBroadcast = null
                     _broadcastActionState.value = ToolsActionUiState.Success(
                         "Đã phát thông báo hệ thống tới $count tài khoản đang hoạt động"
                     )
@@ -254,4 +277,11 @@ class AdminToolsViewModel @Inject constructor(
         loadVouchers()
         loadDistricts()
     }
+}
+
+sealed interface LiveStatsUiState {
+    val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange
+    data class Loading(override val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange) : LiveStatsUiState
+    data class Content(override val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange, val stats: com.example.booking_app.feature.admin.domain.model.AdminLiveStats) : LiveStatsUiState
+    data class Error(override val range: com.example.booking_app.feature.admin.domain.model.AdminStatsRange, val message: String) : LiveStatsUiState
 }

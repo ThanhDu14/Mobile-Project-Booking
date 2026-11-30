@@ -12,15 +12,12 @@
         android:layout_gravity="center_horizontal"
         android:orientation="vertical">
 
-        <!-- Top Header: Title -->
-        <TextView
-            android:layout_width="wrap_content"
+        <include
+            android:id="@+id/header"
+            layout="@layout/view_main_tab_header"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="32dp"
-            android:paddingTop="24dp"
-            android:text="@string/admin_user_management_title"
-            android:textAppearance="?attr/textAppearanceHeadlineLarge"
-            android:textStyle="bold" />
+            android:layout_marginHorizontal="32dp" />
 
         <!-- Search Box (SearchBar style) -->
         <com.google.android.material.textfield.TextInputLayout

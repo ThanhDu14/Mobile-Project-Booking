@@ -367,7 +367,7 @@ class ChatViewModelTest {
         val older30 = (1..30).map { i -> serverMessage("old$i", "Cũ $i", secondsOffset = i.toLong()) }
         chatFlow.value = directChat()
         messagesFlow.value = initial30
-        coEvery { repository.loadOlder("owner1_player1", initial30.first().createdAt!!) } returns Result.success(older30)
+        coEvery { repository.loadOlder("owner1_player1", initial30.first().createdAt!!, initial30.first().id) } returns Result.success(older30)
 
         val vm = createViewModel()
         runCurrent()
@@ -819,7 +819,7 @@ class ChatViewModelTest {
         // Snapshot từ server trả đủ 30 tin -> canLoadOlder phải bật lại true.
         val server30 = (1..30).map { i -> serverMessage("s$i", "Server $i", secondsOffset = i.toLong() + 100) }
         val older10 = (1..10).map { i -> serverMessage("o$i", "Older $i", secondsOffset = i.toLong()) }
-        coEvery { repository.loadOlder("owner1_player1", server30.first().createdAt!!) } returns Result.success(older10)
+        coEvery { repository.loadOlder("owner1_player1", server30.first().createdAt!!, server30.first().id) } returns Result.success(older10)
         messagesFlow.value = server30
         runCurrent()
         assertTrue(vm.uiState.value.canLoadOlder)
@@ -1043,7 +1043,7 @@ class ChatViewModelTest {
         )
         chatFlow.value = directChat()
         messagesFlow.value = initial30
-        coEvery { repository.loadOlder("owner1_player1", initial30.first().createdAt!!) } returns Result.success(listOf(olderImg))
+        coEvery { repository.loadOlder("owner1_player1", initial30.first().createdAt!!, initial30.first().id) } returns Result.success(listOf(olderImg))
         coEvery { repository.recall("owner1_player1", "old-img") } returns Result.success(Unit)
 
         val vm = createViewModel()

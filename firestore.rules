@@ -163,15 +163,24 @@ service cloud.firestore {
     }
 
     // ---------- districts (A, spec 011; contracts/security-rules.md §2) ----------
+    function validCategory() {
+      let data = request.resource.data;
+      return data.name is string && data.name.size() <= 100 && data.name.matches('.*\\S.*')
+          && data.isActive is bool
+          && (!('sortOrder' in data) || data.sortOrder is int);
+    }
+
     match /districts/{id} {
       allow get, list: if !isSignedIn() || isInitialized();
-      allow write: if isAdmin();                      // spec 120 làm màn hình quản lý
+      allow create, update: if isAdmin() && validCategory();
+      allow delete: if false;
     }
 
     // ---------- amenities (D, spec 120) ----------
     match /amenities/{id} {
       allow get, list: if !isSignedIn() || isInitialized();
-      allow write: if isAdmin();                      // spec 120 làm màn hình quản lý
+      allow create, update: if isAdmin() && validCategory();
+      allow delete: if false;
     }
 
     // ---------- accountDeletions (A, spec 011; contracts/security-rules.md §3) ----------
@@ -226,6 +235,21 @@ service cloud.firestore {
 
     // Spec 050 data-model §1.7: tài khoản nhận chuyển khoản của chủ sân (form ở 111). Không đổi thì bỏ qua;
     // có đổi thì phải đủ đúng 4 trường: BIN NAPAS 6 số, số tài khoản 6–19 chữ số, tên ngân hàng và chủ tài khoản.
+    // Cơ sở mới duyệt ở trạng thái SETUP (ẩn với người chơi). Chủ sân chỉ mở được (SETUP → ACTIVE)
+    // khi đã tạo đủ số sân khai trong hồ sơ (declaredCourtCount), có bảng giá và tài khoản nhận tiền; courtCount/minPricePerHour do server duy trì
+    // và chủ sân không sửa được, nên giá trị trong request chính là giá trị thật. Không quay lại SETUP.
+    function venueStatusTransitionOk() {
+      let from = resource.data.get('status', 'ACTIVE');
+      let to = request.resource.data.status;
+      return from == to
+          || (from == 'SETUP' && to == 'ACTIVE'
+              && request.resource.data.get('courtCount', 0) > 0
+              && request.resource.data.get('courtCount', 0) >= request.resource.data.get('declaredCourtCount', 1)
+              && request.resource.data.get('minPricePerHour', 0) > 0
+              && isValidPayoutAccount(request.resource.data.get('payoutAccount', null)))
+          || (from in ['ACTIVE', 'HIDDEN'] && to in ['ACTIVE', 'HIDDEN']);
+    }
+
     function validPayoutAccountChange() {
       return request.resource.data.get('payoutAccount', null) == resource.data.get('payoutAccount', null)
           || isValidPayoutAccount(request.resource.data.get('payoutAccount', null));
@@ -302,16 +326,24 @@ service cloud.firestore {
       allow read: if isAdmin() || (resource.data.status == 'ACTIVE')
                   || (isApprovedOwner() && resource.data.ownerId == request.auth.uid);
       allow create: if false; // Initial/additional venues are created only by trusted server review.
-      allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['courtCount', 'minPricePerHour'])
+      allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['courtCount', 'minPricePerHour', 'declaredCourtCount'])
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+                        || (resource.data.status != 'LOCKED' && request.resource.data.status != 'LOCKED'))
                     && (isAdmin() || (ownsVenue(venueId)
                         && resource.data.status != 'LOCKED'
                         && request.resource.data.ownerId == resource.data.ownerId
-                        && request.resource.data.status in ['ACTIVE', 'HIDDEN']
+                        && request.resource.data.status in ['ACTIVE', 'HIDDEN', 'SETUP']
+                        && venueStatusTransitionOk()
                         && onlyChanges(['name', 'nameKeywords', 'address', 'districtId', 'location',
                                         'geohash', 'openTime', 'closeTime', 'phone', 'amenityIds',
                                         'photoPaths', 'acceptsRecurring', 'status', 'payoutAccount'])
                         && validPayoutAccountChange()));
       allow delete: if isAdmin();
+
+      match /dailyStats/{day} {
+        allow get: if isAdmin();
+        allow list, write: if false;
+      }
 
       match /courts/{courtId} {
         allow read: if isAdmin() || (get(/databases/$(database)/documents/venues/$(venueId)).data.status == 'ACTIVE') || ownsVenue(venueId);

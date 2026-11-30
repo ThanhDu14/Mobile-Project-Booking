@@ -51,7 +51,7 @@ class OwnerPriceRuleFragment : Fragment(R.layout.fragment_owner_price_rule) {
         view.keepFormAboveKeyboard()
         _binding = FragmentOwnerPriceRuleBinding.bind(view)
         binding.rules.adapter = adapter
-        binding.back.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.retry.setOnClickListener { viewModel.load() }
         binding.labelInput.showSoftInputOnFocus=false
         editingRuleId = savedInstanceState?.getString("editingRuleId") ?: editingRuleId

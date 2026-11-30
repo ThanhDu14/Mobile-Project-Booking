@@ -2,7 +2,6 @@ package com.example.booking_app.feature.admin
 
 import com.example.booking_app.feature.admin.data.AdminToolsRepositoryImpl
 import com.example.booking_app.feature.admin.domain.model.AdminCategoryKind
-import com.example.booking_app.feature.admin.domain.model.AdminDistrict
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.QuerySnapshot
@@ -18,7 +17,7 @@ class AdminCategoryRoutingTest {
         val collection = mockk<CollectionReference>()
         val snapshot = mockk<QuerySnapshot>()
         every { firestore.collection(any()) } returns collection
-        every { collection.get() } returns Tasks.forResult(snapshot)
+        every { collection.get(com.google.firebase.firestore.Source.SERVER) } returns Tasks.forResult(snapshot)
         every { snapshot.documents } returns emptyList()
         val repository = AdminToolsRepositoryImpl(firestore, mockk(), mockk())
         assertTrue(repository.getCategories(AdminCategoryKind.AMENITIES).isSuccess)

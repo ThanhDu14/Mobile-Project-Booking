@@ -5,8 +5,13 @@ import com.example.booking_app.feature.admin.domain.model.AdminUserLookup
 import com.example.booking_app.feature.admin.domain.model.AdminUserPage
 import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
+import com.example.booking_app.feature.admin.domain.model.OwnerRevocationOutcome
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminUserVenueRepository
+import com.example.booking_app.feature.admin.domain.repository.AdminVenueDailyStats
+import com.google.firebase.firestore.Source
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import com.google.firebase.firestore.FirebaseFirestore
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.functions.functions
@@ -80,6 +85,8 @@ data class AdminManageVenueResponse(
 )
 
 @Singleton
+private const val MAX_VENUES = 500L
+
 class AdminUserVenueRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val supabase: SupabaseClient,
@@ -140,11 +147,11 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<Unit> = adminRunCatching {
+    override suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<OwnerRevocationOutcome> = adminRunCatching {
         val err = decision.validate()
         if (err != null) throw IllegalArgumentException(err)
 
-        functionErrors.invokeWithAuthRetry {
+        val response = functionErrors.invokeWithAuthRetry {
             supabase.functions.invoke(
                 FUNCTION_REVOKE_OWNER,
                 body = AdminRevokeOwnerRequest(
@@ -154,13 +161,15 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
                 ),
             ).body<AdminRevokeOwnerResponse>()
         }
+        check(response.success && response.uid == decision.uid) { "Chưa xác nhận được kết quả thu hồi quyền." }
+        if (response.alreadyCommitted) OwnerRevocationOutcome.ALREADY_PROCESSED else OwnerRevocationOutcome.REVOKED
     }
 
     override suspend fun getVenue(venueId: String): Result<AdminVenueItem?> = adminRunCatching {
         val trimmed = venueId.trim()
         if (trimmed.isEmpty()) return@adminRunCatching null
 
-        val doc = firestore.collection("venues").document(trimmed).get().await()
+        val doc = firestore.collection("venues").document(trimmed).get(Source.SERVER).await()
         if (!doc.exists()) return@adminRunCatching null
 
         AdminVenueItem(
@@ -170,6 +179,31 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
             status = doc.getString("status") ?: "ACTIVE",
             ownerId = doc.getString("ownerId").orEmpty(),
         )
+    }
+
+    override suspend fun listVenues(): Result<List<AdminVenueItem>> = adminRunCatching {
+        val docs = firestore.collection("venues").limit(MAX_VENUES).get(com.google.firebase.firestore.Source.SERVER).await().documents
+        // Tên chủ sân: đọc users theo lô 30 id (giới hạn whereIn của Firestore).
+        val owners = mutableMapOf<String, Pair<String, String>>()
+        docs.mapNotNull { it.getString("ownerId")?.takeIf(String::isNotBlank) }.distinct().chunked(30).forEach { ids ->
+            firestore.collection("users").whereIn(com.google.firebase.firestore.FieldPath.documentId(), ids).get().await()
+                .documents.forEach { owners[it.id] = it.getString("displayName").orEmpty() to it.getString("email").orEmpty() }
+        }
+        docs.map { doc ->
+            val ownerId = doc.getString("ownerId").orEmpty()
+            AdminVenueItem(
+                venueId = doc.id,
+                name = doc.getString("name").orEmpty(),
+                address = doc.getString("address").orEmpty(),
+                status = doc.getString("status") ?: "ACTIVE",
+                ownerId = ownerId,
+                courtCount = (doc.getLong("courtCount") ?: 0L).toInt(),
+                minPricePerHour = doc.getLong("minPricePerHour") ?: 0L,
+                phone = doc.getString("phone").orEmpty(),
+                ownerName = owners[ownerId]?.first.orEmpty(),
+                ownerEmail = owners[ownerId]?.second.orEmpty(),
+            )
+        }.sortedBy { it.name.lowercase() }
     }
 
     override suspend fun setVenueStatus(venueId: String, status: String): Result<Unit> = adminRunCatching {
@@ -183,6 +217,19 @@ class AdminUserVenueRepositoryImpl @Inject constructor(
             ).body<AdminManageVenueResponse>()
         }
     }
+
+    override suspend fun getVenueDailyStats(venueId: String, day: LocalDate): Result<AdminVenueDailyStats?> =
+        adminRunCatching {
+            val key = day.format(DateTimeFormatter.BASIC_ISO_DATE)
+            val doc = firestore.collection("venues").document(venueId)
+                .collection("dailyStats").document(key).get(Source.SERVER).await()
+            if (!doc.exists()) return@adminRunCatching null
+            val bookings = (doc.get("bookingCount") as? Long)?.takeIf { it >= 0 }
+            val revenue = (doc.get("paidRevenueVnd") as? Long)?.takeIf { it >= 0 }
+            if (bookings == null && revenue == null) return@adminRunCatching null
+            val updatedAt = (doc.get("updatedAt") as? com.google.firebase.Timestamp)?.toDate()?.toInstant()
+            AdminVenueDailyStats(bookings, revenue, updatedAt)
+        }
 
     companion object {
         private const val FUNCTION_MANAGE_USER = "admin-manage-user"

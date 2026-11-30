@@ -1,0 +1,1 @@
+error: Uncaught (in promise) FirestoreError: {"error":{"code":500,"status":"UNKNOWN"}}

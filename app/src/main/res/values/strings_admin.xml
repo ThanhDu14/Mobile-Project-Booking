@@ -17,10 +17,10 @@
     <string name="admin_home_open_reports_sub">2 báo cáo cùng trỏ tới một bài đăng</string>
     <string name="admin_home_daily_stats_header">Số liệu ngày %s</string>
     <string name="admin_home_daily_stats_select_date">Chọn ngày</string>
-    <string name="admin_home_stat_new_users">Tổng người dùng</string>
+    <string name="admin_home_stat_new_users">Người dùng mới</string>
     <string name="admin_home_stat_bookings">Đơn đặt sân</string>
-    <string name="admin_home_stat_active_venues">Tổng cơ sở</string>
-    <string name="admin_home_stat_dropins">Tổng doanh thu (đ)</string>
+    <string name="admin_home_stat_active_venues">Cơ sở hoạt động</string>
+    <string name="admin_home_stat_dropins">Tiền đã thu (đ)</string>
     <string name="admin_home_stats_footnote">Nguồn: thống kê hệ thống, cộng dồn lúc 00:15. Không phải số liệu thời gian thực.</string>
     <string name="admin_home_recent_actions_header">Bạn đã xử lý gần đây</string>
     <string name="admin_home_recent_item_1">Duyệt hồ sơ Sân Thủ Đức Arena</string>
@@ -167,12 +167,12 @@
     <string name="admin_venue_unlock_admin_only_note">Chỉ admin mở khóa được.</string>
     <string name="admin_venue_unlock_button">Mở khóa</string>
     <string name="admin_venue_management_title">Quản lý cơ sở</string>
-    <string name="admin_venue_search_hint">Nhập mã cơ sở (Venue ID)</string>
+    <string name="admin_venue_search_hint">Tìm theo tên, địa chỉ hoặc chủ sân</string>
     <string name="admin_venue_card_title">Thông tin cơ sở</string>
-    <string name="admin_venue_lock_button">Khóa cơ sở (LOCKED)</string>
-    <string name="admin_venue_unlock_active_button">Mở khóa (ACTIVE)</string>
-    <string name="admin_venue_unlock_hidden_button">Mở khóa (HIDDEN)</string>
-    <string name="admin_venue_owner_id_label">Mã chủ sân (Owner ID):</string>
+    <string name="admin_venue_lock_button">Khóa cơ sở</string>
+    <string name="admin_venue_unlock_active_button">Mở khóa để hoạt động</string>
+    <string name="admin_venue_unlock_hidden_button">Mở khóa và giữ ẩn</string>
+    <string name="admin_venue_owner_id_label">Mã chủ sân</string>
     <string name="admin_venue_status_label">Trạng thái hiện tại:</string>
     <string name="admin_not_found_venue">Không tìm thấy cơ sở phù hợp</string>
 
@@ -236,4 +236,38 @@
     <string name="admin_venue_confirm_status_title">Xác nhận thay đổi trạng thái</string>
     <string name="admin_report_action_lock_group">Khóa nhóm</string>
     <string name="admin_report_action_lock_group_desc">Nhóm bị khóa sẽ ngừng hoạt động. Chủ nhóm phải chờ quản trị viên mở khóa mới có thể xóa nhóm.</string>
+    <!-- Quản lý cơ sở (danh sách) -->
+    <string name="admin_venue_filter_all">Tất cả · %d</string>
+    <string name="admin_venue_filter_active">Hoạt động · %d</string>
+    <string name="admin_venue_filter_setup">Đang thiết lập · %d</string>
+    <string name="admin_venue_filter_hidden">Tạm ẩn · %d</string>
+    <string name="admin_venue_filter_locked">Đã khóa · %d</string>
+    <string name="admin_venue_list_empty">Không có cơ sở nào khớp bộ lọc.</string>
+    <string name="admin_venue_status_active">Hoạt động</string>
+    <string name="admin_venue_status_setup">Đang thiết lập</string>
+    <string name="admin_venue_status_hidden">Tạm ẩn</string>
+    <string name="admin_venue_meta">%1$d sân · Chủ: %2$s</string>
+    <string name="admin_venue_detail_owner">Chủ sân</string>
+    <string name="admin_venue_detail_contact">Liên hệ</string>
+    <string name="admin_venue_detail_courts">Số sân</string>
+    <string name="admin_venue_detail_price">Giá từ</string>
+    <string name="admin_venue_detail_id">Mã cơ sở</string>
+    <string name="admin_venue_lock_action">Khóa cơ sở</string>
+    <string name="admin_venue_unlock_to_active">Mở khóa · Hiện lại với người chơi</string>
+    <string name="admin_venue_unlock_to_hidden">Mở khóa · Để chủ sân tự bật hiển thị</string>
+    <string name="admin_venue_lock_confirm">Khóa \"%1$s\"? Cơ sở bị ẩn khỏi người chơi, chủ sân không sửa được cho tới khi admin mở khóa. Các đơn đã xác nhận giữ nguyên.</string>
+    <string name="admin_venue_note_locked">Cơ sở đang bị khóa: người chơi không thấy, chủ sân không chỉnh sửa được.</string>
+    <string name="admin_venue_note_setup">Chủ sân chưa hoàn tất thiết lập (sân, bảng giá, tài khoản nhận tiền) nên người chơi chưa thấy cơ sở này.</string>
+    <string name="admin_venue_note_hidden">Chủ sân đang tạm ẩn cơ sở.</string>
+    <string name="admin_venue_unknown_owner">Chưa rõ</string>
+    <string name="admin_venue_no_price">Chưa có bảng giá</string>
+    <!-- Thống kê đếm trực tiếp -->
+    <string name="admin_stats_range_today">Hôm nay</string>
+    <string name="admin_stats_range_week">7 ngày qua</string>
+    <string name="admin_stats_range_month">30 ngày qua</string>
+    <string name="admin_stats_live_header">Số liệu · %s</string>
+    <string name="admin_stats_footer">Tổng %1$d người dùng · %2$d cơ sở đang thiết lập · %3$d tạm ẩn · %4$d đã khóa\nĐếm trực tiếp lúc %5$s · Chạm tiêu đề để làm mới</string>
+    <string name="admin_stats_error">%s · Chạm để thử lại</string>
+    <string name="admin_tools_venues_title">Quản lý cơ sở</string>
+    <string name="admin_tools_venues_sub">Xem mọi cơ sở, lọc theo trạng thái, khóa hoặc mở khóa.</string>
 </resources>

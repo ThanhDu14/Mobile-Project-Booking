@@ -55,4 +55,7 @@ data class AdminReport(
     val handledBy: String? = null,
     val handledAt: Long? = null,
     val createdAt: Long = 0L,
-)
+) {
+    val canSyncAccountLock: Boolean
+        get() = targetType == ReportTargetType.USER && status == ReportStatus.RESOLVED && action == ReportAction.LOCK_USER
+}

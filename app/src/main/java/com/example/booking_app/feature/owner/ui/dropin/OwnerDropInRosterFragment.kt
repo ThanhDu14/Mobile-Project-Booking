@@ -38,6 +38,7 @@ class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster
         view.keepFormAboveKeyboard()
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerDropinRosterBinding.bind(view)
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = GmsBarcodeScanning.getClient(requireActivity(), options)
         binding.scanQr.setOnClickListener {

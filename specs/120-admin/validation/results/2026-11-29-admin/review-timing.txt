@@ -1,0 +1,7 @@
+﻿11-29 13:48:50.308 13157 13222 I AdminAcceptance: Reject elapsedMs=2316
+11-29 13:50:58.556 14068 14104 I AdminAcceptance: Reject elapsedMs=2200
+11-29 13:51:30.574 14068 14104 I AdminAcceptance: Approve elapsedMs=16528
+11-29 13:53:16.892 15081 15263 I AdminAcceptance: Reject elapsedMs=2327
+11-29 13:53:49.276 15081 15263 I AdminAcceptance: Approve elapsedMs=16505
+11-29 13:55:34.199 16253 16443 I AdminAcceptance: Reject elapsedMs=2130
+11-29 13:56:06.242 16253 16443 I AdminAcceptance: Approve elapsedMs=16500

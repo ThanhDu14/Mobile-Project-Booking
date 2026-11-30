@@ -50,7 +50,7 @@ class OwnerStatisticsFragment : Fragment(R.layout.fragment_owner_statistics) {
         binding.custom.setOnClickListener { viewModel.setPeriod(OwnerStatisticsPeriod.CUSTOM) }
         binding.previous.setOnClickListener { viewModel.movePeriod(-1) }
         binding.next.setOnClickListener { viewModel.movePeriod(1) }
-        binding.back.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.refresh.setOnClickListener {
             if (viewModel.uiState.value.period == OwnerStatisticsPeriod.CUSTOM) applyCustomRange() else viewModel.refresh()
         }
@@ -66,6 +66,9 @@ class OwnerStatisticsFragment : Fragment(R.layout.fragment_owner_statistics) {
     }
 
     override fun onDestroyView() {
+        // View mới cần gán lại adapter cho ô chọn cơ sở.
+        selectedVenueId = null
+        venueCount = -1
         _binding = null
         super.onDestroyView()
     }

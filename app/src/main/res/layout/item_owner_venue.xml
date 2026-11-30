@@ -114,6 +114,57 @@
                 tools:text="4 sân · 05:30–22:30" />
         </LinearLayout>
 
+        <!-- Cơ sở mới duyệt (status SETUP): checklist trước khi hiển thị với người chơi. -->
+        <LinearLayout
+            android:id="@+id/setupPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_4"
+            android:layout_marginBottom="@dimen/space_4"
+            android:background="@drawable/bg_owner_link_row"
+            android:backgroundTint="@color/sn_lamp_container"
+            android:orientation="vertical"
+            android:padding="@dimen/space_4"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/owner_setup_title"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
+                android:textColor="@color/sn_on_lamp_container" />
+
+            <TextView
+                android:id="@+id/setupProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="@dimen/space_2"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="@color/sn_on_lamp_container" />
+
+            <TextView
+                android:id="@+id/setupCourts"
+                style="@style/Widget.SmashNow.OwnerSetupStep"
+                android:text="@string/owner_setup_step_courts" />
+            <TextView
+                android:id="@+id/setupPrices"
+                style="@style/Widget.SmashNow.OwnerSetupStep"
+                android:text="@string/owner_setup_step_prices" />
+            <TextView
+                android:id="@+id/setupPayout"
+                style="@style/Widget.SmashNow.OwnerSetupStep"
+                android:text="@string/owner_setup_step_payout" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/publish"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:minHeight="@dimen/touch_min"
+                android:text="@string/owner_setup_publish" />
+        </LinearLayout>
+
         <!-- Lưới chức năng 3×2. -->
         <LinearLayout
             android:layout_width="match_parent"

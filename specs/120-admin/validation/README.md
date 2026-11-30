@@ -1,5 +1,23 @@
 # Admin device evidence
 
+## Đợt 28–29/11/2026
+
+Ứng dụng `.adminlocal` trên Vivo V2247 dùng SDK Android thật, Firebase Auth/Firestore Emulator và Supabase Storage local. Cầu HTTP loopback gọi các handler hiện hành của repository. Dữ liệu, tài khoản, giấy tờ, venue, voucher và thông báo đều là demo. Các bài Deno mock riêng và lần bơm lỗi FCM bằng fake transport được ghi theo đúng loại bằng chứng.
+
+- Đối chiếu yêu cầu và trạng thái nghiệm thu trong [repair-validation.md](../repair-validation.md).
+- Các lần tái hiện và kết quả build/test trong [results/2026-11-28-admin](results/2026-11-28-admin/).
+- Ảnh APK ngày 29/11 được lưu ở [screenshots/2026-11-29-admin](screenshots/2026-11-29-admin/) cùng [log và SHA-256](results/2026-11-29-admin/).
+- Vivo V2247 đạt 7/7 ca ở từng cấu hình, gồm ba hành trình thao tác bằng SDK thật và bốn ca kiểm tra layout. 76 ảnh giữ nguyên kích thước pixel thiết bị. Hai lượt w600dp dùng density tạm thời trên Vivo. [Manifest](screenshots/2026-11-29-admin/manifest.json) và [thiết lập sau kiểm thử](results/2026-11-29-admin/device-settings-after.json)
+- Ảnh bước 8 trong thư mục thiết kế là trang `ERR_CONNECTION_REFUSED`. Chi tiết người dùng hiện dùng hộp thoại Material có nhãn vai trò, trạng thái, mã và thông tin liên hệ, với thao tác khóa/mở khóa và thu hồi chủ sân từ cùng hộp thoại.
+
+### Ca hồi quy bổ sung trên Vivo
+
+- Hàng đợi hồ sơ đã tải qua cửa sổ 30 mục. Báo cáo cơ sở được resolve bằng `LOCK_VENUE`. Hai ca đối tượng mất hoặc bị đánh dấu `DELETED` xác nhận hiển thị lại trạng thái hiện hành và đóng bằng `DISMISSED/NONE`. [Log ca riêng](results/2026-11-29-admin-extended/), [ảnh hàng đợi](screenshots/2026-11-29-admin-final/phone-light/13-queue-second-page.png) và [ảnh báo cáo](screenshots/2026-11-29-admin-final/phone-light/14-moderation-conflicts-completed.png)
+- Người nộp thử lại trên ứng dụng thật với hồ sơ có ngày nộp dạng ISO. Sau khi đọc cùng lý do từ chối trên trang Tài khoản và trong inbox, người nộp sửa tên cơ sở và gửi lại. UI báo chờ duyệt, Firestore lưu `PENDING` và claim vẫn là `PLAYER`. [Ảnh](screenshots/2026-11-29-admin-final/phone-light/15-applicant-resubmitted.png) và [log](results/2026-11-29-admin-final/device-resubmit-focused.txt)
+- Bản APK cuối đạt 32/32 ở bốn cấu hình, mỗi cấu hình bốn ca tương tác qua SDK thật và bốn ca kiểm tra layout. 88 ảnh kèm mã SHA-256. [Manifest cuối](screenshots/2026-11-29-admin-final/manifest.json), [kết quả](results/2026-11-29-admin-final/) và [dữ liệu Emulator sau kiểm thử](results/2026-11-29-admin-final/demo-database-after.json)
+
+## Bằng chứng lịch sử 12–13/11/2026
+
 Fake local data only. Source images are in [../ui](../ui/README.md). Step 8 is an `ERR_CONNECTION_REFUSED` page and is excluded as a design reference. No separate user-detail layout has been inferred from that image; existing actions expose schema-backed account information in a dialog.
 
 Device: Vivo V2247 / Android 15, 1080×2388 px, physical density 440. Phone variants use the original density (about 393 dp wide). Tablet variants temporarily use density 240 (720 dp wide) to execute `layout-w600dp`; they are responsive-layout checks on the same phone, not physical tablet hardware validation. Screenshots preserve device pixels, system bars and the device's edge-panel handle. No image retouching.

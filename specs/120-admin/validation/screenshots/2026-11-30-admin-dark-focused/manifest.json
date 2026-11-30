@@ -1,0 +1,36 @@
+﻿{
+    "date":  "2026-11-30",
+    "device":  "V2247",
+    "variants":  [
+                     {
+                         "id":  "phone-dark",
+                         "tests":  3,
+                         "passed":  3,
+                         "failures":  0,
+                         "status":  "passed",
+                         "log":  "device-phone-dark-focused-final.txt",
+                         "images":  [
+                                        {
+                                            "file":  "phone-dark/16-additional-venue-before-approval.png",
+                                            "sha256":  "30ea01297b17267dc0970c993e769e40b85032ce21a5acd33ec87d54c285af62"
+                                        },
+                                        {
+                                            "file":  "phone-dark/17-additional-venue-approved.png",
+                                            "sha256":  "3b0c2b2bdd1a517b198c740d19000dd3c7e64896c93835ccd60986112541387c"
+                                        },
+                                        {
+                                            "file":  "phone-dark/23-report-account-auth-sync.png",
+                                            "sha256":  "845b8b6363f537c7db32e7112f1db6b215b4264665d1382ebb24df34a24aef02"
+                                        },
+                                        {
+                                            "file":  "phone-dark/24-application-stale-version.png",
+                                            "sha256":  "f49ebb4706ba2dd92a0c36cf1d768b131ce5b216bf766d0c1b8e64368fea2623"
+                                        },
+                                        {
+                                            "file":  "phone-dark/25-application-claim-pending.png",
+                                            "sha256":  "e67e8347cd74c8a680b31b74a72b8aad4ac9c3b24f07b5905f4ef3b8357c6abb"
+                                        }
+                                    ]
+                     }
+                 ]
+}

@@ -46,6 +46,10 @@ Deno.test("publication copies only declared venue photos and rejects private doc
     await assertRejects(()=>publishApprovedVenuePhotos("u","a",["u/a/license.png"],["u/a/license.png"]));
     await assertRejects(()=>publishApprovedVenuePhotos("u","a",["other/a/photo.png"],[]));
     assertEquals(copies.length,1);
+    globalThis.fetch=()=>Promise.resolve(Response.json({
+      statusCode:"409", error:"Duplicate", code:"KeyAlreadyExists",
+    }, {status:400}));
+    assertEquals(await publishApprovedVenuePhotos("u","a",["u/a/photo.png"],[]),["a/photo.png"]);
   } finally {
     globalThis.fetch=previous;
     oldUrl===undefined?Deno.env.delete("SUPABASE_URL"):Deno.env.set("SUPABASE_URL",oldUrl);

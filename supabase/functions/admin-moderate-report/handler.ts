@@ -60,7 +60,7 @@ export async function handleAdminModerateReport(
     const reportId = typeof body.reportId === "string" ? body.reportId.trim() : "";
     const action = typeof body.action === "string" ? body.action.trim().toUpperCase() as ReportActionType : "NONE";
 
-    if (!reportId) {
+    if (!reportId || reportId.includes("/")) {
       throw new HttpError(400, "INVALID_REPORT_ID", "Mã báo cáo không hợp lệ");
     }
 
@@ -69,10 +69,9 @@ export async function handleAdminModerateReport(
       throw new HttpError(400, "INVALID_ACTION", `Hành động không hợp lệ: ${action}`);
     }
 
-    const nowIso = new Date().toISOString();
-    let lockedUserId: string | null = null;
-
+    const now = new Date();
     const outcome = await deps.firestore.runTransaction(async (tx) => {
+      requireCurrentAdmin({ profile: await tx.get(`users/${user.uid}`) });
       const report = await tx.get(`reports/${reportId}`);
       if (!report) {
         throw new HttpError(404, "REPORT_NOT_FOUND", "Không tìm thấy báo cáo");
@@ -89,7 +88,9 @@ export async function handleAdminModerateReport(
       if (report.status !== "OPEN") {
         const expectedStatus = action === "NONE" ? "DISMISSED" : "RESOLVED";
         if (report.status === expectedStatus && report.action === action) {
-          return { success: true, status: report.status, action, alreadyCommitted: true, reportId };
+          const lockedUserId = action === "LOCK_USER" && targetType === "USER" && /^users\/[^/]+$/.test(targetPath)
+            ? targetPath.split("/")[1] : undefined;
+          return { success: true, status: report.status, action, alreadyCommitted: true, reportId, lockedUserId };
         }
         throw new HttpError(409, "REPORT_CONFLICT", "Báo cáo đã được xử lý bởi quản trị viên khác");
       }
@@ -100,7 +101,7 @@ export async function handleAdminModerateReport(
           status: "DISMISSED",
           action: "NONE",
           handledBy: user.uid,
-          handledAt: nowIso,
+          handledAt: now,
         }));
         return { success: true, status: "DISMISSED", action: "NONE", reportId };
       }
@@ -126,29 +127,38 @@ export async function handleAdminModerateReport(
       if (!target) {
         throw new HttpError(404, "TARGET_NOT_FOUND", "Đối tượng báo cáo không còn tồn tại");
       }
+      if (target.status === "DELETED" || target.deletionRequestedAt != null) {
+        throw new HttpError(409, "TARGET_UNAVAILABLE", "Đối tượng báo cáo đã bị xóa hoặc đang được xóa");
+      }
 
+      let lockedUserId: string | undefined;
       if (action === "LOCK_VENUE" || action === "LOCK_GROUP") {
         const lockPath = action === "LOCK_GROUP" && targetType === "POST"
           ? targetPath.split("/").slice(0, 2).join("/") : targetPath;
-        if (lockPath !== targetPath && !await tx.get(lockPath)) {
+        const lockTarget = lockPath === targetPath ? target : await tx.get(lockPath);
+        if (!lockTarget) {
           throw new HttpError(404, "TARGET_NOT_FOUND", "Nhóm không còn tồn tại");
         }
-        tx.write(updateWrite(lockPath, {
-          status: "LOCKED",
-          updatedAt: nowIso,
-        }));
+        if (lockTarget.status === "DELETED") {
+          throw new HttpError(409, "TARGET_UNAVAILABLE", "Nhóm đã bị xóa");
+        }
+        if (lockTarget.status !== "LOCKED") {
+          tx.write(updateWrite(lockPath, { status: "LOCKED", updatedAt: now }));
+        }
       } else if (action === "LOCK_USER") {
-        tx.write(updateWrite(targetPath, {
-          accountStatus: "LOCKED",
-          updatedAt: nowIso,
-        }));
-        lockedUserId = targetPath.split("/")[1] ?? null;
-      } else if (action === "HIDE_CONTENT") {
+        lockedUserId = targetPath.split("/")[1];
+        if (lockedUserId === user.uid) {
+          throw new HttpError(400, "CANNOT_LOCK_SELF", "Không thể tự khóa tài khoản của chính mình");
+        }
+        if (target.accountStatus !== "LOCKED") {
+          tx.write(updateWrite(targetPath, { accountStatus: "LOCKED", updatedAt: now }));
+        }
+      } else if (action === "HIDE_CONTENT" && target.status !== "HIDDEN") {
         tx.write(updateWrite(targetPath, {
           status: "HIDDEN",
           ...(targetType === "POST" ? { hiddenBy: "SYSTEM", hiddenByUid: null } : {}),
           ...(targetType === "MESSAGE" ? { text: "" } : {}),
-          updatedAt: nowIso,
+          updatedAt: now,
         }));
       }
 
@@ -157,19 +167,23 @@ export async function handleAdminModerateReport(
         status: "RESOLVED",
         action,
         handledBy: user.uid,
-        handledAt: nowIso,
+        handledAt: now,
       }));
 
-      return { success: true, status: "RESOLVED", action, reportId };
+      return { success: true, status: "RESOLVED", action, reportId, lockedUserId };
     });
 
-    if (action === "LOCK_USER" && lockedUserId && !outcome.alreadyCommitted) {
-      await deps.setUserDisabled(lockedUserId, true).catch((err) => {
-        console.warn("Failed to set user disabled in Firebase Auth:", err);
-      });
+    const { lockedUserId, ...response } = outcome;
+    if (lockedUserId) {
+      const current = await deps.firestore.get(`users/${lockedUserId}`);
+      if (current && current.deletionRequestedAt == null) {
+        await deps.setUserDisabled(lockedUserId, current.accountStatus === "LOCKED").catch(() => {
+          throw new HttpError(503, "ACCOUNT_SYNC_PENDING", "Đã lưu báo cáo. Hãy thử lại để đồng bộ trạng thái đăng nhập.");
+        });
+      }
     }
 
-    return json(200, outcome);
+    return json(200, response);
   } catch (error) {
     if (error instanceof FirestoreError && error.code === "ABORTED") {
       return json(409, { error: { code: "REPORT_CONFLICT", message: "Báo cáo vừa thay đổi bởi quản trị viên khác. Vui lòng làm mới." } });

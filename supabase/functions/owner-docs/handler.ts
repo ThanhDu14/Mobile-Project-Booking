@@ -1,4 +1,5 @@
 import { HttpError, requireUser, toErrorResponse } from "../_shared/auth.ts";
+import { requireCurrentAdmin } from "../_shared/admin-authorization.ts";
 import * as firestore from "../_shared/firestore.ts";
 import { publishApprovedVenuePhotos } from "../_shared/venue-photo-publication.ts";
 import { applicationPurpose, requireApprovedApplicant } from "../_shared/owner-application-purpose.ts";
@@ -120,10 +121,10 @@ async function signDownload(uid: string, appRole: string, body: Record<string, u
   const app = await firestore.get(`ownerApplications/${applicationId}`);
   if (!app) throw new HttpError(404, "APPLICATION_NOT_FOUND", "Không tìm thấy hồ sơ");
   if (!path.startsWith(`${app.uid}/${applicationId}/`)) throw new HttpError(403, "FORBIDDEN", "Không có quyền xem giấy tờ này");
-  const isApplicant = app.uid === uid;
-  const caller = appRole === "ADMIN" ? await firestore.get(`users/${uid}`) : null;
-  const isAdmin = appRole === "ADMIN" && caller?.role === "ADMIN";
-  if (!isApplicant && !isAdmin) throw new HttpError(403, "FORBIDDEN", "Không có quyền xem giấy tờ này");
+  if (app.uid !== uid) {
+    if (appRole !== "ADMIN") throw new HttpError(403, "FORBIDDEN", "Không có quyền xem giấy tờ này");
+    requireCurrentAdmin({ profile: await firestore.get(`users/${uid}`) });
+  }
   const docs = Array.isArray(app.documentPaths) ? app.documentPaths : [];
   if (!docs.includes(path)) throw new HttpError(404, "DOCUMENT_NOT_FOUND", "Không tìm thấy giấy tờ trong hồ sơ");
   const signed = await storageRequest(`/object/sign/${BUCKET}/${encodePath(path)}`, {
