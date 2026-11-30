@@ -68,7 +68,11 @@ class FirestoreDropInSessionRepository @Inject constructor(
             // Con trỏ theo document thô cuối trang, để buổi bị lọc (cơ sở ẩn) không làm sót trang sau.
             val next = docs.lastOrNull()
                 ?.takeIf { docs.size >= Page.PAGE_SIZE }
-                ?.let { last -> last.getTimestamp(FIELD_START_AT)?.toInstant()?.let { DropInCursor(it, last.id) } }
+                ?.let { last ->
+                    last.getTimestamp(FIELD_START_AT)?.toInstant()?.let {
+                        DropInCursor(it, last.id, price = filter.maxPrice?.let { last.getLong(FIELD_PRICE) })
+                    }
+                }
             Result.success(Page(items, next))
         } catch (e: CancellationException) {
             throw e
@@ -87,10 +91,17 @@ class FirestoreDropInSessionRepository @Inject constructor(
         filter.timeSlot?.let { query = query.whereEqualTo(FIELD_TIME_SLOT, it.name) }
         filter.level?.let { query = query.whereEqualTo(FIELD_LEVEL, it.name) }
         filter.maxPrice?.let { query = query.whereLessThanOrEqualTo(FIELD_PRICE, it) }
-        query = query
-            .orderBy(FIELD_START_AT, Query.Direction.ASCENDING)
-            .orderBy(FieldPath.documentId(), Query.Direction.ASCENDING)
-        cursor?.let { query = query.startAfter(it.startAt.toTimestamp(), it.id) }
+        query = query.orderBy(FIELD_START_AT, Query.Direction.ASCENDING)
+        // Mọi trường bất đẳng thức phải đứng trước __name__ trong orderBy, nếu không Firestore báo INVALID_ARGUMENT.
+        if (filter.maxPrice != null) query = query.orderBy(FIELD_PRICE, Query.Direction.ASCENDING)
+        query = query.orderBy(FieldPath.documentId(), Query.Direction.ASCENDING)
+        cursor?.let {
+            query = if (filter.maxPrice != null) {
+                query.startAfter(it.startAt.toTimestamp(), it.price, it.id)
+            } else {
+                query.startAfter(it.startAt.toTimestamp(), it.id)
+            }
+        }
         return query.limit(Page.PAGE_SIZE.toLong())
     }
 

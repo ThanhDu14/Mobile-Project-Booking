@@ -45,6 +45,8 @@
             android:defaultValue="CREATE"
             app:argType="com.example.booking_app.feature.review.ui.write.WriteReviewMode" />
         <deepLink app:uri="smashnow://review/write/{bookingId}" />
+        <!-- Buổi vãng lai đã tham gia (spec 080 US5), mở từ "Lượt vãng lai của tôi". -->
+        <deepLink app:uri="smashnow://review/write/session/{sessionId}" />
     </fragment>
 
     <!--

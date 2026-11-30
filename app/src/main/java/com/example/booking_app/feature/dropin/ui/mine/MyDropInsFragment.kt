@@ -1,8 +1,9 @@
 package com.example.booking_app.feature.dropin.ui.mine
 
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import androidx.core.os.bundleOf
+import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -148,14 +149,14 @@ class MyDropInsFragment : Fragment(R.layout.fragment_dropin_mine) {
     }
 
     /**
-     * Mở `WriteReviewFragment` của spec 070 (nav_review, cùng nav_player) với `sessionId`; `mode` dùng giá trị mặc định
-     * `CREATE` (viết mới, hoặc xem đánh giá đã gửi rồi bấm "Sửa"). Safe Args không sinh được Directions qua file
-     * nav khác nên truyền Bundle.
+     * Mở `WriteReviewFragment` của spec 070 với `sessionId`; `mode` dùng giá trị mặc định `CREATE` (viết mới, hoặc xem
+     * đánh giá đã gửi rồi bấm "Sửa"). Phải dùng deep link: màn này nằm trong graph lồng nav_review nên action từ
+     * nav_dropin không tìm thấy (IllegalArgumentException), giống cách Lịch đặt mở đánh giá đơn.
      */
     private fun openReview(sessionId: String) {
         val nav = findNavController()
         if (nav.currentDestination?.id != R.id.myDropInsFragment) return
-        nav.navigate(R.id.action_myDropIns_to_writeReview, bundleOf("sessionId" to sessionId))
+        nav.navigate("smashnow://review/write/session/${Uri.encode(sessionId)}".toUri())
     }
 
     /** Mở tab Vãng lai (màn gốc của `nav_dropin`), giống bấm tab ở thanh dưới. */
