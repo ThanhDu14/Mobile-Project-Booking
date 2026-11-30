@@ -41,24 +41,26 @@ object OwnerApplicationValidation {
         required(venue.districtId, "districtId")
         val location = venue.location
         if (location == null || location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) {
-            add(OwnerApplicationFieldError("location", "Vui lòng chọn vị trí hợp lệ trên bản đồ"))
+            add(OwnerApplicationFieldError("location", "Chạm vào bản đồ để ghim vị trí cơ sở"))
         }
         phone(venue.phone, "venuePhone")
-        if (venue.courtCount == null || venue.courtCount <= 0) {
-            add(OwnerApplicationFieldError("courtCount", "Số sân phải là số nguyên dương"))
+        if (venue.courtCount == null) {
+            add(OwnerApplicationFieldError("courtCount", "Nhập số sân"))
+        } else if (venue.courtCount <= 0) {
+            add(OwnerApplicationFieldError("courtCount", "Số sân phải lớn hơn 0"))
         }
-        validTime(venue.openTime, "openTime")
-        validTime(venue.closeTime, "closeTime")
+        validTime(venue.openTime, "openTime", "Chọn giờ mở cửa")
+        validTime(venue.closeTime, "closeTime", "Chọn giờ đóng cửa")
         if (timePattern.matches(venue.openTime) && timePattern.matches(venue.closeTime) && venue.closeTime <= venue.openTime) {
             add(OwnerApplicationFieldError("closeTime", "Giờ đóng cửa phải sau giờ mở cửa"))
         }
         required(draft.representativeName, "representativeName")
         phone(draft.representativePhone, "representativePhone")
         if (venue.photoPaths.none(String::isNotBlank)) {
-            add(OwnerApplicationFieldError("photoPaths", "Cần ít nhất một ảnh cơ sở đã tải lên"))
+            add(OwnerApplicationFieldError("photoPaths", "Thêm ít nhất một ảnh cơ sở"))
         }
         if (draft.documentPaths.none(String::isNotBlank)) {
-            add(OwnerApplicationFieldError("documentPaths", "Cần ít nhất một giấy tờ đã tải lên"))
+            add(OwnerApplicationFieldError("documentPaths", "Thêm ít nhất một ảnh giấy tờ (giấy phép kinh doanh, hợp đồng thuê...)"))
         }
     }
 
@@ -76,12 +78,17 @@ object OwnerApplicationValidation {
     }
 
     private fun MutableList<OwnerApplicationFieldError>.phone(value: String, field: String) {
-        if (!phonePattern.matches(value.filterNot(Char::isWhitespace))) {
-            add(OwnerApplicationFieldError(field, "Số điện thoại Việt Nam không hợp lệ"))
+        val digits = value.filterNot(Char::isWhitespace)
+        when {
+            digits.isEmpty() -> add(OwnerApplicationFieldError(field, "Nhập số điện thoại"))
+            !phonePattern.matches(digits) -> add(OwnerApplicationFieldError(field, "Số điện thoại gồm 10–11 số, bắt đầu bằng 0 hoặc +84"))
         }
     }
 
-    private fun MutableList<OwnerApplicationFieldError>.validTime(value: String, field: String) {
-        if (!timePattern.matches(value)) add(OwnerApplicationFieldError(field, "Nhập giờ theo định dạng HH:mm"))
+    private fun MutableList<OwnerApplicationFieldError>.validTime(value: String, field: String, emptyMessage: String) {
+        when {
+            value.isBlank() -> add(OwnerApplicationFieldError(field, emptyMessage))
+            !timePattern.matches(value) -> add(OwnerApplicationFieldError(field, "Giờ không hợp lệ, chọn lại từ đồng hồ"))
+        }
     }
 }

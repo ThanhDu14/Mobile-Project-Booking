@@ -6,6 +6,9 @@ import com.example.booking_app.feature.admin.domain.model.AdminCategoryKind
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.FieldValue
 import com.example.booking_app.feature.admin.domain.model.AdminSystemStats
+import com.example.booking_app.feature.admin.domain.model.AdminLiveStats
+import com.example.booking_app.feature.admin.domain.model.AdminStatsRange
+import kotlinx.coroutines.async
 import com.example.booking_app.feature.admin.domain.model.AdminSystemVoucher
 import com.example.booking_app.feature.admin.domain.model.BroadcastNotificationRequest
 import com.example.booking_app.feature.admin.domain.repository.AdminToolsRepository
@@ -84,6 +87,40 @@ class AdminToolsRepositoryImpl @Inject constructor(
             source = "systemStats/${doc.id}",
             date = date,
         )
+    }
+
+    override suspend fun getLiveStats(range: AdminStatsRange): Result<AdminLiveStats> = adminRunCatching {
+        val zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh")
+        val startInstant = java.time.LocalDate.now(zone).minusDays(range.days - 1).atStartOfDay(zone).toInstant()
+        val start = com.google.firebase.Timestamp(java.util.Date.from(startInstant))
+        val server = com.google.firebase.firestore.AggregateSource.SERVER
+        val users = firestore.collection("users")
+        val venues = firestore.collection("venues")
+        kotlinx.coroutines.coroutineScope {
+            fun count(query: com.google.firebase.firestore.Query) = async { query.count().get(server).await().count }
+            val totalUsers = count(users)
+            val newUsers = count(users.whereGreaterThanOrEqualTo("createdAt", start))
+            val byStatus = listOf("ACTIVE", "SETUP", "HIDDEN", "LOCKED").associateWith { count(venues.whereEqualTo("status", it)) }
+            val paid = com.google.firebase.firestore.AggregateField.sum("paidAmount")
+            val refunded = com.google.firebase.firestore.AggregateField.sum("refundAmount")
+            val bookings = async {
+                firestore.collection("bookings").whereGreaterThanOrEqualTo("createdAt", start)
+                    .aggregate(com.google.firebase.firestore.AggregateField.count(), paid, refunded).get(server).await()
+            }
+            val b = bookings.await()
+            AdminLiveStats(
+                range = range,
+                totalUsers = totalUsers.await(),
+                newUsers = newUsers.await(),
+                bookings = b.count,
+                collected = ((b.getLong(paid) ?: 0L) - (b.getLong(refunded) ?: 0L)).coerceAtLeast(0L),
+                venuesActive = byStatus.getValue("ACTIVE").await(),
+                venuesSetup = byStatus.getValue("SETUP").await(),
+                venuesHidden = byStatus.getValue("HIDDEN").await(),
+                venuesLocked = byStatus.getValue("LOCKED").await(),
+                computedAtMillis = System.currentTimeMillis(),
+            )
+        }
     }
 
     override suspend fun getSystemVouchers(): Result<List<AdminSystemVoucher>> = adminRunCatching {

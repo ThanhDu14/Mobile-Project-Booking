@@ -43,12 +43,14 @@ data class OwnerApplicationUiState(
     val message: String? = null,
     val busy: Boolean = false,
     val uploads: List<OwnerPendingUpload> = emptyList(),
+    /** Số mục đang lỗi sau lần bấm "Xem lại" gần nhất (0 = không có). */
+    val invalidCount: Int = 0,
 ) {
     val applicationState: OwnerApplicationState?
         get() = if (additionalVenue) status?.application?.status ?: status?.let { OwnerApplicationState.NONE } else status?.ownerStatus
     companion object {
         fun emptyDraft() = OwnerApplicationDraft(
-            venue = OwnerVenueDraft("", "", "", null, "", null, "", "", emptyList()),
+            venue = OwnerVenueDraft("", "", "", null, "", null, "05:30", "22:30", emptyList()),
             representativeName = "",
             representativePhone = "",
             documentPaths = emptyList(),
@@ -191,7 +193,7 @@ class OwnerApplicationViewModel @Inject constructor(
     }
 
     fun updateLocation(latitude: Double, longitude: Double) {
-        _uiState.update { state -> state.copy(draft = state.draft.copy(venue = state.draft.venue.copy(location = GeoPoint(latitude, longitude)))) }
+        _uiState.update { state -> state.copy(draft = state.draft.copy(venue = state.draft.venue.copy(location = GeoPoint(latitude, longitude))), errors = state.errors.filterNot { it.field == "location" }) }
         persistDraft()
     }
 
@@ -242,7 +244,7 @@ class OwnerApplicationViewModel @Inject constructor(
                     draft = draft,
                     busy = false,
                     uploads = state.uploads.filterNot { it.id == id },
-                    errors = state.errors.filterNot { it.field == "evidence" },
+                    errors = state.errors.filterNot { it.field == "evidence" || it.field == if (pending.document) "documentPaths" else "photoPaths" },
                 )
             }
             persistDraft()
@@ -270,7 +272,8 @@ class OwnerApplicationViewModel @Inject constructor(
 
     fun validate(): Boolean {
         val errors = OwnerApplicationValidation.validate(_uiState.value.draft)
-        _uiState.update { it.copy(errors = errors, message = errors.firstOrNull()?.message) }
+        // Lỗi từng ô hiện ngay tại ô đó; dòng thông báo cuối form chỉ tóm tắt số mục cần sửa.
+        _uiState.update { it.copy(errors = errors, message = null, invalidCount = errors.map { e -> e.field }.distinct().size) }
         return errors.isEmpty()
     }
 

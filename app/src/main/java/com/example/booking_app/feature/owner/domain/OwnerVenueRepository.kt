@@ -13,6 +13,8 @@ interface OwnerVenueRepository {
     suspend fun getVenue(venueId: String): Result<OwnerVenue>
     suspend fun updateVenue(venueId: String, fields: VenueEditableFields): Result<Unit>
     suspend fun hideVenue(venueId: String): Result<Unit>
+    /** Mở cơ sở đang thiết lập cho người chơi thấy. */
+    suspend fun publishVenue(venueId: String): Result<Unit> = Result.failure(UnsupportedOperationException())
     suspend fun updatePayoutAccount(venueId: String, account: PayoutAccount): Result<Unit> =
         Result.failure(IllegalStateException("Chưa thể lưu tài khoản nhận tiền"))
     suspend fun setAcceptsRecurring(venueId: String, accepts: Boolean): Result<Unit>

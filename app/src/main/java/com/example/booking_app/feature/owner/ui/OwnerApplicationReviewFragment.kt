@@ -28,7 +28,7 @@ class OwnerApplicationReviewFragment : Fragment(R.layout.fragment_owner_applicat
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentOwnerApplicationReviewBinding.bind(view)
         viewModel.initialize(additionalVenue = arguments?.getBoolean("additionalVenue") == true, applicationId = arguments?.getString("applicationId"))
-        binding.backButton.setOnClickListener { findNavController().navigateUp() }
+        binding.reviewHeader.setNavigationOnClickListener { findNavController().navigateUp() }
         val edit = View.OnClickListener { findNavController().popBackStack() }
         binding.editVenue.setOnClickListener(edit)
         binding.editRepresentative.setOnClickListener(edit)
@@ -40,20 +40,24 @@ class OwnerApplicationReviewFragment : Fragment(R.layout.fragment_owner_applicat
                     if (_binding == null) return@collect
                     val draft = state.draft
                     val district = state.districts.firstOrNull { it.id == draft.venue.districtId }?.name ?: draft.venue.districtId
-                    val location = draft.venue.location?.let { "${it.latitude}, ${it.longitude}" }.orEmpty()
-                    binding.venueSummary.text = listOf(
-                        "Tên\t${draft.venue.name}",
-                        "Địa chỉ\t${draft.venue.address}",
-                        "Quận/huyện\t$district",
-                        "SĐT cơ sở\t${draft.venue.phone}",
-                        "Vị trí\t$location",
-                        "Số sân\t${draft.venue.courtCount ?: ""}",
-                        "Giờ mở cửa\t${draft.venue.openTime} – ${draft.venue.closeTime}",
-                    ).joinToString("\n\n")
-                    binding.representativeSummary.text = "Họ tên\t${draft.representativeName}\n\nĐiện thoại\t${draft.representativePhone}"
-                    val photoText = if (draft.venue.photoPaths.isEmpty()) "Chưa có ảnh" else draft.venue.photoPaths.joinToString("\n") { "▧  ${it.substringAfterLast('/')}" }
-                    val docText = if (draft.documentPaths.isEmpty()) "Chưa có giấy tờ" else draft.documentPaths.joinToString("\n") { "▣  ${it.substringAfterLast('/')}" }
-                    binding.filesSummary.text = "$photoText\n\n$docText"
+                    val location = draft.venue.location?.let { "%.5f, %.5f".format(java.util.Locale.US, it.latitude, it.longitude) }.orEmpty()
+                    binding.venueSummary.text = summary(
+                        "Tên cơ sở" to draft.venue.name,
+                        "Địa chỉ" to draft.venue.address,
+                        "Quận/huyện" to district,
+                        "SĐT cơ sở" to draft.venue.phone,
+                        "Vị trí" to location,
+                        "Số sân" to (draft.venue.courtCount?.toString() ?: ""),
+                        "Giờ mở cửa" to "${draft.venue.openTime} – ${draft.venue.closeTime}",
+                    )
+                    binding.representativeSummary.text = summary(
+                        "Họ tên" to draft.representativeName,
+                        "Điện thoại" to draft.representativePhone,
+                    )
+                    binding.filesSummary.text = summary(
+                        "Ảnh cơ sở" to if (draft.venue.photoPaths.isEmpty()) "Chưa có ảnh" else "${draft.venue.photoPaths.size} ảnh đã tải lên",
+                        "Giấy tờ chứng minh" to if (draft.documentPaths.isEmpty()) "Chưa có giấy tờ" else "${draft.documentPaths.size} tệp đã tải lên",
+                    )
                     binding.reviewProgress.isVisible = state.busy
                     binding.submitButton.isEnabled = !state.busy && !state.loading
                     binding.reviewMessage.isVisible = state.message != null || state.errors.isNotEmpty()
@@ -68,6 +72,21 @@ class OwnerApplicationReviewFragment : Fragment(R.layout.fragment_owner_applicat
                 }
             }
         }
+    }
+
+    /** Mỗi mục: nhãn nhỏ màu xám ở trên, giá trị ở dưới — dễ đọc và không bị dính chữ. */
+    private fun summary(vararg rows: Pair<String, String>): CharSequence {
+        val muted = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.sn_ink_muted)
+        val out = android.text.SpannableStringBuilder()
+        rows.forEachIndexed { index, (label, value) ->
+            if (index > 0) out.append("\n\n")
+            val start = out.length
+            out.append(label)
+            out.setSpan(android.text.style.ForegroundColorSpan(muted), start, out.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            out.setSpan(android.text.style.RelativeSizeSpan(0.85f), start, out.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            out.append("\n").append(value.ifBlank { "—" })
+        }
+        return out
     }
 
     override fun onDestroyView() { _binding = null; super.onDestroyView() }

@@ -18,6 +18,15 @@
         app:navigationIcon="@drawable/ic_arrow_back_24"
         app:title="@string/chat_title_list" />
 
+    <!-- Chế độ OWNER là màn gốc tab "Tin nhắn" của chủ sân: dùng header tab chung thay cho toolbar có nút back. -->
+    <include
+        android:id="@+id/header"
+        layout="@layout/view_main_tab_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_gutter"
+        android:visibility="gone" />
+
     <View
         android:id="@+id/toolbarDivider"
         android:layout_width="match_parent"

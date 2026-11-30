@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sheet chi tiết cơ sở cho admin: thông tin + Khóa / Mở khóa. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="24dp">
+
+        <TextView
+            android:id="@+id/sheetVenueStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/sheetVenueName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+        <TextView
+            android:id="@+id/sheetVenueAddress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="16dp" />
+
+        <LinearLayout style="@style/Widget.SmashNow.AdminDetailRow">
+            <TextView style="@style/Widget.SmashNow.AdminDetailLabel" android:text="@string/admin_venue_detail_owner" />
+            <TextView android:id="@+id/sheetVenueOwner" style="@style/Widget.SmashNow.AdminDetailValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/Widget.SmashNow.AdminDetailRow">
+            <TextView style="@style/Widget.SmashNow.AdminDetailLabel" android:text="@string/admin_venue_detail_contact" />
+            <TextView android:id="@+id/sheetVenueContact" style="@style/Widget.SmashNow.AdminDetailValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/Widget.SmashNow.AdminDetailRow">
+            <TextView style="@style/Widget.SmashNow.AdminDetailLabel" android:text="@string/admin_venue_detail_courts" />
+            <TextView android:id="@+id/sheetVenueCourts" style="@style/Widget.SmashNow.AdminDetailValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/Widget.SmashNow.AdminDetailRow">
+            <TextView style="@style/Widget.SmashNow.AdminDetailLabel" android:text="@string/admin_venue_detail_price" />
+            <TextView android:id="@+id/sheetVenuePrice" style="@style/Widget.SmashNow.AdminDetailValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/Widget.SmashNow.AdminDetailRow">
+            <TextView style="@style/Widget.SmashNow.AdminDetailLabel" android:text="@string/admin_venue_detail_id" />
+            <TextView android:id="@+id/sheetVenueId" style="@style/Widget.SmashNow.AdminDetailValue" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/sheetVenueNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/sheetLockButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/admin_venue_lock_action"
+            android:backgroundTint="?attr/colorError"
+            android:textColor="?attr/colorOnError" />
+
+        <LinearLayout
+            android:id="@+id/sheetUnlockGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/sheetUnlockActive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/admin_venue_unlock_to_active" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/sheetUnlockHidden"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:text="@string/admin_venue_unlock_to_hidden" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -94,10 +94,10 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
         }
         val courtsOnly = arguments?.getString("section") == "courts"
         binding.venueFields.isVisible = !courtsOnly
-        binding.screenTitle.setText(if (courtsOnly) R.string.owner_courts_title else R.string.owner_venue_info)
+        binding.toolbar.setTitle(if (courtsOnly) R.string.owner_courts_title else R.string.owner_venue_info)
         binding.courtFields.isVisible = courtsOnly
         binding.courtsSectionTitle.isVisible = false
-        binding.back.setOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.addPhoto.setOnClickListener { photoPicker.launch("image/*") }
         binding.location.setOnClickListener { pickLocation() }
         binding.district.setOnItemClickListener { _,_,position,_ ->
@@ -149,7 +149,7 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
             openTime = binding.openTime.text.toString().replace(":", ""), closeTime = binding.closeTime.text.toString().replace(":", ""),
             phone = binding.phone.text.toString(), amenityIds = draft?.amenityIds ?: current.amenityIds,
             photoPaths = draft?.photoPaths ?: current.photoPaths, courtCount = current.courtCount,
-            acceptsRecurring = binding.recurring.isChecked, status = if (current.status == "LOCKED") "LOCKED" else if(binding.hidden.isChecked) "HIDDEN" else "ACTIVE"
+            acceptsRecurring = binding.recurring.isChecked, status = if (current.status == "LOCKED" || current.inSetup) current.status else if(binding.hidden.isChecked) "HIDDEN" else "ACTIVE"
         )
     }
 
@@ -194,6 +194,10 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
             binding.recurring.isChecked = draft?.acceptsRecurring ?: it.acceptsRecurring
             binding.hidden.isChecked = (draft?.status ?: it.status) == "HIDDEN"
             binding.active.isChecked = (draft?.status ?: it.status) == "ACTIVE"
+            // Cơ sở đang thiết lập chỉ được mở từ checklist ở tab Cơ sở (rules kiểm tra đủ điều kiện).
+            binding.active.isEnabled = !it.inSetup
+            binding.hidden.isEnabled = !it.inSetup
+            binding.setupVisibilityNote.isVisible = it.inSetup
             binding.save.isEnabled = !state.isSubmitting && it.status != "LOCKED"
             binding.addCourt.isEnabled = !state.isSubmitting && it.status != "LOCKED"
             binding.courtName.isEnabled = !state.isSubmitting && it.status != "LOCKED"

@@ -25,6 +25,7 @@ class OwnerVenueRepositoryImpl @Inject constructor(
         source.updateVenue(venueId, fields.copy(photoPaths=fields.photoPaths.map { mapping[it] ?: it }))
     }
     override suspend fun hideVenue(venueId: String): Result<Unit> = runCatching { source.hideVenue(venueId) }
+    override suspend fun publishVenue(venueId: String): Result<Unit> = runCatching { source.publishVenue(venueId) }
     override suspend fun updatePayoutAccount(venueId: String, account: PayoutAccount): Result<Unit> =
         runCatching { source.updatePayoutAccount(venueId, account) }
     override suspend fun setAcceptsRecurring(venueId: String, accepts: Boolean): Result<Unit> = runCatching { source.setAcceptsRecurring(venueId, accepts) }

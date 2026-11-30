@@ -49,6 +49,11 @@ class FirestoreOwnerVenueDataSource @Inject constructor(
         ).await()
     }
 
+    /** SETUP → ACTIVE; Firestore rules kiểm tra lại đủ sân, bảng giá và tài khoản nhận tiền. */
+    suspend fun publishVenue(venueId: String) {
+        firestore.collection(VENUES).document(venueId).update("status", "ACTIVE").await()
+    }
+
     suspend fun hideVenue(venueId: String) {
         firestore.collection(VENUES).document(venueId).update("status", "HIDDEN").await()
     }
@@ -138,6 +143,8 @@ class FirestoreOwnerVenueDataSource @Inject constructor(
         acceptsRecurring = doc.getBoolean("acceptsRecurring") ?: true,
         status = doc.getString("status").orEmpty(),
         payoutAccount = FirestoreVenuePayoutRepository.toPayoutAccount(doc.get("payoutAccount") as? Map<*, *>),
+        minPricePerHour = doc.getLong("minPricePerHour") ?: 0L,
+        declaredCourtCount = (doc.getLong("declaredCourtCount") ?: 1L).toInt(),
     )
 
     private fun toCourt(doc: com.google.firebase.firestore.DocumentSnapshot) = OwnerCourt(

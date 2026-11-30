@@ -18,16 +18,15 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="32dp"
-            android:paddingTop="24dp"
+            android:paddingTop="0dp"
             android:paddingBottom="8dp">
 
-            <TextView
-                android:id="@+id/textQueueTitle"
-                android:layout_width="wrap_content"
+            <include
+                android:id="@+id/header"
+                layout="@layout/view_main_tab_header"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/admin_queue_title"
-                android:textAppearance="?attr/textAppearanceHeadlineLarge"
-                android:textStyle="bold" />
+                android:layout_marginTop="0dp" />
 
 
             <!-- Filter Chips Row -->

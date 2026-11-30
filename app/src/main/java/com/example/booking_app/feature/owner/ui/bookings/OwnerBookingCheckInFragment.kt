@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.owner.ui.bookings
 
+import androidx.navigation.fragment.findNavController
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
@@ -29,6 +30,7 @@ class OwnerBookingCheckInFragment : Fragment(R.layout.fragment_owner_booking_che
         view.keepFormAboveKeyboard()
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerBookingCheckinBinding.bind(view)
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = GmsBarcodeScanning.getClient(requireActivity(), options)
         binding.scanQr.setOnClickListener {

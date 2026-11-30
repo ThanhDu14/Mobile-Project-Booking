@@ -58,18 +58,20 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         viewModel.initialize(resubmit = mode == "resubmit", forceNew = !flowStarted && savedInstanceState == null && (mode == "new" || mode == "addition"), additionalVenue = mode == "addition")
         flowStarted = true
         wireTextFields()
-        binding.backButton.setOnClickListener { findNavController().navigateUp() }
+        binding.formHeader.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.changePin.setOnClickListener { showCoordinateDialog() }
         val chooseDistrict = {
             if (viewModel.uiState.value.districts.isEmpty()) viewModel.refreshStatus()
             else binding.district.showDropDown()
             Unit
         }
+        // Chạm một lần là mở danh sách (không cần lấy focus trước).
+        binding.district.isFocusableInTouchMode = false
         binding.district.setOnClickListener { chooseDistrict() }
         binding.districtLayout.setEndIconOnClickListener { chooseDistrict() }
         binding.formMessage.setOnClickListener { viewModel.refreshStatus() }
-        configureTimePicker(binding.openTime, "owner-open-time")
-        configureTimePicker(binding.closeTime, "owner-close-time")
+        configureTimePicker(binding.openTime, "owner-open-time", 5, 30)
+        configureTimePicker(binding.closeTime, "owner-close-time", 22, 0)
         binding.addPhoto.setOnClickListener { photos.launch("image/*") }
         binding.addDocument.setOnClickListener { documents.launch("image/*") }
         binding.reviewButton.setOnClickListener {
@@ -77,7 +79,7 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
                 putBoolean("additionalVenue", viewModel.uiState.value.additionalVenue)
                 putString("applicationId", viewModel.uiState.value.applicationId)
             })
-            else binding.formScroll.smoothScrollTo(0, 0)
+            else binding.root.post { scrollToFirstError() }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -99,7 +101,7 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
 
     private fun render(state: OwnerApplicationUiState) {
         if (_binding == null) return
-        binding.applicationTitle.setText(if (state.additionalVenue) R.string.owner_venue_add else R.string.owner_apply_title)
+        binding.formHeader.setTitle(if (state.additionalVenue) R.string.owner_venue_add else R.string.owner_apply_title)
         binding.applicationRights.setText(if (state.additionalVenue) R.string.owner_additional_rights else R.string.owner_apply_player_rights)
         val editable = !state.loading && !state.busy && state.statusFresh
         locationMap?.setEditable(editable)
@@ -110,8 +112,10 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         binding.reviewButton.isEnabled = !state.busy && !state.loading && state.statusFresh && state.uploads.isEmpty()
         binding.addPhoto.isEnabled = !state.busy && !state.loading && state.statusFresh
         binding.addDocument.isEnabled = !state.busy && !state.loading && state.statusFresh
-        binding.formMessage.isVisible = state.message != null
-        binding.formMessage.text = state.message.orEmpty()
+        val summary = state.message ?: if (state.errors.isNotEmpty() && state.invalidCount > 0)
+            getString(R.string.owner_form_errors_summary, state.errors.map { it.field }.distinct().size) else null
+        binding.formMessage.isVisible = summary != null
+        binding.formMessage.text = summary.orEmpty()
         val draft = state.draft
         bindingFields = true
         if (binding.venueName.text?.toString() != draft.venue.name) binding.venueName.setText(draft.venue.name)
@@ -130,7 +134,16 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
             if (binding.district.text?.toString() != district.name) binding.district.setText(district.name, false)
         }
         binding.district.setOnItemClickListener { _, _, position, _ -> state.districts.getOrNull(position)?.let { viewModel.update("districtId", it.id) } }
-        binding.locationValue.text = draft.venue.location?.let { "${it.latitude}, ${it.longitude}" } ?: getString(R.string.owner_location_not_selected)
+        val locationError = state.errors.firstOrNull { it.field == "location" }?.message
+        binding.locationValue.text = locationError
+            ?: draft.venue.location?.let { "%.5f, %.5f".format(java.util.Locale.US, it.latitude, it.longitude) }
+            ?: getString(R.string.owner_location_not_selected)
+        binding.locationValue.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(),
+            if (locationError != null) R.color.sn_danger else R.color.sn_ink_muted))
+        binding.photoError.text = state.errors.firstOrNull { it.field == "photoPaths" }?.message
+        binding.photoError.isVisible = !binding.photoError.text.isNullOrEmpty()
+        binding.documentError.text = state.errors.firstOrNull { it.field == "documentPaths" || it.field == "evidence" }?.message
+        binding.documentError.isVisible = !binding.documentError.text.isNullOrEmpty()
         locationMap?.show(draft.venue.location,draft.venue.name)
         renderAttachments(binding.photoList, draft.venue.photoPaths, document = false)
         renderAttachments(binding.documentList, draft.documentPaths, document = true)
@@ -160,6 +173,24 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         }
     }
 
+    /** Cuộn tới mục lỗi đầu tiên theo thứ tự trên form để người dùng thấy ngay chỗ cần sửa. */
+    private fun scrollToFirstError() {
+        if (_binding == null) return
+        val fields = viewModel.uiState.value.errors.map { it.field }.toSet()
+        val target = listOf(
+            "venueName" to binding.venueNameLayout, "address" to binding.addressLayout,
+            "districtId" to binding.districtLayout, "venuePhone" to binding.venuePhoneLayout,
+            "location" to binding.locationPreview.root, "courtCount" to binding.courtCountLayout,
+            "openTime" to binding.openTimeLayout, "closeTime" to binding.closeTimeLayout,
+            "representativeName" to binding.representativeNameLayout, "representativePhone" to binding.representativePhoneLayout,
+            "photoPaths" to binding.photoList, "documentPaths" to binding.documentList,
+        ).firstOrNull { it.first in fields }?.second ?: return
+        val rect = android.graphics.Rect()
+        target.getDrawingRect(rect)
+        binding.formScroll.offsetDescendantRectToMyCoords(target, rect)
+        binding.formScroll.smoothScrollTo(0, (rect.top - resources.getDimensionPixelSize(R.dimen.space_6)).coerceAtLeast(0))
+    }
+
     private fun renderAttachments(container: LinearLayout, paths: List<String>, document: Boolean) {
         container.removeAllViews()
         if (paths.isEmpty()) {
@@ -174,12 +205,16 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         paths.forEach { path ->
             val row = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; minimumHeight = resources.getDimensionPixelSize(R.dimen.touch_target_min) }
             row.addView(TextView(requireContext()).apply {
-                text = "${if (document) "▣" else "▤"}  ${path.substringAfterLast('/')}"
+                text = path.substringAfterLast('/')
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                setCompoundDrawablesRelativeWithIntrinsicBounds(if (document) R.drawable.ic_description_24 else R.drawable.ic_add_photo_24, 0, 0, 0)
+                compoundDrawablePadding = resources.getDimensionPixelSize(R.dimen.space_2)
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
                 contentDescription = path.substringAfterLast('/')
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
-            row.addView(MaterialButton(requireContext()).apply {
+            row.addView(MaterialButton(requireContext(), null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 text = getString(R.string.owner_remove_file)
                 minHeight = resources.getDimensionPixelSize(R.dimen.touch_target_min)
                 contentDescription = getString(R.string.owner_remove_file_named, path.substringAfterLast('/'))
@@ -285,14 +320,16 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         com.example.booking_app.core.ui.LocationPickerDialog.show(this, viewModel.uiState.value.draft.venue.location)
     }
 
-    private fun configureTimePicker(field: com.google.android.material.textfield.TextInputEditText, tag: String) {
+    private fun configureTimePicker(field: com.google.android.material.textfield.TextInputEditText, tag: String, defaultHour: Int, defaultMinute: Int) {
         field.showSoftInputOnFocus = false
+        field.isFocusableInTouchMode = false
+        field.isCursorVisible = false
         field.setOnClickListener {
             val parts = field.text?.toString()?.split(":")
             val picker = MaterialTimePicker.Builder()
                 .setTimeFormat(TimeFormat.CLOCK_24H)
-                .setHour(parts?.getOrNull(0)?.toIntOrNull() ?: 5)
-                .setMinute(parts?.getOrNull(1)?.toIntOrNull() ?: 30)
+                .setHour(parts?.getOrNull(0)?.toIntOrNull() ?: defaultHour)
+                .setMinute(parts?.getOrNull(1)?.toIntOrNull() ?: defaultMinute)
                 .setTitleText(field.hint)
                 .build()
             picker.addOnPositiveButtonClickListener {

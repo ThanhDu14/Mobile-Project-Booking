@@ -12,9 +12,9 @@
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
-            android:layout_width="match_parent"
+            style="@style/Widget.SmashNow.ScreenToolbar"
             android:layout_height="?attr/actionBarSize"
-            app:navigationIcon="?attr/homeAsUpIndicator"
+            android:layout_width="match_parent"
             app:navigationContentDescription="@string/admin_cancel"
             app:title="@string/admin_broadcast_title" />
     </com.google.android.material.appbar.AppBarLayout>

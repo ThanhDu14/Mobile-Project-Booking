@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.admin.ui
 
+import com.example.booking_app.core.ui.header.MainTabHeader
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -44,6 +45,8 @@ class AdminUserManagementFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.header.tabTitle.setText(R.string.admin_user_management_title)
+        MainTabHeader.bindWithoutAccount(binding.header)
 
         adapter = AdminUserAdapter { user ->
             showUserActionBottomSheet(user)

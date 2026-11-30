@@ -16,15 +16,14 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="16dp"
-            android:paddingTop="20dp">
+            android:paddingTop="0dp">
 
-            <!-- Title -->
-            <TextView
-                android:layout_width="wrap_content"
+            <include
+                android:id="@+id/header"
+                layout="@layout/view_main_tab_header"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/admin_tools_dashboard_title"
-                android:textAppearance="?attr/textAppearanceHeadlineMedium"
-                android:textStyle="bold" />
+                android:layout_marginTop="0dp" />
 
             <!-- Section 1: Công cụ -->
             <TextView
@@ -34,6 +33,74 @@
                 android:text="@string/admin_tools_section_header"
                 android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:textStyle="bold" />
+
+            <!-- Card: Quản lý cơ sở (danh sách, lọc, khóa/mở khóa) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardNavVenues"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="48dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <FrameLayout
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_admin_chip_approved">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_sports_court_24"
+                            app:tint="#065F46" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/admin_tools_venues_title"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/admin_tools_venues_sub"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_admin_chevron_right"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- Card: Gửi thông báo hệ thống -->
             <com.google.android.material.card.MaterialCardView
@@ -287,7 +354,20 @@
                         android:nestedScrollingEnabled="false" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-<com.google.android.material.button.MaterialButton android:id="@+id/buttonManageVenues" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/admin_manage_venues" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonSignOut"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:minHeight="48dp"
+                android:text="@string/account_sign_out"
+                android:textColor="?attr/colorError"
+                app:icon="@drawable/ic_logout_24"
+                app:iconGravity="textStart"
+                app:iconTint="?attr/colorError"
+                app:strokeColor="?attr/colorError" />
 
 
         </LinearLayout>

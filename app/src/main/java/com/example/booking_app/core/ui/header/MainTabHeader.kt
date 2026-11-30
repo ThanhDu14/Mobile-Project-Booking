@@ -40,4 +40,47 @@ object MainTabHeader {
             }
         }
     }
+
+    /**
+     * Header cho màn gốc tab của giao diện không có luồng tài khoản (admin: `nav_admin` không include
+     * `nav_account`/thông báo). Giữ đúng bố cục header dùng chung, chỉ ẩn avatar.
+     */
+    fun bindWithoutAccount(header: ViewMainTabHeaderBinding) {
+        header.accountAvatar.visibility = android.view.View.GONE
+        // Giữ chiều cao hàng như khi có avatar để tiêu đề thẳng hàng với các tab khác.
+        header.root.minimumHeight = header.root.resources.getDimensionPixelSize(com.example.booking_app.R.dimen.account_header_avatar_size)
+    }
+
+    /**
+     * Thêm một nút biểu tượng vào `tabActions` (làm mới, gửi thông báo...). Gọi lại nhiều lần với cùng `tag`
+     * không tạo nút trùng. Trả về nút để màn tự bật/tắt.
+     */
+    fun addAction(
+        header: ViewMainTabHeaderBinding,
+        tag: String,
+        @androidx.annotation.DrawableRes icon: Int,
+        @androidx.annotation.StringRes contentDescription: Int,
+        onClick: () -> Unit,
+    ): android.widget.ImageButton {
+        val existing = header.tabActions.findViewWithTag<android.widget.ImageButton>(tag)
+        val button = existing ?: androidx.appcompat.widget.AppCompatImageButton(
+            header.root.context,
+            null,
+            android.R.attr.borderlessButtonStyle,
+        ).also { btn ->
+            btn.tag = tag
+            val size = btn.resources.getDimensionPixelSize(com.example.booking_app.R.dimen.touch_min)
+            btn.layoutParams = android.widget.LinearLayout.LayoutParams(size, size)
+            btn.scaleType = android.widget.ImageView.ScaleType.CENTER
+            btn.imageTintList = com.google.android.material.color.MaterialColors.getColorStateListOrNull(
+                btn.context,
+                com.google.android.material.R.attr.colorOnSurface,
+            )
+            header.tabActions.addView(btn, 0)
+        }
+        button.setImageResource(icon)
+        button.contentDescription = header.root.context.getString(contentDescription)
+        button.setOnClickListener { onClick() }
+        return button
+    }
 }

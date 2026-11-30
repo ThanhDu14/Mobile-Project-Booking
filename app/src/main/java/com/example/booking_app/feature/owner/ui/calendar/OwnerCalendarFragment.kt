@@ -1,5 +1,9 @@
 package com.example.booking_app.feature.owner.ui.calendar
 
+import javax.inject.Inject
+import com.example.booking_app.core.ui.header.MainTabHeader
+import com.example.booking_app.core.session.AccountEntryNavigator
+import com.example.booking_app.core.session.AccountAvatarSource
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -31,6 +35,9 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class OwnerCalendarFragment : Fragment(R.layout.fragment_owner_calendar) {
+    @Inject lateinit var avatarSource: AccountAvatarSource
+    @Inject lateinit var accountEntryNavigator: AccountEntryNavigator
+
     private val viewModel: OwnerCalendarViewModel by viewModels()
     private var _binding: FragmentOwnerCalendarBinding? = null
     private val binding get() = checkNotNull(_binding)
@@ -40,13 +47,15 @@ class OwnerCalendarFragment : Fragment(R.layout.fragment_owner_calendar) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerCalendarBinding.bind(view)
+        binding.header.tabTitle.setText(R.string.owner_calendar_title)
+        MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
+        MainTabHeader.addAction(binding.header, "refresh", R.drawable.ic_refresh_24, R.string.booking_refresh_action) { viewModel.refresh() }
         binding.dayMode.isCheckable = true
         binding.weekMode.isCheckable = true
         binding.dayMode.setOnClickListener { viewModel.setMode(OwnerCalendarMode.DAY) }
         binding.weekMode.setOnClickListener { viewModel.setMode(OwnerCalendarMode.WEEK) }
         binding.previousPeriod.setOnClickListener { viewModel.movePeriod(-1) }
         binding.nextPeriod.setOnClickListener { viewModel.movePeriod(1) }
-        binding.refresh.setOnClickListener { viewModel.refresh() }
         binding.venueSpinner.onItemSelectedListener = VenueSelectionListener { position ->
             renderedVenues.getOrNull(position)?.id?.let(viewModel::selectVenue)
         }

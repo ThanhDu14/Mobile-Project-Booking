@@ -12,5 +12,7 @@ interface AdminUserVenueRepository {
     suspend fun setAccountStatus(uid: String, status: UserAccountStatus): Result<Unit>
     suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<Unit>
     suspend fun getVenue(venueId: String): Result<AdminVenueItem?>
+    /** Toàn bộ cơ sở (kèm tên/email chủ sân) cho màn Quản lý cơ sở. */
+    suspend fun listVenues(): Result<List<AdminVenueItem>> = Result.success(emptyList())
     suspend fun setVenueStatus(venueId: String, status: String): Result<Unit>
 }

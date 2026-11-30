@@ -71,6 +71,11 @@ class OwnerVenueListViewModel @Inject constructor(
 
     fun hide(venueId: String) = submit { repository.hideVenue(venueId) }
 
+    fun publish(venue: OwnerVenue) {
+        if (!venue.readyToPublish) return
+        submit { repository.publishVenue(venue.id) }
+    }
+
     fun toggleRecurring(venue: OwnerVenue) = submit {
         repository.setAcceptsRecurring(venue.id, !venue.acceptsRecurring)
     }

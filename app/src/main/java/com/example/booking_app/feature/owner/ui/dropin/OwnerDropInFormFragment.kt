@@ -43,6 +43,7 @@ class OwnerDropInFormFragment : Fragment(R.layout.fragment_owner_dropin_form) {
         view.keepFormAboveKeyboard()
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerDropinFormBinding.bind(view)
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         venues = emptyList()
         courts = emptyList()
         binding.venueSpinner.onItemSelectedListener = SpinnerListener { index ->

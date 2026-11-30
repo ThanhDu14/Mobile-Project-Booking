@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thanh trên cùng của mọi màn con (không phải màn gốc tab): mũi tên quay lại + tiêu đề TitleLarge, ghim
+         ngoài vùng cuộn. Màn gốc tab dùng @layout/view_main_tab_header thay vì thanh này.
+         Nút phụ (làm mới...) đặt làm con của Toolbar với layout_gravity="end". -->
+    <style name="Widget.SmashNow.ScreenToolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">?attr/actionBarSize</item>
+        <item name="navigationIcon">@drawable/ic_arrow_back_24</item>
+        <item name="navigationContentDescription">@string/common_back</item>
+        <item name="titleTextAppearance">?attr/textAppearanceTitleLarge</item>
+        <item name="android:paddingEnd">@dimen/space_1</item>
+    </style>
+
+    <!-- Nút biểu tượng đặt trong ScreenToolbar hoặc tabActions của header tab. -->
+    <style name="Widget.SmashNow.ToolbarAction" parent="">
+        <item name="android:layout_width">@dimen/touch_min</item>
+        <item name="android:layout_height">@dimen/touch_min</item>
+        <item name="android:layout_gravity">end|center_vertical</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">?attr/colorOnSurface</item>
+    </style>
+
+    <!-- Khung ô chọn cơ sở dùng chung cho các màn chủ sân (Đơn đặt, Lịch sân, Vãng lai, Voucher, Thống kê). -->
+    <style name="Widget.SmashNow.VenuePickerBox" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">@dimen/screen_gutter</item>
+        <item name="android:layout_marginEnd">@dimen/screen_gutter</item>
+        <item name="android:layout_marginTop">@dimen/space_2</item>
+        <item name="android:background">@drawable/bg_owner_link_row</item>
+    </style>
+
+    <!-- Một bước trong checklist thiết lập cơ sở: icon trạng thái + nhãn + mũi tên, cả dòng bấm được. -->
+    <style name="Widget.SmashNow.OwnerSetupStep" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">@dimen/space_3</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">@color/sn_on_lamp_container</item>
+        <item name="drawableTint">@color/sn_on_lamp_container</item>
+    </style>
+
+    <!-- Hàng "nhãn — giá trị" trong sheet chi tiết của admin. -->
+    <style name="Widget.SmashNow.AdminDetailRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingVertical">6dp</item>
+    </style>
+    <style name="Widget.SmashNow.AdminDetailLabel" parent="">
+        <item name="android:layout_width">112dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="Widget.SmashNow.AdminDetailValue" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textIsSelectable">true</item>
+    </style>
+</resources>

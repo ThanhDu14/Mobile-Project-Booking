@@ -1,6 +1,15 @@
 {
   "indexes": [
     {
+      "collectionGroup": "bookings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "createdAt", "order": "ASCENDING" },
+        { "fieldPath": "paidAmount", "order": "ASCENDING" },
+        { "fieldPath": "refundAmount", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "vouchers",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

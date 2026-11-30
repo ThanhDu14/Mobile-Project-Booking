@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.admin.ui
 
+import com.example.booking_app.core.ui.header.MainTabHeader
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
@@ -31,6 +32,8 @@ class AdminReportQueueFragment : Fragment(R.layout.fragment_admin_report_queue) 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentAdminReportQueueBinding.bind(view)
+        binding.header.tabTitle.setText(R.string.admin_report_queue_title)
+        MainTabHeader.bindWithoutAccount(binding.header)
         binding.toggleGroupStatus.check(if (viewModel.closedTab) R.id.buttonTabClosed else R.id.buttonTabOpen)
 
         adapter = AdminReportAdapter { report ->
