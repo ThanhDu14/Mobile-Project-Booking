@@ -1,0 +1,1 @@
+﻿Dừng riêng .adminlocal lúc 01:38 sau hơn 3 phút ở ca rejectApplicationAndExitWhenAdminProfileIsRemoved. Launcher đang giữ focus.

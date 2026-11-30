@@ -1,0 +1,16 @@
+﻿{
+    "checkedAt":  "2026-11-30T04:01:35.861Z",
+    "appId":  "com.example.booking_app",
+    "firebaseProject":  "mobile-22e6c",
+    "useEmulator":  "false",
+    "supabaseHost":  "dbjzrpmtslncogipwpai.supabase.co",
+    "apkSha256":  "F87F4BBBBD97DC556A497916E39743559BED1AA3793FEB5FE05078171216354D",
+    "testVenue":  "AUDIT151126",
+    "testChatCount":  1,
+    "testMessageCount":  4,
+    "testMessagesWithImage":  1,
+    "presenceCheckedAt":  "2026-11-30T04:05:29.464Z",
+    "activeOwnerPresenceCount":  1,
+    "afterBackCheckedAt":  "2026-11-30T04:05:47.237Z",
+    "activeOwnerPresenceAfterBack":  0
+}

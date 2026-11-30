@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.admin.domain.model
 
+enum class OwnerRevocationOutcome { REVOKED, ALREADY_PROCESSED }
+
 data class OwnerRevocationDecision(
     val uid: String,
     val reason: String,

@@ -9,6 +9,6 @@ import javax.inject.Inject
 class LoadOlderMessages @Inject constructor(
     private val repository: ChatRepository,
 ) {
-    suspend operator fun invoke(chatId: String, before: Instant): Result<List<ChatMessage>> =
-        repository.loadOlder(chatId, before)
+    suspend operator fun invoke(chatId: String, before: Instant, beforeId: String): Result<List<ChatMessage>> =
+        repository.loadOlder(chatId, before, beforeId)
 }

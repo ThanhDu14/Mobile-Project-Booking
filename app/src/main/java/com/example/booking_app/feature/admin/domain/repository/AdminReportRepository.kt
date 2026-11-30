@@ -9,5 +9,5 @@ interface AdminReportRepository {
     fun observeReports(closed: Boolean, limit: Long): Flow<List<AdminReport>> = observeOpenReports()
     suspend fun getReport(reportId: String): Result<AdminReport>
     suspend fun moderateReport(decision: ModerateReportDecision): Result<Unit>
-    suspend fun getTargetSummary(targetPath: String): Result<Map<String, Any?>>
+    suspend fun getTargetSummary(report: AdminReport): Result<Map<String, Any?>>
 }

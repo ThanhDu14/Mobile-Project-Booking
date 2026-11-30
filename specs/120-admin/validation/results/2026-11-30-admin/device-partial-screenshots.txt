@@ -1,0 +1,2 @@
+/sdcard/Android/data/com.example.booking_app.adminlocal/files/admin-validation/2026-11-30-admin-followup-final/phone-dark/./: 17 files pulled, 0 skipped. 15.9 MB/s (4425461 bytes in 0.265s)
+/sdcard/Android/data/com.example.booking_app.adminlocal/files/admin-validation/2026-11-30-admin-followup-final/tablet-light/./: 24 files pulled, 0 skipped. 10.8 MB/s (3041112 bytes in 0.267s)

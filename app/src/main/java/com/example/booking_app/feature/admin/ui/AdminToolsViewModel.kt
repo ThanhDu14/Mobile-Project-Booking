@@ -2,6 +2,8 @@ package com.example.booking_app.feature.admin.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.booking_app.feature.admin.data.AdminPendingCommands
+import com.example.booking_app.feature.admin.data.adminRunCatching
 import com.example.booking_app.feature.admin.domain.model.AdminDistrict
 import com.example.booking_app.feature.admin.domain.model.AdminCategoryKind
 import kotlinx.coroutines.Job
@@ -47,6 +49,7 @@ sealed interface ToolsActionUiState {
 @HiltViewModel
 class AdminToolsViewModel @Inject constructor(
     private val repository: AdminToolsRepository,
+    private val pendingCommands: AdminPendingCommands,
 ) : ViewModel() {
 
     private val _statsState = MutableStateFlow<SystemStatsUiState>(SystemStatsUiState.Loading)
@@ -209,12 +212,16 @@ class AdminToolsViewModel @Inject constructor(
         }
     }
 
-    private var pendingBroadcast: BroadcastNotificationRequest? = null
+    suspend fun pendingBroadcast(): BroadcastNotificationRequest? =
+        adminRunCatching {
+            pendingCommands.read("broadcast")?.let { (id, title, body) ->
+                BroadcastNotificationRequest(title, body, id)
+            }
+        }.getOrNull()
 
     fun broadcastNotification(title: String, body: String) {
         if (_broadcastActionState.value == ToolsActionUiState.Loading) return
-        val req = pendingBroadcast?.takeIf { it.title == title && it.body == body }
-            ?: BroadcastNotificationRequest(title = title, body = body).also { pendingBroadcast = it }
+        val req = BroadcastNotificationRequest(title = title.trim(), body = body.trim())
         val err = req.validate()
         if (err != null) {
             _broadcastActionState.value = ToolsActionUiState.Error(err)
@@ -223,9 +230,10 @@ class AdminToolsViewModel @Inject constructor(
 
         _broadcastActionState.value = ToolsActionUiState.Loading
         viewModelScope.launch {
-            repository.broadcastSystemNotification(req)
+            pendingCommands.send("broadcast", requestId = req.requestId, payload = listOf(req.title, req.body)) { id ->
+                repository.broadcastSystemNotification(req.copy(requestId = id))
+            }
                 .onSuccess { count ->
-                    pendingBroadcast = null
                     _broadcastActionState.value = ToolsActionUiState.Success(
                         "Đã phát thông báo hệ thống tới $count tài khoản đang hoạt động"
                     )

@@ -9,7 +9,10 @@ import com.example.booking_app.feature.admin.domain.model.AdminSystemStats
 import com.example.booking_app.feature.admin.domain.model.AdminSystemVoucher
 import com.example.booking_app.feature.admin.domain.model.BroadcastNotificationRequest
 import com.example.booking_app.feature.admin.domain.repository.AdminToolsRepository
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
@@ -65,7 +68,7 @@ class AdminToolsRepositoryImpl @Inject constructor(
 
     override suspend fun getSystemStats(date: String): Result<AdminSystemStats> = adminRunCatching {
         require(Regex("[0-9]{8}").matches(date))
-        val doc = firestore.collection("systemStats").document(date).get(com.google.firebase.firestore.Source.SERVER).await()
+        val doc = firestore.collection("systemStats").document(date).get(Source.SERVER).await()
         if (!doc.exists()) {
             return@adminRunCatching AdminSystemStats(hasData = false)
         }
@@ -94,8 +97,8 @@ class AdminToolsRepositoryImpl @Inject constructor(
             val value = doc.getLong("value") ?: 0L
             val maxDiscount = doc.getLong("maxDiscount") ?: 0L
             val minOrderTotal = doc.getLong("minOrderTotal") ?: 0L
-            val validFrom = doc.getString("validFrom") ?: ""
-            val validTo = doc.getString("validTo") ?: ""
+            val validFrom = doc.readVoucherDate("validFrom")
+            val validTo = doc.readVoucherDate("validTo")
             val usageLimit = doc.getLong("usageLimit") ?: 0L
             val perUserLimit = doc.getLong("perUserLimit") ?: 0L
             val usedCount = doc.getLong("usedCount") ?: 0L
@@ -162,7 +165,7 @@ class AdminToolsRepositoryImpl @Inject constructor(
     override suspend fun getDistricts(): Result<List<AdminDistrict>> = getCategories(AdminCategoryKind.DISTRICTS)
 
     override suspend fun getCategories(kind: AdminCategoryKind): Result<List<AdminDistrict>> = adminRunCatching {
-        val snapshot = firestore.collection(kind.collection).get().await()
+        val snapshot = firestore.collection(kind.collection).get(Source.SERVER).await()
         snapshot.documents.mapNotNull { doc ->
             AdminDistrict(
                 id = doc.id,
@@ -175,17 +178,23 @@ class AdminToolsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun saveDistrict(district: AdminDistrict): Result<Unit> = adminRunCatching {
-        if (district.id.isBlank()) throw IllegalArgumentException("Mã quận/huyện không hợp lệ")
-        if (district.name.isBlank()) throw IllegalArgumentException("Tên quận/huyện không được để trống")
-
-        require(!district.id.contains('/')) { "Mã danh mục không hợp lệ" }
+        val id = district.id.trim()
+        val name = district.name.trim()
+        require(id.isNotEmpty() && '/' !in id) { "Mã danh mục không hợp lệ" }
+        require(name.length in 1..100) { "Nhập tên danh mục từ 1 đến 100 ký tự." }
         val data = mapOf(
-            "name" to district.name.trim(),
+            "name" to name,
             "sortOrder" to district.sortOrder,
             "isActive" to district.isActive,
             "updatedAt" to FieldValue.serverTimestamp(),
         )
-        firestore.collection(district.kind.collection).document(district.id.trim()).set(data, SetOptions.merge()).await()
+        val reference = firestore.collection(district.kind.collection).document(id)
+        firestore.runTransaction { transaction ->
+            val snapshot = transaction.get(reference)
+            val fields = if (snapshot.exists()) data else data + ("createdAt" to FieldValue.serverTimestamp())
+            transaction.set(reference, fields, SetOptions.merge())
+            Unit
+        }.await()
     }
 
     override suspend fun broadcastSystemNotification(request: BroadcastNotificationRequest): Result<Int> = adminRunCatching {
@@ -202,11 +211,18 @@ class AdminToolsRepositoryImpl @Inject constructor(
                 ),
             ).body<AdminBroadcastResponse>()
         }
+        check(response.success && response.count >= 0) { "Chưa xác nhận được kết quả phát thông báo." }
         response.count
     }
 
     companion object {
         private const val FUNCTION_BROADCAST = "admin-broadcast-notification"
         private const val FUNCTION_MANAGE_VOUCHER = "admin-manage-voucher"
+    }
+
+    private fun DocumentSnapshot.readVoucherDate(field: String): String = when (val value = get(field)) {
+        is Timestamp -> value.toDate().toInstant().toString()
+        is String -> value
+        else -> ""
     }
 }

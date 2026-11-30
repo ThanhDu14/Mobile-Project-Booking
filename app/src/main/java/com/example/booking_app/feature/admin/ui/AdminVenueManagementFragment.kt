@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.admin.ui
 
+import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -21,6 +22,11 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @AndroidEntryPoint
 class AdminVenueManagementFragment : Fragment() {
@@ -75,6 +81,19 @@ class AdminVenueManagementFragment : Fragment() {
             showUnlockBottomSheet(venue)
         }
 
+        binding.buttonVenueStats.setOnClickListener {
+            val venue = currentVenue ?: return@setOnClickListener
+            val stats = viewModel.venueStatsState.value
+            if (stats?.failed == true) {
+                viewModel.loadVenueStats(venue.venueId, stats.day)
+            } else {
+                val day = stats?.day ?: LocalDate.now(VIETNAM_ZONE)
+                DatePickerDialog(requireContext(), { _, year, month, date ->
+                    viewModel.loadVenueStats(venue.venueId, LocalDate.of(year, month + 1, date))
+                }, day.year, day.monthValue - 1, day.dayOfMonth).show()
+            }
+        }
+
         observeViewModel()
     }
 
@@ -96,6 +115,32 @@ class AdminVenueManagementFragment : Fragment() {
                         renderActionState(state)
                     }
                 }
+                launch { viewModel.venueStatsState.collect(::renderVenueStats) }
+            }
+        }
+    }
+
+    private fun renderVenueStats(state: VenueStatsUiState?) {
+        binding.buttonVenueStats.isEnabled = state?.loading != true
+        binding.buttonVenueStats.setText(if (state?.failed == true) R.string.admin_venue_stats_retry else R.string.admin_venue_stats_select_day)
+        binding.textVenueStats.isVisible = state != null
+        if (state == null) return
+        val day = state.day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        val snapshot = state.snapshot
+        binding.textVenueStats.text = when {
+            state.loading -> getString(R.string.admin_venue_stats_loading, day)
+            state.failed -> getString(R.string.admin_venue_stats_error, day)
+            snapshot == null -> getString(R.string.admin_venue_stats_empty, day)
+            else -> {
+                val format = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
+                val updatedAt = snapshot.updatedAt?.atZone(VIETNAM_ZONE)
+                    ?.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))
+                buildList {
+                    add(getString(R.string.admin_venue_stats_source, day))
+                    snapshot.bookingCount?.let { add(getString(R.string.admin_venue_stats_bookings, format.format(it))) }
+                    snapshot.paidRevenueVnd?.let { add(getString(R.string.admin_venue_stats_revenue, format.format(it))) }
+                    updatedAt?.let { add(getString(R.string.admin_venue_stats_updated, it)) }
+                }.joinToString("\n")
             }
         }
     }
@@ -144,7 +189,12 @@ class AdminVenueManagementFragment : Fragment() {
         binding.textVenueName.text = venue.name
         binding.textVenueAddress.text = venue.address.ifBlank { "Chưa cập nhật địa chỉ" }
         binding.textVenueOwnerId.text = venue.ownerId
-        binding.chipVenueStatus.text = venue.status
+        binding.chipVenueStatus.text = when (venue.status) {
+            "LOCKED" -> getString(R.string.admin_venue_status_locked)
+            "ACTIVE" -> getString(R.string.admin_venue_unlock_option_active)
+            "HIDDEN" -> getString(R.string.admin_venue_unlock_option_hidden)
+            else -> venue.status
+        }
 
         if (venue.isLocked) {
             binding.buttonLockVenue.isVisible = false
@@ -161,7 +211,7 @@ class AdminVenueManagementFragment : Fragment() {
         dialog.setContentView(dialogBinding.root)
 
         dialogBinding.textVenueUnlockName.text = venue.name
-        dialogBinding.textVenueUnlockReason.text = "Cơ sở đang ở trạng thái LOCKED."
+        dialogBinding.textVenueUnlockReason.setText(R.string.admin_venue_unlock_current_status)
 
         dialogBinding.buttonCloseUnlock.setOnClickListener {
             dialog.dismiss()
@@ -219,5 +269,9 @@ class AdminVenueManagementFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        val VIETNAM_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
     }
 }

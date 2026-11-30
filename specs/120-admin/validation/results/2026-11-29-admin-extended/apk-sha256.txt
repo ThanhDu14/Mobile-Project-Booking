@@ -1,0 +1,2 @@
+﻿cd20f2c30a45e0320f51131d28efa43462dae8f86cd1212a937a3f250a58bd91  app-debug.apk
+bbcf287b766784d7efdb7f40f5a1e36611713a7f17b614c6a2c37b1aff2963d1  app-debug-androidTest.apk

@@ -9,6 +9,8 @@ Deno.test("R120-15: edit preserves counters and rejects limits below usage",()=>
   const changed=await handleAdminManageVoucher(request(body),{firestore:fs});
   assertEquals(changed.status,200);await changed.body?.cancel();
   assertEquals(records.get("systemVouchers/EDIT10")?.usedCount,3);
+  assertEquals(records.get("systemVouchers/EDIT10")?.validFrom, new Date(body.validFrom));
+  assertEquals(records.get("systemVouchers/EDIT10")?.validTo, new Date(body.validTo));
   const invalid=await handleAdminManageVoucher(request({...body,usageLimit:2}),{firestore:fs});
   assertEquals(invalid.status,400);await invalid.body?.cancel();
 }));

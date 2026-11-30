@@ -8,6 +8,10 @@ import com.example.booking_app.feature.account.domain.model.AccountError
 import com.example.booking_app.feature.account.domain.model.PlayerLevel
 import com.example.booking_app.feature.account.domain.model.ProfileDraft
 import com.example.booking_app.feature.account.domain.model.OwnerApplicationSummary
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -16,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.Instant
 
 class AccountRepositoryImplTest {
 
@@ -23,6 +28,29 @@ class AccountRepositoryImplTest {
     private val session = FakeSessionManager(SessionState.SignedIn("u1", AppRole.PLAYER, emailVerified = true))
     private val repository = AccountRepositoryImpl(dataSource, session)
     private val saved = ProfileDraft("Lê Hoàng Nam", null, listOf("q1"))
+
+    @Test
+    fun `chọn hồ sơ onboarding mới nhất khi có cả chuỗi ISO và Timestamp`() {
+        fun application(purpose: String?, submittedAt: Any, status: String, reason: String?): DocumentSnapshot {
+            val document = mockk<DocumentSnapshot>()
+            every { document.getString("purpose") } returns purpose
+            every { document.get("submittedAt") } returns submittedAt
+            every { document.getString("status") } returns status
+            every { document.getString("rejectReason") } returns reason
+            return document
+        }
+
+        val older = application(null, "2026-11-27T04:00:00Z", "REJECTED", "Lý do cũ")
+        val date = Instant.parse("2026-11-28T04:00:00Z")
+        val current = application("OWNER_ONBOARDING", Timestamp(date.epochSecond, date.nano), "PENDING", null)
+        val venueAddition = application("VENUE_ADDITION", "2026-11-29T04:00:00Z", "REJECTED", "Hồ sơ cơ sở")
+
+        assertEquals("Lý do cũ", latestOnboardingSummary(listOf(older))?.rejectReason)
+        assertEquals(
+            OwnerApplicationSummary("PENDING", date, null),
+            latestOnboardingSummary(listOf(older, venueAddition, current)),
+        )
+    }
 
     @Test
     fun `chi gui truong da doi, luon kem updatedAt`() = runTest {

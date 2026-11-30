@@ -189,6 +189,22 @@
                                 android:layout_height="wrap_content"
                                 android:clickable="false" />
 
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/buttonVenueStats"
+                                style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:text="@string/admin_venue_stats_select_day" />
+
+                            <TextView
+                                android:id="@+id/textVenueStats"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:accessibilityLiveRegion="polite"
+                                android:textAppearance="?attr/textAppearanceBodyMedium"
+                                android:visibility="gone" />
+
                             <!-- Actions when NOT locked (ACTIVE / HIDDEN) -->
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonLockVenue"

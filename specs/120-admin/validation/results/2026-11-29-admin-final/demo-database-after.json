@@ -1,0 +1,43 @@
+﻿{
+  "project": "demo-admin-repair",
+  "reports": [
+    {
+      "caseId": "resolve",
+      "status": "RESOLVED",
+      "action": "LOCK_VENUE",
+      "handledBy": "admin-local",
+      "handledAtTimestamp": true
+    },
+    {
+      "caseId": "missing",
+      "status": "DISMISSED",
+      "action": "NONE",
+      "handledBy": "admin-local",
+      "handledAtTimestamp": true
+    },
+    {
+      "caseId": "changed",
+      "status": "DISMISSED",
+      "action": "NONE",
+      "handledBy": "admin-local",
+      "handledAtTimestamp": true
+    }
+  ],
+  "targets": {
+    "resolvedVenue": "LOCKED",
+    "missingVenue": true,
+    "changedVenue": "DELETED"
+  },
+  "queuePageTwo": {
+    "name": "UI Page Venue 31"
+  },
+  "applicant": {
+    "status": "PENDING",
+    "rejectReasonCleared": true,
+    "venueName": "UI Venue Updated After Rejection",
+    "accountRole": "PLAYER",
+    "ownerStatus": "PENDING",
+    "authClaimRole": "PLAYER",
+    "rejectionReasonInInbox": true
+  }
+}

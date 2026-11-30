@@ -1,0 +1,1 @@
+ADB force-stop com.example.booking_app.adminlocal succeeded

@@ -160,6 +160,17 @@ class FirebaseSessionManagerTest {
     }
 
     @Test
+    fun `stale ADMIN claim cannot retain session after profile demotion`() = runTest {
+        authSource.claims = { mapOf("appRole" to "ADMIN") }
+        authSource.authState.value = googleUser
+        val manager = createManager()
+        profiles.emit(profile(role = "PLAYER"))
+        runCurrent()
+        assertEquals(1, authSource.signOutCalls)
+        assertEquals(SessionState.SignedOut(SignOutReason.SESSION_REVOKED), manager.sessionState.value)
+    }
+
+    @Test
     fun `role tren document khac appRole thi lam moi token va doi vai tro`() = runTest {
         var appRole = "PLAYER"
         authSource.claims = { mapOf("appRole" to appRole) }

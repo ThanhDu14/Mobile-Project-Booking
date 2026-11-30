@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { createTestEnv, seedCurrentAdmin } from './setup';
 
 let env: RulesTestEnvironment;
@@ -57,6 +57,19 @@ afterAll(async () => {
 });
 
 describe('Feature 120 US4 Admin Tools, Stats, Vouchers & Categories Rules Contract', () => {
+  it('Only a current ADMIN may read daily venue snapshots and client writes are denied', async () => {
+    const path = 'venues/v1/dailyStats/20261128';
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(path).set({ bookingCount: 2, paidRevenueVnd: 120000, updatedAt: new Date() });
+    });
+    const adminDb = env.authenticatedContext('admin-uid', { appRole: 'ADMIN' }).firestore();
+    const playerDb = env.authenticatedContext('player-uid', { appRole: 'PLAYER' }).firestore();
+    const staleDb = env.authenticatedContext('player-uid', { appRole: 'ADMIN' }).firestore();
+    await assertSucceeds(getDoc(doc(adminDb, path)));
+    await assertFails(getDoc(doc(playerDb, path)));
+    await assertFails(getDoc(doc(staleDb, path)));
+    await assertFails(updateDoc(doc(adminDb, path), { bookingCount: 9 }));
+  });
   it('Admin reads systemStats; non-admin is denied', async () => {
     const adminDb = env.authenticatedContext('admin-uid', { appRole: 'ADMIN' }).firestore();
     const playerDb = env.authenticatedContext('player-uid', { appRole: 'PLAYER' }).firestore();
@@ -102,5 +115,9 @@ describe('Feature 120 US4 Admin Tools, Stats, Vouchers & Categories Rules Contra
     // Admin write allowed
     await assertSucceeds(setDoc(doc(adminDb, 'districts/quan-2'), { name: 'Quận 2', isActive: true }));
     await assertSucceeds(setDoc(doc(adminDb, 'amenities/PARKING'), { name: 'Bãi đỗ xe', isActive: true }));
+    await assertFails(setDoc(doc(adminDb, 'amenities/BLANK'), { name: '   ', isActive: true }));
+    await assertSucceeds(updateDoc(doc(adminDb, 'amenities/PARKING'), { isActive: false }));
+    await assertSucceeds(updateDoc(doc(adminDb, 'amenities/PARKING'), { isActive: true }));
+    await assertFails(deleteDoc(doc(adminDb, 'amenities/PARKING')));
   });
 });

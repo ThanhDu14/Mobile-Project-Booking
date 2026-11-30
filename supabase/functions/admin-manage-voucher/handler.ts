@@ -2,7 +2,7 @@ import { requireCurrentAdmin } from "../_shared/admin-authorization.ts";
 import { HttpError, requireRole, requireUser, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { createWrite, updateWrite, FirestoreError } from "../_shared/firestore.ts";
-import { createUniqueVoucher } from "../_shared/voucher-uniqueness.ts";
+import { requireUniqueVoucherCode } from "../_shared/voucher-uniqueness.ts";
 
 export interface AdminManageVoucherDeps {
   firestore: Pick<typeof defaultFirestore, "get" | "commit" | "list" | "query" | "runTransaction">;
@@ -21,8 +21,8 @@ export function validateVoucherInput(body: Record<string, unknown>): {
   value: number;
   maxDiscount: number;
   minOrderTotal: number;
-  validFrom: string;
-  validTo: string;
+  validFrom: Date;
+  validTo: Date;
   usageLimit: number;
   perUserLimit: number;
   isActive: boolean;
@@ -72,8 +72,8 @@ export function validateVoucherInput(body: Record<string, unknown>): {
     value,
     maxDiscount,
     minOrderTotal,
-    validFrom,
-    validTo,
+    validFrom: new Date(validFrom),
+    validTo: new Date(validTo),
     usageLimit,
     perUserLimit,
     isActive,
@@ -99,32 +99,15 @@ export async function handleAdminManageVoucher(
     if (action === "CREATE") {
       const voucher = validateVoucherInput(body);
 
-      const existing = await deps.firestore.get(`systemVouchers/${voucher.code}`);
-      if (existing) {
-        throw new HttpError(409, "VOUCHER_EXISTS", `Mã voucher hệ thống ${voucher.code} đã tồn tại`);
-      }
-      const venueDuplicates = await deps.firestore.query("vouchers", [{ field: "code", op: "EQUAL", value: voucher.code }], { allDescendants: true, limit: 1 });
-      if (venueDuplicates.length) throw new HttpError(409, "VOUCHER_EXISTS", "Mã voucher đã tồn tại tại cơ sở");
-
-      const nowIso = new Date().toISOString();
-      const write = createWrite(`systemVouchers/${voucher.code}`, {
-        code: voucher.code,
-        type: voucher.type,
-        value: voucher.value,
-        maxDiscount: voucher.maxDiscount,
-        minOrderTotal: voucher.minOrderTotal,
-        validFrom: voucher.validFrom,
-        validTo: voucher.validTo,
-        usageLimit: voucher.usageLimit,
-        perUserLimit: voucher.perUserLimit,
-        usedCount: 0,
-        isActive: voucher.isActive,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      });
-
+      const now = new Date();
       try {
-        await createUniqueVoucher(deps.firestore.runTransaction, `systemVouchers/${voucher.code}`, voucher.code, defaultFirestore.decodeFields(write.update!.fields));
+        await deps.firestore.runTransaction(async (tx) => {
+          requireCurrentAdmin({ profile: await tx.get(`users/${admin.uid}`) });
+          await requireUniqueVoucherCode(tx, voucher.code);
+          tx.write(createWrite(`systemVouchers/${voucher.code}`, {
+            ...voucher, usedCount: 0, createdAt: now, updatedAt: now,
+          }));
+        });
       } catch (e) {
         if (e instanceof FirestoreError && (e.code === "ALREADY_EXISTS" || e.code === "ABORTED")) {
           throw new HttpError(409, "VOUCHER_CONFLICT", "Xung đột dữ liệu khi tạo voucher hệ thống");
@@ -138,32 +121,29 @@ export async function handleAdminManageVoucher(
     if (action === "UPDATE") {
       const input = validateVoucherInput(body);
       await deps.firestore.runTransaction(async tx => {
+        requireCurrentAdmin({ profile: await tx.get(`users/${admin.uid}`) });
         const existing = await tx.get(`systemVouchers/${input.code}`);
         if (!existing) throw new HttpError(404,"VOUCHER_NOT_FOUND","Không tìm thấy voucher hệ thống");
         if (input.usageLimit < Number(existing.usedCount ?? 0)) throw new HttpError(400,"INVALID_LIMIT","Giới hạn không được thấp hơn số lượt đã dùng");
-        tx.write(updateWrite(`systemVouchers/${input.code}`,{...input,updatedAt:new Date().toISOString()}));
+        tx.write(updateWrite(`systemVouchers/${input.code}`,{...input,updatedAt:new Date()}));
       });
       return json(200,{success:true,code:input.code});
     }
 
     if (action === "TOGGLE_ACTIVE") {
       const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-      if (!code) throw new HttpError(400, "INVALID_CODE", "Mã voucher không hợp lệ");
+      if (!/^[A-Z0-9]{3,20}$/.test(code)) throw new HttpError(400, "INVALID_CODE", "Mã voucher không hợp lệ");
       if (typeof body.isActive !== "boolean") throw new HttpError(400, "INVALID_ACTIVE", "Trạng thái voucher không hợp lệ");
       const isActive = body.isActive;
 
-      const existing = await deps.firestore.get(`systemVouchers/${code}`);
-      if (!existing) {
-        throw new HttpError(404, "VOUCHER_NOT_FOUND", "Không tìm thấy voucher hệ thống");
-      }
-
-      const nowIso = new Date().toISOString();
-      const write = updateWrite(`systemVouchers/${code}`, {
-        isActive,
-        updatedAt: nowIso,
+      const path = `systemVouchers/${code}`;
+      await deps.firestore.runTransaction(async (tx) => {
+        requireCurrentAdmin({ profile: await tx.get(`users/${admin.uid}`) });
+        const current = await tx.get(path);
+        if (!current) throw new HttpError(404, "VOUCHER_NOT_FOUND", "Không tìm thấy voucher hệ thống");
+        if (current.isActive !== isActive) tx.write(updateWrite(path, { isActive, updatedAt: new Date() }));
       });
 
-      await deps.firestore.commit([write]);
       return json(200, { success: true, code, isActive });
     }
 

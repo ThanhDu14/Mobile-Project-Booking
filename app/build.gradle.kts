@@ -52,7 +52,21 @@ android {
     // Đọc thẳng từ thư mục contracts để chỉ có một bản, không chép vào src/test/resources.
     sourceSets.getByName("test").resources.srcDir("../specs/050-payment-voucher/contracts")
     if (providers.gradleProperty("adminLocalAppId").orNull == "true") {
-        sourceSets.getByName("androidTest").kotlin.srcDir("src/adminLocalAndroidTest/java")
+        if (providers.gradleProperty("adminFeature120Only").orNull == "true") {
+            val stagedSources = layout.buildDirectory.dir("generated/feature120DeviceTests").get().asFile
+            val feature120Sources = tasks.register<Sync>("prepareFeature120DeviceTests") {
+                from("src/adminLocalAndroidTest/java") { include("**/AdminLocal*.kt") }
+                into(stagedSources)
+            }
+            sourceSets.getByName("androidTest").kotlin.srcDir(stagedSources)
+            tasks.configureEach {
+                if (name == "compileDebugAndroidTestKotlin" || name == "kspDebugAndroidTestKotlin") {
+                    dependsOn(feature120Sources)
+                }
+            }
+        } else {
+            sourceSets.getByName("androidTest").kotlin.srcDir("src/adminLocalAndroidTest/java")
+        }
     }
 }
 

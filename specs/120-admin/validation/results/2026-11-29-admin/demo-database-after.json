@@ -1,0 +1,67 @@
+﻿{
+  "environment": "demo-admin-repair Auth and Firestore Emulator",
+  "decisions": {
+    "approved": "APPROVED",
+    "rejected": "REJECTED",
+    "rejectedReason": "Giấy tờ cần bổ sung"
+  },
+  "account": {
+    "role": "PLAYER",
+    "ownerStatus": "NONE",
+    "accountStatus": "ACTIVE",
+    "reason": "Lý do kiểm thử",
+    "claim": "PLAYER"
+  },
+  "adminProfileRemoved": true,
+  "venueStatus": "ACTIVE",
+  "report": {
+    "status": "DISMISSED",
+    "action": "NONE",
+    "handledBy": "admin-local",
+    "handledTimestamp": true
+  },
+  "amenityActive": true,
+  "applicantInboxTypes": [
+    "OWNER_APPROVED",
+    "OWNER_REVOKED",
+    "SYSTEM"
+  ],
+  "adminHasSystemBroadcast": true,
+  "vouchers": [
+    {
+      "type": "PERCENT",
+      "maxDiscount": 50000,
+      "usedCount": 0,
+      "validFromTimestamp": true,
+      "validToTimestamp": true
+    },
+    {
+      "type": "PERCENT",
+      "maxDiscount": 50000,
+      "usedCount": 0,
+      "validFromTimestamp": true,
+      "validToTimestamp": true
+    },
+    {
+      "type": "PERCENT",
+      "maxDiscount": 50000,
+      "usedCount": 0,
+      "validFromTimestamp": true,
+      "validToTimestamp": true
+    },
+    {
+      "type": "PERCENT",
+      "maxDiscount": 50000,
+      "usedCount": 0,
+      "validFromTimestamp": true,
+      "validToTimestamp": true
+    }
+  ],
+  "venueStats": [
+    {
+      "bookingCount": 2,
+      "paidRevenueVnd": 120000,
+      "updatedAtTimestamp": true
+    }
+  ]
+}

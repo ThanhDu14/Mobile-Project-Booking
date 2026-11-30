@@ -52,7 +52,10 @@ class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_applicat
         }
 
         binding.buttonApprove.setOnClickListener {
-            showApproveConfirmation()
+            when (viewModel.detailState.value.application?.status) {
+                "APPROVED", "REJECTED" -> viewModel.recoverClaims()
+                "PENDING" -> showApproveConfirmation()
+            }
         }
 
         binding.buttonReject.setOnClickListener {
@@ -71,8 +74,13 @@ class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_applicat
         val currentBinding = _binding ?: return
 
         currentBinding.progressBarDetail.isVisible = state.isLoading || state.isSubmitting
-        currentBinding.buttonApprove.isEnabled = state.isAuthoritative && !state.isLoading && !state.isSubmitting && state.application?.status == "PENDING"
-        currentBinding.buttonReject.isEnabled = currentBinding.buttonApprove.isEnabled
+        val status = state.application?.status
+        val canRecover = status == "APPROVED" || status == "REJECTED"
+        val canAct = state.isAuthoritative && !state.isLoading && !state.isSubmitting
+        currentBinding.buttonApprove.isEnabled = canAct && (status == "PENDING" || canRecover)
+        currentBinding.buttonApprove.setText(if (canRecover) R.string.admin_recover_claims else R.string.admin_approve_button)
+        currentBinding.buttonReject.isVisible = !canRecover
+        currentBinding.buttonReject.isEnabled = canAct && status == "PENDING"
 
         state.application?.let { app ->
             populateApplicationData(app, currentBinding)
@@ -158,15 +166,6 @@ class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_applicat
         }
 
         b.containerDocuments.removeAllViews()
-        if (app.status in setOf("APPROVED", "REJECTED")) {
-            val recover = MaterialButton(requireContext()).apply {
-                text = getString(R.string.admin_recover_claims)
-                isEnabled = !viewModel.detailState.value.isSubmitting
-                minHeight = (48 * resources.displayMetrics.density).toInt()
-                setOnClickListener { viewModel.recoverClaims() }
-            }
-            b.containerDocuments.addView(recover)
-        }
         if (app.documentPaths.size > 2) {
             app.documentPaths.drop(2).forEachIndexed { index, path ->
                 val btn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {

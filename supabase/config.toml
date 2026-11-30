@@ -546,6 +546,9 @@ verify_jwt = false
 [functions.booking-reminders]
 verify_jwt = false
 
+[functions.daily-stats]
+verify_jwt = false
+
 # Spec 050: thanh toán chuyển khoản qua SePay Test mode. SePay không có JWT của Supabase, handler kiểm HMAC
 # (SEPAY_WEBHOOK_SECRET); các function còn lại kiểm Firebase ID token (refund-reminders kiểm x-cron-secret).
 [functions.sepay-webhook]

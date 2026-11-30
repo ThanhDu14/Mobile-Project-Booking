@@ -1,0 +1,270 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:dataBindingMergeDependencyArtifactsDebug UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:processDebugGoogleServices
+> Task :app:mergeDebugResources
+> Task :app:packageDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:parseDebugLocalResources
+> Task :app:dataBindingGenBaseClassesDebug
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugRFile
+> Task :app:generateSafeArgsDebug
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/image/ImageCompressor.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/image/ImageCompressor.kt:51:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/session/FcmSignOutHook.kt:53:76 'val token: Task<String!>' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/session/FcmSignOutHook.kt:56:41 'fun deleteToken(): Task<Void!>' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/session/FirebaseSessionManager.kt:41:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/ui/LocationPickerFragment.kt:106:130 'static field SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/ui/StateViews.kt:12:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/ui/StateViews.kt:13:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/core/ui/StateViews.kt:14:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/data/GoogleReauthTokenSource.kt:24:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/account/AccountEntry.kt:13:47 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/avatar/AvatarCropFragment.kt:47:63 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/avatar/AvatarSourceBottomSheet.kt:27:57 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/delete/DeleteAccountViewModel.kt:31:22 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/delete/DeleteAccountViewModel.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/delete/DeleteAccountViewModel.kt:51:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/delete/DeleteAccountViewModel.kt:69:26 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/district/DistrictPickerBottomSheet.kt:40:17 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/email/ChangeEmailViewModel.kt:28:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/email/ChangeEmailViewModel.kt:29:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/email/ChangeEmailViewModel.kt:37:29 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/password/ChangePasswordViewModel.kt:32:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/password/ChangePasswordViewModel.kt:33:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/password/ChangePasswordViewModel.kt:34:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/password/ChangePasswordViewModel.kt:45:26 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/reauth/ReauthDialog.kt:119:50 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/account/ui/reauth/ReauthViewModel.kt:35:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/data/GoogleCredentialDataSource.kt:25:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/domain/usecase/LinkGoogleToPasswordUseCase.kt:20:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/forgot/ForgotPasswordFragment.kt:91:65 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/legal/LegalDocumentFragment.kt:18:20 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/legal/LegalDocumentFragment.kt:18:47 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/legal/LegalDocumentFragment.kt:37:64 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/link/LinkAccountDialog.kt:71:82 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/login/LoginFragment.kt:51:71 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/login/LoginFragment.kt:109:63 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/otp/OtpVerifyFragment.kt:66:24 'static fun getWindowInsetsController(p0: @NonNull() View): @Nullable() WindowInsetsControllerCompat?' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/phone/PhoneLoginFragment.kt:50:33 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/register/RegisterFragment.kt:155:13 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/auth/ui/register/RegisterFragment.kt:160:70 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/data/FirestoreBookingManagementRepository.kt:289:29 Condition is always 'false'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/data/FirestoreBookingManagementRepository.kt:328:26 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/ui/BookingDetailFragment.kt:251:17 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/ui/MyBookingsFragment.kt:49:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/ui/MyBookingsFragment.kt:66:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/ui/MyBookingsFragment.kt:72:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/ui/MyBookingsFragment.kt:116:38 'fun <T : Parcelable!> getParcelable(p0: String?): T?' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/booking_management/ui/MyBookingsFragment.kt:117:27 'fun <T : Parcelable!> getParcelable(p0: String?): T?' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/chat/data/NetworkMonitor.kt:23:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/chat/ui/conversation/ChatFragment.kt:557:25 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/chat/ui/conversation/ChatFragment.kt:571:25 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/chat/ui/list/ChatListFragment.kt:209:25 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/community/data/FirestorePostRepository.kt:68:37 Condition is always 'true'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/community/data/FirestorePostRepository.kt:77:37 Condition is always 'true'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/community/data/FirestorePostRepository.kt:88:41 Condition is always 'true'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/community/ui/composer/PostComposerFragment.kt:277:58 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/community/ui/detail/GroupDetailFragment.kt:65:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/courtdetail/ui/CourtDetailFragment.kt:505:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/courtdetail/ui/CourtDetailFragment.kt:515:17 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/dropin/data/FirestoreDropInTicketSources.kt:111:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/dropin/ui/confirm/DropInConfirmFragment.kt:218:22 'var isChecked: Boolean' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/dropin/ui/mine/MyDropInsFragment.kt:158:60 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/dropin/ui/ticket/CancelDropInBottomSheet.kt:137:39 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/dropin/ui/ticket/CancelDropInBottomSheet.kt:151:29 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/notification/data/NotificationChannels.kt:12:48 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/notification/data/NotificationMessagingService.kt:12:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/notification/data/NotificationPushHandler.kt:11:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/notification/data/NotificationPushRenderer.kt:15:52 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/notification/data/NotificationTokenCoordinator.kt:47:74 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/owner/data/FirestoreOwnerVenueDataSource.kt:120:44 Unchecked cast of 'Any?' to 'List<String>'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/owner/data/FirestoreOwnerVenueDataSource.kt:121:44 Unchecked cast of 'Any?' to 'List<String>'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/owner/data/OwnerBookingRepositoryImpl.kt:69:64 Unchecked cast of 'Any?' to 'List<String>'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/owner/data/OwnerBookingRepositoryImpl.kt:101:48 Unchecked cast of 'Any?' to 'List<String>'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/owner/data/OwnerDropInRepositoryImpl.kt:88:61 Unchecked cast of 'Any?' to 'List<String>'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/payment/ui/PaymentFragment.kt:96:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/payment/ui/PaymentFragment.kt:111:17 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/payment/ui/PaymentMessages.kt:14:20 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/payment/ui/PaymentMessages.kt:51:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/payment/ui/PaymentReceiptFragment.kt:49:17 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/payment/ui/TransferFragment.kt:104:21 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/review/ui/favorite/FavoriteVenueAdapter.kt:72:73 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/review/ui/owner/ReplyReviewBottomSheet.kt:70:25 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/review/ui/photo/PhotoViewerFragment.kt:70:13 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/search/data/AndroidVoiceInput.kt:22:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/search/data/PrefsAiQueryHistory.kt:14:5 Redundant annotation target 'param'.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/search/ui/CourtSearchFragment.kt:404:15 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/search/ui/CourtSearchFragment.kt:1092:57 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+w: file:///F:/CSC_HCMUS/Mobile/datcau/app/src/main/java/com/example/booking_app/feature/search/ui/HomeFragment.kt:131:55 'fun bundleOf(vararg pairs: Pair<String, Any?>): Bundle' is deprecated. This method does not provide type safety at compile time. Use the platform `Bundle` class directly instead.
+
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltSyncDebug
+> Task :app:hiltAggregateDepsDebug UP-TO-DATE
+> Task :app:hiltJavaCompileDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:generateDebugLintReportModel
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:lintAnalyzeDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+
+> Task :app:lintReportDebug
+Wrote HTML report to file:///F:/CSC_HCMUS/Mobile/datcau/app/build/reports/lint-results-debug.html
+Wrote SARIF report to file:///F:/CSC_HCMUS/Mobile/datcau/app/build/reports/lint-results-debug.sarif
+
+> Task :app:lintDebug
+> Task :app:lint
+
+BUILD SUCCESSFUL in 18m 17s
+36 actionable tasks: 22 executed, 14 up-to-date

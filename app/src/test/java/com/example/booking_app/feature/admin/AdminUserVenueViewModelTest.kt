@@ -3,6 +3,7 @@ package com.example.booking_app.feature.admin
 import com.example.booking_app.feature.admin.domain.model.AdminUserLookup
 import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
+import com.example.booking_app.feature.admin.domain.model.OwnerRevocationOutcome
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminUserVenueRepository
 import com.example.booking_app.feature.admin.ui.AdminActionUiState
@@ -41,7 +42,7 @@ class AdminUserVenueViewModelTest {
 
     @Test
     fun searchUser_withBlankQuery_emitsError() = runTest {
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.searchUser("   ")
         advanceUntilIdle()
 
@@ -62,7 +63,7 @@ class AdminUserVenueViewModelTest {
         )
         fakeRepository.userToReturn = sampleUser
 
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.searchUser("0901234567")
         advanceUntilIdle()
 
@@ -76,7 +77,7 @@ class AdminUserVenueViewModelTest {
     fun searchUser_whenUserNotFound_emitsNotFound() = runTest {
         fakeRepository.userToReturn = null
 
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.searchUser("0999999999")
         advanceUntilIdle()
 
@@ -95,7 +96,7 @@ class AdminUserVenueViewModelTest {
         )
         fakeRepository.userToReturn = sampleUser
 
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.searchUser("0911223344")
         advanceUntilIdle()
 
@@ -118,7 +119,7 @@ class AdminUserVenueViewModelTest {
             accountStatus = UserAccountStatus.LOCKED,
         )
 
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.toggleAccountLock(lockedUser)
         advanceUntilIdle()
 
@@ -129,7 +130,7 @@ class AdminUserVenueViewModelTest {
 
     @Test
     fun revokeOwner_withBlankReason_emitsError() = runTest {
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.revokeOwner("u-123", "   ")
         advanceUntilIdle()
 
@@ -140,7 +141,7 @@ class AdminUserVenueViewModelTest {
 
     @Test
     fun revokeOwner_withValidReason_callsRepoAndEmitsSuccess() = runTest {
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.revokeOwner("u-123", "Vi phạm hợp đồng")
         advanceUntilIdle()
 
@@ -151,16 +152,20 @@ class AdminUserVenueViewModelTest {
 
     @Test
     fun revokeOwner_reusesRequestAfterFailureAndRenewsAfterSuccess() = runTest {
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val commands = testAdminPendingCommands()
+        val vm = AdminUserVenueViewModel(fakeRepository, commands)
         fakeRepository.revokeResult = Result.failure(IllegalStateException("No response"))
         vm.revokeOwner("u-123", " Vi phạm hợp đồng ")
         advanceUntilIdle()
         val original = fakeRepository.lastRevokedDecision!!.requestId
-        fakeRepository.revokeResult = Result.success(Unit)
-        vm.revokeOwner("u-123", "Vi phạm hợp đồng")
+        fakeRepository.revokeResult = Result.success(OwnerRevocationOutcome.ALREADY_PROCESSED)
+        val reopened = AdminUserVenueViewModel(fakeRepository, commands)
+        assertEquals("Vi phạm hợp đồng", reopened.pendingRevokeReason("u-123"))
+        reopened.revokeOwner("u-123", "Vi phạm hợp đồng")
         advanceUntilIdle()
         assertEquals(original, fakeRepository.lastRevokedDecision!!.requestId)
-        vm.revokeOwner("u-123", "Vi phạm hợp đồng")
+        assertEquals(AdminActionUiState.Success("Đã xác nhận yêu cầu trước. Hãy xem vai trò hiện tại của tài khoản."), reopened.actionState.value)
+        reopened.revokeOwner("u-123", "Vi phạm hợp đồng")
         advanceUntilIdle()
         assertTrue(original != fakeRepository.lastRevokedDecision!!.requestId)
     }
@@ -176,7 +181,7 @@ class AdminUserVenueViewModelTest {
         )
         fakeRepository.venueToReturn = venue
 
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.searchVenue("v-1")
         advanceUntilIdle()
 
@@ -188,7 +193,7 @@ class AdminUserVenueViewModelTest {
 
     @Test
     fun setVenueStatus_unlocksVenue_callsRepoAndEmitsSuccess() = runTest {
-        val vm = AdminUserVenueViewModel(fakeRepository)
+        val vm = AdminUserVenueViewModel(fakeRepository, testAdminPendingCommands())
         vm.setVenueStatus("v-1", "ACTIVE")
         advanceUntilIdle()
 
@@ -199,6 +204,8 @@ class AdminUserVenueViewModelTest {
 }
 
 private class FakeAdminUserVenueRepository : AdminUserVenueRepository {
+    override suspend fun getVenueDailyStats(venueId: String, day: java.time.LocalDate):
+        Result<com.example.booking_app.feature.admin.domain.repository.AdminVenueDailyStats?> = Result.success(null)
     var userToReturn: AdminUserLookup? = null
     var venueToReturn: AdminVenueItem? = null
 
@@ -206,7 +213,7 @@ private class FakeAdminUserVenueRepository : AdminUserVenueRepository {
     var lastAccountStatus: UserAccountStatus? = null
 
     var lastRevokedDecision: OwnerRevocationDecision? = null
-    var revokeResult: Result<Unit> = Result.success(Unit)
+    var revokeResult: Result<OwnerRevocationOutcome> = Result.success(OwnerRevocationOutcome.REVOKED)
 
     var lastVenueId: String? = null
     var lastVenueStatus: String? = null
@@ -221,7 +228,7 @@ private class FakeAdminUserVenueRepository : AdminUserVenueRepository {
         return Result.success(Unit)
     }
 
-    override suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<Unit> {
+    override suspend fun revokeOwner(decision: OwnerRevocationDecision): Result<OwnerRevocationOutcome> {
         lastRevokedDecision = decision
         return revokeResult
     }
