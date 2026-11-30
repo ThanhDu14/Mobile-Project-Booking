@@ -1,0 +1,13 @@
+﻿Vivo V2247 / Android 15 / demo-admin-repair
+Checks only, selected from device and Edge logs
+INSTRUMENTATION_STATUS: test=voucherDateTimeFieldsKeepVietnamTimeOnServer
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: test=voucherDateTimeFieldsKeepVietnamTimeOnServer
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: test=cancellationSuccessUsesDangerIconInLightAndDarkThemes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: test=cancellationSuccessUsesDangerIconInLightAndDarkThemes
+INSTRUMENTATION_STATUS_CODE: 0
+Time: 39,415
+OK (2 tests)
+POST /functions/v1/admin-manage-voucher 200

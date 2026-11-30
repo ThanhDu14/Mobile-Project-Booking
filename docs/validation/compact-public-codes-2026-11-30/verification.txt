@@ -1,0 +1,9 @@
+﻿Vivo V2247 - compact display code, local demo backend
+Android JVM: 43 passed
+INSTRUMENTATION_STATUS: test=typedCodeAndDecodedQrResolveSameOrderAndWriteOnce
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: test=typedCodeAndDecodedQrResolveSameOrderAndWriteOnce
+INSTRUMENTATION_STATUS_CODE: 0
+Time: 11,287
+OK (1 test)
+ok | 109 passed | 0 failed (21s)
