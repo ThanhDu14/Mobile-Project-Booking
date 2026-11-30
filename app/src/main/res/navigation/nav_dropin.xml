@@ -43,6 +43,9 @@
         <action
             android:id="@+id/action_dropInList_to_filter"
             app:destination="@id/dropInFilterBottomSheet" />
+        <action
+            android:id="@+id/action_dropInList_to_mine"
+            app:destination="@id/myDropInsFragment" />
     </fragment>
 
     <dialog

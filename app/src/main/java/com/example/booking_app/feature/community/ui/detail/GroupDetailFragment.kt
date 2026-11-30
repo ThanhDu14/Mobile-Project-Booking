@@ -112,7 +112,7 @@ class GroupDetailFragment : Fragment(R.layout.fragment_group_detail) {
         binding.membersButton.setOnClickListener { openMembers(selectTransferTarget = false) }
         binding.joinButton.setOnClickListener { viewModel.onJoinClicked() }
         binding.cancelRequestButton.setOnClickListener { viewModel.onCancelRequestClicked() }
-        binding.leaveButton.setOnClickListener { confirmLeave() }
+        binding.leaveButton.setOnClickListener { onLeaveClicked() }
         binding.requestsButton.setOnClickListener {
             val nav = findNavController()
             if (nav.currentDestination?.id != R.id.groupDetailFragment) return@setOnClickListener
@@ -235,6 +235,22 @@ class GroupDetailFragment : Fragment(R.layout.fragment_group_detail) {
         binding.requestsButton.text = getString(R.string.community_action_pending_requests, state.pendingRequestCount)
         binding.joinArea.isVisible = binding.joinButton.isVisible || binding.pendingNote.isVisible ||
             binding.leaveButton.isVisible || binding.requestsButton.isVisible
+    }
+
+    private fun onLeaveClicked() {
+        val content = viewModel.state.value as? GroupDetailUiState.Content
+        if (content?.isOwner != true) return confirmLeave()
+        // Chủ nhóm không rời thẳng được (FR-007): báo ngay, không hỏi xác nhận chung.
+        if (content.group.memberCount <= 1) {
+            suggestDeleteGroup()
+        } else {
+            // Hộp thoại thay snackbar: snackbar mất ngay khi chuyển sang màn thành viên.
+            MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.community_error_owner_must_transfer)
+                .setNegativeButton(R.string.community_action_cancel, null)
+                .setPositiveButton(R.string.community_action_choose_new_owner) { _, _ -> openMembers(selectTransferTarget = true) }
+                .show()
+        }
     }
 
     private fun confirmLeave() {

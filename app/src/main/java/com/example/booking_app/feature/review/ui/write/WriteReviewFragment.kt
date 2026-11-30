@@ -21,6 +21,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import coil3.load
+import coil3.request.error
+import coil3.request.placeholder
 import com.example.booking_app.R
 import com.example.booking_app.core.ui.EmptyStateSpec
 import com.example.booking_app.core.ui.UiState
@@ -229,6 +231,11 @@ class WriteReviewFragment : Fragment(R.layout.fragment_review_write) {
 
         if (binding.commentInput.text?.toString() != draft.comment) binding.commentInput.setText(draft.comment)
         binding.commentInput.isEnabled = !state.isReadOnly
+        // Chỉ xem: không có bình luận thì ẩn ô nhập, có thì hiện dạng chữ không sửa được.
+        val hideComment = state.isReadOnly && draft.comment.isBlank()
+        binding.commentLabel.isVisible = !hideComment
+        binding.commentLayout.isVisible = !hideComment
+        binding.commentLayout.isCounterEnabled = !state.isReadOnly
         binding.commentLayout.error = if (state.commentTooLong) getString(R.string.review_comment_too_long) else null
 
         photoAdapter.editable = !state.isReadOnly
@@ -297,7 +304,10 @@ class WriteReviewFragment : Fragment(R.layout.fragment_review_write) {
         } else {
             target.courtNames.joinToString(", ")
         }
-        binding.venuePhoto.load(target.venuePhotoUrl)
+        binding.venuePhoto.load(target.venuePhotoUrl ?: R.drawable.img_venue_placeholder) {
+            placeholder(R.drawable.img_venue_placeholder)
+            error(R.drawable.img_venue_placeholder)
+        }
     }
 
     private fun confirmDiscard() {

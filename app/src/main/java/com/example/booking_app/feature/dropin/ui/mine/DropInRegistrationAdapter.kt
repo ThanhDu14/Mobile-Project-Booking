@@ -33,6 +33,26 @@ class DropInRegistrationAdapter(
 
     inner class ViewHolder(private val binding: ItemDropinRegistrationBinding) : RecyclerView.ViewHolder(binding.root) {
 
+        /** Không đến = màu lỗi, hủy/rời hàng chờ = trung tính; còn lại giữ xanh như khai báo trong layout. */
+        private fun bindStatusColors(outcome: RegistrationOutcome?) {
+            val (bg, fg) = when (outcome) {
+                RegistrationOutcome.NO_SHOW ->
+                    com.google.android.material.R.attr.colorErrorContainer to com.google.android.material.R.attr.colorOnErrorContainer
+                RegistrationOutcome.CANCELLED_BY_ME, RegistrationOutcome.SESSION_CANCELLED,
+                RegistrationOutcome.LEFT_WAITLIST, RegistrationOutcome.NOT_ADMITTED ->
+                    com.google.android.material.R.attr.colorSurfaceVariant to com.google.android.material.R.attr.colorOnSurfaceVariant
+                else ->
+                    com.google.android.material.R.attr.colorPrimaryContainer to com.google.android.material.R.attr.colorOnPrimaryContainer
+            }
+            val chip = binding.statusChip
+            val onColor = com.google.android.material.color.MaterialColors.getColor(chip, fg)
+            chip.chipBackgroundColor = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(chip, bg),
+            )
+            chip.setTextColor(onColor)
+            chip.chipIconTint = android.content.res.ColorStateList.valueOf(onColor)
+        }
+
         fun bind(row: MyDropInRow) {
             val context = binding.root.context
             val item = row.item
@@ -42,6 +62,7 @@ class DropInRegistrationAdapter(
             binding.statusChip.text = status
             binding.statusChip.setChipIconResource(statusIcon(row))
             binding.statusChip.isChipIconVisible = row.outcome == null
+            bindStatusColors(row.outcome)
             binding.changedChip.isVisible = row.showSessionChanged
             binding.fromWaitlistChip.isVisible = row.fromWaitlist && row.outcome == null
 

@@ -61,6 +61,18 @@ class DropInListFragment : Fragment(R.layout.fragment_dropin_list) {
         binding.header.tabTitle.setText(R.string.dropin_title)
         MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
 
+        // Lối vào "Lượt vãng lai của tôi" (chỉ người đã đăng nhập), đặt trước chuông thông báo.
+        val mineButton = androidx.appcompat.widget.AppCompatImageButton(
+            requireContext(), null, android.R.attr.borderlessButtonStyle,
+        ).apply {
+            setImageResource(R.drawable.ic_confirmation_number_20)
+            contentDescription = getString(R.string.dropin_mine_title)
+            val size = resources.getDimensionPixelSize(R.dimen.touch_min)
+            layoutParams = android.widget.LinearLayout.LayoutParams(size, size)
+            setOnClickListener { findNavController().navigate(R.id.action_dropInList_to_mine) }
+        }
+        binding.header.tabActions.addView(mineButton, 0)
+
         val adapter = DropInSessionAdapter { viewModel.onSessionClicked(it.id) }
         val layoutManager = LinearLayoutManager(requireContext())
         binding.sessionList.layoutManager = layoutManager
@@ -79,6 +91,8 @@ class DropInListFragment : Fragment(R.layout.fragment_dropin_list) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.uiState.collect { render(binding, adapter, it) } }
+                launch { viewModel.myStatuses.collect { adapter.myStatuses = it } }
+                launch { viewModel.isGuest.collect { mineButton.isVisible = !it } }
                 launch {
                     combine(viewModel.filter, districtsViewModel.state) { filter, _ -> filter }
                         .collect { renderChips(binding, it) }

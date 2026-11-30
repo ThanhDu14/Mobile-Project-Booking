@@ -8,11 +8,12 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil3.dispose
 import coil3.load
 import coil3.request.error
-import coil3.request.placeholder
 import com.example.booking_app.R
 import com.example.booking_app.core.media.StorageUrls
+import com.example.booking_app.core.session.initialsOf
 import com.example.booking_app.databinding.ItemGroupMemberBinding
 import com.example.booking_app.feature.community.domain.model.GroupMember
 import com.example.booking_app.feature.community.domain.model.GroupRole
@@ -43,14 +44,18 @@ class GroupMemberAdapter(
             val member = item.member
             val name = member.displayName.ifBlank { context.getString(R.string.community_join_request_default_name) }
 
-            binding.memberName.text = name
+            binding.memberName.text = if (item.isMe) context.getString(R.string.community_member_me_suffix, name) else name
             binding.memberRole.setText(roleRes(member.role))
             binding.memberAvatar.contentDescription = context.getString(R.string.community_member_avatar_cd, name)
-            binding.memberAvatar.load(
-                member.avatarPath?.takeIf { it.isNotBlank() }?.let { StorageUrls.publicUrl("avatars", it) },
-            ) {
-                placeholder(R.drawable.ic_person_outline_24)
-                error(R.drawable.ic_person_outline_24)
+            val avatarUrl = member.avatarPath?.takeIf { it.isNotBlank() }?.let { StorageUrls.publicUrl("avatars", it) }
+            binding.memberAvatarInitials.text = initialsOf(name).ifEmpty { "?" }
+            binding.memberAvatarInitials.contentDescription = binding.memberAvatar.contentDescription
+            binding.memberAvatarInitials.isVisible = avatarUrl == null
+            binding.memberAvatar.isVisible = avatarUrl != null
+            if (avatarUrl != null) {
+                binding.memberAvatar.load(avatarUrl) { error(R.drawable.ic_person_outline_24) }
+            } else {
+                binding.memberAvatar.dispose()
             }
 
             if (selectTransferTarget) {

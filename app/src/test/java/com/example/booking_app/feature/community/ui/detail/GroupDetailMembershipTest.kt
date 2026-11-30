@@ -144,6 +144,12 @@ class GroupDetailMembershipTest {
 
         given(pending = 3)
         assertFalse(content(viewModel()).canReviewRequests)
+
+        // Nhóm công khai không có yêu cầu chờ thì ẩn nút; riêng tư thì vẫn hiện (UI-10).
+        given(membership = GroupMembership(GroupRole.ADMIN, false), pending = 0)
+        assertFalse(content(viewModel()).canReviewRequests)
+        given(visibility = GroupVisibility.PRIVATE, membership = GroupMembership(GroupRole.ADMIN, false), pending = 0)
+        assertTrue(content(viewModel()).canReviewRequests)
     }
 
     @Test

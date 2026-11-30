@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chip lọc trong bộ lọc vãng lai: chưa chọn nền trắng + viền, đã chọn nền xanh nhạt + dấu tích. -->
+    <style name="Widget.SmashNow.Chip.DropInFilter" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/dropin_filter_chip_bg</item>
+        <item name="chipStrokeColor">?attr/colorOutline</item>
+    </style>
+</resources>

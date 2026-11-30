@@ -3,7 +3,10 @@ package com.example.booking_app.feature.dropin.ui.list
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.feature.dropin.domain.DropInRegistrationReader
 import com.example.booking_app.feature.dropin.domain.DropInSessionLookup
+import com.example.booking_app.feature.dropin.domain.model.RegistrationStatus
 import com.example.booking_app.feature.dropin.domain.model.DropInCursor
 import com.example.booking_app.feature.dropin.domain.model.DropInFilter
 import com.example.booking_app.feature.dropin.domain.model.DropInSession
@@ -16,7 +19,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +66,7 @@ sealed interface DropInListEvent {
  * ([DropInFilterMemory], rời tab rồi quay lại) → bộ lọc mặc định từ hồ sơ (AC 1.2).
  * Mỗi trang [com.example.booking_app.feature.dropin.domain.model.Page.PAGE_SIZE] buổi.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DropInListViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
@@ -63,7 +74,29 @@ class DropInListViewModel @Inject constructor(
     private val getDefaultFilter: GetDefaultDropInFilter,
     private val memory: DropInFilterMemory,
     private val lookup: DropInSessionLookup,
+    private val registrations: DropInRegistrationReader,
+    private val sessionManager: SessionManager,
 ) : ViewModel() {
+
+    /** Khách: ẩn lối vào "Lượt vãng lai của tôi". */
+    val isGuest: StateFlow<Boolean> = sessionManager.isGuest
+
+    /**
+     * Trạng thái lượt sắp tới của mình theo `sessionId` (đăng ký hoặc đang chờ) để thẻ hiện nhãn; một listener
+     * chung, không đọc theo từng thẻ. Khách hoặc lỗi → rỗng.
+     */
+    val myStatuses: StateFlow<Map<String, RegistrationStatus>> = sessionManager.isGuest
+        .flatMapLatest { guest ->
+            val uid = if (guest) null else sessionManager.currentUid()
+            if (uid == null) {
+                flowOf(emptyMap())
+            } else {
+                registrations.observeUpcoming(uid)
+                    .map { list -> list.associate { it.sessionId to it.status } }
+                    .catch { emit(emptyMap()) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _filter = MutableStateFlow(DropInFilter())
     val filter: StateFlow<DropInFilter> = _filter.asStateFlow()

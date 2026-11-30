@@ -40,7 +40,9 @@ class JoinRequestAdapter(
             val sent = request.createdAt?.let {
                 context.getString(
                     R.string.community_join_requests_sent,
-                    DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+                    // Đứng sau "Gửi" nên viết thường ("Gửi hôm qua").
+                    DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                        .toString().replaceFirstChar { c -> c.lowercase() },
                 )
             }
             binding.requestTime.isVisible = sent != null

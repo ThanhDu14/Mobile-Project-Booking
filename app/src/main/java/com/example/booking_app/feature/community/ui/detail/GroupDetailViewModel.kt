@@ -129,7 +129,10 @@ sealed interface GroupDetailUiState {
         val showFeed: Boolean get() = membership.isMember
 
         /** Nút "Yêu cầu tham gia (N)": chủ nhóm và quản trị viên. */
-        val canReviewRequests: Boolean get() = permissions.canModerate
+        val canReviewRequests: Boolean
+            get() = permissions.canModerate && (group.visibility != GroupVisibility.PUBLIC || group.pendingRequestCount > 0)
+
+        val isOwner: Boolean get() = membership.role == GroupRole.OWNER
         val pendingRequestCount: Int get() = group.pendingRequestCount
     }
 

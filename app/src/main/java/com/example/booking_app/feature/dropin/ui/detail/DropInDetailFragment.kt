@@ -124,7 +124,22 @@ class DropInDetailFragment : Fragment(R.layout.fragment_dropin_detail) {
 
         // Số chỗ realtime (FR-005).
         val remaining = session.remaining
-        binding.remaining.text = resources.getQuantityString(R.plurals.dropin_detail_remaining, remaining, remaining)
+        val full = remaining <= 0
+        binding.remaining.text = if (full) {
+            getString(R.string.dropin_label_full)
+        } else {
+            resources.getQuantityString(R.plurals.dropin_detail_remaining, remaining, remaining)
+        }
+        // Đủ người: hộp đổi sang màu tertiary (cùng nhãn "Đã đủ người" ở danh sách), khác màu xanh khi còn chỗ.
+        val boxColor = if (full) com.google.android.material.R.attr.colorTertiaryContainer else com.google.android.material.R.attr.colorPrimaryContainer
+        val onBoxColor = if (full) com.google.android.material.R.attr.colorOnTertiaryContainer else com.google.android.material.R.attr.colorOnPrimaryContainer
+        val onBox = com.google.android.material.color.MaterialColors.getColor(binding.seatsBox, onBoxColor)
+        binding.seatsBox.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(binding.seatsBox, boxColor))
+        binding.remaining.setTextColor(onBox)
+        binding.capacity.setTextColor(onBox)
+        binding.seatsIcon.imageTintList = android.content.res.ColorStateList.valueOf(onBox)
+        binding.seatsProgress.setIndicatorColor(onBox)
         binding.capacity.text = getString(R.string.dropin_detail_capacity, session.capacity)
         val capacity = session.capacity.coerceAtLeast(1)
         binding.seatsProgress.max = capacity

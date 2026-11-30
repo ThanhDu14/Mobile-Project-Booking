@@ -84,11 +84,12 @@
                 android:textColor="?attr/colorOnSurface"
                 tools:text="Sân cầu lông Hòa Bình · Quận 10" />
 
-            <com.google.android.material.chip.ChipGroup
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_1"
-                app:chipSpacingVertical="0dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/levelChip"
@@ -98,6 +99,26 @@
                     android:clickable="false"
                     android:focusable="false"
                     tools:text="Trung bình" />
+
+                <TextView
+                    android:id="@+id/remaining"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_2"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:maxLines="2"
+                    android:minHeight="@dimen/touch_min"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="Còn 3/12 chỗ" />
+            </LinearLayout>
+
+            <!-- Nhãn trạng thái (đủ người, của tôi) tự xuống dòng, không chen vào hàng trình độ. -->
+            <com.google.android.material.chip.ChipGroup
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:chipSpacingVertical="0dp">
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/fullChip"
@@ -110,19 +131,24 @@
                     android:textColor="?attr/colorOnTertiaryContainer"
                     android:visibility="gone"
                     app:chipBackgroundColor="?attr/colorTertiaryContainer"
+                    app:chipMinHeight="32dp"
                     app:chipStrokeWidth="0dp"
                     tools:visibility="visible" />
 
-                <TextView
-                    android:id="@+id/remaining"
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/myStatusChip"
+                    style="@style/Widget.Material3.Chip.Assist"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:minHeight="@dimen/touch_min"
-                    android:gravity="center_vertical"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    tools:text="Còn 3/12 chỗ" />
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:text="@string/dropin_list_my_registered"
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:visibility="gone"
+                    app:chipBackgroundColor="?attr/colorSecondaryContainer"
+                    app:chipMinHeight="32dp"
+                    app:chipStrokeWidth="0dp"
+                    tools:visibility="visible" />
             </com.google.android.material.chip.ChipGroup>
         </LinearLayout>
 

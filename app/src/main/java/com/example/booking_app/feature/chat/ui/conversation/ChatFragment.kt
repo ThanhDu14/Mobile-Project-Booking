@@ -72,6 +72,7 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
     private var lastTailMessageId: String? = null
     private var isImeVisible: Boolean = false
     private var messageListLayoutListener: View.OnLayoutChangeListener? = null
+    private var kickedOutDialog: androidx.appcompat.app.AlertDialog? = null
 
     /** URI ảnh chụp tạm chờ camera trả về (giữ qua process death, T046). */
     private var pendingCameraUri: Uri? = null
@@ -211,6 +212,8 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
     }
 
     override fun onDestroyView() {
+        kickedOutDialog?.dismiss()
+        kickedOutDialog = null
         ViewCompat.setOnApplyWindowInsetsListener(binding.root, null)
         messageListLayoutListener?.let { binding.messageList.removeOnLayoutChangeListener(it) }
         messageListLayoutListener = null
@@ -266,7 +269,14 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
     }
 
     private fun renderHeader(header: ChatHeaderUi?) {
-        if (header == null) return
+        if (header == null) {
+            // Chưa tải xong: suy ra loại chat từ tham số điều hướng để gợi ý đúng ngay từ đầu.
+            val args = arguments
+            val isGroup = !args?.getString(ChatViewModel.ARG_GROUP_ID).isNullOrBlank() ||
+                args?.getString(ChatViewModel.ARG_CHAT_ID)?.startsWith("group_") == true
+            if (isGroup) binding.messageInput.setHint(R.string.chat_input_hint_group)
+            return
+        }
         val ctx = requireContext()
         val displayTitle = when {
             header.type == ChatType.GROUP -> header.title.ifBlank { ctx.getString(R.string.chat_default_group_name) }
@@ -318,11 +328,11 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
             val venueUrl = ChatUiText.publicImageUrl("venue-photos", venue.photoPath)
             if (venueUrl != null) {
                 binding.venuePhoto.load(venueUrl) {
-                    placeholder(R.drawable.bg_venue_placeholder)
-                    error(R.drawable.bg_venue_placeholder)
+                    placeholder(R.drawable.img_venue_placeholder)
+                    error(R.drawable.img_venue_placeholder)
                 }
             } else {
-                binding.venuePhoto.setImageResource(R.drawable.bg_venue_placeholder)
+                binding.venuePhoto.setImageResource(R.drawable.img_venue_placeholder)
             }
             binding.viewVenueButton.isVisible = !header.isOwnerView
         }
@@ -540,8 +550,13 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
                 authNavigator.openLogin(findNavController(), returnTo = Uri.parse(event.returnTo))
             }
             ChatEvent.KickedOut -> {
-                Snackbar.make(binding.root, R.string.chat_removed_notice, Snackbar.LENGTH_LONG).show()
-                findNavController().navigateUp()
+                // Snackbar biến mất cùng màn hình cũ nên dùng hộp thoại: người dùng đọc xong mới quay lại.
+                if (!isAdded || kickedOutDialog?.isShowing == true) return
+                kickedOutDialog = MaterialAlertDialogBuilder(requireContext())
+                    .setMessage(R.string.chat_removed_notice)
+                    .setCancelable(false)
+                    .setPositiveButton(R.string.chat_action_back) { _, _ -> findNavController().navigateUp() }
+                    .show()
             }
             is ChatEvent.ShowError -> {
                 Snackbar.make(binding.root, ChatUiText.error(requireContext(), event.error), Snackbar.LENGTH_LONG).show()
