@@ -11,6 +11,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.FormDateTime
+import com.example.booking_app.core.ui.bindTimeInput
+import com.example.booking_app.core.ui.readFormTime
+import com.example.booking_app.core.ui.showFormError
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentOwnerPriceRuleBinding
 import com.example.booking_app.feature.owner.domain.OwnerErrorKind
@@ -18,8 +22,6 @@ import com.example.booking_app.feature.owner.domain.PriceRuleInput
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.timepicker.MaterialTimePicker
-import com.google.android.material.timepicker.TimeFormat
 
 @AndroidEntryPoint
 class OwnerPriceRuleFragment : Fragment(R.layout.fragment_owner_price_rule) {
@@ -61,21 +63,25 @@ class OwnerPriceRuleFragment : Fragment(R.layout.fragment_owner_price_rule) {
             MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.owner_price_kind)
                 .setItems(priceLabels()) { _,index -> selectedLabel=listOf("NORMAL","PEAK","WEEKEND")[index]; binding.labelInput.setText(priceLabels()[index]) }.show()
         }
-        listOf(binding.startTimeInput,binding.endTimeInput).forEach { field ->
-            field.showSoftInputOnFocus=false
-            field.setOnClickListener {
-                val raw=field.text.toString().replace(":", "").padEnd(4,'0')
-                val picker=MaterialTimePicker.Builder().setTimeFormat(TimeFormat.CLOCK_24H)
-                    .setHour(raw.take(2).toIntOrNull() ?: 8).setMinute(raw.takeLast(2).toIntOrNull() ?: 0).build()
-                picker.addOnPositiveButtonClickListener { field.setText("%02d:%02d".format(picker.hour,picker.minute)) }
-                picker.show(parentFragmentManager,"owner-price-time")
-            }
-        }
+        bindTimeInput(binding.startTimeInput)
+        bindTimeInput(binding.endTimeInput)
 
         binding.saveRule.setOnClickListener {
             val days = checkedDays()
-            val startTime = binding.startTimeInput.text.toString().trim().replace(":", "")
-            val endTime = binding.endTimeInput.text.toString().trim().replace(":", "")
+            val start = binding.startTimeInput.readFormTime()
+            val end = binding.endTimeInput.readFormTime()
+            if (start == null || end == null) return@setOnClickListener
+            val validStart = start.minute in setOf(0, 30)
+            val validEnd = end.minute in setOf(0, 30)
+            if (!validStart) binding.startTimeInput.showFormError(R.string.form_half_hour)
+            if (!validEnd) binding.endTimeInput.showFormError(R.string.form_half_hour)
+            if (!validStart || !validEnd) return@setOnClickListener
+            if (end <= start) {
+                binding.endTimeInput.showFormError(R.string.form_invalid_time_range)
+                return@setOnClickListener
+            }
+            val startTime = start.format(FormDateTime.slotTimeFormat)
+            val endTime = end.format(FormDateTime.slotTimeFormat)
             val price = binding.priceInput.text.toString().trim().toLongOrNull() ?: 0L
             val label = selectedLabel
 

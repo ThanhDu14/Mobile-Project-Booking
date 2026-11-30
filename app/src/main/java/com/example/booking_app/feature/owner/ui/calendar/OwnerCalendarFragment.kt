@@ -19,6 +19,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import com.example.booking_app.core.ui.FormDateTime
+import com.example.booking_app.core.ui.bindDateInput
+import com.example.booking_app.core.ui.readFormDate
 import com.example.booking_app.databinding.FragmentOwnerCalendarBinding
 import com.example.booking_app.feature.owner.domain.model.OwnerCourt
 import com.example.booking_app.feature.owner.domain.model.OwnerSlot
@@ -52,6 +58,7 @@ class OwnerCalendarFragment : Fragment(R.layout.fragment_owner_calendar) {
         MainTabHeader.addAction(binding.header, "refresh", R.drawable.ic_refresh_24, R.string.booking_refresh_action) { viewModel.refresh() }
         binding.dayMode.isCheckable = true
         binding.weekMode.isCheckable = true
+        MainTabHeader.addAction(binding.header, "choose-date", R.drawable.ic_calendar_24, R.string.form_choose_date) { chooseDate() }
         binding.dayMode.setOnClickListener { viewModel.setMode(OwnerCalendarMode.DAY) }
         binding.weekMode.setOnClickListener { viewModel.setMode(OwnerCalendarMode.WEEK) }
         binding.previousPeriod.setOnClickListener { viewModel.movePeriod(-1) }
@@ -67,14 +74,36 @@ class OwnerCalendarFragment : Fragment(R.layout.fragment_owner_calendar) {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (_binding != null) viewModel.refresh()
-    }
-
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()
+    }
+
+    private fun chooseDate() {
+        val field = TextInputEditText(requireContext()).apply {
+            id = View.generateViewId()
+            setText(viewModel.uiState.value.selectedDate.format(FormDateTime.dateFormat))
+        }
+        val input = TextInputLayout(requireContext()).apply {
+            setHint(R.string.form_choose_date)
+            setPadding(dp(24), dp(8), dp(24), dp(4))
+            addView(field, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        bindDateInput(field)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.form_choose_date)
+            .setView(input)
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.confirm, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val date = field.readFormDate() ?: return@setOnClickListener
+                viewModel.selectDate(date)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun render(state: OwnerCalendarUiState) {

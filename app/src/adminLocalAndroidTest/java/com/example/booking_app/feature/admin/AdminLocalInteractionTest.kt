@@ -78,6 +78,102 @@ class AdminLocalInteractionTest {
         auth.signOut()
     }
 
+    @Test fun voucherDateTimeFieldsKeepVietnamTimeOnServer() = runBlocking {
+        hilt.inject()
+        assertEquals("demo-admin-repair", auth.app.options.projectId)
+        auth.signInWithEmailAndPassword("admin-local@example.test", "Test123456").await()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor(withId(R.id.tab_admin_tools))
+                onView(withId(R.id.tab_admin_tools)).perform(click())
+                waitFor(withId(R.id.cardNavVouchers))
+                onView(withId(R.id.cardNavVouchers)).perform(scrollTo(), click())
+                waitFor(withId(R.id.inputVoucherCode))
+                fun enter(id: Int, value: String) {
+                    onView(withId(id)).perform(scrollTo(), replaceText(value), closeSoftKeyboard())
+                }
+                val code = "FORM" + System.currentTimeMillis().toString().takeLast(8)
+                enter(R.id.inputVoucherCode, code)
+                enter(R.id.inputVoucherDiscount, "50000")
+                enter(R.id.inputVoucherMinOrder, "100000")
+                enter(R.id.inputVoucherUsageLimit, "5")
+                enter(R.id.inputVoucherPerUserLimit, "1")
+                val zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh")
+                val from = java.time.LocalDate.now(zone).plusDays(1)
+                val to = from.plusDays(1)
+                val format = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                enter(R.id.inputVoucherValidFrom, from.format(format))
+                enter(R.id.inputVoucherFromTime, "08:15")
+                enter(R.id.inputVoucherValidTo, to.format(format))
+                enter(R.id.inputVoucherToTime, "09:45")
+                val fromPicker = allOf(withContentDescription(R.string.form_choose_date),
+                    isDescendantOfA(withId(R.id.layoutVoucherValidFrom)))
+                onView(fromPicker).perform(scrollTo(), click())
+                waitFor(withId(com.google.android.material.R.id.confirm_button))
+                screenshot("admin-voucher-date-picker")
+                onView(withId(com.google.android.material.R.id.confirm_button)).perform(click())
+                onView(withId(R.id.inputVoucherValidFrom)).check(matches(withText(from.format(format))))
+                val toPicker = allOf(withContentDescription(R.string.form_choose_time),
+                    isDescendantOfA(withId(R.id.layoutVoucherToTime)))
+                onView(toPicker).perform(scrollTo(), click())
+                val pickerRoot = androidx.test.espresso.matcher.RootMatchers.isDialog()
+                onView(allOf(isDisplayed(), org.hamcrest.Matchers.anyOf(withText("09"), withText("9"))))
+                    .inRoot(pickerRoot).check(matches(isDisplayed()))
+                onView(allOf(isDisplayed(), withText("45"))).inRoot(pickerRoot).check(matches(isDisplayed()))
+                screenshot("admin-voucher-time-picker")
+                onView(withId(com.google.android.material.R.id.material_timepicker_ok_button)).perform(click())
+                onView(withId(R.id.inputVoucherToTime)).check(matches(withText("09:45")))
+                onView(withId(R.id.buttonCreateVoucher)).perform(scrollTo(), click())
+                waitFor(allOf(withText(code), isDescendantOfA(withId(R.id.recyclerVouchers))))
+                val voucher = firestore.collection("systemVouchers").document(code)
+                    .get(com.google.firebase.firestore.Source.SERVER).await()
+                assertEquals(from.atTime(8, 15).atZone(zone).toInstant(), voucher.getTimestamp("validFrom")?.toDate()?.toInstant())
+                assertEquals(to.atTime(9, 45).atZone(zone).toInstant(), voucher.getTimestamp("validTo")?.toDate()?.toInstant())
+                screenshot("admin-voucher-saved")
+            }
+        } finally {
+            auth.signOut()
+        }
+    }
+
+    @Test fun cancellationSuccessUsesDangerIconInLightAndDarkThemes() = runBlocking {
+        hilt.inject()
+        auth.signInWithEmailAndPassword("admin-local@example.test", "Test123456").await()
+        val previous = androidx.appcompat.app.AppCompatDelegate.getDefaultNightMode()
+        try {
+            for ((label, mode) in listOf(
+                "light" to androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO,
+                "dark" to androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES,
+            )) {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
+                }
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    waitFor(withId(R.id.tab_admin_tools))
+                    scenario.onActivity { activity ->
+                        val dialog = com.example.booking_app.core.ui.cancellationNotice(activity, R.string.form_booking_cancelled)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()
+                        val drawable = requireNotNull(dialog.findViewById<android.widget.ImageView>(android.R.id.icon)?.drawable)
+                        val icon = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+                        drawable.setBounds(0, 0, icon.width, icon.height)
+                        drawable.draw(android.graphics.Canvas(icon))
+                        assertEquals(activity.getColor(R.color.sn_danger), icon.getPixel(12, 12))
+                    }
+                    onView(withText(R.string.form_booking_cancelled))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(matches(isDisplayed()))
+                    screenshot("booking-cancelled-$label")
+                    onView(withId(android.R.id.button1)).perform(click())
+                }
+            }
+        } finally {
+            auth.signOut()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(previous)
+            }
+        }
+    }
+
     @Test fun approveAndCategoryAndVenueNavigation() = runBlocking {
         hilt.inject()
         assertEquals("demo-admin-repair", auth.app.options.projectId)

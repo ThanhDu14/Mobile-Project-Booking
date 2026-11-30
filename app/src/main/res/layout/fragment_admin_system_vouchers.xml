@@ -237,12 +237,62 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="@string/admin_voucher_date_example"
+                            android:text="@string/form_voucher_local_time"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
 
-                        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="@string/admin_voucher_from_iso"><com.google.android.material.textfield.TextInputEditText android:id="@+id/inputVoucherValidFrom" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:inputType="text" /></com.google.android.material.textfield.TextInputLayout>
-<com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="@string/admin_voucher_to_iso"><com.google.android.material.textfield.TextInputEditText android:id="@+id/inputVoucherValidTo" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:inputType="text" /></com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/layoutVoucherValidFrom"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/form_voucher_start_date">
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/inputVoucherValidFrom"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:inputType="text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/layoutVoucherFromTime"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/form_voucher_start_time">
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/inputVoucherFromTime"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:inputType="text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/layoutVoucherValidTo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/form_voucher_end_date">
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/inputVoucherValidTo"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:inputType="text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/layoutVoucherToTime"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/form_voucher_end_time">
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/inputVoucherToTime"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:inputType="text" />
+                        </com.google.android.material.textfield.TextInputLayout>
 <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="@string/admin_voucher_usage_limit"><com.google.android.material.textfield.TextInputEditText android:id="@+id/inputVoucherUsageLimit" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:inputType="number" /></com.google.android.material.textfield.TextInputLayout>
 <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="@string/admin_voucher_per_user_limit"><com.google.android.material.textfield.TextInputEditText android:id="@+id/inputVoucherPerUserLimit" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:inputType="number" /></com.google.android.material.textfield.TextInputLayout>
 <!-- Footnote -->

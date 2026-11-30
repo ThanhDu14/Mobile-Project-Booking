@@ -56,7 +56,7 @@ class OwnerVenueListFragment : Fragment(R.layout.fragment_owner_venue_list) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentOwnerVenueListBinding.bind(view)
         binding.venues.adapter = adapter
-        binding.retry.setOnClickListener { viewModel.load() }
+        binding.retry.setOnClickListener { viewModel.load(refresh = true) }
         binding.header.tabTitle.setText(R.string.nav_owner_tab_venues)
         MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
         addVenueButton()

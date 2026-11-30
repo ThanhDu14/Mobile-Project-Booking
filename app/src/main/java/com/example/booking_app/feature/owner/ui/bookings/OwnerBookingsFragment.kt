@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
 import com.example.booking_app.core.format.bookingShortCode
+import com.example.booking_app.core.ui.cancellationNotice
 import com.example.booking_app.feature.owner.ui.setOwnerDialogInput
 import com.example.booking_app.databinding.FragmentOwnerBookingsBinding
 import com.example.booking_app.databinding.ItemOwnerBookingBinding
@@ -43,6 +44,7 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     @Inject lateinit var accountEntryNavigator: AccountEntryNavigator
 
     private val viewModel: OwnerBookingsViewModel by viewModels()
+    private var cancellationDialog: androidx.appcompat.app.AlertDialog? = null
     private var _binding: FragmentOwnerBookingsBinding? = null
     private val binding get() = checkNotNull(_binding)
     private var renderedVenueId: String? = null
@@ -88,6 +90,9 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     }
 
     override fun onDestroyView() {
+        cancellationDialog?.setOnDismissListener(null)
+        cancellationDialog?.dismiss()
+        cancellationDialog = null
         // View mới cần gán lại adapter cho ô chọn cơ sở.
         renderedVenueId = null
         renderedVenueCount = -1
@@ -109,6 +114,15 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
         renderVenues(state.venues, state.selectedVenueId)
         if (binding.bookingScroll.isVisible) renderBookings(state.bookings, state.now, state.actionInProgress,
             state.venues.firstOrNull { it.id == state.selectedVenueId }?.status == "ACTIVE")
+        if (state.cancellationSucceeded && cancellationDialog == null) {
+            cancellationDialog = cancellationNotice(requireContext(), R.string.form_booking_cancelled)
+                .setPositiveButton(android.R.string.ok, null)
+                .setOnDismissListener {
+                    cancellationDialog = null
+                    viewModel.clearActionMessage()
+                }
+                .show()
+        }
         state.actionMessage?.let {
             Snackbar.make(binding.root, it, Snackbar.LENGTH_SHORT).show()
             viewModel.clearActionMessage()

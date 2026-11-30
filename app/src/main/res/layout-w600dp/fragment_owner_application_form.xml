@@ -53,6 +53,14 @@
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/venuePhone" android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:inputType="phone" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
+            <TextView
+                android:id="@+id/districtCheckStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:visibility="gone" />
             <TextView android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:layout_marginTop="-2dp" android:text="@string/owner_venue_phone_hint" android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="@color/sn_ink_muted" />
 
             <TextView style="@style/OwnerApplicationFieldLabel" android:text="@string/owner_map_location" />

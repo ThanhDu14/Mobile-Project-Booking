@@ -15,6 +15,7 @@ import com.example.booking_app.feature.owner.domain.model.OwnerCourt
 import com.example.booking_app.feature.owner.domain.model.OwnerVenue
 import com.example.booking_app.feature.owner.domain.model.VenueEditableFields
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,14 +59,20 @@ class OwnerVenueListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OwnerVenueListUiState())
     val uiState: StateFlow<OwnerVenueListUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init { load() }
 
-    fun load() = viewModelScope.launch {
-        _uiState.value = _uiState.value.copy(isLoading = true, error = null, isFresh = false)
-        repository.getOwnedVenues().onSuccess { venues ->
-            _uiState.value = _uiState.value.copy(isLoading = false, venues = venues, error = null, errorKind = null, isFresh = true)
-        }.onFailure { error ->
-            _uiState.value = _uiState.value.copy(isLoading = false, error = error.message ?: "Không tải được danh sách cơ sở", errorKind = OwnerErrorClassifier.kind(error), isFresh = false)
+    fun load(refresh: Boolean = false) {
+        if (loadJob?.isActive == true && !refresh) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null, isFresh = false)
+            repository.getOwnedVenues(refresh).onSuccess { venues ->
+                _uiState.value = _uiState.value.copy(isLoading = false, venues = venues, error = null, errorKind = null, isFresh = true)
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(isLoading = false, error = error.message ?: "Không tải được danh sách cơ sở", errorKind = OwnerErrorClassifier.kind(error), isFresh = false)
+            }
         }
     }
 
@@ -85,10 +92,10 @@ class OwnerVenueListViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(isSubmitting = true, message = null)
         action().onSuccess {
             _uiState.value = _uiState.value.copy(isSubmitting = false, message = "Đã lưu thay đổi")
-            load()
+            load(refresh = true)
         }.onFailure {
             _uiState.value = _uiState.value.copy(isSubmitting = false, message = it.message ?: "Không thể lưu thay đổi")
-            if (OwnerErrorClassifier.kind(it) == OwnerErrorKind.CONFLICT) load()
+            if (OwnerErrorClassifier.kind(it) == OwnerErrorKind.CONFLICT) load(refresh = true)
         }
     }
 }

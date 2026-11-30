@@ -429,10 +429,6 @@ class MainActivity : AppCompatActivity() {
             applyChatBadge()
         }
         tab?.let { binding.bottomNav.menu.findItem(it)?.isChecked = true }
-        if (adminMode && (viewModel.sessionState.value as? SessionState.SignedIn)?.appRole == AppRole.ADMIN) {
-            adminAppsViewModel.loadQueue()
-            adminReportsViewModel.loadReports()
-        }
     }
 
     private suspend fun route(state: SessionState) {

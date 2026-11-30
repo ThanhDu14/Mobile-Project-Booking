@@ -1,6 +1,5 @@
 package com.example.booking_app.feature.owner.data
 
-import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.feature.owner.domain.PriceRuleInput
 import com.example.booking_app.feature.owner.domain.model.CourtFields
 import com.example.booking_app.feature.owner.domain.model.OwnerCourt
@@ -16,13 +15,9 @@ import javax.inject.Inject
 
 class FirestoreOwnerVenueDataSource @Inject constructor(
     private val firestore: FirebaseFirestore,
-    private val sessionManager: SessionManager
 ) {
-    private val uid: String
-        get() = sessionManager.currentUid() ?: error("Owner chưa đăng nhập")
-
-    suspend fun getOwnedVenues(): List<OwnerVenue> {
-        return firestore.collection(VENUES).whereEqualTo("ownerId", uid).get(com.google.firebase.firestore.Source.SERVER).await()
+    suspend fun getOwnedVenues(ownerId: String): List<OwnerVenue> {
+        return firestore.collection(VENUES).whereEqualTo("ownerId", ownerId).get(com.google.firebase.firestore.Source.SERVER).await()
             .documents.map(::toVenue)
     }
 

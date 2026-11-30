@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.cancellationNotice
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.feature.owner.ui.setOwnerDialogInput
 import com.example.booking_app.databinding.FragmentOwnerDropinRosterBinding
@@ -28,6 +29,7 @@ import android.widget.EditText
 @AndroidEntryPoint
 class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster) {
     private val viewModel: OwnerDropInViewModel by viewModels()
+    private var cancellationDialog: androidx.appcompat.app.AlertDialog? = null
     private var _binding: FragmentOwnerDropinRosterBinding? = null
     private val binding get() = checkNotNull(_binding)
     private var scanner: GmsBarcodeScanner? = null
@@ -96,7 +98,10 @@ class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster
                     if (state.completedMessage == "Đã hủy buổi") {
                         if (!navigatedAfterCancel) {
                             navigatedAfterCancel = true
-                            findNavController().popBackStack()
+                            cancellationDialog = cancellationNotice(requireContext(), R.string.form_dropin_cancelled)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .setOnDismissListener { findNavController().popBackStack() }
+                                .show()
                         }
                         return@collect
                     }
@@ -114,6 +119,10 @@ class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster
     }
 
     override fun onDestroyView() {
+        cancellationDialog?.setOnDismissListener(null)
+        cancellationDialog?.dismiss()
+        cancellationDialog = null
+        navigatedAfterCancel = false
         scanner = null
         scannedCode = null
         _binding = null

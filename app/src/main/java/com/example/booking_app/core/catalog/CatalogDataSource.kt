@@ -21,6 +21,7 @@ class FirestoreCatalogDataSource @Inject constructor(
                 name = doc.getString("name").orEmpty(),
                 sortOrder = doc.getLong("sortOrder")?.toInt() ?: Int.MAX_VALUE,
                 isActive = doc.getBoolean("isActive") ?: true,
+                aliases = (doc.get("aliases") as? List<*>)?.filterIsInstance<String>().orEmpty(),
             )
         }
 

@@ -55,7 +55,7 @@ class AdminApplicationQueueFragment : Fragment(R.layout.fragment_admin_applicati
         viewModel.loadQueue()
 
         binding.buttonRetry.setOnClickListener {
-            viewModel.loadQueue()
+            viewModel.loadQueue(refresh = true)
         }
 
         binding.chipGroupStatus.setOnCheckedStateChangeListener { _, checkedIds ->

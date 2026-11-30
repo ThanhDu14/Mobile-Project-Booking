@@ -19,6 +19,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.catalog.CatalogRepository
+import com.google.firebase.firestore.GeoPoint
+import com.example.booking_app.core.ui.VenueDistrictCheck
 import com.example.booking_app.databinding.DialogAdminRejectApplicationBinding
 import com.example.booking_app.databinding.FragmentAdminApplicationDetailBinding
 import com.example.booking_app.feature.admin.domain.model.AdminOwnerApplication
@@ -32,10 +35,13 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_application_detail) {
 
+    @Inject lateinit var catalog: CatalogRepository
+    private var districtCheck: VenueDistrictCheck? = null
     private var _binding: FragmentAdminApplicationDetailBinding? = null
     val binding get() = checkNotNull(_binding)
 
@@ -45,6 +51,7 @@ class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_applicat
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentAdminApplicationDetailBinding.bind(view)
+        districtCheck = VenueDistrictCheck(binding.districtCheckStatus, viewLifecycleOwner.lifecycleScope, catalog)
         viewModel.detailState.value.application?.id?.let(viewModel::loadApplicationDetail)
 
         binding.toolbar.setNavigationOnClickListener {
@@ -110,6 +117,12 @@ class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_applicat
         b.textRegisteredVenueName.text = app.venueName.ifBlank { "Chưa đặt tên" }
         b.detailVenueAddress.text = app.venueAddress.ifBlank { "Chưa cập nhật" }
         b.detailVenueDistrict.text = app.districtName.ifBlank { app.districtId.ifBlank { "Chưa cập nhật" } }
+        val latitude = app.latitude
+        val longitude = app.longitude
+        val coordinates = if (latitude != null && longitude != null && latitude in -90.0..90.0 && longitude in -180.0..180.0) {
+            GeoPoint(latitude, longitude)
+        } else null
+        districtCheck?.update(app.districtId, coordinates)
         b.detailCourtCount?.text = "${app.courtCount}"
         b.detailOperatingHours.text = "${app.openTime} - ${app.closeTime}"
         b.detailVenuePhone.text = app.venuePhone.ifBlank { "Chưa cập nhật" }
@@ -265,6 +278,7 @@ class AdminApplicationDetailFragment : Fragment(R.layout.fragment_admin_applicat
 
     override fun onDestroyView() {
         super.onDestroyView()
+        districtCheck = null
         _binding = null
     }
 }

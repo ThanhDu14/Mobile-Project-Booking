@@ -62,7 +62,7 @@
     <string name="owner_dropin_create">Tạo buổi</string>
     <string name="owner_dropin_roster">Danh sách đăng ký</string>
     <string name="owner_dropin_select_court">Chọn sân</string>
-    <string name="owner_dropin_date_hint">Ngày (yyyyMMdd)</string>
+    <string name="owner_dropin_date_hint">Ngày (dd/MM/yyyy)</string>
     <string name="owner_dropin_start_hint">Bắt đầu (HH:mm)</string>
     <string name="owner_dropin_end_hint">Kết thúc (HH:mm)</string>
     <string name="owner_dropin_level_hint">Trình độ</string>
@@ -105,7 +105,7 @@
     <string name="owner_statistics_custom">Khoảng ngày</string>
     <string name="owner_statistics_from">Từ ngày</string>
     <string name="owner_statistics_to">Đến ngày</string>
-    <string name="owner_statistics_date_example" translatable="false">yyyy-MM-dd</string>
+    <string name="owner_statistics_date_example" translatable="false">dd/MM/yyyy</string>
     <string name="owner_statistics_empty">Không có dữ liệu booking trong khoảng thời gian này.</string>
     <string name="owner_statistics_contract_error">Dịch vụ báo cáo venue-scoped chưa được triển khai. Không có số liệu giả được hiển thị.</string>
     <string name="owner_statistics_date_format_error">Nhập ngày theo định dạng yyyy-MM-dd.</string>

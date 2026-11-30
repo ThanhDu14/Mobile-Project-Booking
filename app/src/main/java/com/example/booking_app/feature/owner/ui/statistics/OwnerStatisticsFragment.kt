@@ -12,16 +12,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.bindDateInput
+import com.example.booking_app.core.ui.readFormDate
+import com.example.booking_app.core.ui.showFormError
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentOwnerStatisticsBinding
 import com.example.booking_app.feature.owner.domain.model.OwnerVenue
 import com.example.booking_app.feature.owner.domain.statistics.OwnerStatisticsPeriod
 import com.example.booking_app.feature.owner.domain.statistics.OwnerStatisticsResult
-import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.NumberFormat
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
@@ -41,6 +42,8 @@ class OwnerStatisticsFragment : Fragment(R.layout.fragment_owner_statistics) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerStatisticsBinding.bind(view)
         view.keepFormAboveKeyboard()
+        bindDateInput(binding.fromDate)
+        bindDateInput(binding.toDate)
         // The Material toggle group defaults its children to a single ellipsized line.
         binding.custom.maxLines = 2
         binding.custom.ellipsize = null
@@ -107,10 +110,14 @@ class OwnerStatisticsFragment : Fragment(R.layout.fragment_owner_statistics) {
     }
 
     private fun applyCustomRange() {
-        val start = runCatching { LocalDate.parse(binding.fromDate.text?.toString()?.trim().orEmpty()) }.getOrNull()
-        val end = runCatching { LocalDate.parse(binding.toDate.text?.toString()?.trim().orEmpty()) }.getOrNull()
-        if (start == null || end == null) Snackbar.make(binding.root, R.string.owner_statistics_date_format_error, Snackbar.LENGTH_SHORT).show()
-        else viewModel.setCustomRange(start, end)
+        val start = binding.fromDate.readFormDate()
+        val end = binding.toDate.readFormDate()
+        if (start == null || end == null) return
+        if (end < start) {
+            binding.toDate.showFormError(R.string.form_invalid_date_range)
+            return
+        }
+        viewModel.setCustomRange(start, end)
     }
 
     private fun renderVenues(venues: List<OwnerVenue>, selected: String?) {

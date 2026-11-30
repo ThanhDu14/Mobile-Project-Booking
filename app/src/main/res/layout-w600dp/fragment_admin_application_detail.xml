@@ -361,6 +361,14 @@
                                     android:textColor="?attr/colorPrimary"
                                     android:textStyle="bold" />
                             </LinearLayout>
+                        <TextView
+                            android:id="@+id/districtCheckStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:accessibilityLiveRegion="polite"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:visibility="gone" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>

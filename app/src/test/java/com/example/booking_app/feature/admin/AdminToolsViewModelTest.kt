@@ -51,6 +51,7 @@ class AdminToolsViewModelTest {
         )
 
         val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
+        vm.loadStats()
         advanceUntilIdle()
 
         val state = vm.statsState.value
@@ -64,6 +65,7 @@ class AdminToolsViewModelTest {
         fakeRepository.statsToReturn = AdminSystemStats(hasData = false)
 
         val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
+        vm.loadStats()
         advanceUntilIdle()
 
         assertTrue(vm.statsState.value is SystemStatsUiState.Empty)
@@ -83,6 +85,7 @@ class AdminToolsViewModelTest {
         fakeRepository.vouchersToReturn = listOf(voucher)
 
         val vm = AdminToolsViewModel(fakeRepository, testAdminPendingCommands())
+        vm.loadVouchers()
         advanceUntilIdle()
 
         val state = vm.vouchersState.value

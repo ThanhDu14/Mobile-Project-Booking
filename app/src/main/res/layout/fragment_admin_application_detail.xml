@@ -306,6 +306,14 @@
                                 android:textAppearance="?attr/textAppearanceBodyMedium"
                                 android:textColor="?attr/colorOnSurface" />
                         </LinearLayout>
+                        <TextView
+                            android:id="@+id/districtCheckStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:accessibilityLiveRegion="polite"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:visibility="gone" />
 
                         <!-- SĐT cơ sở -->
                         <LinearLayout
