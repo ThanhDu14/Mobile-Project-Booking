@@ -90,11 +90,26 @@ class AdminReportRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getTargetSummary(targetPath: String): Result<Map<String, Any?>> = adminRunCatching {
-        if (targetPath.isBlank()) return@adminRunCatching emptyMap()
-        val doc = firestore.document(targetPath).get().await()
+    override suspend fun getTargetSummary(report: AdminReport): Result<Map<String, Any?>> = adminRunCatching {
+        val segments = report.targetPath.split('/')
+        val collections = when (report.targetType) {
+            ReportTargetType.GROUP -> listOf("groups")
+            ReportTargetType.VENUE -> listOf("venues")
+            ReportTargetType.USER -> listOf("users")
+            ReportTargetType.POST -> listOf("groups", "posts")
+            ReportTargetType.MESSAGE -> listOf("chats", "messages")
+            ReportTargetType.REVIEW -> listOf("reviews")
+            ReportTargetType.DROP_IN -> listOf("dropInSessions")
+            ReportTargetType.UNKNOWN -> return@adminRunCatching emptyMap()
+        }
+        if (segments.size != collections.size * 2 || segments.any(String::isBlank) ||
+            segments.filterIndexed { index, _ -> index % 2 == 0 } != collections
+        ) return@adminRunCatching emptyMap()
+        val doc = firestore.document(report.targetPath).get(Source.SERVER).await()
         if (!doc.exists()) return@adminRunCatching emptyMap()
-        doc.data.orEmpty()
+        val previewFields = setOf("status", "deletionRequestedAt", "authorSnapshot", "senderSnapshot", "authorName",
+            "displayName", "name", "context", "email", "content", "text", "comment", "body", "address", "phone")
+        doc.data.orEmpty().filterKeys { it in previewFields }
     }
 
     private fun DocumentSnapshot.toAdminReport(): AdminReport? {

@@ -2,11 +2,15 @@ package com.example.booking_app.feature.admin.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.booking_app.feature.admin.data.AdminPendingCommands
+import com.example.booking_app.feature.admin.data.adminRunCatching
 import com.example.booking_app.feature.admin.domain.model.AdminUserLookup
 import com.example.booking_app.feature.admin.domain.model.AdminVenueItem
 import com.example.booking_app.feature.admin.domain.model.OwnerRevocationDecision
+import com.example.booking_app.feature.admin.domain.model.OwnerRevocationOutcome
 import com.example.booking_app.feature.admin.domain.model.UserAccountStatus
 import com.example.booking_app.feature.admin.domain.repository.AdminUserVenueRepository
+import com.example.booking_app.feature.admin.domain.repository.AdminVenueDailyStats
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import java.util.Locale
+import java.time.LocalDate
 import javax.inject.Inject
 
 sealed interface UserLookupUiState {
@@ -44,9 +49,17 @@ data class AdminUserListState(
     val nextPageToken: String = "", val error: String? = null,
 )
 
+data class VenueStatsUiState(
+    val day: LocalDate,
+    val loading: Boolean = true,
+    val snapshot: AdminVenueDailyStats? = null,
+    val failed: Boolean = false,
+)
+
 @HiltViewModel
 class AdminUserVenueViewModel @Inject constructor(
     private val repository: AdminUserVenueRepository,
+    private val pendingCommands: AdminPendingCommands,
 ) : ViewModel() {
 
     private val _userLookupState = MutableStateFlow<UserLookupUiState>(UserLookupUiState.Idle)
@@ -60,6 +73,10 @@ class AdminUserVenueViewModel @Inject constructor(
 
     private var lastUserQuery: String = ""
     private var lastVenueQuery: String = ""
+    private var venueJob: Job? = null
+    private var venueStatsJob: Job? = null
+    private val _venueStatsState = MutableStateFlow<VenueStatsUiState?>(null)
+    val venueStatsState = _venueStatsState.asStateFlow()
     private val _usersState = MutableStateFlow(AdminUserListState())
     val usersState = _usersState.asStateFlow()
     private var usersJob: Job? = null
@@ -130,25 +147,29 @@ class AdminUserVenueViewModel @Inject constructor(
         }
     }
 
-    private val pendingRevocations = mutableMapOf<Pair<String, String>, OwnerRevocationDecision>()
+    suspend fun pendingRevokeReason(uid: String): String? =
+        adminRunCatching { pendingCommands.read("revoke_owner", uid)?.getOrNull(1) }.getOrNull()
 
     fun revokeOwner(uid: String, reason: String) {
         if (_actionState.value == AdminActionUiState.Loading) return
-        val key = uid to reason.trim()
-        val decision = pendingRevocations[key] ?: OwnerRevocationDecision(uid = key.first, reason = key.second)
+        val decision = OwnerRevocationDecision(uid = uid, reason = reason.trim())
         val validationErr = decision.validate()
         if (validationErr != null) {
             _actionState.value = AdminActionUiState.Error(validationErr)
             return
         }
 
-        pendingRevocations[key] = decision
         _actionState.value = AdminActionUiState.Loading
         viewModelScope.launch {
-            repository.revokeOwner(decision)
-                .onSuccess {
-                    pendingRevocations.remove(key)
-                    _actionState.value = AdminActionUiState.Success("Đã thu hồi quyền chủ sân thành công")
+            pendingCommands.send("revoke_owner", uid, decision.requestId, listOf(decision.reason)) { id ->
+                repository.revokeOwner(decision.copy(requestId = id))
+            }
+                .onSuccess { outcome ->
+                    val message = when (outcome) {
+                        OwnerRevocationOutcome.REVOKED -> "Đã thu hồi quyền chủ sân thành công"
+                        OwnerRevocationOutcome.ALREADY_PROCESSED -> "Đã xác nhận yêu cầu trước. Hãy xem vai trò hiện tại của tài khoản."
+                    }
+                    _actionState.value = AdminActionUiState.Success(message)
                     if (lastUserQuery.isNotEmpty()) {
                         searchUser(lastUserQuery)
                     }
@@ -163,13 +184,18 @@ class AdminUserVenueViewModel @Inject constructor(
 
     fun searchVenue(venueId: String) {
         val trimmed = venueId.trim()
+        venueJob?.cancel()
+        if (trimmed != lastVenueQuery) {
+            venueStatsJob?.cancel()
+            _venueStatsState.value = null
+        }
         if (trimmed.isEmpty()) {
             _venueLookupState.value = VenueLookupUiState.Error("Vui lòng nhập mã cơ sở")
             return
         }
         lastVenueQuery = trimmed
         _venueLookupState.value = VenueLookupUiState.Loading
-        viewModelScope.launch {
+        venueJob = viewModelScope.launch {
             repository.getVenue(trimmed)
                 .onSuccess { venue ->
                     _venueLookupState.value = if (venue != null) {
@@ -183,6 +209,16 @@ class AdminUserVenueViewModel @Inject constructor(
                         error.localizedMessage ?: "Lỗi khi tra cứu cơ sở"
                     )
                 }
+        }
+    }
+
+    fun loadVenueStats(venueId: String, day: LocalDate) {
+        venueStatsJob?.cancel()
+        _venueStatsState.value = VenueStatsUiState(day)
+        venueStatsJob = viewModelScope.launch {
+            repository.getVenueDailyStats(venueId, day)
+                .onSuccess { _venueStatsState.value = VenueStatsUiState(day, loading = false, snapshot = it) }
+                .onFailure { _venueStatsState.value = VenueStatsUiState(day, loading = false, failed = true) }
         }
     }
 

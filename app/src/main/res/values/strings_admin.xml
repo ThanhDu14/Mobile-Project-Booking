@@ -169,10 +169,10 @@
     <string name="admin_venue_management_title">Quản lý cơ sở</string>
     <string name="admin_venue_search_hint">Tìm theo tên, địa chỉ hoặc chủ sân</string>
     <string name="admin_venue_card_title">Thông tin cơ sở</string>
-    <string name="admin_venue_lock_button">Khóa cơ sở (LOCKED)</string>
-    <string name="admin_venue_unlock_active_button">Mở khóa (ACTIVE)</string>
-    <string name="admin_venue_unlock_hidden_button">Mở khóa (HIDDEN)</string>
-    <string name="admin_venue_owner_id_label">Mã chủ sân (Owner ID):</string>
+    <string name="admin_venue_lock_button">Khóa cơ sở</string>
+    <string name="admin_venue_unlock_active_button">Mở khóa để hoạt động</string>
+    <string name="admin_venue_unlock_hidden_button">Mở khóa và giữ ẩn</string>
+    <string name="admin_venue_owner_id_label">Mã chủ sân</string>
     <string name="admin_venue_status_label">Trạng thái hiện tại:</string>
     <string name="admin_not_found_venue">Không tìm thấy cơ sở phù hợp</string>
 

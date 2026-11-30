@@ -24,6 +24,7 @@ class NotificationRouteTest {
         every { ref.get(Source.SERVER) } returns Tasks.forResult(snapshot)
         every { snapshot.exists() } returns true
         every { snapshot.getString("userId") } returns "alice"
+        every { snapshot.getString("status") } returns "ACTIVE"
         every { snapshot.get("memberIds") } returns listOf("alice")
     }
     private fun item(type: String, key: String = "bookingId") = Notification("one", type, "Saved title", "Saved body", mapOf(key to "source"), false, 1)
@@ -42,6 +43,15 @@ class NotificationRouteTest {
         assertNull(resolver.resolve(item("BOOKING_CONFIRMED")))
         every { ref.get(Source.SERVER) } returns Tasks.forException(IllegalStateException("permission denied"))
         assertNull(resolver.resolve(item("BOOKING_CONFIRMED")))
+    }
+    @Test fun `chat notification falls back after deletion or removal from membership`() = runTest {
+        val chat = item("CHAT_MESSAGE", "chatId")
+        every { snapshot.getString("status") } returns "DELETED"
+        assertNull(resolver.resolve(chat))
+        every { snapshot.getString("status") } returns "READ_ONLY"
+        assertEquals("smashnow://chat/source", resolver.resolve(chat))
+        every { snapshot.get("memberIds") } returns listOf("bob")
+        assertNull(resolver.resolve(chat))
     }
     @Test fun `saved detail types and missing identifiers avoid source fetch`() = runTest {
         val savedTypes = listOf("BOOKING_NEW", "PROMOTION", "REVIEW_NEW", "OWNER_APPROVED",

@@ -1,0 +1,11 @@
+
+ RUN  v5.1.0 F:/CSC_HCMUS/Mobile/datcau/firestore-tests
+
+
+ Test Files  33 passed (33)
+      Tests  353 passed (353)
+   Start at  21:21:06
+   Duration  113.99s (tests 83%, import 17%)
+
+    Isolate  33 workers spawned · ~209ms startup each (spawn + environment, per file)
+             at least ~6.70s faster with isolate: false — reuses workers across files instead of one per file

@@ -1,0 +1,59 @@
+{
+  "emulator": "demo-admin-repair",
+  "applications": [
+    {
+      "id": "00000000-0000-4000-8000-000000000121",
+      "uid": "ui-addition",
+      "purpose": "VENUE_ADDITION",
+      "status": "APPROVED",
+      "reviewedBy": "admin-local",
+      "claim": "OWNER",
+      "venue": {
+        "name": "UI Additional Venue",
+        "ownerId": "ui-addition",
+        "status": "ACTIVE",
+        "photoCount": 1
+      },
+      "inbox": {
+        "OWNER_APPROVED": 3
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000122",
+      "uid": "ui-claim",
+      "purpose": "OWNER_ONBOARDING",
+      "status": "APPROVED",
+      "reviewedBy": "admin-local",
+      "claim": "OWNER",
+      "venue": {
+        "name": "UI Updated Claim Venue",
+        "ownerId": "ui-claim",
+        "status": "ACTIVE",
+        "photoCount": 1
+      },
+      "inbox": {
+        "OWNER_REJECTED": 4,
+        "OWNER_APPROVED": 3
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000123",
+      "uid": "ui-race",
+      "purpose": "OWNER_ONBOARDING",
+      "status": "APPROVED",
+      "reviewedBy": "admin-local",
+      "claim": "OWNER",
+      "venue": {
+        "name": "UI Race Venue",
+        "ownerId": "ui-race",
+        "status": "ACTIVE",
+        "photoCount": 0
+      },
+      "inbox": {
+        "OWNER_REJECTED": 1,
+        "OWNER_APPROVED": 2
+      }
+    }
+  ],
+  "priorVenue": "UI Existing Venue"
+}

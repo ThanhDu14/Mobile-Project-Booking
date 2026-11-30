@@ -43,13 +43,29 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
             findNavController().navigateUp()
         }
 
-        binding.radioGroupConclusion.setOnCheckedChangeListener { _, checkedId ->
-            val report = viewModel.detailState.value.report ?: return@setOnCheckedChangeListener
-            updateSubmitButtonText(checkedId, report.targetType)
+        val chooseAction = {
+            binding.radioActionDismiss.isChecked = false
+            binding.radioActionTarget.isChecked = true
+            viewModel.detailState.value.report?.let { updateSubmitButtonText(R.id.radioActionTarget, it.targetType) }
+            Unit
         }
+        val chooseDismiss = {
+            binding.radioActionTarget.isChecked = false
+            binding.radioActionDismiss.isChecked = true
+            viewModel.detailState.value.report?.let { updateSubmitButtonText(R.id.radioActionDismiss, it.targetType) }
+            Unit
+        }
+        binding.radioActionTarget.setOnClickListener { chooseAction() }
+        binding.radioActionDismiss.setOnClickListener { chooseDismiss() }
+        (binding.radioActionTarget.parent as View).setOnClickListener { chooseAction() }
+        (binding.radioActionDismiss.parent as View).setOnClickListener { chooseDismiss() }
 
         binding.buttonSubmitConclusion.setOnClickListener {
             val report = viewModel.detailState.value.report ?: return@setOnClickListener
+            if (report.canSyncAccountLock) {
+                viewModel.submitModeration(ReportAction.LOCK_USER)
+                return@setOnClickListener
+            }
             val isDismiss = binding.radioActionDismiss.isChecked
             if (isDismiss) {
                 showDismissConfirmation()
@@ -62,7 +78,7 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
                     .setNegativeButton(R.string.admin_cancel, null)
                     .show()
             } else {
-                val action = getApplicableAction(report.targetType) ?: ReportAction.HIDE_CONTENT
+                val action = getApplicableAction(report.targetType) ?: return@setOnClickListener
                 showActionConfirmation(action)
             }
         }
@@ -91,10 +107,10 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
         val currentBinding = _binding ?: return
 
         currentBinding.progressReportSubmitting.isVisible = state.isLoading || state.isSubmitting
-        currentBinding.buttonSubmitConclusion.isEnabled = !state.isSubmitting
+        currentBinding.buttonSubmitConclusion.isEnabled = !state.isLoading && !state.isSubmitting
 
         state.report?.let { report ->
-            populateReportData(report, state.targetSummary, currentBinding)
+            populateReportData(report, state.targetSummary, state.targetRead, currentBinding)
         }
 
         state.errorMessage?.let { error ->
@@ -113,6 +129,7 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
     private fun populateReportData(
         report: AdminReport,
         targetSummary: Map<String, Any?>,
+        targetRead: Boolean,
         b: FragmentAdminReportDetailBinding,
     ) {
         val (typeName, _) = when (report.targetType) {
@@ -127,6 +144,16 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
 
         b.chipReportTargetType.text = typeName
         b.chipReportStatus.text = if (report.status == ReportStatus.OPEN) getString(R.string.admin_report_tab_open) else getString(R.string.admin_report_tab_closed)
+        b.radioGroupConclusion.isVisible = report.status == ReportStatus.OPEN
+        b.buttonSubmitConclusion.isVisible = report.status == ReportStatus.OPEN || report.canSyncAccountLock
+        val targetUnavailable = targetRead && (targetSummary.isEmpty() ||
+            targetSummary["status"] == "DELETED" || targetSummary["deletionRequestedAt"] != null)
+        val targetActionVisible = !targetUnavailable && getApplicableAction(report.targetType) != null
+        (b.radioActionTarget.parent as View).isVisible = targetActionVisible
+        if (!targetActionVisible) {
+            b.radioActionTarget.isChecked = false
+            b.radioActionDismiss.isChecked = true
+        }
 
         b.textReportReason.text = report.reason.ifBlank { "Chưa có lý do" }
         b.textReportQuote.text = "“${report.detail.ifBlank { "Chưa có nội dung báo cáo" }}”"
@@ -147,6 +174,7 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
         b.textTargetBody.text = targetSummary["content"]?.toString()
             ?: targetSummary["text"]?.toString() ?: targetSummary["comment"]?.toString()
             ?: targetSummary["body"]?.toString() ?: targetSummary["address"]?.toString() ?: targetSummary["phone"]?.toString() ?: "Không có nội dung hoặc không đủ quyền đọc"
+        if (targetUnavailable) b.textTargetBody.setText(R.string.admin_report_target_unavailable)
 
         // Conclusion setup based on target
         when (report.targetType) {
@@ -168,7 +196,12 @@ class AdminReportDetailFragment : Fragment(R.layout.fragment_admin_report_detail
             }
         }
 
-        updateSubmitButtonText(b.radioGroupConclusion.checkedRadioButtonId, report.targetType)
+        if (report.canSyncAccountLock) {
+            b.buttonSubmitConclusion.setText(R.string.admin_report_sync_account)
+        } else {
+            val action = if (b.radioActionDismiss.isChecked) R.id.radioActionDismiss else R.id.radioActionTarget
+            updateSubmitButtonText(action, report.targetType)
+        }
     }
 
     private fun getApplicableAction(targetType: ReportTargetType): ReportAction? {

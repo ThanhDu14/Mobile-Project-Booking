@@ -161,12 +161,20 @@ class FirebaseSessionManager @Inject constructor(
 
     private suspend fun onProfile(profile: MyProfile?) {
         val state = sessionState.value as? SessionState.SignedIn ?: return
+        if (state.appRole == AppRole.ADMIN && (profile == null || profile.deletionRequestedAt != null)) {
+            signOutWithoutHooks(SignOutReason.SESSION_REVOKED)
+            return
+        }
         if (profile == null) return
-        if (profile.accountStatus == STATUS_LOCKED) {
+        if (profile.accountStatus == STATUS_LOCKED || (state.appRole == AppRole.ADMIN && profile.accountStatus != "ACTIVE")) {
             signOutWithoutHooks(SignOutReason.LOCKED)
             return
         }
         val documentRole = AppRole.fromClaim(profile.role)
+        if (state.appRole == AppRole.ADMIN && documentRole != AppRole.ADMIN) {
+            signOutWithoutHooks(SignOutReason.SESSION_REVOKED)
+            return
+        }
         if (documentRole != null && documentRole != state.appRole) {
             // D ghi claim trước rồi mới ghi document (R6), nên làm mới token là thấy vai trò mới.
             val user = currentUser ?: return

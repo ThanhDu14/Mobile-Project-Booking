@@ -1,0 +1,8 @@
+ | com.example.booking_app:id/venuePhoto | Ảnh cơ sở AUDIT151126 | [55,311][187,443]
+AUDIT151126 | com.example.booking_app:id/venueName |  | [220,371][1025,424]
+TÉT OWNER CHAT 211126 PLAYER 01 | com.example.booking_app:id/messageText |  | [66,937][710,1042]
+ | com.example.booking_app:id/messageImage | Ảnh trong tin nhắn | [66,1155][616,1595]
+AUDIT211126 IMAGE | com.example.booking_app:id/messageText |  | [66,1606][437,1659]
+AUDIT211126 OWNER REPLY 01 | com.example.booking_app:id/messageText |  | [452,1772][1014,1825]
+AUDIT211126 OFLINE 01 | com.example.booking_app:id/messageText |  | [66,1938][503,1991]
+Trả lời khách | com.example.booking_app:id/messageInput |  | [165,2118][915,2250]

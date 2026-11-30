@@ -13,11 +13,15 @@ export async function publishApprovedVenuePhotos(uid: string, applicationId: str
     const destination=`${applicationId}/${path.split("/").pop()}`;
     const response=await fetch(`${base}/storage/v1/object/copy`,{method:"POST",headers:{Authorization:`Bearer ${key}`,apikey:key,"Content-Type":"application/json"},
       body:JSON.stringify({bucketId:"owner-docs",sourceKey:path,destinationKey:destination,destinationBucket:"venue-photos"})});
-    if(!response.ok && response.status !== 409) {
+    if (!response.ok && response.status !== 409) {
+      const error = response.status === 400 ? await response.json().catch(() => null) : null;
+      if (response.status !== 400) await response.body?.cancel();
+      if (error?.code !== "KeyAlreadyExists" || String(error.statusCode) !== "409") {
+        throw new HttpError(503,"STORAGE_ERROR","Không thể công khai ảnh cơ sở. Hồ sơ chưa được duyệt, hãy thử lại.");
+      }
+    } else {
       await response.body?.cancel();
-      throw new HttpError(503,"STORAGE_ERROR","Không thể công khai ảnh cơ sở. Hồ sơ chưa được duyệt, hãy thử lại.");
     }
-    await response.body?.cancel();
     output.push(destination);
   }
   return output;

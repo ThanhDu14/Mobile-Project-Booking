@@ -1,0 +1,36 @@
+﻿{
+    "command":  "lint testDebugUnitTest assembleDebug",
+    "suites":  273,
+    "tests":  1785,
+    "failures":  0,
+    "errors":  0,
+    "skipped":  2,
+    "passed":  1783,
+    "lint":  "0 errors, 864 warnings",
+    "adminRegressionCases":  [
+                                 {
+                                     "name":  "restoresExactCommandsFromDiskAfterTransportFailure",
+                                     "passed":  true
+                                 },
+                                 {
+                                     "name":  "changedPayloadCannotReplaceAnUnacknowledgedRequest",
+                                     "passed":  true
+                                 },
+                                 {
+                                     "name":  "rejectsSecondSendWhileFirstRequestIsInFlight",
+                                     "passed":  true
+                                 },
+                                 {
+                                     "name":  "reopenedResolvedLockReportCanOnlyRetryAuthSync",
+                                     "passed":  true
+                                 },
+                                 {
+                                     "name":  "reopenedBroadcastUsesTheConfirmedPayloadAndRequestIdAfterTimeout",
+                                     "passed":  true
+                                 },
+                                 {
+                                     "name":  "revokeOwner_reusesRequestAfterFailureAndRenewsAfterSuccess",
+                                     "passed":  true
+                                 }
+                             ]
+}

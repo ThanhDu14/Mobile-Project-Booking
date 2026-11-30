@@ -1,0 +1,45 @@
+deno.exe : Check supabase/functions/admin-integration.local.test.ts
+At line:8 char:1
++ & "$env:LOCALAPPDATA/npm-cache/_npx/05b6ef7b13673c57/node_modules/den ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Check supabase/...n.local.test.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+running 1 test from ./supabase/functions/admin-integration.local.test.ts
+R120 local Storage: both signed documents, denial, download and expiry ...
+------- output -------
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token
+----- output end -----
+R120 local Storage: both signed documents, denial, download and expiry ... FAILED (3s)
+
+ ERRORS
+
+R120 local Storage: both signed documents, denial, download and expiry => ./supabase/functions/admin-integration.local.test.ts:278:6
+error: AssertionError: Values are not equal: {"signedUrl":"http://127.0.0.1:55421/storage/v1/object/sign/owner-docs/storage-player-local/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/one.jpg?token=[redacted]","expiresInSeconds":300}
+
+
+    [Diff] Actual / Expected
+
+
+-   200
++   403
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.19/equals.ts:67:9)
+    at status (file:///F:/CSC_HCMUS/Mobile/datcau/supabase/functions/admin-integration.local.test.ts:25:3)
+    at async file:///F:/CSC_HCMUS/Mobile/datcau/supabase/functions/admin-integration.local.test.ts:311:3
+
+ FAILURES
+
+R120 local Storage: both signed documents, denial, download and expiry => ./supabase/functions/admin-integration.local.test.ts:278:6
+
+FAILED | 0 passed | 1 failed | 4 filtered out (3s)
+
+error: Test failed

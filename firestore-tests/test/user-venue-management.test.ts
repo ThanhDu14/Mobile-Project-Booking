@@ -106,6 +106,12 @@ describe('Feature 120 US3 User & Venue Management Security Rules Contract', () =
     }));
   });
 
+  it('Admin client must use the server for venue lock and unlock', async () => {
+    const adminDb = env.authenticatedContext('admin-uid', { appRole: 'ADMIN' }).firestore();
+    await assertFails(updateDoc(doc(adminDb, 'venues/venue-active-1'), { status: 'LOCKED' }));
+    await assertFails(updateDoc(doc(adminDb, 'venues/venue-locked-1'), { status: 'HIDDEN' }));
+  });
+
   it('Owner application status cannot be modified directly by client', async () => {
     const adminDb = env.authenticatedContext('admin-uid', { appRole: 'ADMIN' }).firestore();
     const ownerDb = env.authenticatedContext('user-1', { appRole: 'OWNER' }).firestore();
