@@ -224,7 +224,8 @@ const GROUPS: GroupSpec[] = [
 // ---------- Bài viết của G1 ----------
 
 const G1 = GROUPS[0].id;
-const postId = (n: number) => `${G1}-p${String(n).padStart(2, "0")}`;
+// Edge Function group-post bắt postId là UUID (requireUuid), giống bài tạo từ app; cố định theo n để chạy lại vẫn trùng.
+const postId = (n: number) => `0900a000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 interface PostSpec {
   n: number;
