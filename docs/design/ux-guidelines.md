@@ -225,8 +225,7 @@ Quét 81 layout `fragment_*.xml` ngày 30/11/2026 (nhánh `feat/ux-sync-phase3`)
 | `owner_calendar` | Chưa | Chưa | vòng xoay + chữ trống tự làm |
 | `owner_price_rule` | Chưa | Chưa | còn 7 chip Material3 (được phép) |
 | `owner_statistics` | Được (bảng số liệu) | Chưa | chữ trống tự làm |
-| `admin_application_queue`, `admin_report_queue` | Chưa | Chưa | vòng xoay riêng; chữ trống `textEmptyMessage` thường |
-| `admin_user_management`, `admin_venue_management`, `admin_system_vouchers`, `admin_tools_dashboard` | Chưa | Chưa rõ | vòng xoay riêng; chưa xem trạng thái trống trong code |
+| `admin_application_queue`, `admin_report_queue`, `admin_user_management`, `admin_venue_management`, `admin_system_vouchers`, `admin_tools_dashboard` | Chưa | Chưa | vòng xoay riêng; chữ trống là TextView tự làm (`textEmptyMessage`, `textUserNotFound`, `textVenueEmpty`, `textVouchersEmpty`, `textCategoryState`) |
 
 Tổng: 14/30 màn danh sách đạt cả tải và màn trống. Màn chưa đạt chủ yếu là màn chủ sân và admin, ngoài luồng demo nên đợt 2 chưa đụng.
 
@@ -243,4 +242,4 @@ Phản hồi thành công mạnh (nguyên tắc 10) hiện có ở biên nhận 
 
 ### Cách quét lại
 
-Bảng trên dựng bằng cách đọc thuộc tính trong layout (ProgressBar/SmashLoadingView, `include` state views, id chứa `empty`, style `Widget.Material3.*`, `layout_height` của nút/chip). Màn đặt trạng thái trống bằng code sẽ hiện là "Chưa rõ": mở Fragment tương ứng để xem. Khi sửa một màn, cập nhật dòng của nó trong bảng.
+Bảng trên dựng bằng cách đọc thuộc tính trong layout (ProgressBar/SmashLoadingView, `include` state views, id chứa `empty`, style `Widget.Material3.*`, `layout_height` của nút/chip). Script chỉ đọc layout, nên màn nào không có view trống trong layout thì phải mở Fragment tương ứng để xem nó đặt trạng thái trống thế nào (lần quét này đã xem hết). Khi sửa một màn, cập nhật dòng của nó trong bảng.
