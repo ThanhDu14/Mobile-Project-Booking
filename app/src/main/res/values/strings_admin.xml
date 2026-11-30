@@ -246,7 +246,6 @@
     <string name="admin_venue_status_active">Hoạt động</string>
     <string name="admin_venue_status_setup">Đang thiết lập</string>
     <string name="admin_venue_status_hidden">Tạm ẩn</string>
-    <string name="admin_venue_status_locked">Đã khóa</string>
     <string name="admin_venue_meta">%1$d sân · Chủ: %2$s</string>
     <string name="admin_venue_detail_owner">Chủ sân</string>
     <string name="admin_venue_detail_contact">Liên hệ</string>
