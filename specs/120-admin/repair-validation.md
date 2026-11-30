@@ -1,5 +1,18 @@
 # Feature 120 repair validation — 28–30/11/2026
 
+## Chốt ma trận R120-31
+
+Ngày 30/11/2026, chạy lại đủ bộ Espresso trên Vivo V2247 Android 15 với cùng cặp APK `adminlocal`. Cấu hình w600dp dùng density override trên cùng điện thoại. Dữ liệu demo đi qua Auth/Firestore Emulator, Edge Function và Supabase Storage local. [SHA-256 APK](validation/results/r120-31-final/apk-sha256.txt)
+
+| Cấu hình | Kết quả | Ảnh |
+|---|---|---|
+| Phone sáng | [12/12](validation/results/r120-31-final/phone-light.txt) | [27 ảnh](validation/screenshots/r120-31-final/phone-light/) |
+| Phone tối | [12/12](validation/results/r120-31-final/phone-dark-retry.txt) | [27 ảnh](validation/screenshots/r120-31-final/phone-dark/) |
+| w600dp sáng | [12/12](validation/results/r120-31-final/tablet-light.txt) | [27 ảnh](validation/screenshots/r120-31-final/tablet-light/) |
+| w600dp tối | [12/12](validation/results/r120-31-final/tablet-dark.txt) | [27 ảnh](validation/screenshots/r120-31-final/tablet-dark/) |
+
+Tổng **48/48 ca, 0 bỏ qua, 108 ảnh**. Ca kiểm duyệt từng mất focus đạt ở cả bốn cấu hình. Lượt phone tối đầu dừng ở bước tạo fixture do Firestore Emulator trả 500. Lượt chạy lại đủ 12 ca đạt với cùng cặp APK. Thiết bị trở về density 440, chế độ sáng và thời gian tắt màn hình ban đầu. Các cổng USB reverse của lượt này đã được gỡ. [Lỗi fixture](validation/results/r120-31-final/phone-dark.txt) · [Thiết lập sau lượt chốt](validation/results/r120-31-final/device-settings-after.txt)
+
 ## Nghiệm thu trên Vivo ngày 30/11/2026
 
 Bản `.adminlocal` dùng Auth/Firestore Emulator và Supabase Storage local. Hai Admin và người nộp dùng tài khoản demo riêng. [Log, kết quả JVM/Rules/Edge và mã SHA-256 của APK](validation/results/2026-11-30-admin/)
