@@ -71,6 +71,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 65  | 2026-11-27 | Rà soát 36 mục giao diện OWNER, sửa 14 mục theo wireframe và kiểm thử hồi quy trên vivo | 11             |
 | 66  | 2026-11-28 | Đối chiếu spec Admin sau khi gộp các tính năng liên quan, sửa lỗi và kiểm thử trên vivo | 12             |
 | 67  | 2026-11-30 | Kiểm thử duyệt hồ sơ, kiểm duyệt và phục hồi thao tác Admin trên vivo | 12             |
+| 68  | 2026-11-30 | Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120                                                                                                                                                           | 12             |
 
 ---
 
@@ -6368,5 +6369,44 @@ Cuối lượt báo các mục đã đóng, lỗi đã sửa, kết quả máy t
 - Lịch `daily-stats` được pg_cron kích hoạt lúc 00:15 giờ Việt Nam. Lượt chạy dừng vì Vault local thiếu `project_url` và `cron_secret`. Ca gọi worker và đọc projection qua bài tích hợp đã đạt. [Biên bản kiểm chứng](../../specs/120-admin/repair-validation.md)
 
 - R120-23, R120-24 và R120-30 đã đóng sau các ca tập trung trên Vivo. Bản cuối đạt 1.783 ca JVM, 2 ca DataStore bỏ qua trên Windows và lint có 0 lỗi. Phone sáng đạt 12/12. Lượt đầy đủ trên các cấu hình còn lại bị gián đoạn. Sau khi đưa việc giải phóng Intent vào bước dọn sau mỗi ca, phone tối và w600dp tối đạt 3/3 ca chạy lại ở mỗi cấu hình. w600dp sáng đạt 2/3 vì ca kiểm duyệt mất focus. ADB ghi nhận cửa sổ nổi Messenger giữ focus. R120-31 theo dõi phần ma trận còn thiếu. Density, chế độ sáng/tối và thiết lập kết nối khớp trạng thái ban đầu. [Tasks](../../specs/120-admin/tasks.md), [ca hồ sơ](../../specs/120-admin/validation/results/2026-11-30-admin/device-claim-footer.txt) và [ca kiểm duyệt](../../specs/120-admin/validation/results/2026-11-30-admin/device-moderation-followup.txt)
+
+---
+
+## Mục 68: Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120
+
+| Thông tin                | Nội dung                                           |
+| ------------------------ | -------------------------------------------------- |
+| Ngày                     | 2026-11-30                                         |
+| Người thực hiện          | Minh Nhựt                                          |
+| Nhóm tính năng liên quan | 12 (120 quản trị)                                  |
+| Công cụ AI               | Codex (GPT-6), `$humanizer:humanizer`              |
+| Mục đích                 | Chạy đủ ma trận Espresso trên vivo để chốt R120-31 |
+| Nhánh Git                | `fix-feat/120-admin`                               |
+
+### Prompt đã dùng
+
+```text
+còn 1 task feat 120 chưa xong, hãy chạy kiểm thử trên điện thoại thật.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đối chiếu `tasks.md` và báo cáo lượt trước, xác định R120-31 là mục duy nhất còn mở. Lần trước, ca kiểm duyệt ở w600dp sáng bị gián đoạn khi cửa sổ nổi Messenger giữ focus.
+- Hash APK app khớp lượt trước, còn APK test có hash khác. Chạy lại cả bốn cấu hình với cùng một cặp APK để có kết quả đầy đủ cho bản được kiểm tra.
+- Phone tối dừng trước Espresso ở lượt đầu vì Firestore Emulator trả HTTP 500 khi nạp fixture. Sau khi w600dp sáng và tối chạy xong, chạy lại toàn bộ 12 ca phone tối. Lượt chạy lại đạt và ca kiểm duyệt cũng qua ở cả bốn cấu hình.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                             | Quyết định                                                                    | Lý do                                                                      |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Cặp APK `adminlocal` và bộ Espresso quản trị                     | Dùng cùng cặp APK cho cả bốn cấu hình, lưu SHA-256                            | Kết quả của các cấu hình có thể đối chiếu với cùng một bản app và bộ test. |
+| Auth/Firestore Emulator, Edge Function và Supabase Storage local | Tái sử dụng môi trường demo                                                   | Các thao tác quản trị chạy qua SDK và backend local với dữ liệu kiểm thử.  |
+| `tasks.md` và `repair-validation.md`                             | Đóng R120-31 sau khi kiểm tra kết quả, bổ sung ma trận và liên kết bằng chứng | Mỗi cấu hình có đủ 12 ca đạt và log riêng.                                 |
+
+### Cách kiểm chứng
+
+- Vivo V2247 chạy Android 15 đạt 12/12 ở từng cấu hình phone sáng, phone tối, w600dp sáng và w600dp tối. Tổng cộng 48/48 ca, 0 bỏ qua và 108 ảnh. Hai lượt w600dp dùng density override trên cùng điện thoại. [Ma trận và ảnh](../../specs/120-admin/repair-validation.md#chốt-ma-trận-r120-31) · [SHA-256 APK](../../specs/120-admin/validation/results/r120-31-final/apk-sha256.txt)
+- Đối chiếu [log lỗi fixture](../../specs/120-admin/validation/results/r120-31-final/phone-dark.txt) với [log phone tối chạy lại](../../specs/120-admin/validation/results/r120-31-final/phone-dark-retry.txt). Chỉ tính lượt đã chạy đủ 12 ca vào kết quả.
+- Sau kiểm thử, thiết bị về density 440, chế độ sáng và thời gian tắt màn hình ban đầu. USB reverse đã được gỡ. Kiểm tra lại `tasks.md` cho kết quả 0 mục mở. [Thiết lập thiết bị](../../specs/120-admin/validation/results/r120-31-final/device-settings-after.txt) · [Tasks](../../specs/120-admin/tasks.md)
 
 ---
