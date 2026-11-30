@@ -533,7 +533,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/seeAllReviewsButton"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.SmashNow.Button.Text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"

@@ -85,9 +85,9 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnUse"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/Widget.SmashNow.Button.Tonal"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="@dimen/touch_min"
             android:minWidth="64dp"
             android:text="@string/payment_voucher_use" />
 

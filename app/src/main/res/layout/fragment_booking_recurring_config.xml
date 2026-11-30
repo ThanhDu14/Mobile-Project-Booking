@@ -78,7 +78,7 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilStartTime"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                    style="@style/Widget.SmashNow.TextInputLayout.Dropdown"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
@@ -99,7 +99,7 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilEndTime"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                    style="@style/Widget.SmashNow.TextInputLayout.Dropdown"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -131,7 +131,7 @@
             <!-- Section 3: Sân ưu tiên (Dropdown không bị đè label) -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilPreferredCourt"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                style="@style/Widget.SmashNow.TextInputLayout.Dropdown"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
@@ -152,7 +152,7 @@
             <!-- Section 4: Số tuần (Đổi thành Dropdown theo Mockup A2) -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilDurationWeeks"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                style="@style/Widget.SmashNow.TextInputLayout.Dropdown"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -190,7 +190,8 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipThisWeek"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    app:checkedIconVisible="false"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
@@ -198,7 +199,8 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipNextWeek"
-                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    app:checkedIconVisible="false"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/recurring_start_next_week" />
@@ -354,9 +356,9 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnBackToGrid"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.SmashNow.Button.Outlined"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="@dimen/touch_min"
                             android:layout_marginTop="10dp"
                             android:text="@string/recurring_btn_back_to_grid"
                             android:textColor="@color/sn_on_lamp_container"

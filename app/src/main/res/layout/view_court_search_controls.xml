@@ -54,7 +54,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/nearbySeeMap"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.SmashNow.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/nearby_see_map"
@@ -89,7 +89,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/nearbyAction"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.SmashNow.Button.Tonal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone" />
@@ -127,7 +127,7 @@
                 android:textAppearance="?attr/textAppearanceTitleSmall" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/recentAll"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.SmashNow.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/search_history_all" />
@@ -221,7 +221,7 @@
                     android:textColor="?attr/colorOnSurfaceVariant" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/filtersKeptClear"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.SmashNow.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/search_filter_clear" />
@@ -405,7 +405,7 @@
             android:textAppearance="?attr/textAppearanceTitleMedium" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sort"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.SmashNow.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:icon="@drawable/ic_sort_24" />

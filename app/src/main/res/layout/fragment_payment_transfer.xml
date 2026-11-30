@@ -348,7 +348,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSimulatePaid"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.SmashNow.Button.Tonal"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:text="@string/transfer_simulate_paid"
@@ -368,7 +368,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnSwitchToVenue"
-        style="@style/Widget.Material3.Button.OutlinedButton"
+        style="@style/Widget.SmashNow.Button.Outlined"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_margin="16dp"

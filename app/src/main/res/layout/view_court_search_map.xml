@@ -35,7 +35,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/searchArea"
-                style="@style/Widget.Material3.Button"
+                style="@style/Widget.SmashNow.Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/space_2"
@@ -83,7 +83,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mapRetry"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.SmashNow.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/space_1"

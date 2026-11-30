@@ -69,23 +69,35 @@
     </style>
 
     <style name="Widget.SmashNow.Button" parent="Widget.Material3.Button">
+        <item name="android:stateListAnimator">@animator/sn_press_scale</item>
         <item name="android:minHeight">@dimen/touch_min</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
     </style>
 
     <style name="Widget.SmashNow.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:stateListAnimator">@animator/sn_press_scale</item>
         <item name="android:minHeight">@dimen/touch_min</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textColor">@color/sn_button_outlined_fg</item>
+        <item name="iconTint">@color/sn_button_outlined_fg</item>
         <item name="strokeColor">?attr/colorOutline</item>
     </style>
 
     <style name="Widget.SmashNow.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:stateListAnimator">@animator/sn_press_scale</item>
         <item name="android:minHeight">@dimen/touch_min</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
+    </style>
+
+    <!-- Nút tông nhạt: hành động phụ nhưng vẫn cần nổi hơn nút viền -->
+    <style name="Widget.SmashNow.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:stateListAnimator">@animator/sn_press_scale</item>
     </style>
 
     <!-- Link dạng chữ đậm màu court nằm trong câu ("Chưa có tài khoản? Đăng ký") -->
@@ -114,9 +126,21 @@
         <item name="errorIconDrawable">@drawable/ic_error_24</item>
     </style>
 
-    <style name="Widget.SmashNow.TextInputLayout.OwnerLabeled" parent="Widget.SmashNow.TextInputLayout">
+    <!-- Ô nhập dùng android:hint làm nhãn: nhãn nằm trong ô, nổi lên viền khi gõ (Material chuẩn) -->
+    <style name="Widget.SmashNow.TextInputLayout.Labeled" parent="Widget.SmashNow.TextInputLayout">
         <item name="hintEnabled">true</item>
+    </style>
+
+    <style name="Widget.SmashNow.TextInputLayout.OwnerLabeled" parent="Widget.SmashNow.TextInputLayout.Labeled">
         <item name="expandedHintEnabled">false</item>
+    </style>
+
+    <!-- Ô chọn thả xuống (exposed dropdown) cùng khung với ô nhập -->
+    <style name="Widget.SmashNow.TextInputLayout.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="boxBackgroundColor">@color/sn_surface_raised</item>
+        <item name="errorIconDrawable">@drawable/ic_error_24</item>
     </style>
 
     <!-- Lỗi chung của form, không gắn với ô nào (FR-011) -->

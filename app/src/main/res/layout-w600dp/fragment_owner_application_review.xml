@@ -15,7 +15,7 @@
                 <LinearLayout android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:orientation="vertical">
                     <LinearLayout android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="56dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
                         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/owner_section_venue" android:textAppearance="?attr/textAppearanceTitleMedium" android:textStyle="bold" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/editVenue" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/owner_edit" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/editVenue" style="@style/Widget.SmashNow.Button.Text" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/owner_edit" />
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="1dp" android:background="@color/sn_line" />
                     <TextView android:id="@+id/venueSummary" android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:padding="20dp" android:lineSpacingExtra="2dp" android:textAppearance="?attr/textAppearanceBodyLarge" android:textColor="?attr/colorOnSurface" />
@@ -25,7 +25,7 @@
                 <LinearLayout android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:orientation="vertical">
                     <LinearLayout android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="56dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
                         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/owner_section_representative" android:textAppearance="?attr/textAppearanceTitleMedium" android:textStyle="bold" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/editRepresentative" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/owner_edit" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/editRepresentative" style="@style/Widget.SmashNow.Button.Text" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/owner_edit" />
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="1dp" android:background="@color/sn_line" />
                     <TextView android:id="@+id/representativeSummary" android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:padding="20dp" android:lineSpacingExtra="2dp" android:textAppearance="?attr/textAppearanceBodyLarge" />
@@ -35,7 +35,7 @@
                 <LinearLayout android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:orientation="vertical">
                     <LinearLayout android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="56dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
                         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/owner_section_photos_docs" android:textAppearance="?attr/textAppearanceTitleMedium" android:textStyle="bold" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/editFiles" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/owner_edit" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/editFiles" style="@style/Widget.SmashNow.Button.Text" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/owner_edit" />
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="1dp" android:background="@color/sn_line" />
                     <TextView android:id="@+id/filesSummary" android:layout_width="match_parent" android:layout_gravity="center_horizontal" android:layout_height="wrap_content" android:padding="20dp" android:lineSpacingExtra="2dp" android:textAppearance="?attr/textAppearanceBodyLarge" />
