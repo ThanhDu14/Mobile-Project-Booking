@@ -14,6 +14,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withSubstring
 import androidx.test.espresso.matcher.ViewMatchers.withText
@@ -108,12 +109,12 @@ class RegisterDropInFlowTest {
 
     @Test
     fun danhSach_chiTiet_xacNhan2Nguoi_mockPay_veCoQr_khongQua4ManHinh() {
+        // Đăng nhập trước khi mở app: khách chưa xem màn chào thì app hiện màn chào và bỏ deep link (M1, SessionRouter).
+        signIn()
+
         // Vào danh sách bằng deep link của graph nav_dropin (cùng màn gốc với tab "Vãng lai").
         open("smashnow://dropin")
         trackDestinations()
-
-        // Đăng nhập bằng FirebaseAuth của app (đã trỏ Emulator qua FirebaseModule) rồi chờ vai trò vào phiên.
-        signIn()
 
         // 1. Danh sách: buổi seed hiện ra (khách/người dùng chưa có quận yêu thích nên không có chip quận).
         waitUntil(allOf(withId(R.id.venueDistrict), withSubstring(VENUE_NAME)))
@@ -133,7 +134,8 @@ class RegisterDropInFlowTest {
 
         // 3. Xác nhận: tăng lên 2 người, thanh toán giả lập, gửi.
         onView(withId(R.id.partyIncrease)).perform(click())
-        onView(withId(R.id.partyValue)).check(matches(withText(context().getString(R.string.dropin_confirm_party_value, 2))))
+        // Màn xác nhận hiện số trần "2", "2 người" nằm ở contentDescription.
+        onView(withId(R.id.partyValue)).check(matches(withContentDescription(context().getString(R.string.dropin_confirm_party_value, 2))))
         onView(withId(R.id.payMockRow)).perform(click())
         onView(withId(R.id.submitButton)).perform(click())
 

@@ -12,6 +12,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -105,8 +106,9 @@ class WaitlistFlowTest {
 
     @Test
     fun chiTietBuoiDayNguoi_vaoHangCho2Nguoi_thayViTri_roiDuocDayLenThiSangVeCoNhan() {
-        open("smashnow://dropin/session/$SESSION")
+        // Đăng nhập trước khi mở app: khách chưa xem màn chào thì app hiện màn chào và bỏ deep link (M1, SessionRouter).
         signIn(waiter!!)
+        open("smashnow://dropin/session/$SESSION")
 
         // 1. Chi tiết buổi đã đủ người: thẻ hàng chờ và nút "Vào hàng chờ" (hàng chờ mở vì còn > 30 phút).
         waitUntil(withId(R.id.joinWaitlistButton))
@@ -124,7 +126,8 @@ class WaitlistFlowTest {
         // 2. Xác nhận ở chế độ hàng chờ: dòng "Chưa giữ chỗ, chưa thanh toán...", 2 người, "Vào hàng chờ".
         onView(withId(R.id.waitlistBox)).check(matches(isDisplayed()))
         onView(withId(R.id.partyIncrease)).perform(click())
-        onView(withId(R.id.partyValue)).check(matches(withText(context().getString(R.string.dropin_confirm_party_value, 2))))
+        // Màn xác nhận hiện số trần "2", "2 người" nằm ở contentDescription.
+        onView(withId(R.id.partyValue)).check(matches(withContentDescription(context().getString(R.string.dropin_confirm_party_value, 2))))
         onView(withId(R.id.payAtVenueRow)).perform(click())
         onView(withId(R.id.submitButton)).perform(click())
 
