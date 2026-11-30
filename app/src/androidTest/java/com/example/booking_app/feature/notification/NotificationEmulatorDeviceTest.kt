@@ -123,10 +123,10 @@ class NotificationEmulatorDeviceTest {
             try {
                 val phase = InstrumentationRegistry.getArguments().getString("notificationProducerPhase")
                 val bobEmail = "bob-$runId@example.test"
-                val alice = createUser(aliceEmail)
+                val alice = createUser(aliceEmail, if (phase == "direct") "OWNER" else "PLAYER")
                 android.util.Log.i("NotificationAcceptance", "Demo SDK account and profile ready")
                 val bob: String
-                if (phase == "payment" || phase == "group") {
+                if (phase == "payment" || phase == "group" || phase == "direct") {
                     session.signOut()
                     bob = createUser(bobEmail)
                     if (phase == "group") auth.signInWithEmailAndPassword(aliceEmail, password).await()
@@ -202,6 +202,36 @@ class NotificationEmulatorDeviceTest {
                     assertNull(routes.resolve(offPage))
                     assertTrue(prefs.load().getValue(NotificationType.PROMOTION))
                     android.util.Log.i("NotificationAcceptance", "Core SDK: paging, reads, offline cache, reconnect, source and account isolation")
+                }
+                if (phase == "direct") {
+                    val secret = checkNotNull(InstrumentationRegistry.getArguments().getString("notificationProducerSecret"))
+                    val chatId = listOf(alice, bob).sorted().joinToString("_")
+                    val path = "chats/$chatId"
+                    fun chat(status: String) = mapOf(
+                        "type" to "DIRECT", "status" to status, "ownerId" to alice, "playerId" to bob,
+                        "memberIds" to listOf(alice, bob), "unreadCounts" to mapOf(alice to 0, bob to 0),
+                    )
+                    seed.put(path, chat("ACTIVE"))
+                    seed.put("$path/participants/$alice", mapOf("userId" to alice, "muted" to true))
+                    val messageId = UUID.randomUUID().toString()
+                    val send = JSONObject().put("chatId", chatId).put("messageId", messageId).put("text", "Owner chat test")
+                    val token = auth.currentUser!!.getIdToken(false).await().token!!
+                    assertEquals(201, callProducer("chat-send", secret, token, send))
+                    assertEquals(200, callProducer("chat-send", secret, token, send))
+                    assertTrue(inbox.loadPage().items.isEmpty())
+                    session.signOut()
+                    auth.signInWithEmailAndPassword(aliceEmail, password).await()
+                    val item = inbox.loadPage().items.single()
+                    assertEquals("CHAT_MESSAGE", item.type)
+                    assertEquals(mapOf("chatId" to chatId, "messageId" to messageId), item.data)
+                    assertEquals("smashnow://chat/$chatId", routes.resolve(item))
+                    inbox.markRead(item.id)
+                    assertTrue(inbox.loadById(item.id)!!.isRead)
+                    seed.put(path, chat("DELETED"))
+                    assertNull(routes.resolve(item))
+                    assertTrue(inbox.loadById(item.id)!!.body.isNotBlank())
+                    android.util.Log.i("NotificationAcceptance", "Direct chat: one muted OWNER inbox item after replay, server route and deleted-source fallback")
+                    return@withTimeout
                 }
                 InstrumentationRegistry.getArguments().getString("notificationProducerSecret")?.let { secret ->
                     val joined = Instant.now().minusSeconds(60)

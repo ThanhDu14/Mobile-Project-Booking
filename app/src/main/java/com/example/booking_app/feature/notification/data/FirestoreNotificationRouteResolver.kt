@@ -35,7 +35,10 @@ class FirestoreNotificationRouteResolver @Inject constructor(
             val source = firestore.collection(candidate.first).document(id).get(Source.SERVER).awaitWithTimeout()
             if (session.currentUid() != uid || !source.exists()) return null
             if (candidate.first == "bookings" && source.getString("userId") != uid) return null
-            if (candidate.first == "chats" && uid !in ((source.get("memberIds") as? List<*>) ?: emptyList<Any>())) return null
+            if (candidate.first == "chats") {
+                val members = (source.get("memberIds") as? List<*>).orEmpty()
+                if (uid !in members || source.getString("status") == "DELETED") return null
+            }
             candidate.third + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
         } catch (e: CancellationException) { throw e
         } catch (_: Exception) { null }
