@@ -32,7 +32,7 @@ interface ChatRepository {
     fun observeMessages(chatId: String): Flow<List<ChatMessage>>
 
     /** Tải thêm tối đa 30 tin cũ hơn [before] (một lần đọc, không listener), trả theo thứ tự cũ → mới. */
-    suspend fun loadOlder(chatId: String, before: Instant): Result<List<ChatMessage>>
+    suspend fun loadOlder(chatId: String, before: Instant, beforeId: String): Result<List<ChatMessage>>
 
     /** Hàng chờ gửi cục bộ của [chatId]. */
     fun observeOutbox(chatId: String): Flow<List<OutboxEntry>>

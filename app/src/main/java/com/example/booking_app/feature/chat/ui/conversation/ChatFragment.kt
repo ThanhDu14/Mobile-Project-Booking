@@ -245,18 +245,18 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
 
         val items = (state.messages as? UiState.Content)?.data.orEmpty()
         val newTailId = items.lastOrNull()?.id
-        val shouldScrollToEnd = newTailId != null && (lastTailMessageId == null || newTailId != lastTailMessageId)
-        if (newTailId != null) {
-            lastTailMessageId = newTailId
-        }
+        val lm = (binding.messageList.layoutManager as? LinearLayoutManager)
+        val wasAtEnd = lm?.findLastVisibleItemPosition() == adapter.itemCount - 1
+        val shouldScrollToEnd = newTailId != null &&
+            (lastTailMessageId == null || (lastTailMessageId != newTailId && wasAtEnd))
+        lastTailMessageId = newTailId
         adapter.submitList(items) {
             val b = _binding ?: return@submitList
             if (items.isNotEmpty() && shouldScrollToEnd) {
                 b.messageList.scrollToPosition(items.lastIndex)
-                viewModel.onLatestMessageVisible()
             } else if (items.isNotEmpty()) {
                 val lm = b.messageList.layoutManager as? LinearLayoutManager
-                if (lm != null && lm.findLastVisibleItemPosition() >= items.lastIndex - 1) {
+                if (lm != null && lm.findLastVisibleItemPosition() >= items.lastIndex) {
                     viewModel.onLatestMessageVisible()
                 }
             }
@@ -266,7 +266,17 @@ class ChatFragment : Fragment(R.layout.fragment_chat) {
     }
 
     private fun renderHeader(header: ChatHeaderUi?) {
-        if (header == null) return
+        binding.moreButton.isVisible = header != null
+        if (header == null) {
+            binding.headerTitle.text = ""
+            binding.headerSubtitle.isVisible = false
+            binding.headerAvatar.dispose()
+            binding.headerAvatar.isVisible = false
+            binding.headerAvatarInitials.isVisible = false
+            binding.venuePhoto.dispose()
+            binding.venueBanner.isVisible = false
+            return
+        }
         val ctx = requireContext()
         val displayTitle = when {
             header.type == ChatType.GROUP -> header.title.ifBlank { ctx.getString(R.string.chat_default_group_name) }

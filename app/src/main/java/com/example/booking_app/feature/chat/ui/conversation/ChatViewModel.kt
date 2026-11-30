@@ -158,6 +158,7 @@ class ChatViewModel @Inject constructor(
     private var sessionUid: String? = null
     private var settled = false
     private var observeJob: Job? = null
+    private var paginationJob: Job? = null
     private var viewingJob: Job? = null
     private var screenVisible: Boolean = false
     private var kickedEmitted: Boolean = false
@@ -277,9 +278,11 @@ class ChatViewModel @Inject constructor(
         groupLockedByError = false
         readOnlyByError = false
         reachedOldestPage = false
+        paginationJob?.cancel()
+        currentServerMessages = emptyList()
         olderMessages.value = emptyList()
         observeJob?.cancel()
-        _uiState.update { it.copy(messages = UiState.Loading, canLoadOlder = true) }
+        _uiState.update { it.copy(messages = UiState.Loading, loadingOlder = false, canLoadOlder = true) }
 
         if (screenVisible) {
             startViewingHeartbeat(chatId)
@@ -333,6 +336,7 @@ class ChatViewModel @Inject constructor(
                     lastOtherServerMessageId = latestOtherId
                 }
                 handleOutboxErrors(snap.outbox)
+                if (kickedEmitted) return@collect
 
                 currentServerMessages = mergeServerMessages(snap.older, snap.live)
                 val merged = mergeWithOutbox(currentServerMessages, snap.outbox, uid)
@@ -372,6 +376,14 @@ class ChatViewModel @Inject constructor(
         kickedEmitted = true
         viewingJob?.cancel()
         viewingJob = null
+        paginationJob?.cancel()
+        currentServerMessages = emptyList()
+        olderMessages.value = emptyList()
+        _uiState.value = ChatUiState(
+            messages = UiState.Error(ChatError.NotParticipant().code),
+            isOffline = _uiState.value.isOffline,
+            canLoadOlder = false,
+        )
         _events.trySend(ChatEvent.KickedOut)
     }
 
@@ -380,7 +392,7 @@ class ChatViewModel @Inject constructor(
         val byId = LinkedHashMap<String, ChatMessage>(older.size + live.size)
         for (m in older) byId[m.id] = m
         for (m in live) byId[m.id] = m
-        return byId.values.sortedBy { it.createdAt ?: Instant.EPOCH }
+        return byId.values.sortedWith(compareBy<ChatMessage> { it.createdAt ?: Instant.EPOCH }.thenBy { it.id })
     }
 
     private fun mergeWithOutbox(
@@ -598,12 +610,13 @@ class ChatViewModel @Inject constructor(
         val chatId = activeChatId ?: return
         val state = _uiState.value
         if (state.loadingOlder || !state.canLoadOlder) return
-        val oldestAt = currentServerMessages.firstOrNull { it.createdAt != null }?.createdAt ?: return
+        val oldest = currentServerMessages.firstOrNull { it.createdAt != null } ?: return
+        val oldestAt = oldest.createdAt ?: return
 
         _uiState.update { it.copy(loadingOlder = true) }
-        sessionScope.launch {
+        paginationJob = sessionScope.launch {
             val result = try {
-                loadOlderMessages(chatId, oldestAt)
+                loadOlderMessages(chatId, oldestAt, oldest.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
