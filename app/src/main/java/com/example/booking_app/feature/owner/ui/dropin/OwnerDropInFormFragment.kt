@@ -11,6 +11,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.FormDateTime
+import com.example.booking_app.core.ui.bindDateInput
+import com.example.booking_app.core.ui.bindTimeInput
+import com.example.booking_app.core.ui.readFormDate
+import com.example.booking_app.core.ui.readFormTime
+import com.example.booking_app.core.ui.showFormError
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentOwnerDropinFormBinding
 import com.example.booking_app.feature.owner.domain.dropin.OwnerDropInDraft
@@ -43,6 +49,9 @@ class OwnerDropInFormFragment : Fragment(R.layout.fragment_owner_dropin_form) {
         view.keepFormAboveKeyboard()
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerDropinFormBinding.bind(view)
+        bindDateInput(binding.date)
+        bindTimeInput(binding.startTime)
+        bindTimeInput(binding.endTime)
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         venues = emptyList()
         courts = emptyList()
@@ -121,9 +130,9 @@ class OwnerDropInFormFragment : Fragment(R.layout.fragment_owner_dropin_form) {
         if (!populated && sessionId != null && courts.isNotEmpty()) {
             state.sessions.firstOrNull { it.sessionId == sessionId }?.let { session ->
                 val start=session.startAt.atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
-                binding.date.setText(start.toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE))
-                binding.startTime.setText(start.format(DateTimeFormatter.ofPattern("HH:mm")))
-                binding.endTime.setText(session.endAt.atZone(start.zone).format(DateTimeFormatter.ofPattern("HH:mm")))
+                binding.date.setText(start.toLocalDate().format(FormDateTime.dateFormat))
+                binding.startTime.setText(start.format(FormDateTime.timeFormat))
+                binding.endTime.setText(session.endAt.atZone(start.zone).format(FormDateTime.timeFormat))
                 binding.capacity.setText(session.capacity.toString()); binding.price.setText(session.pricePerPersonVnd.toString())
                 binding.note.setText(session.note)
                 binding.levelSpinner.setSelection(listOf("BEGINNER","INTERMEDIATE","ADVANCED").indexOf(session.level).coerceAtLeast(0))
@@ -149,12 +158,20 @@ class OwnerDropInFormFragment : Fragment(R.layout.fragment_owner_dropin_form) {
     }
 
     private fun submitForm() {
+        val date = binding.date.readFormDate()
+        val start = binding.startTime.readFormTime()
+        val end = binding.endTime.readFormTime()
+        if (date == null || start == null || end == null) return
+        if (end <= start) {
+            binding.endTime.showFormError(R.string.form_invalid_time_range)
+            return
+        }
         val input = OwnerDropInDraft(
             venueId = venueId.orEmpty(),
             courtIds = selectedCourtIds.toList(),
-            date = binding.date.text?.toString().orEmpty().trim(),
-            startTime = binding.startTime.text?.toString().orEmpty().trim(),
-            endTime = binding.endTime.text?.toString().orEmpty().trim(),
+            date = date.format(DateTimeFormatter.BASIC_ISO_DATE),
+            startTime = start.format(FormDateTime.timeFormat),
+            endTime = end.format(FormDateTime.timeFormat),
             level = when (binding.levelSpinner.selectedItemPosition) {
                 0 -> "BEGINNER"
                 1 -> "INTERMEDIATE"

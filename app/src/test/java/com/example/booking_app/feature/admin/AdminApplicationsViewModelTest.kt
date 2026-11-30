@@ -43,6 +43,24 @@ class AdminApplicationsViewModelTest {
     }
 
     @Test
+    fun reopeningQueueReusesRealtimeListenerUntilRetryOrFilterChange() = runTest {
+        val vm = AdminApplicationsViewModel(fakeRepository)
+        runCurrent()
+        // The activity starts its badge observer, then the queue opens and is reopened.
+        repeat(3) {
+            vm.loadQueue()
+            runCurrent()
+        }
+        assertEquals(1, fakeRepository.queueReads)
+        vm.loadQueue(refresh = true)
+        runCurrent()
+        assertEquals(2, fakeRepository.queueReads)
+        vm.selectStatus("APPROVED")
+        runCurrent()
+        assertEquals(3, fakeRepository.queueReads)
+    }
+
+    @Test
     fun loadQueue_whenEmpty_exposesEmptyState() = runTest {
         val vm = AdminApplicationsViewModel(fakeRepository)
         advanceUntilIdle()
@@ -292,10 +310,12 @@ private class FakeAdminApplicationRepository : AdminApplicationRepository {
     var reviewCalls = 0
     var observedStatus: String? = null
     var observedLimit = 0L
+    var queueReads = 0
     val detailGates = mutableMapOf<String, CompletableDeferred<Result<AdminOwnerApplication>>>()
     val reviewGates = mutableMapOf<String, CompletableDeferred<Result<Unit>>>()
 
     override fun observeApplications(status: String, limit: Long): Flow<List<AdminOwnerApplication>> {
+        queueReads++
         observedStatus = status; observedLimit = limit
         return observePendingApplications()
     }

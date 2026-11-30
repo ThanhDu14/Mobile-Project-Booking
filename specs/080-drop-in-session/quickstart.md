@@ -50,7 +50,7 @@ deno test -A supabase/functions/register-drop-in supabase/functions/cancel-drop-
 | Q1 | Đăng nhập `player1` (hồ sơ có khu vực Quận 10), mở "Vãng lai" | Danh sách sắp theo giờ bắt đầu, chip "Quận 10" đã chọn sẵn; không thấy buổi đã qua, buổi bị hủy, buổi của cơ sở `HIDDEN`; buổi `FULL` có nhãn "Đã đủ người" | US1, AC 1.1, 1.2, 1.4, 1.5 |
 | Q2 | Thêm lọc thứ Bảy + Tối + Trung bình + ≤ 80.000 đ, sau đó bỏ từng chip | Chỉ còn buổi thỏa đủ điều kiện; bỏ chip thì danh sách mở rộng lại; lọc không có kết quả thì hiện màn hình trống | AC 1.3, 1.6 |
 | Q3 | Mở chi tiết buổi còn 3 chỗ trên máy A. Trên máy B (`player2`) đăng ký 1 người | Máy A đổi "còn 3/…" thành "còn 2/…" trong ≤ 5 giây mà không cần tải lại | AC 1.7, SC-006 |
-| Q4 | `player1` đăng ký 2 người, "Thanh toán ngay (giả lập)" | Ô số người tối đa là 2. Vé hiện "Đã thanh toán", có QR, mã `DI-…`, số người 2. Buổi chuyển "Đã đủ người". Có nhãn "thanh toán giả lập" | AC 2.1–2.3, FR-010 |
+| Q4 | `player1` đăng ký 2 người, "Thanh toán ngay (giả lập)" | Ô số người tối đa là 2. Vé hiện "Đã thanh toán", có QR, mã `DI…`, số người 2. Buổi chuyển "Đã đủ người". Có nhãn "thanh toán giả lập" | AC 2.1–2.3, FR-010 |
 | Q5 | Ở màn hình xác nhận: bật chế độ máy bay, bấm "Xác nhận", tắt máy bay, bấm lại 3 lần | Báo mất mạng, giữ lựa chọn; cuối cùng chỉ có 1 đăng ký (kiểm tra trên Emulator UI) | AC 2.6, 2.8, SC-003 |
 | Q6 | Mở lại chi tiết buổi đã đăng ký | Nút đổi thành "Xem vé của bạn" | AC 2.7 |
 | Q7 | Mở vé một lần, bật chế độ máy bay, đóng rồi mở lại app, vào "Lượt vãng lai của tôi" và mở vé | Vé và QR hiện trong < 1 giây | FR-015, SC-007 |

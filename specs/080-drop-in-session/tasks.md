@@ -67,7 +67,7 @@ Hilt, Firebase, supabase-kt và `core/` do [tasks 010](../010-account-auth/tasks
   - `computeRefund`: các mốc 239/240/241 phút; `sessionChanged = true` còn 30 phút → hoàn 100%; `AT_VENUE` → `refundAmount = 0`, `reason = AT_VENUE`.
   - `deriveSessionFields`: `timeSlot` đúng biên 05:00/11:00/13:00/18:00; `date` theo `Asia/Ho_Chi_Minh`.
   - `newQrToken`: 43 ký tự base64url, không trùng sau 10.000 lần.
-  - `newTicketCode`: đúng `^DI-[A-HJ-NP-Z2-9]{8}$`.
+  - `newTicketCode`: đúng `^DI[A-HJ-NP-Z2-9]{8}$`.
 - [x] T006 Cài `FN/_shared/dropin.ts` theo [contract mục 3](contracts/edge-functions-dropin.md#3-hàm-dùng-chung-trong-_shareddropints):
   - `deriveSessionFields`, `computeRefund` (hoàn 100% khi `paymentStatus == PAID` và (`sessionChanged` hoặc `startAt − serverNow ≥ 240 phút`)).
   - `cancelRegistrationInTx(tx, sessionId, uid, cancelledBy, opts)`:

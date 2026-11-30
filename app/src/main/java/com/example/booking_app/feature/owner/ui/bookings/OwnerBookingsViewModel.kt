@@ -36,6 +36,7 @@ data class OwnerBookingsUiState(
     val isEmpty: Boolean = false,
     val actionInProgress: Boolean = false,
     val actionMessage: String? = null,
+    val cancellationSucceeded: Boolean = false,
     val now: Instant = Instant.now(Clock.systemUTC()),
 )
 
@@ -102,7 +103,7 @@ class OwnerBookingsViewModel @Inject constructor(
     }
 
     fun clearActionMessage() {
-        _uiState.value = _uiState.value.copy(actionMessage = null)
+        _uiState.value = _uiState.value.copy(actionMessage = null, cancellationSucceeded = false)
     }
 
     fun submit(command: OwnerBookingCommand) {
@@ -120,7 +121,12 @@ class OwnerBookingsViewModel @Inject constructor(
         viewModelScope.launch {
             bookingRepository.submit(command)
                 .onSuccess {
-                    _uiState.value = _uiState.value.copy(actionInProgress = false, actionMessage = "Đã cập nhật booking")
+                    val wasCancellation = command is OwnerBookingCommand.CancelConfirmed
+                    _uiState.value = _uiState.value.copy(
+                        actionInProgress = false,
+                        actionMessage = if (wasCancellation) null else "Đã cập nhật booking",
+                        cancellationSucceeded = wasCancellation,
+                    )
                     refresh()
                 }
                 .onFailure { failure ->

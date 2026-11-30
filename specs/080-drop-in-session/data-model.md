@@ -67,7 +67,7 @@ ID = `uid` (đặc tả CSDL mục 5). Client **chỉ đọc**. Mọi ghi đi qu
 | `amount` 🔒 | Long | `pricePerPerson × partySize` (thêm người thì cộng `pricePerPerson × additional`, FR-008a) |
 | `refundAmount` 🔒 **[MỚI]** | Long? | Số tiền đã hoàn (giả lập) |
 | `qrToken` 🔒 | String? | 32 byte ngẫu nhiên base64url; `null` khi `CANCELLED` |
-| `ticketCode` 🔒 **[MỚI]** | String? | `DI-XXXXXXXX`; `null` khi `CANCELLED` |
+| `ticketCode` 🔒 **[MỚI]** | String? | `DIXXXXXXXX`. Mã cũ `DI-XXXXXXXX` vẫn tra được. Giá trị là `null` khi `CANCELLED`. |
 | `requestId` 🔒 | String | UUID của lần đăng ký gần nhất (idempotent) |
 | `lastAddRequestId` 🔒 **[MỚI]** | String? | UUID của lần thêm người gần nhất (`ADD_PARTY`, FR-008a); gửi lại cùng mã thì không cộng hai lần |
 | `cancelRequestId` 🔒 **[MỚI]** | String? | UUID của lần hủy |

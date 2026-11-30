@@ -144,7 +144,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="@dimen/space_2"
                         android:layout_weight="1"
-                        android:hint="@string/owner_voucher_create_from_date"
+                        android:hint="@string/form_voucher_start_date"
                         app:endIconDrawable="@drawable/ic_calendar_24"
                         app:endIconMode="custom">
 
@@ -162,7 +162,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="@dimen/space_2"
                         android:layout_weight="1"
-                        android:hint="@string/owner_voucher_create_to_date"
+                        android:hint="@string/form_voucher_end_date"
                         app:endIconDrawable="@drawable/ic_calendar_24"
                         app:endIconMode="custom">
 

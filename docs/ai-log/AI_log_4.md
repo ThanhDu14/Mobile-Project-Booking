@@ -72,6 +72,8 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 66  | 2026-11-28 | Đối chiếu spec Admin sau khi gộp các tính năng liên quan, sửa lỗi và kiểm thử trên vivo                                                                                                                            | 12             |
 | 67  | 2026-11-30 | Kiểm thử duyệt hồ sơ, kiểm duyệt và phục hồi thao tác Admin trên vivo                                                                                                                                              | 12             |
 | 68  | 2026-11-30 | Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120                                                                                                                                                           | 12             |
+| 69  | 2026-11-30 | Giảm tải trùng, sửa thông báo hủy và thống nhất khu vực, ngày giờ trên ADMIN và OWNER                                                                                                                              | 11, 12         |
+| 70  | 2026-11-30 | Sửa check-in bằng mã rút gọn và QR, bỏ dấu gạch ở mã hiển thị và triển khai checkin-booking                                                                                                                        | 06, 08, 11     |
 
 ---
 
@@ -6408,5 +6410,121 @@ còn 1 task feat 120 chưa xong, hãy chạy kiểm thử trên điện tho
 - Vivo V2247 chạy Android 15 đạt 12/12 ở từng cấu hình phone sáng, phone tối, w600dp sáng và w600dp tối. Tổng cộng 48/48 ca, 0 bỏ qua và 108 ảnh. Hai lượt w600dp dùng density override trên cùng điện thoại. [Ma trận và ảnh](../../specs/120-admin/repair-validation.md#chốt-ma-trận-r120-31) · [SHA-256 APK](../../specs/120-admin/validation/results/r120-31-final/apk-sha256.txt)
 - Đối chiếu [log lỗi fixture](../../specs/120-admin/validation/results/r120-31-final/phone-dark.txt) với [log phone tối chạy lại](../../specs/120-admin/validation/results/r120-31-final/phone-dark-retry.txt). Chỉ tính lượt đã chạy đủ 12 ca vào kết quả.
 - Sau kiểm thử, thiết bị về density 440, chế độ sáng và thời gian tắt màn hình ban đầu. USB reverse đã được gỡ. Kiểm tra lại `tasks.md` cho kết quả 0 mục mở. [Thiết lập thiết bị](../../specs/120-admin/validation/results/r120-31-final/device-settings-after.txt) · [Tasks](../../specs/120-admin/tasks.md)
+
+---
+
+## Mục 69: Giảm tải trùng và sửa biểu mẫu ADMIN, OWNER
+
+| Thông tin                | Nội dung                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                   |
+| Người thực hiện          | Minh Nhựt                                                                                   |
+| Nhóm tính năng liên quan | 11 (111 thiết lập cơ sở, 112 vận hành chủ sân), 12 (120 quản trị), đối chiếu 050, 060 và 110 |
+| Công cụ AI               | Codex (GPT-6), `$humanizer:humanizer`                                                        |
+| Mục đích                 | Giảm lượt tải lặp, sửa thông báo hủy và chuẩn hóa nhập khu vực, ngày giờ                     |
+| Nhánh Git                | `fix-feat/120-admin`                                                                         |
+
+### Prompt đã dùng
+
+```text
+Hãy rà soát và sửa trực tiếp các vấn đề dưới đây trên luồng ADMIN và CHỦ SÂN (OWNER) trong repository hiện tại. Đọc AGENTS.md, kiểm tra `git status` và đối chiếu spec, contracts, UI trước khi sửa. Giữ nguyên các thay đổi đang có và tái sử dụng thành phần chung của dự án.
+
+1. Giảm số lần gọi API và tải lại dữ liệu
+- Tìm các màn hình đang gọi lại cùng một API khi đổi tab, quay lại từ màn chi tiết, xoay màn hình hoặc mở lại app. Phân biệt lượt gọi trùng với listener realtime cần thiết.
+- Tái sử dụng cache hiện có nếu phù hợp. Gộp các lượt tải đồng thời cùng khóa. Tách cache theo tài khoản, cơ sở và bộ lọc ở những nơi có liên quan.
+- Làm mới dữ liệu sau khi lưu, sửa, xóa hoặc người dùng yêu cầu tải lại. Xóa cache riêng tư khi đăng xuất hoặc đổi tài khoản. Những thao tác cần quyền hoặc trạng thái mới nhất, như duyệt hồ sơ và đặt sân, vẫn phải kiểm tra với server.
+- Ghi lại số lượt gọi trước và sau cho ít nhất một luồng tái hiện được. Kiểm tra rằng dữ liệu vừa sửa xuất hiện đúng khi quay lại màn hình.
+
+2. Sửa thông báo hủy thành công
+- Tìm các luồng hủy có thông báo thành công và xác định màn hình dùng dấu tick xanh. Đổi biểu tượng ở thông báo hủy thành dấu X đỏ.
+- Giữ nội dung “Đã hủy thành công” hoặc dùng tên đối tượng đã hủy để người dùng hiểu thao tác đã hoàn tất. Kiểm tra biểu tượng, màu và nội dung ở giao diện sáng/tối. Giữ nguyên biểu tượng của các thông báo thành công khác và trạng thái lỗi.
+
+3. Đối chiếu quận/huyện với vị trí trên bản đồ
+- Kiểm tra lúc nhập địa chỉ, chọn quận/huyện, đặt hoặc kéo ghim, lưu và mở lại hồ sơ/cơ sở. Đối chiếu tên và mã khu vực trong danh mục backend với kết quả của nhà cung cấp bản đồ, có xét tên cũ, tên mới và cách viết khác nhau.
+- Nếu ghim và địa chỉ không khớp, hiển thị chỗ lệch để người dùng chọn lại khu vực hoặc chỉnh ghim. Giữ nguyên dữ liệu người dùng đã nhập cho tới khi họ xác nhận. Khi nhà cung cấp không trả đủ thông tin, báo chưa thể đối chiếu.
+- Kiểm tra các ca ghim đúng khu vực, ghim sang khu vực khác và cơ sở cũ mở lại để chỉnh sửa.
+
+4. Thống nhất cách nhập ngày và giờ trên ADMIN và OWNER
+- Rà soát các trường ngày/giờ ở tạo và sửa voucher, thiết lập khung giờ, khóa/mở giờ, lịch và bộ lọc khoảng ngày có liên quan. Theo định dạng đã chốt trong spec. Nếu chưa có chuẩn chung, dùng `dd/MM/yyyy` cho ngày và `HH:mm` theo hệ 24 giờ trên giao diện tiếng Việt.
+- Mỗi trường phải hỗ trợ cả bộ chọn và nhập trực tiếp. Chọn bằng picker cập nhật nội dung ô nhập. Khi mở picker sau khi gõ giá trị hợp lệ, picker mở tại giá trị đã nhập.
+- Dùng chung logic định dạng, phân tích và kiểm tra dữ liệu. Báo lỗi ngay tại trường với ngày không tồn tại, giờ sai, khoảng bắt đầu/kết thúc không hợp lệ hoặc thời hạn voucher không hợp lệ. Giữ múi giờ, kiểu dữ liệu API và quy tắc nghiệp vụ hiện hành.
+
+Kiểm thử và bàn giao
+- Chạy test, build và lint phù hợp. Nếu có Android thật kết nối, cài bản mới và kiểm tra trực tiếp cả ADMIN lẫn OWNER bằng dữ liệu demo hoặc tài khoản kiểm thử được phép.
+- Kiểm tra tối thiểu luồng mở lại màn hình để đo số lượt tải, thông báo hủy, ghim lệch khu vực và hai cách nhập ngày/giờ trong voucher và khung giờ. Lưu ảnh hoặc log cho các ca đã thao tác.
+- Báo bằng tiếng Việt nguyên nhân, file sửa, kết quả trước và sau, bằng chứng và phần còn chưa xác minh. Ghi rõ ca nào chạy trên máy thật, ca nào chỉ chạy tự động.
+- Không tự commit, push hoặc deploy.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Hàng chờ ADMIN tạo lại listener cùng truy vấn khi người dùng quay về màn hình. Bản sửa giữ listener đang chạy, tạo truy vấn mới khi đổi bộ lọc, tăng giới hạn hoặc bấm thử lại. Danh mục, voucher ADMIN và danh sách cơ sở OWNER dùng cache trong phiên tối đa 30 giây. Lượt đọc cùng khóa dùng chung kết quả. Dữ liệu cache được xóa khi lưu thành công, đăng xuất hoặc đổi tài khoản hay vai trò.
+- Thông báo hủy thành công dùng dấu X đỏ ở chế độ sáng và tối. Biểu mẫu đối chiếu ghim với mã, tên và bí danh khu vực. Với địa chỉ 93 Bình Thung, Đông Hòa, chọn Dĩ An, dịch vụ bản đồ trên máy chỉ trả đủ thông tin để nhận diện thành phố. App hiển thị “Chưa thể đối chiếu với danh mục khu vực” và giữ địa chỉ, khu vực, ghim trong bản nháp.
+- Các biểu mẫu dùng `dd/MM/yyyy` và `HH:mm`, hỗ trợ gõ tay và mở picker tại giá trị đã nhập. App báo lỗi ngay tại ô có dữ liệu sai. Màn Khóa giờ và Bảng giá đã bỏ icon trang trí bị trùng để mỗi ô còn một nút mở picker.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                               | Quyết định                                                                    | Lý do                                                                                          |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `SessionReadCache.kt` và ViewModel hàng chờ ADMIN  | Gộp lượt đọc cùng khóa, làm mới sau khi ghi và tái sử dụng listener hiện hành | Giảm tải lặp khi quay lại màn hình. Duyệt hồ sơ, đặt sân và cập nhật slot vẫn kiểm tra server. |
+| `CancellationNotice.kt`                            | Dùng icon X với màu `sn_danger` cho thông báo hủy thành công                  | Phản hồi hủy nhất quán trên giao diện sáng và tối.                                             |
+| `DistrictComparison.kt` và `VenueDistrictCheck.kt` | Đối chiếu ghim với danh mục và cho người dùng xác nhận nếu lệch               | Giữ thông tin đã nhập khi dữ liệu bản đồ thiếu hoặc khác khu vực đã chọn.                      |
+| `DateTimeInput.kt` và biểu mẫu ADMIN, OWNER        | Dùng chung parser, picker và lỗi tại trường. Giữ kiểu dữ liệu API hiện hành   | Ngày giờ nhập tay và ngày giờ từ picker cho cùng kết quả.                                      |
+
+### Cách kiểm chứng
+
+- Đo cùng chuỗi vào và quay lại hàng chờ trên hai bản ViewModel. Số lần đăng ký listener giảm từ 4 xuống 1. Trên Vivo V2247, địa chỉ vừa lưu xuất hiện khi quay về danh sách cơ sở, sau đó đã khôi phục địa chỉ demo. [Số lượt đăng ký](../validation/admin-owner-forms-2026-11-30/admin-queue-request-count.txt) · [Ảnh sau khi lưu](../validation/admin-owner-forms-2026-11-30/owner-fresh-after-save.png)
+- Vivo xác minh picker voucher OWNER mở tại ngày đã gõ và cập nhật ngày sau khi chọn. Màn Khóa giờ hiển thị một picker mỗi ô, báo lỗi với khoảng 08:30–08:00 và trả một khung 30 phút khi đổi giờ kết thúc thành 09:00. Trên bản ADMIN cô lập, hai thời điểm voucher lưu trong Firestore Emulator khớp giờ Việt Nam đã nhập. [Báo cáo và ảnh](../validation/admin-owner-forms-2026-11-30/README.md)
+- `:app:assembleDebug` và `:app:lintDebug` thành công. 236 ca JVM và hai ca Android trên Vivo đạt. JVM bao phủ khu vực khớp, lệch và bí danh. Trên Vivo chỉ xác nhận được nhánh thiếu dữ liệu bản đồ ở ca 93 Bình Thung. Ca hủy trên máy kiểm tra hộp thoại sáng/tối. Thao tác hủy booking OWNER từ đầu đến cuối và sửa voucher ADMIN đã tồn tại còn chưa chạy trên máy. [Log Android](../validation/admin-owner-forms-2026-11-30/admin-device-tests.txt) · [Ảnh bản nháp](../validation/admin-owner-forms-2026-11-30/owner-93-binh-thung-di-an.png)
+
+---
+
+## Mục 70: Sửa mã check-in và triển khai `checkin-booking`
+
+| Thông tin                | Nội dung                                                                |
+| ------------------------ | ----------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                              |
+| Người thực hiện          | Minh Nhựt                                                              |
+| Nhóm tính năng liên quan | 06 (060 lịch đặt), 08 (080 vãng lai), 11 (112 vận hành chủ sân)         |
+| Công cụ AI               | Codex (GPT-6), `$humanizer:humanizer`                                   |
+| Mục đích                 | Tra cùng một đơn bằng mã đọc tay và QR, đồng bộ mã hiển thị bỏ dấu gạch |
+| Nhánh Git                | `fix-feat/120-admin`                                                    |
+
+### Prompt đã dùng
+
+```text
+Hãy sửa trực tiếp luồng check-in CHỦ SÂN trong repository để nhập mã đặt sân dạng chữ hoặc quét QR đều tìm được cùng một đơn.
+
+Hiện màn Chi tiết đơn của PLAYER hiển thị mã rút gọn như SN-2812 và hướng dẫn đọc mã cho chủ sân. Endpoint checkin-booking chỉ tra theo bookingId đầy đủ hoặc qrToken, nên mã hiển thị chưa dùng được khi nhập tay.
+
+1. Đọc AGENTS.md, kiểm tra git status và đối chiếu hợp đồng check-in trong specs/060-my-bookings và specs/112-owner-operations. Giữ nguyên các thay đổi đang có.
+2. Nối luồng nhập tay với mã hiển thị. Chấp nhận SN-2812, #SN-2812 và mã viết thường hoặc có khoảng trắng ở hai đầu. Giữ nguyên payload QR và khả năng dùng bookingId đầy đủ.
+3. Tra mã ngắn phía server trong phạm vi cơ sở mà chủ sân có quyền quản lý. Nếu nhiều đơn cùng khớp, yêu cầu chọn đúng cơ sở hoặc quét QR. Tuyệt đối không tự chọn một đơn. Hỗ trợ cả đơn đã tạo trước bản sửa. Giữ nguyên Firebase Rules, quyền sở hữu cơ sở, trạng thái đơn, khung giờ check-in, xác nhận thu tiền và chống check-in lặp.
+4. Hiển thị thông báo riêng cho mã sai định dạng, không tìm thấy đơn và mã trùng. Đồng bộ mã và hướng dẫn trên màn PLAYER với ô nhập của OWNER.
+5. Chạy test cho mã ngắn, QR, mã trùng, đơn thuộc cơ sở khác và check-in lặp. Nếu có Android thật, dùng dữ liệu demo để xác nhận cả hai cách đều tra đúng cùng một đơn, sau đó hoàn tất check-in chỉ một lần.
+
+Báo cáo tiếng Việt gồm nguyên nhân, file sửa, kết quả test và phần chưa xác minh. Không tự commit, push hoặc deploy.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Màn PLAYER hiển thị mã rút gọn nhưng `checkin-booking` trên cloud lúc đó chỉ tra ID đầy đủ hoặc `qrToken`. Log khi bấm Kiểm tra trên Samsung A54 ghi HTTP 404 `BOOKING_NOT_FOUND`. Bản sửa tra mã ngắn phía server trong các cơ sở chủ sân có quyền quản lý và xử lý cả đơn cũ. Khi trùng mã, app yêu cầu chọn cơ sở hoặc quét QR.
+- Theo yêu cầu tiếp theo, mã đặt sân và vé vãng lai hiển thị dạng `SN2812` và `DI7K3QXZ9M`. Mã cũ có dấu gạch vẫn nhập được. Ô nhập hiển thị “Đã quét QR” sau khi quét, còn request giữ nguyên dữ liệu QR. Quyền cơ sở, thời gian check-in, xác nhận thu tiền và chặn check-in lặp vẫn do server kiểm tra.
+- Sau khi người dùng yêu cầu deploy, chỉ triển khai `checkin-booking` lên Supabase production. Phiên bản 10 ở trạng thái `ACTIVE`. Bản app và các thay đổi backend vãng lai của lượt này còn ở bản local.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                               | Quyết định                                                                                             | Lý do                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `BookingCode.kt`, chi tiết đơn PLAYER và màn check-in OWNER        | Dùng chung định dạng mã hiển thị và tách dữ liệu quét khỏi ô nhập tay                                  | Mã trong hướng dẫn của PLAYER dùng được ở ô nhập OWNER. QR giữ đúng giá trị để tra vé hoặc đơn. |
+| `checkin-booking/handler.ts` và test                               | Tra mã mới và mã cũ theo cơ sở có quyền, trả lỗi riêng khi sai định dạng, không tìm thấy hoặc trùng mã | Đơn cũ vẫn dùng được. Kết quả trùng cần chủ sân xác nhận bằng cơ sở hoặc QR.                    |
+| `_shared/dropin.ts`, `owner-checkin-dropin-registration` và màn vé | Sinh mã mới không dấu gạch, chấp nhận mã cũ khi nhập. Yêu cầu QR nếu có hai vé cùng khớp               | Vé đã phát hành vẫn dùng được và tránh ghi nhầm lượt check-in.                                  |
+| Supabase Edge Function `checkin-booking`                           | Deploy riêng hàm đã sửa theo yêu cầu của người dùng                                                    | App đang cài gọi đúng endpoint vừa cập nhật.                                                    |
+
+### Cách kiểm chứng
+
+- Samsung A54 quét QR demo bằng camera thật. Bản app cô lập dùng Edge local và Firebase Emulator để tra cùng đơn như khi nhập tay, ghi nhận thu tiền một lần. Lần check-in tiếp theo trả `ALREADY_CHECKED_IN`. [Log camera](../validation/owner-checkin-short-code-2026-11-30/camera-test.txt) · [Ảnh thành công](../validation/owner-checkin-short-code-2026-11-30/camera-checkin-success.png)
+- Vivo V2247 chạy ca nhập `SN2812` và dùng payload QR đã giải mã trên cùng đơn demo. Kết quả chỉ ghi check-in một lần. Build debug thành công, 43 ca JVM và 109 ca Deno/Emulator đạt. [Log kiểm thử](../validation/compact-public-codes-2026-11-30/verification.txt) · [Ảnh nhập mã](../validation/compact-public-codes-2026-11-30/booking-SN2812.png)
+- Trước deploy, 15 ca Deno của `checkin-booking` và `deno check` đạt. Sau deploy, bundle tải lại từ Supabase khớp mã đã kiểm thử. GET trả HTTP 405 và POST thiếu xác thực trả HTTP 401. Lượt xác minh production dừng ở smoke test. Chưa xác minh thao tác nhập lại `SN2812` trên backend thật sau deploy.
 
 ---

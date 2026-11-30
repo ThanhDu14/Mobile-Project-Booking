@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="form_choose_date">Chọn ngày</string>
+    <string name="form_choose_time">Chọn giờ</string>
+    <string name="form_end_of_day">Hết ngày (24:00)</string>
+    <string name="form_half_hour">Chọn mốc giờ 00 hoặc 30 phút</string>
+    <string name="form_invalid_date">Nhập ngày hợp lệ theo dd/MM/yyyy</string>
+    <string name="form_invalid_time">Nhập giờ hợp lệ theo HH:mm</string>
+    <string name="form_invalid_date_range">Ngày kết thúc phải từ ngày bắt đầu trở đi</string>
+    <string name="form_invalid_time_range">Giờ kết thúc phải sau giờ bắt đầu</string>
+    <string name="form_invalid_voucher_range">Thời điểm hết hạn phải sau thời điểm bắt đầu</string>
+    <string name="form_voucher_start_date">Ngày bắt đầu (dd/MM/yyyy)</string>
+    <string name="form_voucher_end_date">Ngày hết hạn (dd/MM/yyyy)</string>
+    <string name="form_voucher_start_time">Giờ bắt đầu (HH:mm)</string>
+    <string name="form_voucher_end_time">Giờ hết hạn (HH:mm)</string>
+    <string name="form_voucher_local_time">Ngày và giờ theo múi giờ Việt Nam.</string>
+    <string name="form_district_checking">Đang đối chiếu khu vực của ghim…</string>
+    <string name="form_district_match">Ghim khớp khu vực %1$s</string>
+    <string name="form_district_mismatch">Đã chọn %1$s, nhưng ghim ở %2$s. Hãy chọn lại khu vực hoặc chỉnh ghim.</string>
+    <string name="form_district_unavailable">Chưa thể đối chiếu khu vực của ghim.</string>
+    <string name="form_district_unrecognized">Bản đồ trả về %1$s. Chưa thể đối chiếu với danh mục khu vực.</string>
+    <string name="form_district_confirm_title">Xác nhận khu vực và ghim</string>
+    <string name="form_district_confirm">Giữ địa chỉ và ghim</string>
+    <string name="form_district_review">Kiểm tra lại</string>
+    <string name="form_booking_cancelled">Đã hủy đặt sân thành công</string>
+    <string name="form_dropin_cancelled">Đã hủy buổi vãng lai thành công</string>
+</resources>

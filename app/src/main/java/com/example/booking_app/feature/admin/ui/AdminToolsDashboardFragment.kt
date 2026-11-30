@@ -109,6 +109,11 @@ class AdminToolsDashboardFragment : Fragment() {
         observeViewModel()
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.loadVouchers()
+    }
+
     private fun updateCategoryHint() {
         binding.layoutAddCategory.hint = getString(
             if (viewModel.categoryKind == AdminCategoryKind.AMENITIES)

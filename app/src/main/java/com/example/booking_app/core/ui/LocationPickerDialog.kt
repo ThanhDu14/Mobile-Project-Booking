@@ -15,11 +15,12 @@ object LocationPickerDialog {
         }
     }
 
-    fun show(fragment: Fragment, initial: GeoPoint?) {
+    fun show(fragment: Fragment, initial: GeoPoint?, districtId: String) {
         val manager = fragment.childFragmentManager
         if (manager.isStateSaved || manager.findFragmentByTag(TAG) != null) return
         LocationPickerFragment().apply {
             arguments = Bundle().apply {
+                putString("districtId", districtId)
                 putString("latitude", initial?.latitude?.toString().orEmpty())
                 putString("longitude", initial?.longitude?.toString().orEmpty())
             }

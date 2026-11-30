@@ -13,6 +13,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
+import androidx.lifecycle.lifecycleScope
+import com.example.booking_app.core.catalog.CatalogRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import com.example.booking_app.R
 import com.example.booking_app.core.location.VenueArea
 import com.example.booking_app.core.map.OsmdroidSetup
@@ -29,7 +33,11 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.TilesOverlay
 
 /** Saved dialog state + FragmentResult keep an unconfirmed pin through configuration/process recreation. */
+@AndroidEntryPoint
 class LocationPickerFragment : DialogFragment() {
+    @Inject lateinit var catalog: CatalogRepository
+    private var districtCheck: VenueDistrictCheck? = null
+    private val districtId get() = arguments?.getString("districtId").orEmpty()
     private var binding: DialogLocationPickerBinding? = null
     private var map: MapView? = null
     private var marker: Marker? = null
@@ -50,6 +58,7 @@ class LocationPickerFragment : DialogFragment() {
         val context = requireContext()
         OsmdroidSetup.configure(context)
         val ui = DialogLocationPickerBinding.inflate(layoutInflater).also { binding = it }
+        districtCheck = VenueDistrictCheck(ui.districtCheckStatus, lifecycleScope, catalog)
         val state = savedInstanceState ?: arguments
         val latitude = state?.getString("latitude").orEmpty()
         val longitude = state?.getString("longitude").orEmpty()
@@ -89,9 +98,12 @@ class LocationPickerFragment : DialogFragment() {
             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { p ?: return false; choose(p,center=false); return true }
             override fun longPressHelper(p: GeoPoint?) = singleTapConfirmedHelper(p)
         }))
-        initial?.let { pin.position=it;view.overlays.add(pin) }
+        initial?.let { setPin(it, center = false) }
         listOf(ui.latitude,ui.longitude).forEach { input -> input.doAfterTextChanged {
-            if (!settingFields) point(ui.latitude.text.toString(),ui.longitude.text.toString())?.let { setPin(it,center=true) }
+            if (!settingFields) {
+                val entered = point(ui.latitude.text.toString(), ui.longitude.text.toString())
+                if (entered == null) districtCheck?.update(districtId, null) else setPin(entered, center = true)
+            }
         } }
         ui.retryMap.setOnClickListener {
             tileLoaded=false;ui.mapStatus.setText(R.string.owner_map_loading);ui.mapStatus.isVisible=true;ui.retryMap.isVisible=false
@@ -122,6 +134,7 @@ class LocationPickerFragment : DialogFragment() {
     }
     override fun onDestroyView() {
         map?.tileProvider?.tileRequestCompleteHandlers?.remove(tileHandler);tileHandler.removeCallbacksAndMessages(null)
+        districtCheck?.cancelLookup(); districtCheck = null
         map?.onDetach();map=null;marker=null;binding=null
         super.onDestroyView()
     }
@@ -133,6 +146,7 @@ class LocationPickerFragment : DialogFragment() {
     }
     private fun setPin(point: GeoPoint, center: Boolean) {
         val view=map ?: return;val pin=marker ?: return
+        districtCheck?.update(districtId, com.google.firebase.firestore.GeoPoint(point.latitude, point.longitude))
         pin.position=point;if(pin !in view.overlays)view.overlays.add(pin)
         if(center)view.controller.setCenter(point)
         view.invalidate()

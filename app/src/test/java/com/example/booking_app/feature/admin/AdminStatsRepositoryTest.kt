@@ -1,5 +1,9 @@
 package com.example.booking_app.feature.admin
 
+import com.example.booking_app.core.session.AppRole
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.core.session.SessionState
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.booking_app.feature.admin.data.AdminToolsRepositoryImpl
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.*
@@ -23,7 +27,9 @@ class AdminStatsRepositoryTest {
         every { doc.getLong(any()) } answers { values[firstArg()] }
         every { doc.get("updatedAt") } returns "2026-11-12T00:15:00+07:00"
         every { doc.data } returns values + mapOf("updatedAt" to "2026-11-12T00:15:00+07:00")
-        val stats = AdminToolsRepositoryImpl(firestore, mockk(), mockk()).getSystemStats("20261112").getOrThrow()
+        val session = mockk<SessionManager>()
+        every { session.sessionState } returns MutableStateFlow(SessionState.SignedIn("admin", AppRole.ADMIN, true))
+        val stats = AdminToolsRepositoryImpl(firestore, mockk(), mockk(), session, backgroundScope).getSystemStats("20261112").getOrThrow()
         assertEquals("systemStats/20261112", stats.source)
         assertEquals("20261112", stats.date)
         assertEquals(5L, stats.metrics["totalUsers"])

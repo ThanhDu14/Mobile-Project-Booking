@@ -1,0 +1,6 @@
+﻿INSTRUMENTATION_STATUS: test=typedCodeAndDecodedQrResolveSameOrderAndWriteOnce
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: test=typedCodeAndDecodedQrResolveSameOrderAndWriteOnce
+INSTRUMENTATION_STATUS_CODE: 0
+Time: 7,18
+OK (1 test)

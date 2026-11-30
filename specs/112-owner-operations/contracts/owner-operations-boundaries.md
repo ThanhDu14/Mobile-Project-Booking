@@ -13,7 +13,9 @@ Vận hành booking/drop-in/voucher yêu cầu venue ACTIVE. Cấu hình venue/c
 - Read booking theo venue qua Firestore Rules; chi tiết dùng Source.SERVER. Không dùng dữ liệu cache để cấp quyền mutation.
 - POST owner-approve-booking: {venueId,bookingId}; PENDING còn approvalDeadline, slot vẫn BOOKED và trỏ đúng booking → CONFIRMED.
 - POST owner-reject-booking / owner-cancel-booking thêm reason không rỗng. Reject chỉ PENDING còn hạn; cancel chỉ CONFIRMED chưa bắt đầu/chưa check-in. Nhả đúng slots, refund theo số tiền đã ghi, ledger chống hoàn trùng và notification trong transaction.
-- POST checkin-booking: bookingId có thể là ID hoặc qrToken; preview và confirmPayment theo endpoint hiện có. Cửa sổ từ 30 phút trước giờ bắt đầu đến trước giờ kết thúc. AT_VENUE/DEPOSIT phải xác nhận khoản còn thu để ghi PAID. checkedInAt chỉ ghi một lần; không chuyển COMPLETED/NO_SHOW từ client.
+- POST checkin-booking nhận `bookingId` là ID đầy đủ, `qrToken` hoặc mã chữ như `SN2812`. Mã chữ dùng tối đa 4 ký tự cuối của ID sau khi bỏ dấu phân cách. Mã cũ như `SN-2812` và dấu `#` ở đầu vẫn nhập được. `exactCredential: true` giữ đường tra ID/token khi quét QR hoặc xác nhận thu tiền. QR giữ nguyên nội dung đã cấp.
+- Có thể gửi `venueId` để giới hạn tra cứu. Server xác minh quyền cơ sở trước khi tra mã ngắn. Nếu bỏ qua `venueId`, OWNER tra trong các cơ sở của mình và ADMIN cần chọn cơ sở để tra mã ngắn. Hai đơn cùng mã trong phạm vi tra cứu trả `AMBIGUOUS_BOOKING_CODE`, kể cả khi một đơn đã cũ. Đơn cũ được tra bằng hậu tố ID qua các trang dữ liệu.
+- Cửa sổ từ 30 phút trước giờ bắt đầu đến trước giờ kết thúc. AT_VENUE/DEPOSIT phải xác nhận khoản còn thu để ghi PAID. `checkedInAt` chỉ ghi một lần. Backend tiếp tục xử lý COMPLETED/NO_SHOW theo lịch.
 
 ## Drop-in và waitlist
 
@@ -22,7 +24,7 @@ Vận hành booking/drop-in/voucher yêu cầu venue ACTIVE. Cấu hình venue/c
 - owner-update-session thêm sessionId; capacity không thấp hơn registeredCount; tăng chỗ gọi promoteFromWaitlist của 081; giữ giá đăng ký cũ và thông báo thay đổi.
 - owner-cancel-session: venueId/sessionId/reason; closeWaitlistInTx và cancelRegistrationInTx, hoàn tiền/nhả đúng slots nguyên tử. Không thay helper 081 hoặc cron dropin-close.
 - D4: cả update và cancel nhận `requestId` UUID dùng lại khi retry. Transaction nguồn ghi journal theo session/requestId để trả lại kết quả trước đó hoặc từ chối khi payload khác. DROPIN_CHANGED gửi cho REGISTERED trước mutation khi đổi startAt/endAt hoặc hủy. Người thao tác, người chờ và người mới được promote trong cùng thao tác không nhận DROPIN_CHANGED. WAITLIST_CLOSED vẫn do helper 081 ghi.
-- owner-checkin-dropin-registration: venueId/sessionId/credential. QR raw 43 ký tự hoặc ticket DI-XXXXXXXX theo alphabet 080; không dùng credential làm UID. Chỉ đăng ký REGISTERED của đúng session, session OPEN/FULL, trong [startAt - 30 phút, endAt), chuyển CHECKED_IN một lần. Clock chỉ server quyết định; mã lặp/sai/ngoài cửa sổ bị từ chối.
+- owner-checkin-dropin-registration nhận venueId/sessionId/credential. Nhập mã vé `DIXXXXXXXX` hoặc mã cũ `DI-XXXXXXXX` theo alphabet 080. QR giữ token gốc 43 ký tự. Server chỉ nhận đăng ký REGISTERED của đúng session OPEN/FULL trong [startAt - 30 phút, endAt) và chuyển CHECKED_IN một lần.
 - Roster phải xác nhận session.venueId từ server trước khi đọc registrations. Không duyệt từng người đăng ký.
 
 ## Voucher

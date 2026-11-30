@@ -10,12 +10,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.FormDateTime
+import com.example.booking_app.core.ui.bindDateInput
+import com.example.booking_app.core.ui.readFormDate
+import com.example.booking_app.core.ui.showFormError
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentOwnerVoucherFormBinding
 import com.example.booking_app.feature.owner.domain.voucher.OwnerVoucherDraft
 import com.example.booking_app.feature.owner.domain.voucher.OwnerVoucherType
 import dagger.hilt.android.AndroidEntryPoint
-import java.time.LocalDate
 import kotlinx.coroutines.launch
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.snackbar.Snackbar
@@ -50,6 +53,8 @@ class OwnerVoucherFormFragment : Fragment(R.layout.fragment_owner_voucher_form) 
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = renderPreview()
         }
         renderPreview()
+        bindDateInput(binding.validFrom)
+        bindDateInput(binding.validTo)
         binding.save.setOnClickListener { submitForm() }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -62,8 +67,8 @@ class OwnerVoucherFormFragment : Fragment(R.layout.fragment_owner_voucher_form) 
                         binding.code.setText(voucher.code);binding.code.isEnabled=false
                         binding.type.setSelection(if(voucher.type==OwnerVoucherType.PERCENT)0 else 1)
                         binding.value.setText(voucher.value.toString());binding.maxDiscount.setText(voucher.maxDiscountVnd.toString())
-                        binding.minOrder.setText(voucher.minOrderTotalVnd.toString());binding.validFrom.setText(voucher.validFrom.toString())
-                        binding.validTo.setText(voucher.validTo.toString());binding.usageLimit.setText(voucher.usageLimit?.toString().orEmpty())
+                        binding.minOrder.setText(voucher.minOrderTotalVnd.toString());binding.validFrom.setText(voucher.validFrom.format(FormDateTime.dateFormat))
+                        binding.validTo.setText(voucher.validTo.format(FormDateTime.dateFormat));binding.usageLimit.setText(voucher.usageLimit?.toString().orEmpty())
                         binding.perUserLimit.setText(voucher.perUserLimit?.toString().orEmpty());binding.isActive.isChecked=voucher.isActive
                         binding.save.setText(R.string.save);populated=true
                     }
@@ -101,11 +106,11 @@ class OwnerVoucherFormFragment : Fragment(R.layout.fragment_owner_voucher_form) 
     }
 
     private fun submitForm() {
-        val from = runCatching { LocalDate.parse(binding.validFrom.text?.toString()?.trim().orEmpty()) }.getOrNull()
-        val to = runCatching { LocalDate.parse(binding.validTo.text?.toString()?.trim().orEmpty()) }.getOrNull()
-        if (from == null || to == null) {
-            binding.validationText.text = getString(R.string.owner_voucher_date_format_error)
-            binding.validationText.isVisible = true
+        val from = binding.validFrom.readFormDate()
+        val to = binding.validTo.readFormDate()
+        if (from == null || to == null) return
+        if (to < from) {
+            binding.validTo.showFormError(R.string.form_invalid_date_range)
             return
         }
         val draft = OwnerVoucherDraft(

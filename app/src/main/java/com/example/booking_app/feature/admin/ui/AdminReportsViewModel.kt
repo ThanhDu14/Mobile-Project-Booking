@@ -50,6 +50,7 @@ class AdminReportsViewModel @Inject constructor(
 
 
     private var queueJob: Job? = null
+    private var observedQuery: Pair<Boolean, Long>? = null
     var closedTab = false; private set
     private var pageLimit = 30L
 
@@ -60,13 +61,21 @@ class AdminReportsViewModel @Inject constructor(
         pageLimit += 30
         loadReports()
     }
-    fun stopQueue() { queueJob?.cancel() }
-
-    fun loadReports() {
+    fun stopQueue() {
         queueJob?.cancel()
+        queueJob = null
+        observedQuery = null
+        _queueState.value = AdminReportQueueState.Loading
+    }
+
+    fun loadReports(refresh: Boolean = false) {
+        val query = closedTab to pageLimit
+        if (!refresh && observedQuery == query && queueJob?.isActive == true) return
+        queueJob?.cancel()
+        observedQuery = query
         _queueState.value = AdminReportQueueState.Loading
         queueJob = viewModelScope.launch {
-            repository.observeReports(closedTab, pageLimit)
+            repository.observeReports(query.first, query.second)
                 .catch { e ->
                     _queueState.value = AdminReportQueueState.Error(
                         message = e.localizedMessage ?: "Không thể tải danh sách báo cáo",

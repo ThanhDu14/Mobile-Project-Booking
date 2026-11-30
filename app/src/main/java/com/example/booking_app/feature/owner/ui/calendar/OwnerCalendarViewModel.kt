@@ -73,6 +73,7 @@ class OwnerCalendarViewModel @Inject constructor(
     }
 
     fun selectDate(date: LocalDate) {
+        if (date == _uiState.value.selectedDate) return
         _uiState.value = _uiState.value.copy(selectedDate = date)
         refresh()
     }

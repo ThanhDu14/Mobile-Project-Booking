@@ -7,6 +7,65 @@ export interface CheckinBookingDeps {
   firestore: Pick<typeof defaultFirestore, "get" | "commit"> & Partial<Pick<typeof defaultFirestore, "query" | "runTransaction">>;
 }
 
+const SHORT_CODE = /^#?SN(?:([A-Z0-9]{1,4})|-([A-Z0-9_-]{1,4}))$/i;
+const DOCUMENT_ID = /^[A-Za-z0-9_-]{1,256}$/;
+const PAGE_SIZE = 128;
+
+function bookingNotFound() {
+  return new HttpError(404, "BOOKING_NOT_FOUND", "Không tìm thấy đơn đặt sân");
+}
+
+async function resolveShortCode(
+  firestore: CheckinBookingDeps["firestore"],
+  suffix: string,
+  ownerId: string,
+  admin: boolean,
+  requestedVenueId: string,
+): Promise<string | null> {
+  const query = firestore.query;
+  if (!query) throw new HttpError(503, "BOOKING_LOOKUP_UNAVAILABLE", "Chưa thể tra mã đặt sân. Hãy thử lại hoặc quét mã QR.");
+
+  let venueIds: string[];
+  if (requestedVenueId) {
+    const venue = await firestore.get(`venues/${requestedVenueId}`);
+    if (!venue || (!admin && venue.ownerId !== ownerId)) throw bookingNotFound();
+    venueIds = [requestedVenueId];
+  } else {
+    if (admin) throw new HttpError(400, "BOOKING_VENUE_REQUIRED", "Chọn cơ sở trước khi nhập mã đặt sân, hoặc quét mã QR.");
+    const venues = await query("venues", [{ field: "ownerId", op: "EQUAL", value: ownerId }], { select: ["ownerId"] });
+    venueIds = venues.map(({ id }) => id);
+  }
+
+  let match: string | null = null;
+  for (const venueId of venueIds) {
+    let startAfter: defaultFirestore.QueryCursorValue[] | undefined;
+    // Old bookings have no stored short code. Read only document IDs from the
+    // authorized venue, including later pages so historical collisions count.
+    for (;;) {
+      const page = await query("bookings", [{ field: "venueId", op: "EQUAL", value: venueId }], {
+        select: ["venueId"],
+        orderBy: { field: "__name__" },
+        withCursor: true,
+        limit: PAGE_SIZE,
+        startAfter,
+      });
+      for (const { id } of page) {
+        const legacySuffix = id.slice(-4).toUpperCase();
+        const displaySuffix = id.replace(/[-_]/g, "").slice(-4).toUpperCase() || "0000";
+        if (suffix !== displaySuffix && suffix !== legacySuffix) continue;
+        if (match) {
+          throw new HttpError(409, "AMBIGUOUS_BOOKING_CODE", "Mã đặt sân bị trùng. Chọn đúng cơ sở hoặc quét mã QR của đơn.");
+        }
+        match = id;
+      }
+      if (page.length < PAGE_SIZE) break;
+      startAfter = page.at(-1)?.cursorValues;
+      if (!startAfter?.length) throw new HttpError(503, "BOOKING_LOOKUP_UNAVAILABLE", "Chưa thể tra đủ đơn. Hãy thử lại hoặc quét mã QR.");
+    }
+  }
+  return match;
+}
+
 export async function handleCheckinBooking(
   req: Request,
   { firestore }: CheckinBookingDeps = { firestore: defaultFirestore },
@@ -19,14 +78,16 @@ export async function handleCheckinBooking(
     const token = await verifyIdToken(req);
     const body = await req.json().catch(() => ({}));
 
-    // venueId không bắt buộc: client chỉ có mã quét được (bookingId hoặc qrToken) và không còn
-    // quyền query qrToken (Rules spec 112 T012). Server tra đơn rồi lấy venueId từ chính đơn.
     const requestedVenueId = typeof body.venueId === "string" ? body.venueId.trim() : "";
     const bookingId = typeof body.bookingId === "string" ? body.bookingId.trim() : "";
+    const codeMatch = body.exactCredential === true ? null : SHORT_CODE.exec(bookingId);
+    const shortCode = (codeMatch?.[1] ?? codeMatch?.[2])?.toUpperCase();
     if (body.confirmPayment != null && typeof body.confirmPayment !== "boolean") throw new HttpError(400,"INVALID_CONFIRMATION","Xác nhận thu tiền không hợp lệ");
     const confirmPayment = body.confirmPayment === true;
 
-    if (!/^[A-Za-z0-9_-]{1,256}$/.test(bookingId) || requestedVenueId.includes("/")) throw new HttpError(400, "INVALID_BOOKING_ID", "Mã đơn không hợp lệ");
+    if ((!shortCode && !DOCUMENT_ID.test(bookingId)) || requestedVenueId.includes("/")) {
+      throw new HttpError(400, "INVALID_BOOKING_ID", "Mã đơn không hợp lệ. Nhập mã dạng SN2812 hoặc quét mã QR.");
+    }
 
     // 1. Verify owner status
     const user = await firestore.get(`users/${token.uid}`);
@@ -36,10 +97,12 @@ export async function handleCheckinBooking(
         throw new HttpError(403, "FORBIDDEN", "Chủ sân chưa được phê duyệt");
     }
 
-    // 2. Tìm đơn theo bookingId, không có thì tra theo qrToken
-    let booking = await firestore.get(`bookings/${bookingId}`);
-    let resolvedBookingId = bookingId;
-    if (!booking && typeof firestore.query === "function") {
+    let resolvedBookingId = shortCode
+      ? await resolveShortCode(firestore, shortCode, token.uid, admin, requestedVenueId) : bookingId;
+    if (!resolvedBookingId) throw bookingNotFound();
+
+    let booking = await firestore.get(`bookings/${resolvedBookingId}`);
+    if (!booking && !shortCode && firestore.query) {
       const byToken = await firestore.query("bookings", [
         { field: "qrToken", op: "EQUAL", value: bookingId },
       ], { limit: 2 });
@@ -50,14 +113,14 @@ export async function handleCheckinBooking(
     }
     const venueId = typeof booking?.venueId === "string" ? booking.venueId : "";
     if (!booking || !venueId || (requestedVenueId && requestedVenueId !== venueId)) {
-      throw new HttpError(404, "BOOKING_NOT_FOUND", "Không tìm thấy đơn đặt sân");
+      throw bookingNotFound();
     }
 
     // 3. Verify venue ownership & status. Đơn của cơ sở người khác trả cùng mã BOOKING_NOT_FOUND
     // để không lộ việc mã đó có tồn tại.
     const venue = await firestore.get(`venues/${venueId}`);
     if (!venue || (venue.ownerId !== token.uid && !admin)) {
-      throw new HttpError(404, "BOOKING_NOT_FOUND", "Không tìm thấy đơn đặt sân");
+      throw bookingNotFound();
     }
     if (venue.status !== "ACTIVE") throw new HttpError(403, "VENUE_UNAVAILABLE", "Cơ sở đang ẩn hoặc bị khóa");
 

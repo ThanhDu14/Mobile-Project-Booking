@@ -111,10 +111,14 @@ class AdminToolsViewModel @Inject constructor(
         }
     }
 
-    fun loadVouchers() {
+    private var vouchersJob: Job? = null
+
+    fun loadVouchers(refresh: Boolean = false) {
+        if (!refresh && vouchersJob?.isActive == true) return
+        vouchersJob?.cancel()
         _vouchersState.value = SystemVouchersUiState.Loading
-        viewModelScope.launch {
-            repository.getSystemVouchers()
+        vouchersJob = viewModelScope.launch {
+            repository.getSystemVouchers(refresh)
                 .onSuccess { list ->
                     _vouchersState.value = if (list.isEmpty()) {
                         SystemVouchersUiState.Empty
@@ -143,7 +147,7 @@ class AdminToolsViewModel @Inject constructor(
             repository.createSystemVoucher(voucher)
                 .onSuccess {
                     _voucherActionState.value = ToolsActionUiState.Success("Tạo voucher hệ thống thành công")
-                    loadVouchers()
+                    loadVouchers(refresh = true)
                 }
                 .onFailure { error ->
                     _voucherActionState.value = ToolsActionUiState.Error(
@@ -161,13 +165,13 @@ class AdminToolsViewModel @Inject constructor(
                 .onSuccess {
                     val statusText = if (isActive) "kích hoạt" else "tạm ngừng"
                     _voucherActionState.value = ToolsActionUiState.Success("Đã $statusText voucher $code")
-                    loadVouchers()
+                    loadVouchers(refresh = true)
                 }
                 .onFailure { error ->
                     _voucherActionState.value = ToolsActionUiState.Error(
                         error.localizedMessage ?: "Không thể cập nhật trạng thái voucher"
                     )
-                    loadVouchers()
+                    loadVouchers(refresh = true)
                 }
         }
     }
@@ -179,7 +183,7 @@ class AdminToolsViewModel @Inject constructor(
         _voucherActionState.value = ToolsActionUiState.Loading
         viewModelScope.launch {
             repository.updateSystemVoucher(voucher)
-                .onSuccess { _voucherActionState.value = ToolsActionUiState.Success("Đã lưu voucher"); loadVouchers() }
+                .onSuccess { _voucherActionState.value = ToolsActionUiState.Success("Đã lưu voucher"); loadVouchers(refresh = true) }
                 .onFailure { _voucherActionState.value = ToolsActionUiState.Error(it.localizedMessage ?: "Không thể lưu voucher") }
         }
     }
@@ -189,12 +193,12 @@ class AdminToolsViewModel @Inject constructor(
 
     fun selectCategory(kind: AdminCategoryKind) { categoryKind = kind; loadDistricts() }
 
-    fun loadDistricts() {
+    fun loadDistricts(refresh: Boolean = false) {
         categoriesJob?.cancel()
         val kind = categoryKind
         _districtsState.value = DistrictsUiState.Loading
         categoriesJob = viewModelScope.launch {
-            repository.getCategories(kind)
+            repository.getCategories(kind, refresh)
                 .onSuccess { list ->
                     _districtsState.value = if (list.isEmpty()) {
                         DistrictsUiState.Empty
@@ -217,7 +221,7 @@ class AdminToolsViewModel @Inject constructor(
             repository.saveDistrict(district)
                 .onSuccess {
                     _districtActionState.value = ToolsActionUiState.Success("Lưu khu vực thành công")
-                    loadDistricts()
+                    loadDistricts(refresh = true)
                 }
                 .onFailure { error ->
                     _districtActionState.value = ToolsActionUiState.Error(
@@ -271,11 +275,6 @@ class AdminToolsViewModel @Inject constructor(
 
     fun clearDistrictActionState() {
         _districtActionState.value = ToolsActionUiState.Idle
-    }
-    init {
-        loadStats()
-        loadVouchers()
-        loadDistricts()
     }
 }
 

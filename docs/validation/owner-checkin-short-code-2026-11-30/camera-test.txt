@@ -1,0 +1,14 @@
+﻿Samsung A54 / optical QR / local demo-admin-repair
+11-30 18:05:17.262 17183 17216 I OwnerCheckInCamera: Waiting for optical scan of the demo QR
+11-30 18:06:18.361 17183 17216 I OwnerCheckInCamera: Camera populated the booking code field
+INSTRUMENTATION_STATUS: test=typedCodeAndDecodedQrResolveSameOrderAndWriteOnce
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: test=typedCodeAndDecodedQrResolveSameOrderAndWriteOnce
+INSTRUMENTATION_STATUS_CODE: 0
+Time: 67,972
+OK (1 test)
+POST /functions/v1/checkin-booking 409
+POST /functions/v1/checkin-booking 200
+POST /functions/v1/checkin-booking 200
+POST /functions/v1/checkin-booking 200
+POST /functions/v1/checkin-booking 409

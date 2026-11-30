@@ -104,8 +104,8 @@ Deno.test("newQrToken: 43 ký tự base64url, không trùng sau 10.000 lần", (
   assertEquals(seen.size, 10_000);
 });
 
-Deno.test("newTicketCode: đúng ^DI-[A-HJ-NP-Z2-9]{8}$", () => {
-  for (let i = 0; i < 2_000; i++) assertMatch(newTicketCode(), /^DI-[A-HJ-NP-Z2-9]{8}$/);
+Deno.test("newTicketCode: đúng ^DI[A-HJ-NP-Z2-9]{8}$", () => {
+  for (let i = 0; i < 2_000; i++) assertMatch(newTicketCode(), /^DI[A-HJ-NP-Z2-9]{8}$/);
 });
 
 // ---------- cancelRegistrationInTx ----------

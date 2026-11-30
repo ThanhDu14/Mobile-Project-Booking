@@ -1,6 +1,7 @@
 package com.example.booking_app.feature.owner.ui
 
 import android.os.Bundle
+import java.time.LocalTime
 import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -9,6 +10,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.catalog.CatalogRepository
+import com.example.booking_app.core.ui.VenueDistrictCheck
+import com.example.booking_app.core.ui.bindTimeInput
+import com.example.booking_app.core.ui.readFormTime
+import com.example.booking_app.core.ui.showFormError
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentOwnerVenueDetailBinding
 import com.example.booking_app.feature.owner.domain.model.CourtFields
@@ -24,8 +30,6 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.google.android.material.chip.Chip
-import com.google.android.material.timepicker.MaterialTimePicker
-import com.google.android.material.timepicker.TimeFormat
 import com.example.booking_app.core.ui.LocationPickerDialog
 import com.example.booking_app.core.media.PhotoUrlResolver
 import coil3.load
@@ -46,6 +50,8 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
     /** Đã đổ dữ liệu tài khoản nhận tiền từ server vào form (chỉ một lần, để không đè chữ đang gõ). */
     private var payoutFilled = false
     private var locationMap: OwnerLocationMapController? = null
+    @Inject lateinit var catalog: CatalogRepository
+    private var districtCheck: VenueDistrictCheck? = null
     @Inject lateinit var photoUrls: PhotoUrlResolver
     private val photoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) viewLifecycleOwner.lifecycleScope.launch {
@@ -80,6 +86,7 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
         _binding = FragmentOwnerVenueDetailBinding.bind(view)
         editingCourtId = savedInstanceState?.getString("editingCourtId") ?: editingCourtId
         renderedPhotos = null
+        districtCheck = VenueDistrictCheck(binding.districtCheckStatus, viewLifecycleOwner.lifecycleScope, catalog)
         LocationPickerDialog.bind(this) { point -> readFields()?.let { viewModel.updateDraft(it.copy(location=point)) } }
         locationMap = OwnerLocationMapController(binding.locationPreview,viewLifecycleOwner,::pickLocation)
         binding.courts.adapter = courtAdapter
@@ -108,18 +115,10 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
         } }
         binding.recurring.setOnCheckedChangeListener { _,_ -> if (!rendering) readFields()?.let(viewModel::updateDraft) }
         binding.visibility.setOnCheckedChangeListener { _,_ -> if (!rendering) readFields()?.let(viewModel::updateDraft) }
-        listOf(binding.openTime,binding.closeTime).forEach { field ->
-            field.showSoftInputOnFocus = false
-            field.setOnClickListener {
-                val value = field.text?.toString().orEmpty().replace(":", "").padEnd(4,'0')
-                val picker=MaterialTimePicker.Builder().setTimeFormat(TimeFormat.CLOCK_24H)
-                    .setHour(value.take(2).toIntOrNull() ?: 6).setMinute(value.takeLast(2).toIntOrNull() ?: 0).build()
-                picker.addOnPositiveButtonClickListener {
-                    field.setText("%02d:%02d".format(picker.hour,picker.minute))
-                    readFields()?.let(viewModel::updateDraft)
-                }
-                picker.show(parentFragmentManager,"venue-time")
-            }
+        bindTimeInput(binding.openTime, LocalTime.of(6, 0))
+        bindTimeInput(binding.closeTime, LocalTime.of(22, 0), allowEndOfDay = true)
+        listOf(binding.openTime, binding.closeTime).forEach { field ->
+            field.doAfterTextChanged { if (!rendering) readFields()?.let(viewModel::updateDraft) }
         }
         payoutBankBin = savedInstanceState?.getString("payoutBankBin")
         payoutFilled = savedInstanceState?.getBoolean("payoutFilled") ?: false
@@ -137,7 +136,17 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
     }
 
     private fun saveVenue() {
-        readFields()?.let(viewModel::save)
+        val open = binding.openTime.readFormTime()
+        val entireDay = binding.closeTime.text?.trim()?.toString() == "24:00"
+        val close = if (entireDay) null else binding.closeTime.readFormTime()
+        if (open == null || (!entireDay && close == null)) return
+        if (close != null && close <= open) {
+            binding.closeTime.showFormError(R.string.form_invalid_time_range)
+            return
+        }
+        val fields = readFields() ?: return
+        districtCheck?.update(fields.districtId, fields.location)
+        districtCheck?.confirm { viewModel.save(fields) }
     }
 
     private fun readFields(): VenueEditableFields? {
@@ -222,6 +231,7 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
             binding.location.text = (draft?.location ?: it.location)?.let { point -> "${getString(R.string.owner_map_location)}\n${point.latitude}, ${point.longitude}" } ?: getString(R.string.owner_map_location)
             locationMap?.show(draft?.location ?: it.location,draft?.name ?: it.name)
             val district = draft?.districtId ?: it.districtId
+            districtCheck?.update(district, draft?.location ?: it.location)
             binding.district.setAdapter(ArrayAdapter(requireContext(),android.R.layout.simple_list_item_1,state.districts.map { entry -> entry.name }))
             binding.district.setText(state.districts.firstOrNull { entry -> entry.id == district }?.name ?: district,false)
             binding.amenities.removeAllViews()
@@ -250,12 +260,12 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
         rendering = false
     }
 
-    override fun onDestroyView() { locationMap=null;_binding = null; super.onDestroyView() }
+    override fun onDestroyView() { locationMap=null;districtCheck = null;_binding = null; super.onDestroyView() }
 
     private fun pickLocation() {
         val state=viewModel.uiState.value
         if (state.isLoading || state.isSubmitting || state.venue == null || state.venue.status == "LOCKED") return
-        readFields()?.let { LocationPickerDialog.show(this,it.location) }
+        readFields()?.let { LocationPickerDialog.show(this, it.location, it.districtId) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

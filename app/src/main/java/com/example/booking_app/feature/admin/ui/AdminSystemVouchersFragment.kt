@@ -15,10 +15,22 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.FormDateTime
+import com.example.booking_app.core.ui.bindDateInput
+import com.example.booking_app.core.ui.bindTimeInput
+import com.example.booking_app.core.ui.readFormDate
+import com.example.booking_app.core.ui.readFormTime
+import com.example.booking_app.core.ui.showFormError
+import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentAdminSystemVouchersBinding
 import com.example.booking_app.feature.admin.domain.model.AdminSystemVoucher
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
+import java.time.LocalTime
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import com.google.android.material.textfield.TextInputEditText
 
 @AndroidEntryPoint
 class AdminSystemVouchersFragment : Fragment() {
@@ -28,7 +40,10 @@ class AdminSystemVouchersFragment : Fragment() {
 
     private val viewModel: AdminToolsViewModel by viewModels()
     private lateinit var adapter: AdminSystemVoucherAdapter
-    private var editingVoucher: AdminSystemVoucher? = null
+    private var editingCode: String? = null
+    private var originalFrom: String? = null
+    private var originalTo: String? = null
+    private var originalActive = true
     private var savingForm = false
 
     override fun onCreateView(
@@ -43,6 +58,18 @@ class AdminSystemVouchersFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        editingCode = savedInstanceState?.getString("editingCode") ?: editingCode
+        originalFrom = savedInstanceState?.getString("originalFrom") ?: originalFrom
+        originalTo = savedInstanceState?.getString("originalTo") ?: originalTo
+        originalActive = savedInstanceState?.getBoolean("originalActive") ?: originalActive
+        savingForm = savedInstanceState?.getBoolean("savingForm") ?: savingForm
+        binding.inputVoucherCode.isEnabled = editingCode == null
+        if (editingCode != null) binding.buttonCreateVoucher.setText(R.string.admin_save_voucher)
+        view.keepFormAboveKeyboard()
+        bindDateInput(binding.inputVoucherValidFrom)
+        bindDateInput(binding.inputVoucherValidTo)
+        bindTimeInput(binding.inputVoucherFromTime, LocalTime.MIDNIGHT)
+        bindTimeInput(binding.inputVoucherToTime, LocalTime.of(23, 59))
         binding.toolbar.setNavigationOnClickListener {
             findNavController().navigateUp()
         }
@@ -54,7 +81,7 @@ class AdminSystemVouchersFragment : Fragment() {
 
         binding.recyclerVouchers.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerVouchers.adapter = adapter
-        binding.textVouchersEmpty.setOnClickListener { viewModel.loadVouchers() }
+        binding.textVouchersEmpty.setOnClickListener { viewModel.loadVouchers(refresh = true) }
 
         // Tải danh sách voucher thực từ Firestore
         viewModel.loadVouchers()
@@ -62,7 +89,7 @@ class AdminSystemVouchersFragment : Fragment() {
         binding.inputVoucherCode.doAfterTextChanged { text ->
             val code = text?.toString().orEmpty().trim().uppercase()
             val currentVouchers = (viewModel.vouchersState.value as? SystemVouchersUiState.Content)?.vouchers.orEmpty()
-            val isDuplicate = editingVoucher == null && currentVouchers.any { it.code.equals(code, ignoreCase = true) }
+            val isDuplicate = editingCode == null && currentVouchers.any { it.code.equals(code, ignoreCase = true) }
             binding.textVoucherCodeError.isVisible = isDuplicate && code.isNotBlank()
             if (isDuplicate) {
                 binding.layoutVoucherCode.error = "Mã đã tồn tại"
@@ -92,6 +119,18 @@ class AdminSystemVouchersFragment : Fragment() {
             return
         }
 
+        val fromDate = binding.inputVoucherValidFrom.readFormDate()
+        val toDate = binding.inputVoucherValidTo.readFormDate()
+        val fromTime = binding.inputVoucherFromTime.readFormTime()
+        val toTime = binding.inputVoucherToTime.readFormTime()
+        if (fromDate == null || toDate == null || fromTime == null || toTime == null) return
+        val from = resolveVoucherTime(fromDate.atTime(fromTime).atZone(FormDateTime.vietnamZone).toInstant(), originalFrom)
+        val to = resolveVoucherTime(toDate.atTime(toTime).atZone(FormDateTime.vietnamZone).toInstant(), originalTo)
+        if (from >= to) {
+            binding.inputVoucherToTime.showFormError(R.string.form_invalid_voucher_range)
+            return
+        }
+
         val discount = discountStr.toLongOrNull()
         val minOrder = minOrderStr.toLongOrNull()
         val usageLimit = binding.inputVoucherUsageLimit.text?.toString()?.toLongOrNull()
@@ -110,33 +149,47 @@ class AdminSystemVouchersFragment : Fragment() {
             value = discount,
             maxDiscount = cap,
             minOrderTotal = minOrder,
-            validFrom = binding.inputVoucherValidFrom.text?.toString()?.trim().orEmpty(),
-            validTo = binding.inputVoucherValidTo.text?.toString()?.trim().orEmpty(),
+            validFrom = from.toString(),
+            validTo = to.toString(),
             usageLimit = usageLimit,
             perUserLimit = perUserLimit,
             usedCount = 0,
-            isActive = editingVoucher?.isActive ?: true,
+            isActive = originalActive,
         )
 
         savingForm = true
-        if (editingVoucher == null) viewModel.createVoucher(newVoucher) else viewModel.updateVoucher(newVoucher)
+        if (editingCode == null) viewModel.createVoucher(newVoucher) else viewModel.updateVoucher(newVoucher)
     }
 
     private fun editVoucher(voucher: AdminSystemVoucher) {
         if (viewModel.voucherActionState.value == ToolsActionUiState.Loading) return
-        editingVoucher = voucher
+        editingCode = voucher.code
+        originalFrom = voucher.validFrom
+        originalTo = voucher.validTo
+        originalActive = voucher.isActive
         binding.inputVoucherCode.setText(voucher.code)
         binding.inputVoucherCode.isEnabled = false
         binding.switchVoucherPercent.isChecked = voucher.type in setOf("PERCENT", "PERCENTAGE")
         binding.inputVoucherMaxDiscount.setText(voucher.maxDiscount.toString())
         binding.inputVoucherDiscount.setText(voucher.value.toString())
         binding.inputVoucherMinOrder.setText(voucher.minOrderTotal.toString())
-        binding.inputVoucherValidFrom.setText(voucher.validFrom)
-        binding.inputVoucherValidTo.setText(voucher.validTo)
+        populateVoucherTime(voucher.validFrom, binding.inputVoucherValidFrom, binding.inputVoucherFromTime)
+        populateVoucherTime(voucher.validTo, binding.inputVoucherValidTo, binding.inputVoucherToTime)
         binding.inputVoucherUsageLimit.setText(voucher.usageLimit.toString())
         binding.inputVoucherPerUserLimit.setText(voucher.perUserLimit.toString())
         binding.buttonCreateVoucher.setText(R.string.admin_save_voucher)
         binding.inputVoucherDiscount.requestFocus()
+    }
+
+    private fun resolveVoucherTime(entered: Instant, original: String?): Instant {
+        val existing = original?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+        return existing?.takeIf { it.truncatedTo(ChronoUnit.MINUTES) == entered } ?: entered
+    }
+
+    private fun populateVoucherTime(value: String, date: TextInputEditText, time: TextInputEditText) {
+        val local = runCatching { OffsetDateTime.parse(value).atZoneSameInstant(FormDateTime.vietnamZone) }.getOrNull()
+        date.setText(local?.format(FormDateTime.dateFormat))
+        time.setText(local?.format(FormDateTime.timeFormat))
     }
 
     private fun observeViewModel() {
@@ -193,7 +246,10 @@ class AdminSystemVouchersFragment : Fragment() {
             ToolsActionUiState.Loading -> Unit
             is ToolsActionUiState.Success -> {
                 if (savingForm) {
-                    editingVoucher = null
+                    editingCode = null
+                    originalFrom = null
+                    originalTo = null
+                    originalActive = true
                     binding.inputVoucherCode.isEnabled = true
                     binding.buttonCreateVoucher.setText(R.string.admin_voucher_create_button)
                     binding.switchVoucherPercent.isChecked = false
@@ -211,6 +267,15 @@ class AdminSystemVouchersFragment : Fragment() {
                 viewModel.clearVoucherActionState()
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("editingCode", editingCode)
+        outState.putString("originalFrom", originalFrom)
+        outState.putString("originalTo", originalTo)
+        outState.putBoolean("originalActive", originalActive)
+        outState.putBoolean("savingForm", savingForm)
     }
 
     override fun onDestroyView() {

@@ -66,7 +66,7 @@ Mỗi mục ghi: quyết định, lý do, phương án đã cân nhắc. Không 
 
 **Quyết định:**
 - `qrToken` 🔒: 32 byte ngẫu nhiên (`crypto.getRandomValues`), mã hóa base64url, sinh trong transaction đăng ký.
-- `ticketCode` 🔒 (mới): 8 ký tự in hoa không dễ nhầm (bỏ `0 O 1 I`), dạng `DI-XXXXXXXX`, để chủ sân nhập tay khi không quét được.
+- `ticketCode` 🔒 (mới): 8 ký tự in hoa không dễ nhầm (bỏ `0 O 1 I`), dạng `DIXXXXXXXX`, để chủ sân nhập tay khi không quét được.
 - App vẽ QR từ `qrToken` bằng ZXing (constitution). QR không chứa thông tin cá nhân.
 - Hủy lượt hoặc hủy buổi thì xóa `qrToken` (đặt `null`). Check-in (D, spec 112) tìm đăng ký bằng collection group query `registrations where qrToken == X` hoặc `ticketCode == X`, và chỉ chấp nhận khi `status == REGISTERED`.
 

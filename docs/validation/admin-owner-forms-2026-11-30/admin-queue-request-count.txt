@@ -1,0 +1,4 @@
+﻿Baseline: 5f770028
+Scenario: construct VM, attach activity badge, open queue, return to queue. Drain the coroutine scheduler after each entry.
+Admin application queue, baseline vs current: 4 -> 1 listener registrations
+Counted observeApplications invocations with identical inputs, not HTTP packets.

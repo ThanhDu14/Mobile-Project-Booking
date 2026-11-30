@@ -23,6 +23,11 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import javax.inject.Inject
+import com.example.booking_app.core.di.ApplicationScope
+import com.example.booking_app.core.session.AppRole
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.core.session.SessionReadCache
+import kotlinx.coroutines.CoroutineScope
 import javax.inject.Singleton
 
 @Serializable
@@ -65,7 +70,12 @@ class AdminToolsRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val supabase: SupabaseClient,
     private val functionErrors: FunctionErrors,
+    session: SessionManager,
+    @ApplicationScope scope: CoroutineScope,
 ) : AdminToolsRepository {
+
+    private val vouchers = SessionReadCache<Unit, List<AdminSystemVoucher>>(session, scope, AppRole.ADMIN)
+    private val categories = SessionReadCache<AdminCategoryKind, List<AdminDistrict>>(session, scope, AppRole.ADMIN)
 
     override suspend fun getSystemStats(): Result<AdminSystemStats> = getSystemStats(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE))
 
@@ -126,9 +136,15 @@ class AdminToolsRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getSystemVouchers(): Result<List<AdminSystemVoucher>> = adminRunCatching {
-        val snapshot = firestore.collection("systemVouchers").get().await()
-        snapshot.documents.mapNotNull { doc ->
+    override suspend fun getSystemVouchers() = getSystemVouchers(refresh = false)
+
+    override suspend fun getSystemVouchers(refresh: Boolean): Result<List<AdminSystemVoucher>> = adminRunCatching {
+        vouchers.get(Unit, refresh) { fetchSystemVouchers() }
+    }
+
+    private suspend fun fetchSystemVouchers(): List<AdminSystemVoucher> {
+        val snapshot = firestore.collection("systemVouchers").get(Source.SERVER).await()
+        return snapshot.documents.mapNotNull { doc ->
             val code = doc.id
             val type = doc.getString("type") ?: "PERCENTAGE"
             val value = doc.getLong("value") ?: 0L
@@ -184,6 +200,7 @@ class AdminToolsRepositoryImpl @Inject constructor(
                 ),
             ).body<AdminManageVoucherResponse>()
         }
+        vouchers.invalidate(Unit)
     }
 
     override suspend fun toggleVoucherActive(code: String, isActive: Boolean): Result<Unit> = adminRunCatching {
@@ -197,13 +214,20 @@ class AdminToolsRepositoryImpl @Inject constructor(
                 ),
             ).body<AdminManageVoucherResponse>()
         }
+        vouchers.invalidate(Unit)
     }
 
     override suspend fun getDistricts(): Result<List<AdminDistrict>> = getCategories(AdminCategoryKind.DISTRICTS)
 
-    override suspend fun getCategories(kind: AdminCategoryKind): Result<List<AdminDistrict>> = adminRunCatching {
+    override suspend fun getCategories(kind: AdminCategoryKind) = getCategories(kind, refresh = false)
+
+    override suspend fun getCategories(kind: AdminCategoryKind, refresh: Boolean): Result<List<AdminDistrict>> = adminRunCatching {
+        categories.get(kind, refresh) { fetchCategories(kind) }
+    }
+
+    private suspend fun fetchCategories(kind: AdminCategoryKind): List<AdminDistrict> {
         val snapshot = firestore.collection(kind.collection).get(Source.SERVER).await()
-        snapshot.documents.mapNotNull { doc ->
+        return snapshot.documents.mapNotNull { doc ->
             AdminDistrict(
                 id = doc.id,
                 name = doc.getString("name").orEmpty(),
@@ -232,6 +256,7 @@ class AdminToolsRepositoryImpl @Inject constructor(
             transaction.set(reference, fields, SetOptions.merge())
             Unit
         }.await()
+        categories.invalidate(district.kind)
     }
 
     override suspend fun broadcastSystemNotification(request: BroadcastNotificationRequest): Result<Int> = adminRunCatching {

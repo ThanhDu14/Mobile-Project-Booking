@@ -5,12 +5,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.booking_app.R
+import com.example.booking_app.core.ui.cancellationNotice
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.feature.owner.ui.setOwnerDialogInput
 import com.example.booking_app.databinding.FragmentOwnerDropinRosterBinding
@@ -27,9 +29,11 @@ import android.widget.EditText
 @AndroidEntryPoint
 class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster) {
     private val viewModel: OwnerDropInViewModel by viewModels()
+    private var cancellationDialog: androidx.appcompat.app.AlertDialog? = null
     private var _binding: FragmentOwnerDropinRosterBinding? = null
     private val binding get() = checkNotNull(_binding)
     private var scanner: GmsBarcodeScanner? = null
+    private var scannedCode: String? = null
     private var navigatedAfterCancel = false
     private val venueId get() = requireArguments().getString(ARG_VENUE_ID).orEmpty()
     private val sessionId get() = requireArguments().getString(ARG_SESSION_ID).orEmpty()
@@ -41,14 +45,28 @@ class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = GmsBarcodeScanning.getClient(requireActivity(), options)
+        binding.credential.doAfterTextChanged {
+            scannedCode = null
+            binding.credential.isSaveEnabled = true
+        }
         binding.scanQr.setOnClickListener {
             scanner?.startScan()
-                ?.addOnSuccessListener { barcode -> barcode.rawValue?.let { binding.credential.setText(it) } }
+                ?.addOnSuccessListener { barcode ->
+                    barcode.rawValue?.let { code ->
+                        _binding?.let { current ->
+                            current.credential.setText(R.string.owner_checkin_qr_ready)
+                            scannedCode = code
+                            current.credential.isSaveEnabled = false
+                        }
+                    }
+                }
                 ?.addOnFailureListener { failure ->
                     _binding?.let { current -> current.errorText.text = failure.localizedMessage ?: getString(R.string.owner_dropin_scan_error); current.errorText.isVisible = true }
                 }
         }
-        binding.checkIn.setOnClickListener { viewModel.checkIn(venueId, sessionId, binding.credential.text?.toString().orEmpty()) }
+        binding.checkIn.setOnClickListener {
+            viewModel.checkIn(venueId, sessionId, scannedCode ?: binding.credential.text?.toString().orEmpty())
+        }
         binding.retry.setOnClickListener { viewModel.loadRoster(venueId, sessionId) }
         binding.editSession.setOnClickListener {
             findNavController().navigate(R.id.ownerDropInFormFragment,Bundle().apply {putString("venueId",venueId);putString("sessionId",sessionId)})
@@ -80,7 +98,10 @@ class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster
                     if (state.completedMessage == "Đã hủy buổi") {
                         if (!navigatedAfterCancel) {
                             navigatedAfterCancel = true
-                            findNavController().popBackStack()
+                            cancellationDialog = cancellationNotice(requireContext(), R.string.form_dropin_cancelled)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .setOnDismissListener { findNavController().popBackStack() }
+                                .show()
                         }
                         return@collect
                     }
@@ -98,7 +119,12 @@ class OwnerDropInRosterFragment : Fragment(R.layout.fragment_owner_dropin_roster
     }
 
     override fun onDestroyView() {
+        cancellationDialog?.setOnDismissListener(null)
+        cancellationDialog?.dismiss()
+        cancellationDialog = null
+        navigatedAfterCancel = false
         scanner = null
+        scannedCode = null
         _binding = null
         super.onDestroyView()
     }

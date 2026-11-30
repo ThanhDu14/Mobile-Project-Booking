@@ -49,7 +49,7 @@
     <string name="owner_bookings_details_title">Chi tiết đơn đặt sân</string>
     <string name="owner_bookings_details_body">Mã đơn: %1$s\nTrạng thái: %2$s\nSố khung giờ: %3$d</string>
     <string name="owner_booking_checkin_title">Check-in đơn đặt sân</string>
-    <string name="owner_booking_checkin_help">Quét QR hoặc nhập mã đặt sân.</string>
+    <string name="owner_booking_checkin_help">Quét QR của khách hoặc nhập mã đặt sân hiển thị trong chi tiết đơn.</string>
     <string name="owner_booking_checkin_scan">Quét mã QR</string>
     <string name="owner_booking_checkin_scan_error">Không thể mở máy quét QR.</string>
     <string name="owner_booking_checkin_code_label">Mã QR hoặc mã đặt sân</string>
@@ -62,7 +62,7 @@
     <string name="owner_dropin_create">Tạo buổi</string>
     <string name="owner_dropin_roster">Danh sách đăng ký</string>
     <string name="owner_dropin_select_court">Chọn sân</string>
-    <string name="owner_dropin_date_hint">Ngày (yyyyMMdd)</string>
+    <string name="owner_dropin_date_hint">Ngày (dd/MM/yyyy)</string>
     <string name="owner_dropin_start_hint">Bắt đầu (HH:mm)</string>
     <string name="owner_dropin_end_hint">Kết thúc (HH:mm)</string>
     <string name="owner_dropin_level_hint">Trình độ</string>
@@ -105,7 +105,7 @@
     <string name="owner_statistics_custom">Khoảng ngày</string>
     <string name="owner_statistics_from">Từ ngày</string>
     <string name="owner_statistics_to">Đến ngày</string>
-    <string name="owner_statistics_date_example" translatable="false">yyyy-MM-dd</string>
+    <string name="owner_statistics_date_example" translatable="false">dd/MM/yyyy</string>
     <string name="owner_statistics_empty">Không có dữ liệu booking trong khoảng thời gian này.</string>
     <string name="owner_statistics_contract_error">Dịch vụ báo cáo venue-scoped chưa được triển khai. Không có số liệu giả được hiển thị.</string>
     <string name="owner_statistics_date_format_error">Nhập ngày theo định dạng yyyy-MM-dd.</string>
@@ -149,7 +149,11 @@
     <string name="owner_checkin_tab_booking">Đơn đặt sân</string>
     <string name="owner_checkin_tab_dropin">Vé vãng lai</string>
     <string name="owner_checkin_code_label">Mã đặt sân</string>
-    <string name="owner_checkin_code_example" translatable="false">SN-41F7</string>
+    <string name="owner_checkin_code_example" translatable="false">SN2812</string>
+    <string name="owner_checkin_qr_ready">Đã quét QR</string>
+    <string name="owner_checkin_all_venues">Tất cả cơ sở của tôi</string>
+    <string name="owner_checkin_choose_venue">Chọn cơ sở để tra mã</string>
+    <string name="owner_checkin_venues_error">Chưa tải được danh sách cơ sở. Hãy thử lại hoặc quét mã QR.</string>
     <string name="owner_checkin_verify">Kiểm tra</string>
     <string name="owner_checkin_success_title">Check-in thành công</string>
     <string name="owner_checkin_remaining_label">Còn phải thu</string>

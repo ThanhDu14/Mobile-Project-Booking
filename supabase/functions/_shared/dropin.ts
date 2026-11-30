@@ -312,10 +312,10 @@ export function newQrToken(): string {
 /** Bỏ I, O, 0, 1 để đọc mã không nhầm. Đúng 32 ký tự nên lấy 5 bit thấp mỗi byte không lệch phân bố. */
 const TICKET_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** `DI-` + 8 ký tự `[A-HJ-NP-Z2-9]`. */
+/** `DI` + 8 ký tự `[A-HJ-NP-Z2-9]`. */
 export function newTicketCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
-  let code = "DI-";
+  let code = "DI";
   for (const b of bytes) code += TICKET_ALPHABET[b & 31];
   return code;
 }

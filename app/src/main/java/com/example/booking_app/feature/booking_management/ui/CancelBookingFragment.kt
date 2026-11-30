@@ -13,10 +13,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.format.bookingShortCode
+import com.example.booking_app.core.ui.cancellationNotice
 import com.example.booking_app.databinding.FragmentCancelBooking060Binding
 import com.example.booking_app.feature.booking_management.domain.BookingDetail
 import com.example.booking_app.feature.booking_management.domain.RefundPolicyQuote
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -90,8 +91,7 @@ class CancelBookingFragment : Fragment(R.layout.fragment_cancel_booking_060) {
 
                     if (state.isSuccess && !successDialogShown && isAdded) {
                         successDialogShown = true
-                        successDialog = MaterialAlertDialogBuilder(requireContext())
-                            .setTitle(R.string.my_bookings_060_cancel_success_title)
+                        successDialog = cancellationNotice(requireContext(), R.string.my_bookings_060_cancel_success_title)
                             .setMessage(state.resultMessage ?: getString(R.string.my_bookings_060_cancel_success_message))
                             .setPositiveButton(R.string.my_bookings_060_close) { _, _ -> returnToBookings() }
                             .setOnCancelListener { returnToBookings() }
@@ -127,12 +127,8 @@ class CancelBookingFragment : Fragment(R.layout.fragment_cancel_booking_060) {
         val timeFormat = SimpleDateFormat("HH:mm", locale)
         val dateFormat = SimpleDateFormat("dd/MM", locale)
 
-        val shortId = if (booking.bookingId.length >= 4) {
-            booking.bookingId.takeLast(4).uppercase()
-        } else {
-            booking.bookingId.uppercase()
-        }
-        binding.textBookingSubtitle.text = "#SN-$shortId • ${booking.venueSnapshot.name}"
+        val displayCode = bookingShortCode(booking.bookingId)
+        binding.textBookingSubtitle.text = "$displayCode • ${booking.venueSnapshot.name}"
 
         val startCal = java.util.Calendar.getInstance().apply { timeInMillis = booking.startAtMillis }
         val nowCal = java.util.Calendar.getInstance()

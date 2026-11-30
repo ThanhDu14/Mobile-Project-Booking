@@ -10,6 +10,7 @@ import com.example.booking_app.feature.payment.domain.model.PayoutAccount
 
 interface OwnerVenueRepository {
     suspend fun getOwnedVenues(): Result<List<OwnerVenue>>
+    suspend fun getOwnedVenues(refresh: Boolean): Result<List<OwnerVenue>> = getOwnedVenues()
     suspend fun getVenue(venueId: String): Result<OwnerVenue>
     suspend fun updateVenue(venueId: String, fields: VenueEditableFields): Result<Unit>
     suspend fun hideVenue(venueId: String): Result<Unit>

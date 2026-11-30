@@ -24,9 +24,13 @@ class BookingCheckInViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(BookingCheckInUiState())
     val uiState = _uiState.asStateFlow()
 
-    fun submit(code: String, paymentCollected: Boolean) {
+    fun clearResult() {
+        if (!_uiState.value.isSubmitting) _uiState.value = BookingCheckInUiState()
+    }
+
+    fun submit(code: String, paymentCollected: Boolean, venueId: String? = null, exactCredential: Boolean = false) {
         if (_uiState.value.isSubmitting) return
-        val input = BookingCheckInInput(code, paymentCollected).normalized()
+        val input = BookingCheckInInput(code, paymentCollected, venueId, exactCredential).normalized()
         if (input.credential.isBlank()) {
             _uiState.value = BookingCheckInUiState(error = "Nhập mã đặt sân hoặc quét mã QR.")
             return

@@ -43,7 +43,7 @@ Quy tắc kiểm tra và các thao tác ghi: xem [data-model.md](../data-model.m
     "paymentStatus": "PAID",
     "pricePerPerson": 60000,
     "amount": 120000,
-    "ticketCode": "DI-7K3QXZ9M",
+    "ticketCode": "DI7K3QXZ9M",
     "registeredAt": "2026-10-20T11:00:00Z"
   },
   "session": { "registeredCount": 10, "capacity": 12, "status": "OPEN" }
@@ -86,7 +86,7 @@ Response luôn là `200` (không bao giờ `201`), cùng dạng với đăng ký
 {
   "registration": { "sessionId": "s_8f2a…", "status": "REGISTERED", "partySize": 3, "paymentMethod": "MOCK_PAY",
                     "paymentStatus": "PAID", "pricePerPerson": 60000, "amount": 180000,
-                    "ticketCode": "DI-7K3QXZ9M", "registeredAt": "2026-10-20T11:00:00Z" },
+                    "ticketCode": "DI7K3QXZ9M", "registeredAt": "2026-10-20T11:00:00Z" },
   "session": { "registeredCount": 11, "capacity": 12, "status": "OPEN" }
 }
 ```
@@ -154,7 +154,7 @@ export async function afterSpotsReleased(tx: Transaction, session: SessionDoc): 
 
 // Sinh mã
 export function newQrToken(): string    // 32 byte, base64url
-export function newTicketCode(): string // "DI-" + 8 ký tự [A-HJ-NP-Z2-9]
+export function newTicketCode(): string // "DI" + 8 ký tự [A-HJ-NP-Z2-9]
 ```
 
 ## 4. Mã lỗi

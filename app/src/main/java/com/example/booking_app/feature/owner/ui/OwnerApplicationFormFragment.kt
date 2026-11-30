@@ -3,6 +3,7 @@ package com.example.booking_app.feature.owner.ui
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import java.time.LocalTime
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import android.view.View
@@ -21,15 +22,19 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
+import com.example.booking_app.core.catalog.CatalogRepository
+import com.example.booking_app.core.ui.VenueDistrictCheck
+import com.example.booking_app.core.ui.bindTimeInput
+import com.example.booking_app.core.ui.readFormTime
+import com.example.booking_app.core.ui.showFormError
 import com.example.booking_app.core.ui.keepFormAboveKeyboard
 import com.example.booking_app.databinding.FragmentOwnerApplicationFormBinding
 import com.example.booking_app.feature.owner.domain.OwnerApplicationState
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.timepicker.MaterialTimePicker
-import com.google.android.material.timepicker.TimeFormat
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -43,6 +48,8 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
     private var bindingFields = false
     private var redirected = false
     private var flowStarted = false
+    @Inject lateinit var catalog: CatalogRepository
+    private var districtCheck: VenueDistrictCheck? = null
     private var locationMap: OwnerLocationMapController? = null
     private var renderedDistricts: List<com.example.booking_app.feature.account.domain.model.District>? = null
     private val photos = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> handlePicked(uris, document = false) }
@@ -52,6 +59,7 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         view.keepFormAboveKeyboard()
         _binding = FragmentOwnerApplicationFormBinding.bind(view)
         renderedDistricts = null
+        districtCheck = VenueDistrictCheck(binding.districtCheckStatus, viewLifecycleOwner.lifecycleScope, catalog)
         com.example.booking_app.core.ui.LocationPickerDialog.bind(this) { point -> viewModel.updateLocation(point.latitude,point.longitude) }
         locationMap = OwnerLocationMapController(binding.locationPreview,viewLifecycleOwner,::showCoordinateDialog)
         val mode = arguments?.getString("mode") ?: "new"
@@ -70,16 +78,30 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         binding.district.setOnClickListener { chooseDistrict() }
         binding.districtLayout.setEndIconOnClickListener { chooseDistrict() }
         binding.formMessage.setOnClickListener { viewModel.refreshStatus() }
-        configureTimePicker(binding.openTime, "owner-open-time", 5, 30)
-        configureTimePicker(binding.closeTime, "owner-close-time", 22, 0)
+        bindTimeInput(binding.openTime, LocalTime.of(5, 30))
+        bindTimeInput(binding.closeTime, LocalTime.of(22, 0))
         binding.addPhoto.setOnClickListener { photos.launch("image/*") }
         binding.addDocument.setOnClickListener { documents.launch("image/*") }
         binding.reviewButton.setOnClickListener {
-            if (viewModel.validate()) findNavController().navigate(R.id.action_ownerApplicationForm_to_review, Bundle().apply {
-                putBoolean("additionalVenue", viewModel.uiState.value.additionalVenue)
-                putString("applicationId", viewModel.uiState.value.applicationId)
-            })
-            else binding.root.post { scrollToFirstError() }
+            val open = binding.openTime.readFormTime()
+            val close = binding.closeTime.readFormTime()
+            if (open == null || close == null) return@setOnClickListener
+            if (close <= open) {
+                binding.closeTime.showFormError(R.string.form_invalid_time_range)
+                return@setOnClickListener
+            }
+            if (!viewModel.validate()) {
+                binding.root.post { scrollToFirstError() }
+                return@setOnClickListener
+            }
+            val state = viewModel.uiState.value
+            districtCheck?.update(state.draft.venue.districtId, state.draft.venue.location)
+            districtCheck?.confirm {
+                findNavController().navigate(R.id.action_ownerApplicationForm_to_review, Bundle().apply {
+                    putBoolean("additionalVenue", state.additionalVenue)
+                    putString("applicationId", state.applicationId)
+                })
+            }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -145,6 +167,7 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
         binding.documentError.text = state.errors.firstOrNull { it.field == "documentPaths" || it.field == "evidence" }?.message
         binding.documentError.isVisible = !binding.documentError.text.isNullOrEmpty()
         locationMap?.show(draft.venue.location,draft.venue.name)
+        districtCheck?.update(draft.venue.districtId, draft.venue.location)
         renderAttachments(binding.photoList, draft.venue.photoPaths, document = false)
         renderAttachments(binding.documentList, draft.documentPaths, document = true)
         renderUploadRows(binding.photoList, state.uploads.filterNot { it.document })
@@ -317,28 +340,8 @@ class OwnerApplicationFormFragment : Fragment(R.layout.fragment_owner_applicatio
     private fun showCoordinateDialog() {
         val state=viewModel.uiState.value
         if(state.loading || state.busy || !state.statusFresh)return
-        com.example.booking_app.core.ui.LocationPickerDialog.show(this, viewModel.uiState.value.draft.venue.location)
+        com.example.booking_app.core.ui.LocationPickerDialog.show(this, state.draft.venue.location, state.draft.venue.districtId)
     }
 
-    private fun configureTimePicker(field: com.google.android.material.textfield.TextInputEditText, tag: String, defaultHour: Int, defaultMinute: Int) {
-        field.showSoftInputOnFocus = false
-        field.isFocusableInTouchMode = false
-        field.isCursorVisible = false
-        field.setOnClickListener {
-            val parts = field.text?.toString()?.split(":")
-            val picker = MaterialTimePicker.Builder()
-                .setTimeFormat(TimeFormat.CLOCK_24H)
-                .setHour(parts?.getOrNull(0)?.toIntOrNull() ?: defaultHour)
-                .setMinute(parts?.getOrNull(1)?.toIntOrNull() ?: defaultMinute)
-                .setTitleText(field.hint)
-                .build()
-            picker.addOnPositiveButtonClickListener {
-                val value = "%02d:%02d".format(picker.hour, picker.minute)
-                field.setText(value)
-            }
-            picker.show(parentFragmentManager, tag)
-        }
-    }
-
-    override fun onDestroyView() { locationMap=null;_binding = null; super.onDestroyView() }
+    override fun onDestroyView() { locationMap=null;districtCheck = null;renderedDistricts = null;_binding = null; super.onDestroyView() }
 }

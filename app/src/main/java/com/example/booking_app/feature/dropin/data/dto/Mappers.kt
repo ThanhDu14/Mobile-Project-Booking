@@ -111,6 +111,11 @@ private fun combine(date: String?, time: String?): Instant? {
 
 // ---------- Đăng ký ----------
 
+private fun String?.displayTicketCode(): String? =
+    this?.takeIf { it.isNotBlank() }?.let { code ->
+        if (code.startsWith("DI-")) "DI${code.removePrefix("DI-")}" else code
+    }
+
 /**
  * `null` khi `status` thiếu hoặc lạ (không biết đăng ký còn hiệu lực hay không).
  * `paymentMethod` lạ → `AT_VENUE`; `paymentStatus` lạ → suy từ phương thức (`MOCK_PAY` → `PAID`).
@@ -131,7 +136,7 @@ fun RegistrationDto.toDomain(): DropInRegistration? {
         amount = amount ?: (price * party),
         refundAmount = refundAmount,
         qrToken = qrToken?.takeIf { it.isNotBlank() },
-        ticketCode = ticketCode?.takeIf { it.isNotBlank() },
+        ticketCode = ticketCode.displayTicketCode(),
         sessionChanged = sessionChanged ?: false,
         sessionStartAt = sessionStartAt,
         sessionEndAt = sessionEndAt,
@@ -163,7 +168,7 @@ fun RegistrationResultDto.toDomain(fallbackSessionId: String, uid: String): Drop
         amount = amount ?: (price * party),
         refundAmount = refundAmount,
         qrToken = null,
-        ticketCode = ticketCode?.takeIf { it.isNotBlank() },
+        ticketCode = ticketCode.displayTicketCode(),
         sessionChanged = false,
         sessionStartAt = null,
         sessionEndAt = null,

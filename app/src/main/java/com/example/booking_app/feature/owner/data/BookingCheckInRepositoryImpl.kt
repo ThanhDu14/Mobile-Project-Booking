@@ -22,6 +22,8 @@ import javax.inject.Inject
 private data class CheckInWireRequest(
     val bookingId: String,
     val confirmPayment: Boolean,
+    val venueId: String? = null,
+    val exactCredential: Boolean = false,
 )
 
 class BookingCheckInRepositoryImpl @Inject constructor(
@@ -33,7 +35,7 @@ class BookingCheckInRepositoryImpl @Inject constructor(
         val normalized = input.normalized()
         val code = normalized.credential
 
-        // Server tự tra đơn theo mã đơn hoặc qrToken rồi kiểm tra đơn thuộc cơ sở của chủ sân
+        // Server resolves the short code, full ID or QR token and verifies venue ownership
         // (Rules spec 112 T012 không cho client query qrToken trên toàn collection `bookings`).
         val targetBookingId = code
 
@@ -43,6 +45,8 @@ class BookingCheckInRepositoryImpl @Inject constructor(
                 body = CheckInWireRequest(
                     bookingId = targetBookingId,
                     confirmPayment = normalized.ownerConfirmedPaymentCollected,
+                    venueId = normalized.venueId,
+                    exactCredential = normalized.exactCredential,
                 ),
             )
         }

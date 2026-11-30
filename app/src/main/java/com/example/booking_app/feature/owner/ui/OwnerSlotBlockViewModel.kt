@@ -109,6 +109,7 @@ class OwnerSlotBlockViewModel @Inject constructor(
     }
 
     fun selectDate(date: String) {
+        if (date == _uiState.value.selectedDate) return
         _uiState.value = _uiState.value.copy(
             selectedDate = date,
             form = _uiState.value.form.copy(date = date),

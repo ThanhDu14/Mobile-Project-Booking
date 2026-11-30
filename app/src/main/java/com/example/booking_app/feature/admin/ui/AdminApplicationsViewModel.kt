@@ -49,6 +49,7 @@ class AdminApplicationsViewModel @Inject constructor(
 
 
     private var queueJob: Job? = null
+    private var observedQuery: Pair<String, Long>? = null
     var queueStatus: String = "PENDING"; private set
     private var pageLimit = 30L
 
@@ -65,13 +66,21 @@ class AdminApplicationsViewModel @Inject constructor(
         loadQueue()
     }
 
-    fun stopQueue() { queueJob?.cancel() }
-
-    fun loadQueue() {
+    fun stopQueue() {
         queueJob?.cancel()
+        queueJob = null
+        observedQuery = null
+        _queueState.value = AdminQueueState.Loading
+    }
+
+    fun loadQueue(refresh: Boolean = false) {
+        val query = queueStatus to pageLimit
+        if (!refresh && observedQuery == query && queueJob?.isActive == true) return
+        queueJob?.cancel()
+        observedQuery = query
         _queueState.value = AdminQueueState.Loading
         queueJob = viewModelScope.launch {
-            repository.observeApplications(queueStatus, pageLimit)
+            repository.observeApplications(query.first, query.second)
                 .catch { e ->
                     _queueState.value = AdminQueueState.Error(
                         message = e.localizedMessage ?: "Không thể tải danh sách hồ sơ",

@@ -53,7 +53,7 @@ class AdminReportQueueFragment : Fragment(R.layout.fragment_admin_report_queue) 
         viewModel.loadReports()
 
         binding.buttonRetry.setOnClickListener {
-            viewModel.loadReports()
+            viewModel.loadReports(refresh = true)
         }
 
         binding.toggleGroupStatus.addOnButtonCheckedListener { _, checkedId, isChecked ->

@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.booking_app.R
+import com.example.booking_app.core.format.bookingShortCode
 import com.example.booking_app.databinding.ItemMyBooking060Binding
 import com.example.booking_app.feature.booking_management.domain.BookingDetail
 import com.example.booking_app.feature.booking_management.domain.RefundPolicy
@@ -56,13 +57,7 @@ class MyBookingAdapter(
             val timeFormat = SimpleDateFormat("HH:mm", locale)
             val dateFormat = SimpleDateFormat("dd/MM", locale)
 
-            // Short Booking Code: e.g. #SN-41F7
-            val shortId = if (item.bookingId.length >= 4) {
-                item.bookingId.takeLast(4).uppercase()
-            } else {
-                item.bookingId.uppercase()
-            }
-            binding.textBookingCode.text = "#SN-$shortId"
+            binding.textBookingCode.text = bookingShortCode(item.bookingId)
 
             // Venue Name
             binding.textVenue.text = item.venueSnapshot.name
