@@ -99,6 +99,16 @@ class GroupFormViewModel @Inject constructor(
 
     private var requestId: String = savedStateHandle.get<String>(KEY_REQUEST_ID) ?: newRequestId()
 
+    /** Trạng thái ban đầu để biết form có thay đổi chưa lưu (UI-09). */
+    private var initial: GroupFormState = _state.value
+
+    fun hasUnsavedChanges(): Boolean {
+        val s = _state.value
+        if (s.saving || s.loading || s.loadError != null) return false
+        return s.name != initial.name || s.description != initial.description || s.districtId != initial.districtId ||
+            s.visibility != initial.visibility || s.avatarUri != null || s.removeAvatar
+    }
+
     init {
         loadDistricts()
         if (groupId != null) loadGroup()
@@ -128,6 +138,7 @@ class GroupFormViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, loadError = CommunityError.GroupNotFound()) }
                 } else {
                     _state.update { it.prefilledWith(group) }
+                    initial = _state.value
                 }
             } catch (e: CancellationException) {
                 throw e

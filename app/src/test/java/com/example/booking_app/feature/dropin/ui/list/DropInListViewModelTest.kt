@@ -3,7 +3,16 @@ package com.example.booking_app.feature.dropin.ui.list
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.example.booking_app.core.testing.MainDispatcherRule
+import com.example.booking_app.core.session.AppRole
+import com.example.booking_app.core.session.FakeSessionManager
+import com.example.booking_app.core.session.SessionState
+import com.example.booking_app.feature.dropin.domain.DropInRegistrationReader
 import com.example.booking_app.feature.dropin.domain.DropInSessionLookup
+import com.example.booking_app.feature.dropin.domain.model.DropInRegistration
+import com.example.booking_app.feature.dropin.domain.model.RegistrationStatus
+import com.example.booking_app.feature.dropin.ui.registration
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.booking_app.feature.dropin.domain.model.DropInCursor
 import com.example.booking_app.feature.dropin.domain.model.DropInError
 import com.example.booking_app.feature.dropin.domain.model.DropInFilter
@@ -64,11 +73,17 @@ class DropInListViewModelTest {
         }
     }
 
+    private val sessionManager = FakeSessionManager(SessionState.SignedIn("u1", AppRole.PLAYER, true))
+    private val myRegistrations = MutableStateFlow<List<DropInRegistration>>(emptyList())
+    private val reader = object : DropInRegistrationReader {
+        override fun observeUpcoming(uid: String): Flow<List<DropInRegistration>> = myRegistrations
+    }
+
     /** Bộ nhớ bộ lọc dùng chung trong phiên (singleton), mỗi test một bản mới. */
     private val memory = DropInFilterMemory()
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        DropInListViewModel(handle, loadPage, getDefaultFilter, memory, lookup)
+        DropInListViewModel(handle, loadPage, getDefaultFilter, memory, lookup, reader, sessionManager)
 
     private fun s(id: String, hoursFromNow: Long) = session(id = id, startAt = NOW.plusSeconds(hoursFromNow * 3600))
 
@@ -81,6 +96,8 @@ class DropInListViewModelTest {
             getDefaultFilter,
             memory,
             lookup,
+            reader,
+            sessionManager,
         )
         runCurrent()
         assertEquals(DropInListUiState.Loading, vm.uiState.value)
@@ -355,5 +372,32 @@ class DropInListViewModelTest {
         vm.refreshVisible() // lookup không có "a" (đọc lỗi): giữ bản cũ
         advanceUntilIdle()
         assertEquals(listOf(7), (vm.uiState.value as DropInListUiState.Content).items.map { it.registeredCount })
+    }
+
+    @Test
+    fun `myStatuses map sessionId sang trang thai luot sap toi cua minh`() = runTest {
+        myRegistrations.value = listOf(
+            registration(sessionId = "a", status = RegistrationStatus.REGISTERED),
+            registration(sessionId = "b", status = RegistrationStatus.WAITLISTED),
+        )
+        val vm = viewModel()
+        vm.myStatuses.test {
+            var latest = awaitItem()
+            while (latest.isEmpty()) latest = awaitItem()
+            assertEquals(mapOf("a" to RegistrationStatus.REGISTERED, "b" to RegistrationStatus.WAITLISTED), latest)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `khach thi myStatuses rong va isGuest true`() = runTest {
+        val guest = FakeSessionManager()
+        myRegistrations.value = listOf(registration(sessionId = "a"))
+        val vm = DropInListViewModel(SavedStateHandle(), loadPage, getDefaultFilter, memory, lookup, reader, guest)
+        assertTrue(vm.isGuest.value)
+        vm.myStatuses.test {
+            assertTrue(awaitItem().isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

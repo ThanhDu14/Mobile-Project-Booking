@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền chip lọc vãng lai: đã chọn = xanh nhạt, chưa chọn = trắng (cùng kiểu chip lọc ở màn Đánh giá). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/colorSecondaryContainer" android:state_checked="true" />
+    <item android:color="?attr/colorSurfaceContainerLowest" />
+</selector>

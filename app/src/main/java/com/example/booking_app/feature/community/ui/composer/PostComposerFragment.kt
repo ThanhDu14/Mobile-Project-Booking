@@ -133,6 +133,9 @@ class PostComposerFragment : Fragment(R.layout.fragment_post_composer) {
             .setTitleText(R.string.community_field_event_time)
             .setSelection(initialSelectionUtc)
             .setCalendarConstraints(constraints)
+            // Material chưa dịch nút sang tiếng Việt.
+            .setPositiveButtonText(R.string.community_action_pick)
+            .setNegativeButtonText(R.string.community_action_cancel)
             .build()
         attachDatePickerListener(datePicker)
         datePicker.show(childFragmentManager, TAG_DATE_PICKER)
@@ -155,6 +158,8 @@ class PostComposerFragment : Fragment(R.layout.fragment_post_composer) {
             .setHour(hour)
             .setMinute(minute)
             .setTitleText(R.string.community_field_event_time)
+            .setPositiveButtonText(R.string.community_action_pick)
+            .setNegativeButtonText(R.string.community_action_cancel)
             .build()
         attachTimePickerListener(timePicker)
         timePicker.show(childFragmentManager, TAG_TIME_PICKER)

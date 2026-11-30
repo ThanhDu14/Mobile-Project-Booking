@@ -117,6 +117,7 @@
                     android:padding="@dimen/space_4">
 
                     <ImageView
+                        android:id="@+id/seatsIcon"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:importantForAccessibility="no"

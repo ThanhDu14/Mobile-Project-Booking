@@ -39,6 +39,7 @@
     <string name="community_action_publish">Đăng</string>
     <string name="community_action_save">Lưu</string>
     <string name="community_action_cancel">Hủy</string>
+    <string name="community_action_pick">Chọn</string>
     <string name="community_action_confirm">Xác nhận</string>
     <string name="community_action_retry">Thử lại</string>
     <string name="community_action_edit">Sửa</string>
@@ -133,6 +134,10 @@
     <string name="community_confirm_remove_title">Mời %1$s ra khỏi nhóm?</string>
     <string name="community_confirm_transfer_title">Chuyển quyền chủ nhóm cho %1$s?</string>
     <string name="community_confirm_transfer_message">Bạn sẽ trở thành quản trị viên.</string>
+    <string name="community_confirm_discard_form_title">Bỏ thay đổi?</string>
+    <string name="community_confirm_discard_form_message">Các thay đổi chưa lưu sẽ mất.</string>
+    <string name="community_action_keep_editing">Tiếp tục sửa</string>
+    <string name="community_action_discard_form">Bỏ</string>
     <string name="community_confirm_discard_draft_title">Bỏ bài đang viết?</string>
     <string name="community_confirm_discard_draft_message">Nội dung và ảnh bạn đã chọn sẽ mất.</string>
 
@@ -164,7 +169,7 @@
     <string name="community_error_already_member">Bạn đã là thành viên của nhóm này</string>
     <string name="community_error_already_requested">Bạn đã gửi yêu cầu tham gia nhóm này</string>
     <string name="community_error_owner_must_transfer">Hãy chuyển quyền chủ nhóm cho người khác trước khi rời nhóm</string>
-    <string name="community_error_owner_must_transfer_sole">Bạn là thành viên duy nhất. Hãy xóa nhóm nếu không cần nữa</string>
+    <string name="community_error_owner_must_transfer_sole">Bạn là thành viên duy nhất của nhóm. Hãy xóa nhóm nếu không dùng nữa.</string>
     <string name="community_error_event_past">Sự kiện đã diễn ra</string>
     <string name="community_error_already_reported">Bạn đã báo cáo bài này</string>
     <string name="community_error_too_many_pending">Hãy duyệt bớt yêu cầu trước</string>
@@ -275,7 +280,9 @@
     <string name="community_msg_member_removed">Đã mời thành viên ra khỏi nhóm</string>
     <string name="community_msg_group_deleted">Đã xóa nhóm</string>
     <string name="community_delete_group_hint">Gõ đúng tên nhóm \"%1$s\" để xác nhận xóa.</string>
-    <string name="community_suggest_delete_title">Bạn là thành viên duy nhất</string>
+    <string name="community_suggest_delete_title">Xóa nhóm thay vì rời?</string>
+    <string name="community_member_me_suffix">%1$s (Bạn)</string>
+    <string name="community_action_choose_new_owner">Chọn chủ nhóm mới</string>
     <string name="community_member_more_cd">Tùy chọn cho %1$s</string>
     <string name="community_member_avatar_cd">Ảnh đại diện của %1$s</string>
 

@@ -191,19 +191,19 @@
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/touch_min"
                         android:text="@string/community_title_join_requests"
+                        app:icon="@drawable/ic_inbox_24"
                         android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/leaveButton"
-                        style="@style/Widget.SmashNow.Button.Outlined"
+                        style="@style/Widget.SmashNow.Button.Text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_2"
                         android:minHeight="@dimen/touch_min"
                         android:text="@string/community_action_leave"
                         android:textColor="?attr/colorError"
-                        android:visibility="gone"
-                        app:strokeColor="?attr/colorError" />
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <TextView

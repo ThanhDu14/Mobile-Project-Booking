@@ -34,10 +34,10 @@ class FavoriteVenueAdapter(
             val context = root.context
             venueName.text = venue.name
             venueAddress.text = venue.address
-            venuePhoto.load(venue.photoUrl) {
+            venuePhoto.load(venue.photoUrl ?: R.drawable.img_venue_placeholder) {
                 crossfade(true)
-                placeholder(R.drawable.bg_venue_placeholder)
-                error(R.drawable.bg_venue_placeholder)
+                placeholder(R.drawable.img_venue_placeholder)
+                error(R.drawable.img_venue_placeholder)
             }
 
             val active = venue.availability == Availability.ACTIVE

@@ -147,28 +147,28 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/slotMorning"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_slot_morning" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/slotNoon"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_slot_noon" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/slotAfternoon"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_slot_afternoon" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/slotEvening"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_slot_evening" />
@@ -193,39 +193,50 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/levelBeginner"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_level_beginner" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/levelIntermediate"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_level_intermediate" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/levelAdvanced"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.SmashNow.Chip.DropInFilter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/dropin_level_advanced" />
             </com.google.android.material.chip.ChipGroup>
 
             <!-- Giá tối đa -->
+            <TextView
+                android:id="@+id/maxPriceLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:accessibilityHeading="true"
+                android:labelFor="@id/maxPriceInput"
+                android:text="@string/dropin_filter_max_price"
+                android:textAppearance="?attr/textAppearanceTitleMedium"
+                android:textColor="?attr/colorOnSurface" />
+
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/maxPriceLayout"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_4"
-                android:hint="@string/dropin_filter_max_price"
-                app:placeholderText="@string/dropin_filter_max_price_hint"
+                android:layout_marginTop="@dimen/space_2"
+                app:hintEnabled="false"
                 app:suffixText="@string/dropin_filter_max_price_suffix">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/maxPriceInput"
+                    android:hint="@string/dropin_filter_max_price_hint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:imeOptions="actionDone"

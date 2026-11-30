@@ -23,6 +23,7 @@
     <string name="chat_action_delete">Xóa</string>
     <string name="chat_action_cancel">Hủy</string>
     <string name="chat_action_confirm">Xác nhận</string>
+    <string name="chat_action_back">Quay lại</string>
     <string name="chat_action_send">Gửi</string>
     <string name="chat_action_copy">Sao chép</string>
     <string name="chat_action_view_venue">Xem sân</string>

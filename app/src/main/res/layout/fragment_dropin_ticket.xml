@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Vé vãng lai (spec 080 US2, T040; wireframe ui/08_drop-in_buoc4_ve-qr.png).
-    Dải "Đăng ký thành công" (justRegistered), nhãn trạng thái, thẻ vé: tên cơ sở, ngày giờ, mã QR cạnh 240dp trên nền
+    Dải "Đăng ký thành công" (justRegistered), nhãn trạng thái, thẻ vé: tên cơ sở, ngày giờ, mã QR cạnh 208dp trên nền
     trắng tuyệt đối (cả chế độ tối), mã vé chọn để sao chép được, số người, trình độ, số tiền, trạng thái thanh toán,
     địa điểm. include_state_views chồng lên vùng nội dung cho loading, chưa có vé, lỗi (FR-024).
 -->
@@ -110,7 +110,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingVertical="@dimen/space_4">
+                        android:paddingVertical="@dimen/space_3">
 
                         <TextView
                             android:id="@+id/venueName"
@@ -146,8 +146,8 @@
 
                             <ImageView
                                 android:id="@+id/qrImage"
-                                android:layout_width="240dp"
-                                android:layout_height="240dp"
+                                android:layout_width="208dp"
+                                android:layout_height="208dp"
                                 android:contentDescription="@string/dropin_ticket_qr_image_description"
                                 android:scaleType="fitCenter"
                                 tools:src="@drawable/ic_qr_code_scanner_24" />
@@ -203,7 +203,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_4"
-                            android:layout_marginVertical="@dimen/space_4" />
+                            android:layout_marginVertical="@dimen/space_3" />
 
                         <!-- Số người · Trình độ -->
                         <LinearLayout
@@ -376,7 +376,7 @@
                     android:id="@+id/freeCancelNote"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_6"
+                    android:layout_marginTop="@dimen/space_3"
                     android:gravity="center"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant"
@@ -391,7 +391,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="@dimen/space_6"
+                    android:layout_marginTop="@dimen/space_3"
                     android:text="@string/dropin_ticket_cancel"
                     android:textColor="@color/button_danger_outlined_text"
                     android:visibility="gone"

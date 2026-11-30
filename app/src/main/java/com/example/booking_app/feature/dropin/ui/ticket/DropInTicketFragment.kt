@@ -39,7 +39,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
 /**
- * Vé vãng lai (US2 T040, US3 T048; wireframe `08_drop-in_buoc4`). QR vẽ bằng [QrRenderer] cạnh 240dp trên nền trắng,
+ * Vé vãng lai (US2 T040, US3 T048; wireframe `08_drop-in_buoc4`). QR vẽ bằng [QrRenderer] cạnh 208dp trên nền trắng,
  * mã vé chọn để sao chép được, trạng thái thanh toán (AC 2.3, 2.4). Độ sáng màn hình tăng tối đa khi vé hiện và trả
  * lại như cũ khi rời màn hình (contracts/ui-screens.md mục 1). Ngoại tuyến hiện vé đã lưu kèm dải thông báo (FR-015);
  * nút "Chỉ đường" (AC 3.2), "Thêm người" (FR-008a) và "Hủy đăng ký" (US4, [CancelDropInBottomSheet]); hai bottom sheet
@@ -351,7 +351,7 @@ class DropInTicketFragment : Fragment(R.layout.fragment_dropin_ticket) {
 
     private fun qrBitmap(token: String): Bitmap {
         qrCache?.let { (cachedToken, bitmap) -> if (cachedToken == token) return bitmap }
-        // Khớp kích thước ImageView (240dp) để ảnh không bị phóng mờ.
+        // Khớp kích thước ImageView (208dp) để ảnh không bị phóng mờ.
         val sizePx = (QR_SIZE_DP * resources.displayMetrics.density).toInt()
         return QrRenderer.render(token, sizePx).also { qrCache = token to it }
     }
@@ -384,7 +384,7 @@ class DropInTicketFragment : Fragment(R.layout.fragment_dropin_ticket) {
     }
 
     private companion object {
-        const val QR_SIZE_DP = 240
+        const val QR_SIZE_DP = 208
         const val GOOGLE_MAPS_PACKAGE = "com.google.android.apps.maps"
     }
 }

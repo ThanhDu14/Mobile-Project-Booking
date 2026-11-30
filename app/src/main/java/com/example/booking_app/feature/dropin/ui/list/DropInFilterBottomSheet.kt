@@ -115,6 +115,10 @@ class DropInFilterBottomSheet : BottomSheetDialogFragment() {
         // trượt hoặc đổi kích thước.
         if (buttonBarPinned) return
         val sheetDialog = dialog as? BottomSheetDialog ?: return
+        // Không cho sheet bung vào dưới thanh trạng thái (UI-07).
+        val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
+        sheetDialog.behavior.maxHeight = resources.displayMetrics.heightPixels - statusBar
         buttonBarPinned = true
         val sheet = sheetDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
         // Tính lại trước mỗi khung hình: sheet được dời tới vị trí lưng chừng lúc hiện (không có sự kiện slide
@@ -238,6 +242,9 @@ class DropInFilterBottomSheet : BottomSheetDialogFragment() {
             .setTitleText(R.string.dropin_filter_date_pick)
             .setCalendarConstraints(constraints)
             .setSelection(draft.date?.toUtcMillis() ?: start)
+            // Material chưa dịch nút sang tiếng Việt.
+            .setPositiveButtonText(R.string.dropin_action_pick)
+            .setNegativeButtonText(R.string.dropin_action_cancel)
             .build()
         picker.addOnPositiveButtonClickListener { millis ->
             draft = draft.copy(date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())

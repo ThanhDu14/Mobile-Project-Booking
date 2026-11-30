@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.review.ui.favorite
 
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.fragment.app.Fragment
@@ -42,12 +43,17 @@ class FavoriteVenuesFragment : Fragment(R.layout.fragment_favorite_list) {
             }
         })
 
-        // TODO(spec 020): "Tìm sân" mở màn hình tìm kiếm khi A làm xong; tạm quay về trang trước.
         val empty = EmptyStateSpec(
             message = R.string.favorite_empty,
             icon = R.drawable.ic_favorite_border_48,
             actionText = R.string.favorite_empty_action,
-            onAction = { findNavController().navigateUp() },
+            onAction = {
+                // Cùng cách với nút "Tìm sân để hỏi chủ sân" ở danh sách chat.
+                val nav = findNavController()
+                if (!nav.popBackStack(R.id.courtSearchFragment, false)) {
+                    nav.navigate(Uri.parse("smashnow://search"))
+                }
+            },
         )
 
         viewLifecycleOwner.lifecycleScope.launch {

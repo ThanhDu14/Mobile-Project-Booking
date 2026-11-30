@@ -2,6 +2,7 @@ package com.example.booking_app.feature.community.ui.form
 
 import android.os.Bundle
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import android.widget.ArrayAdapter
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,7 +51,13 @@ class GroupFormFragment : Fragment(R.layout.fragment_group_form) {
         super.onViewCreated(view, savedInstanceState)
         val binding = FragmentGroupFormBinding.bind(view)
         this.binding = binding
-        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.setNavigationOnClickListener { onBack() }
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = onBack()
+            },
+        )
         binding.toolbar.setTitle(if (viewModel.groupId == null) R.string.community_title_form_create else R.string.community_title_form_edit)
         binding.saveButton.setText(if (viewModel.groupId == null) R.string.community_title_form_create else R.string.community_action_save)
 
@@ -170,6 +177,19 @@ class GroupFormFragment : Fragment(R.layout.fragment_group_form) {
         FieldError.REQUIRED -> R.string.community_form_name_required
         FieldError.TOO_SHORT -> R.string.community_form_name_too_short
         FieldError.TOO_LONG -> R.string.community_form_name_too_long
+    }
+
+    private fun onBack() {
+        if (!viewModel.hasUnsavedChanges()) {
+            findNavController().navigateUp()
+            return
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.community_confirm_discard_form_title)
+            .setMessage(R.string.community_confirm_discard_form_message)
+            .setNegativeButton(R.string.community_action_keep_editing, null)
+            .setPositiveButton(R.string.community_action_discard_form) { _, _ -> findNavController().navigateUp() }
+            .show()
     }
 
     private fun confirmDeleteGroup() {

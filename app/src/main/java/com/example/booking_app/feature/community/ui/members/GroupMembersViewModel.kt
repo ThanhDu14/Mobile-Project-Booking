@@ -36,6 +36,7 @@ data class MemberItem(
     val canTransferOwner: Boolean,
     val canRemove: Boolean,
     val actionsEnabled: Boolean = true,
+    val isMe: Boolean = false,
 ) {
     val hasActions: Boolean get() = canMakeAdmin || canRemoveAdmin || canTransferOwner || canRemove
 }
@@ -114,6 +115,7 @@ class GroupMembersViewModel @Inject constructor(
                             canTransferOwner = permissions.canManageRoles && isOther,
                             canRemove = permissions.canRemove(member.userId, member.role),
                             actionsEnabled = !isBusy,
+                            isMe = !isOther,
                         )
                     }
                     GroupMembersUiState.Content(items, permissions, selectTransferTarget, isBusy)
