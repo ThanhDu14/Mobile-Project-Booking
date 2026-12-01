@@ -1,9 +1,13 @@
 package com.example.booking_app.feature.payment.ui
 
+import android.graphics.drawable.Animatable
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
@@ -37,6 +41,7 @@ class PaymentReceiptFragment : Fragment() {
     private val viewModel: ReceiptViewModel by viewModels()
     private var _binding: FragmentPaymentReceiptBinding? = null
     private val binding get() = requireNotNull(_binding)
+    private var celebrated = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         FragmentPaymentReceiptBinding.inflate(inflater, container, false).also { _binding = it }.root
@@ -81,6 +86,7 @@ class PaymentReceiptFragment : Fragment() {
         content.isVisible = state is ReceiptUiState.Content
         btnViewBookings.isEnabled = state is ReceiptUiState.Content
         val receipt = (state as? ReceiptUiState.Content)?.receipt ?: return@with
+        if (!celebrated) celebrate()
         val paid = receipt.status == PaymentStatus.PAID || receipt.status == PaymentStatus.DEPOSITED
         tvTitle.setText(if (paid) R.string.receipt_title_paid else R.string.receipt_title_unpaid)
         tvHeaderTitle.setText(if (paid) R.string.receipt_title_paid else R.string.receipt_title_unpaid)
@@ -95,6 +101,23 @@ class PaymentReceiptFragment : Fragment() {
         itemsContainer.removeAllViews()
         receipt.items.forEach { itemsContainer.addView(line(getString(R.string.payment_item_bullet, it))) }
         renderAmounts(receipt)
+    }
+
+    /** Phản hồi phóng đại khi đơn vừa chốt: vòng tròn nảy, dấu tích vẽ ra, rung xác nhận (một lần). */
+    private fun celebrate() {
+        celebrated = true
+        val mark = binding.ivSuccessMark
+        mark.scaleX = 0.6f
+        mark.scaleY = 0.6f
+        mark.animate().scaleX(1f).scaleY(1f)
+            .setDuration(resources.getInteger(R.integer.motion_long).toLong())
+            .setInterpolator(OvershootInterpolator(2f))
+            .start()
+        (mark.drawable as? Animatable)?.start()
+        mark.performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+            else HapticFeedbackConstants.VIRTUAL_KEY,
+        )
     }
 
     private fun renderAmounts(r: PaymentReceipt) {

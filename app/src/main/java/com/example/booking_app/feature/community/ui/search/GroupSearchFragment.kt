@@ -16,6 +16,7 @@ import com.example.booking_app.R
 import com.example.booking_app.core.ui.EmptyStateSpec
 import com.example.booking_app.core.ui.UiState
 import com.example.booking_app.core.ui.render
+import com.example.booking_app.core.ui.showSkeleton
 import com.example.booking_app.databinding.FragmentGroupSearchBinding
 import com.example.booking_app.feature.community.ui.common.CommunityUiText
 import com.example.booking_app.feature.community.ui.home.CommunityHomeViewModel
@@ -86,7 +87,7 @@ class GroupSearchFragment : Fragment(R.layout.fragment_group_search) {
         binding.loadMoreRetry.isVisible = content?.loadMoreFailed == true
 
         if (state is GroupSearchUiState.Empty) {
-            binding.stateViews.stateLoading.isVisible = false
+            binding.stateViews.stateLoading.root.showSkeleton(false)
             binding.stateViews.stateMessage.isVisible = false
             binding.groupList.isVisible = false
             // AC 2.6: có bộ lọc thì gợi ý "Bỏ bớt bộ lọc", luôn có "Tạo nhóm của bạn".

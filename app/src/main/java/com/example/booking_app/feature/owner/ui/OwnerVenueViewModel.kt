@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.owner.ui
 
+import com.example.booking_app.core.format.compactPhone
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -147,8 +148,9 @@ class OwnerVenueDetailViewModel @Inject constructor(
         }
     }
 
-    fun save(fields: VenueEditableFields) = viewModelScope.launch {
+    fun save(input: VenueEditableFields) = viewModelScope.launch {
         if (_uiState.value.isSubmitting) return@launch
+        val fields = input.copy(phone = compactPhone(input.phone))
         val validationErrors = OwnerValidation.venue(VenueInput(fields.name, fields.address, fields.districtId, fields.location, fields.openTime, fields.closeTime, fields.phone, fields.amenityIds, fields.photoPaths, fields.courtCount, fields.acceptsRecurring))
         if (validationErrors.isNotEmpty()) {
             _uiState.value = _uiState.value.copy(message = validationErrors.first().message)

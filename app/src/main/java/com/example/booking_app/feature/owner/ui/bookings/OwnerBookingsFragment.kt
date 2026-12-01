@@ -4,7 +4,9 @@ import javax.inject.Inject
 import com.example.booking_app.core.ui.header.MainTabHeader
 import com.example.booking_app.core.session.AccountEntryNavigator
 import com.example.booking_app.core.session.AccountAvatarSource
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
@@ -20,6 +22,7 @@ import androidx.navigation.fragment.findNavController
 import com.example.booking_app.R
 import com.example.booking_app.core.format.bookingShortCode
 import com.example.booking_app.core.ui.cancellationNotice
+import com.example.booking_app.core.ui.showSkeleton
 import com.example.booking_app.feature.owner.ui.setOwnerDialogInput
 import com.example.booking_app.databinding.FragmentOwnerBookingsBinding
 import com.example.booking_app.databinding.ItemOwnerBookingBinding
@@ -50,6 +53,12 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     private var renderedVenueId: String? = null
     private var renderedVenueCount = -1
     private var renderingSpinner = false
+    /**
+     * Đơn đang chờ server duyệt: giữ nguyên danh sách (realtime có thể xóa thẻ trước khi server trả lời) để
+     * duyệt xong thì chạy hiệu ứng trên đúng thẻ đó; lỗi thì dựng lại theo dữ liệu.
+     */
+    private var holdingId: String? = null
+    private var celebrating = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -93,6 +102,8 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
         cancellationDialog?.setOnDismissListener(null)
         cancellationDialog?.dismiss()
         cancellationDialog = null
+        celebrating = false
+        holdingId = null
         // View mới cần gán lại adapter cho ô chọn cơ sở.
         renderedVenueId = null
         renderedVenueCount = -1
@@ -101,7 +112,18 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
     }
 
     private fun render(state: OwnerBookingsUiState) {
-        binding.loading.isVisible = state.isLoading
+        holdingId?.let { id ->
+            if (state.approvedBookingId == id) {
+                holdingId = null
+                viewModel.clearApproved()
+                celebrateApproval(id)
+            } else if (!state.actionInProgress) {
+                holdingId = null
+                binding.bookingList.tag = null
+            }
+        }
+        if (holdingId != null || celebrating) return // xong hiệu ứng/chờ sẽ vẽ lại theo state mới nhất
+        binding.loading.root.showSkeleton(state.isLoading)
         binding.errorText.isVisible = !state.isLoading && state.error != null
         binding.errorText.text = state.error?.let { message ->
             if (message.contains("Hợp đồng đọc", ignoreCase = true)) getString(R.string.owner_bookings_contract_error) else message
@@ -127,10 +149,44 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
             Snackbar.make(binding.root, it, Snackbar.LENGTH_SHORT).show()
             viewModel.clearActionMessage()
         }
+        if (state.approvedBookingId != null) viewModel.clearApproved() // thẻ không còn trên màn
         state.selectedDetail?.let { detail ->
             showDetails(detail)
             viewModel.clearDetails()
         }
+    }
+
+    /** Phản hồi phóng đại khi duyệt đơn: thẻ chuyển xanh "Đã xác nhận", nảy nhẹ, rung, rồi trượt khỏi danh sách. */
+    private fun celebrateApproval(bookingId: String) {
+        val card = binding.bookingList.findViewWithTag<View>(bookingId)
+        if (card == null || !card.isShown) {
+            binding.bookingList.tag = null
+            return
+        }
+        val row = ItemOwnerBookingBinding.bind(card)
+        celebrating = true
+        val context = requireContext()
+        row.root.strokeColor = context.getColor(R.color.sn_court)
+        row.root.setCardBackgroundColor(context.getColor(R.color.sn_court_container))
+        row.status.setText(R.string.owner_bookings_status_confirmed)
+        row.deadline.isVisible = false
+        row.pendingActions.isVisible = false
+        card.performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+            else HapticFeedbackConstants.VIRTUAL_KEY,
+        )
+        val step = resources.getInteger(R.integer.motion_medium).toLong()
+        card.animate().scaleX(1.03f).scaleY(1.03f).setDuration(step / 2).withEndAction {
+            card.animate().scaleX(1f).scaleY(1f).setDuration(step / 2).withEndAction {
+                card.animate().alpha(0f).translationX(card.width / 3f).setStartDelay(step * 2).setDuration(step)
+                    .withEndAction {
+                        celebrating = false
+                        val list = _binding?.bookingList ?: return@withEndAction
+                        list.tag = null // dựng lại thẻ theo dữ liệu mới nhất, kể cả khi chưa tải lại xong
+                        render(viewModel.uiState.value)
+                    }.start()
+            }.start()
+        }.start()
     }
 
     private fun renderVenues(venues: List<com.example.booking_app.feature.owner.domain.model.OwnerVenue>, selectedId: String?) {
@@ -192,7 +248,16 @@ class OwnerBookingsFragment : Fragment(R.layout.fragment_owner_bookings) {
                 booking.approvalDeadline?.isAfter(now) == true
             row.approve.isEnabled = canDecide
             row.reject.isEnabled = canDecide
-            row.approve.setOnClickListener { viewModel.submit(OwnerBookingCommand.Approve(booking.venueId, booking.bookingId)) }
+            row.root.tag = booking.bookingId
+            row.approve.setOnClickListener {
+                viewModel.submit(OwnerBookingCommand.Approve(booking.venueId, booking.bookingId))
+                if (viewModel.uiState.value.actionInProgress) {
+                    holdingId = booking.bookingId
+                    row.status.setText(R.string.owner_bookings_status_confirming)
+                    row.approve.isEnabled = false
+                    row.reject.isEnabled = false
+                }
+            }
             row.reject.setOnClickListener { requestReason(R.string.owner_bookings_reject) { reason ->
                 viewModel.submit(OwnerBookingCommand.Reject(booking.venueId, booking.bookingId, reason))
             } }

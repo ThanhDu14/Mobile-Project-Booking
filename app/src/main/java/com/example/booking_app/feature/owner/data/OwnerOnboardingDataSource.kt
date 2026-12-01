@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.owner.data
 
+import com.example.booking_app.core.format.compactPhone
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.booking_app.core.network.FunctionErrors
@@ -213,7 +214,7 @@ class OwnerOnboardingDataSource @Inject constructor(
                     applicationId = applicationId,
                     venueDraft = draft.venue.toRequest(),
                     representativeName = draft.representativeName.trim(),
-                    representativePhone = draft.representativePhone.trim(),
+                    representativePhone = compactPhone(draft.representativePhone),
                     documentPaths = draft.documentPaths,
                 ),
             )
@@ -339,7 +340,7 @@ class OwnerOnboardingDataSource @Inject constructor(
         address = address,
         districtId = districtId,
         location = location?.let { OwnerLocationRequest(it.latitude, it.longitude) },
-        phone = phone,
+        phone = compactPhone(phone),
         courtCount = courtCount,
         openTime = openTime.replace(":", ""),
         closeTime = closeTime.replace(":", ""),

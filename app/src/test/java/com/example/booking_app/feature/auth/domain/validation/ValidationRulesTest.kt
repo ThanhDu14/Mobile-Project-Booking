@@ -94,6 +94,13 @@ class PhoneRuleTest {
     }
 
     @Test
+    fun `dau cham, gach, ngoac trong so van duoc nhan`() {
+        assertEquals(Validated.Valid("+84912345678"), PhoneRule.validate("0912.345.678"))
+        assertEquals(Validated.Valid("+84912345678"), PhoneRule.validate("(+84) 912-345-678"))
+        assertEquals(Validated.Invalid(ValidationError.PHONE_FORMAT), PhoneRule.validate("0912/345/678"))
+    }
+
+    @Test
     fun `dau so 2, 4, 6 hoac sai do dai bi tu choi`() {
         for (input in listOf("0212345678", "0412345678", "0612345678", "091234567", "09123456789", "", "abc")) {
             assertEquals(input, Validated.Invalid(ValidationError.PHONE_FORMAT), PhoneRule.validate(input))

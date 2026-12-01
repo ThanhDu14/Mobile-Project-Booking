@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.owner.domain
 
+import com.example.booking_app.core.format.compactPhone
 import com.google.firebase.firestore.GeoPoint
 
 data class OwnerFieldError(val field: String, val message: String)
@@ -61,7 +62,7 @@ object OwnerValidation {
         if (validTime(input.openTime) && (closesAtEndOfDay || validTime(input.closeTime)) && input.openTime >= input.closeTime) {
             add(OwnerFieldError("closeTime", "Giờ đóng cửa phải sau giờ mở cửa"))
         }
-        if (!phonePattern.matches(input.phone)) add(OwnerFieldError("phone", "Số điện thoại Việt Nam không hợp lệ"))
+        if (!phonePattern.matches(compactPhone(input.phone))) add(OwnerFieldError("phone", "Số điện thoại Việt Nam không hợp lệ"))
         if (input.photoPaths.isEmpty()) add(OwnerFieldError("photoPaths", "Cần ít nhất một ảnh"))
         if (input.courtCount < 0) add(OwnerFieldError("courtCount", "Số sân không được âm"))
     }

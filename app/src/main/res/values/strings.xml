@@ -5,6 +5,7 @@
     <string name="launcher_loading">Đang tải</string>
     <!-- Dùng chung cho include_state_views.xml (core/ui/StateViews.kt). -->
     <string name="common_retry">Thử lại</string>
+    <string name="common_loading">Đang tải</string>
     <string name="owner_calendar_title">Lịch sân</string>
     <string name="owner_calendar_select_venue">Chọn cơ sở</string>
     <string name="owner_calendar_day">Ngày</string>
@@ -42,6 +43,7 @@
     <string name="owner_bookings_no_deadline">Chưa có hạn xử lý</string>
     <string name="owner_bookings_status_pending">Chờ duyệt</string>
     <string name="owner_bookings_status_confirmed">Đã xác nhận</string>
+    <string name="owner_bookings_status_confirming">Đang xác nhận…</string>
     <string name="owner_bookings_status_other">Trạng thái: %1$s</string>
     <string name="owner_bookings_date_time">%1$s · %2$s–%3$s</string>
     <string name="owner_bookings_amount_vnd">Tổng tiền: %1$s đ</string>

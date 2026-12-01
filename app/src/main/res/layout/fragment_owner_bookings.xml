@@ -74,14 +74,9 @@
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
 
-    <ProgressBar
+    <include
         android:id="@+id/loading"
-        style="?android:attr/progressBarStyle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="@dimen/space_4"
-        android:visibility="gone" />
+        layout="@layout/include_skeleton_list" />
 
     <TextView
         android:id="@+id/errorText"
@@ -95,13 +90,12 @@
 
     <TextView
         android:id="@+id/emptyText"
+        style="@style/Widget.SmashNow.EmptyStateText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:padding="@dimen/space_4"
+        android:layout_marginTop="@dimen/space_6"
+        android:drawableTop="@drawable/ic_empty_calendar_48"
         android:text="@string/owner_bookings_empty"
-        android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textColor="?attr/colorOnSurfaceVariant"
         android:visibility="gone" />
 
     <ScrollView
@@ -115,6 +109,7 @@
         <LinearLayout
             android:id="@+id/bookingList"
             android:layout_width="match_parent"
+            android:layoutAnimation="@anim/sn_list_layout_rise"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/screen_gutter"
