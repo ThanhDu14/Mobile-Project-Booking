@@ -102,17 +102,19 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
+                <!-- Đặt sân thành công: vòng tròn nảy lên + dấu tích tự vẽ (PaymentReceiptFragment.celebrate) -->
                 <ImageView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:id="@+id/ivSuccessMark"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="20dp"
                     android:background="@drawable/bg_wordmark_pill"
-                    android:backgroundTint="@color/sn_court_container"
+                    android:backgroundTint="@color/sn_court"
                     android:contentDescription="@null"
-                    android:padding="14dp"
-                    android:src="@drawable/ic_confirmation_number_20"
-                    app:tint="@color/sn_on_court_container" />
+                    android:padding="18dp"
+                    android:src="@drawable/avd_success_check"
+                    app:tint="@color/sn_on_court" />
 
                 <TextView
                     android:id="@+id/tvTitle"

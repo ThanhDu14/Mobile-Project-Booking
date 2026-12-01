@@ -399,6 +399,7 @@
                         <!-- Danh sách các hàng giờ (Mỗi hàng chứa ô của từng sân) -->
                         <androidx.recyclerview.widget.RecyclerView
                             android:id="@+id/rvSlotMatrixRows"
+                            android:layoutAnimation="@null"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:nestedScrollingEnabled="false"

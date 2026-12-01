@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Skeleton danh sách (Doherty: hiện khung nội dung ngay thay vì vòng xoay). Bật/tắt bằng
+    View.showSkeleton() ở core/ui/Skeleton.kt để chạy hiệu ứng nhấp nháy.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:contentDescription="@string/common_loading"
+    android:accessibilityLiveRegion="polite"
+    android:importantForAccessibility="yes"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/screen_gutter"
+    android:visibility="gone">
+
+    <include layout="@layout/include_skeleton_row" />
+    <include layout="@layout/include_skeleton_row" />
+    <include layout="@layout/include_skeleton_row" />
+    <include layout="@layout/include_skeleton_row" />
+    <include layout="@layout/include_skeleton_row" />
+</LinearLayout>

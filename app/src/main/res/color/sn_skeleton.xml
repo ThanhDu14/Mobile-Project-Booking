@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màu khối skeleton: đủ đậm để thấy trên nền surface ở cả chế độ sáng và tối. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.8" android:color="?attr/colorOutlineVariant" />
+</selector>

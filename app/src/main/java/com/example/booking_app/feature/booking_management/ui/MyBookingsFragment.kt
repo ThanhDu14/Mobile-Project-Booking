@@ -16,6 +16,7 @@ import com.example.booking_app.R
 import com.example.booking_app.core.session.AuthNavigator
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.session.SessionState
+import com.example.booking_app.core.ui.showSkeleton
 import com.example.booking_app.databinding.FragmentMyBookings060Binding
 import com.example.booking_app.feature.booking_management.domain.BookingTab
 import com.example.booking_app.feature.booking_management.domain.RefundPolicy
@@ -161,7 +162,7 @@ class MyBookingsFragment : Fragment(R.layout.fragment_my_bookings_060) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
-                    binding.progressBookings.isVisible = state is MyBookingsState.Loading
+                    binding.progressBookings.root.showSkeleton(state is MyBookingsState.Loading)
                     binding.listBookings.isVisible = state is MyBookingsState.Content
                     binding.layoutBookingsEmpty.isVisible = state is MyBookingsState.Empty
                     binding.layoutBookingsError.isVisible = state is MyBookingsState.Error

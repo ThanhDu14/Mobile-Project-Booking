@@ -54,6 +54,9 @@
         <item name="materialButtonOutlinedStyle">@style/Widget.SmashNow.Button.Outlined</item>
         <item name="borderlessButtonStyle">@style/Widget.SmashNow.Button.Text</item>
 
+        <!-- Mọi danh sách hiện dần từ dưới lên ở lần vẽ đầu (UX đợt 2) -->
+        <item name="recyclerViewStyle">@style/Widget.SmashNow.RecyclerView</item>
+
         <!-- Bo góc theo vai trò: ô nhập 8dp, thẻ 12dp, bottom sheet/hộp thoại 28dp, nút và chip dạng viên thuốc -->
         <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.SmashNow.Small</item>
         <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.SmashNow.Small</item>
@@ -63,6 +66,10 @@
     </style>
 
     <style name="Theme.Bookingapp" parent="Base.Theme.Bookingapp" />
+
+    <style name="Widget.SmashNow.RecyclerView" parent="">
+        <item name="android:layoutAnimation">@anim/sn_list_layout_rise</item>
+    </style>
 
     <style name="Widget.SmashNow.TextView" parent="Widget.MaterialComponents.TextView">
         <item name="android:textAppearance">@style/TextAppearance.SmashNow.Body</item>

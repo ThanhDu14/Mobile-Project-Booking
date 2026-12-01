@@ -50,6 +50,7 @@ class OwnerSlotBlockFragment : Fragment(R.layout.fragment_owner_slot_block) {
         binding.slotGrid.apply {
             layoutManager = GridLayoutManager(requireContext(), 4)
             adapter = gridAdapter
+            layoutAnimation = null // lưới nhiều ô: hiện lần lượt từng ô sẽ quá lâu
         }
 
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }

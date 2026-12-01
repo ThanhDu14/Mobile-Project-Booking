@@ -37,6 +37,8 @@ data class OwnerBookingsUiState(
     val actionInProgress: Boolean = false,
     val actionMessage: String? = null,
     val cancellationSucceeded: Boolean = false,
+    /** Đơn vừa duyệt xong, để Fragment chạy hiệu ứng đổi trạng thái của thẻ (xóa bằng clearApproved). */
+    val approvedBookingId: String? = null,
     val now: Instant = Instant.now(Clock.systemUTC()),
 )
 
@@ -102,6 +104,10 @@ class OwnerBookingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(selectedDetail = null)
     }
 
+    fun clearApproved() {
+        _uiState.value = _uiState.value.copy(approvedBookingId = null)
+    }
+
     fun clearActionMessage() {
         _uiState.value = _uiState.value.copy(actionMessage = null, cancellationSucceeded = false)
     }
@@ -126,8 +132,10 @@ class OwnerBookingsViewModel @Inject constructor(
                         actionInProgress = false,
                         actionMessage = if (wasCancellation) null else "Đã cập nhật booking",
                         cancellationSucceeded = wasCancellation,
+                        approvedBookingId = (command as? OwnerBookingCommand.Approve)?.bookingId,
                     )
-                    refresh()
+                    // Danh sách đã nghe realtime; tải lại sau khi duyệt sẽ xóa danh sách và cắt hiệu ứng của thẻ.
+                    if (command !is OwnerBookingCommand.Approve) refresh()
                 }
                 .onFailure { failure ->
                     _uiState.value = _uiState.value.copy(

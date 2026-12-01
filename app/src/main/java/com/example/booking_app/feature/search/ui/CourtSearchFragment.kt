@@ -37,6 +37,7 @@ import com.example.booking_app.core.session.AccountAvatarSource
 import com.example.booking_app.core.session.AccountEntryNavigator
 import com.example.booking_app.core.session.AuthNavigator
 import com.example.booking_app.core.ui.header.MainTabHeader
+import com.example.booking_app.core.ui.showSkeleton
 import com.example.booking_app.databinding.DialogCourtSearchPriceBinding
 import com.example.booking_app.databinding.DialogCourtSearchWindowBinding
 import com.example.booking_app.databinding.BottomSheetCourtSearchFilterBinding
@@ -153,6 +154,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         val manager = LinearLayoutManager(requireContext())
         binding.results.layoutManager = manager
         val controls = ViewCourtSearchControlsBinding.inflate(layoutInflater, binding.results, false)
+        controls.loadingSkeleton.root.setPaddingRelative(0, 0, 0, 0) // đã nằm trong lề của danh sách
         binding.header.tabTitle.setText(R.string.nav_tab_search)
         MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
 
@@ -322,7 +324,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         if (previous?.recommendations != state.recommendations || previous?.reviewBusy != state.reviewBusy ||
             previous?.usage != state.usage) renderRecommendations(binding, state)
 
-        binding.loading.isVisible = state.loading
+        binding.loading.isVisible = state.loading && state.venues.isNotEmpty()
+        binding.loadingSkeleton.root.showSkeleton(state.loading && state.venues.isEmpty())
         binding.sort.isVisible = true
         binding.sort.setText(sortLabel(state.criteria.sort))
         binding.resultsTitle.text = if (!state.criteria.hasFilters()) {

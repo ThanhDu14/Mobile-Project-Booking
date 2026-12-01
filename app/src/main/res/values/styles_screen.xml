@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Màn trống dạng một dòng chữ: cùng kiểu với stateMessage của include_state_views (icon 48dp ở trên,
+         chữ BodyLarge màu phụ, căn giữa). Icon gắn bằng android:drawableTop="@drawable/ic_empty_*_48". -->
+    <style name="Widget.SmashNow.EmptyStateText" parent="Widget.SmashNow.TextView">
+        <item name="android:gravity">center</item>
+        <item name="android:padding">@dimen/space_6</item>
+        <item name="android:drawablePadding">@dimen/space_3</item>
+        <item name="android:drawableTint">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
     <!-- Thanh trên cùng của mọi màn con (không phải màn gốc tab): mũi tên quay lại + tiêu đề TitleLarge, ghim
          ngoài vùng cuộn. Màn gốc tab dùng @layout/view_main_tab_header thay vì thanh này.
          Nút phụ (làm mới...) đặt làm con của Toolbar với layout_gravity="end". -->

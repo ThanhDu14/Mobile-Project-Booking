@@ -4,6 +4,7 @@ import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import com.example.booking_app.R
 import com.example.booking_app.databinding.IncludeStateViewsBinding
 
@@ -20,7 +21,9 @@ data class EmptyStateSpec(
  * chỉ hiện khi có dữ liệu.
  */
 fun IncludeStateViewsBinding.render(state: UiState<*>, content: View, empty: EmptyStateSpec) {
-    stateLoading.isVisible = state is UiState.Loading
+    val loading = state is UiState.Loading
+    stateLoading.root.showSkeleton(loading && content is RecyclerView)
+    stateSpinner.isVisible = loading && content !is RecyclerView
     content.isVisible = state is UiState.Content<*>
     stateMessage.isVisible = state is UiState.Empty || state is UiState.Error
 
