@@ -244,7 +244,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/directionsButton"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/Widget.SmashNow.Button.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:minHeight="@dimen/touch_min"
@@ -440,7 +440,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/viewTicketButton"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.SmashNow.Button.Tonal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_min"
@@ -458,7 +458,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/viewWaitlistButton"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.SmashNow.Button.Tonal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/touch_min"

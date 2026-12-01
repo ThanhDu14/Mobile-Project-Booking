@@ -83,7 +83,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/changeAvatarButton"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.SmashNow.Button.Tonal"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/touch_min"

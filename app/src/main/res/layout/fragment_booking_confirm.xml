@@ -22,8 +22,8 @@
 
         <ImageButton
             android:id="@+id/btnConfirmBack"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="@dimen/touch_min"
+            android:layout_height="@dimen/touch_min"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/booking_confirm_cancel_btn"
             android:src="@drawable/ic_arrow_back_24"
@@ -702,7 +702,7 @@
         <!-- Nút "Xác nhận đặt" (#1B5E45, chữ trắng) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnConfirmBooking"
-            style="@style/Widget.Material3.Button"
+            style="@style/Widget.SmashNow.Button"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:minWidth="140dp"

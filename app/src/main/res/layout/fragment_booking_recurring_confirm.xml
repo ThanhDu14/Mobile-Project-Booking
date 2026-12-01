@@ -276,7 +276,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancelHold"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/Widget.SmashNow.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginEnd="12dp"

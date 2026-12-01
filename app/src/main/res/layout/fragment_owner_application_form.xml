@@ -65,7 +65,7 @@
 
             <TextView style="@style/OwnerApplicationFieldLabel" android:text="@string/owner_map_location" />
             <include android:id="@+id/locationPreview" layout="@layout/view_owner_location_preview" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/changePin" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_gravity="end" android:layout_marginTop="8dp" android:text="@string/owner_change_pin" app:icon="@drawable/ic_location_24" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/changePin" style="@style/Widget.SmashNow.Button.Tonal" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_gravity="end" android:layout_marginTop="8dp" android:text="@string/owner_change_pin" app:icon="@drawable/ic_location_24" />
             <TextView android:id="@+id/locationValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/owner_location_not_selected" android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="@color/sn_ink_muted" />
 
             <com.google.android.material.textfield.TextInputLayout android:id="@+id/courtCountLayout" style="@style/OwnerApplicationInput" android:layout_marginTop="16dp" android:hint="@string/owner_court_count" app:helperText="@string/owner_court_count_helper">
@@ -91,13 +91,13 @@
             <TextView style="@style/OwnerApplicationSection" android:text="@string/owner_section_photos" />
             <LinearLayout android:id="@+id/photoList" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:orientation="vertical" />
             <TextView android:id="@+id/photoError" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:accessibilityLiveRegion="polite" android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="@color/sn_danger" android:visibility="gone" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/addPhoto" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="@string/owner_add_photo" app:icon="@drawable/ic_add_photo_24" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/addPhoto" style="@style/Widget.SmashNow.Button.Outlined" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="@string/owner_add_photo" app:icon="@drawable/ic_add_photo_24" />
 
             <TextView style="@style/OwnerApplicationSection" android:text="@string/owner_section_documents" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/owner_document_hint" android:textAppearance="?attr/textAppearanceBodyMedium" android:textColor="@color/sn_ink_muted" />
             <LinearLayout android:id="@+id/documentList" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite" android:orientation="vertical" />
             <TextView android:id="@+id/documentError" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:accessibilityLiveRegion="polite" android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="@color/sn_danger" android:visibility="gone" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/addDocument" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="52dp" android:minHeight="48dp" android:layout_marginTop="10dp" android:text="@string/owner_add_document" app:icon="@drawable/ic_attachment_24" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/addDocument" style="@style/Widget.SmashNow.Button.Outlined" android:layout_width="match_parent" android:layout_height="52dp" android:minHeight="48dp" android:layout_marginTop="10dp" android:text="@string/owner_add_document" app:icon="@drawable/ic_attachment_24" />
             <TextView android:id="@+id/formMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:accessibilityLiveRegion="assertive" android:textColor="@color/sn_danger" android:visibility="gone" />
             <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/uploadProgress" android:layout_width="match_parent" android:layout_height="wrap_content" android:indeterminate="true" android:visibility="gone" />
         </LinearLayout>

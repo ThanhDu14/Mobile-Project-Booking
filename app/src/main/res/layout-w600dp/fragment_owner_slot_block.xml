@@ -57,7 +57,7 @@
                     android:layout_marginEnd="16dp">
 
                     <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/Widget.SmashNow.TextInputLayout.Labeled"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/owner_slot_date"
@@ -79,7 +79,7 @@
                         android:orientation="horizontal">
 
                         <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/Widget.SmashNow.TextInputLayout.Labeled"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -97,7 +97,7 @@
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                style="@style/Widget.SmashNow.TextInputLayout.Labeled"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -116,7 +116,7 @@
                     </LinearLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                style="@style/Widget.SmashNow.TextInputLayout.Dropdown"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/owner_slot_reason"
@@ -174,7 +174,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/preview"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            style="@style/Widget.SmashNow.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -200,7 +200,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/retry"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.SmashNow.Button.Text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/retry"
@@ -240,7 +240,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/unlockSelected"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.SmashNow.Button.Tonal"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"

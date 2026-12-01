@@ -26,6 +26,7 @@ import com.example.booking_app.core.session.RouteDecision
 import com.example.booking_app.core.session.SessionRouter
 import com.example.booking_app.core.session.SessionState
 import com.example.booking_app.core.session.rootGraphFor
+import com.example.booking_app.core.ui.motion.ScreenMotion
 import com.example.booking_app.databinding.ActivityMainBinding
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -61,6 +62,15 @@ class MainActivity : AppCompatActivity() {
     private var bottomNavMenu = R.menu.menu_player_bottom_nav
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Đăng ký trước super.onCreate để cả màn được khôi phục sau khi xoay máy cũng có chuyển động.
+        ScreenMotion.install(
+            supportFragmentManager,
+            R.id.homeFragment, R.id.courtSearchFragment, R.id.myBookingsFragment, R.id.dropInListFragment,
+            R.id.communityHomeFragment, R.id.ownerHomePlaceholderFragment, R.id.ownerCalendarFragment,
+            R.id.ownerBookingsFragment, R.id.ownerVenueListFragment, R.id.ownerChatListFragment,
+            R.id.adminHomeFragment, R.id.adminApplicationQueueFragment, R.id.adminReportQueueFragment,
+            R.id.adminUserManagementFragment, R.id.adminToolsDashboardFragment,
+        )
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)

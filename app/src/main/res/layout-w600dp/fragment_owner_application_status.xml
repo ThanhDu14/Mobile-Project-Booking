@@ -464,7 +464,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/statusAction"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.SmashNow.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_gravity="center_horizontal"
             android:layout_height="56dp"

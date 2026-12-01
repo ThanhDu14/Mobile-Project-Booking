@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thời lượng hiệu ứng dùng chung toàn app (ms): phản hồi chạm / hiện-ẩn / chuyển màn. -->
+    <integer name="motion_short">150</integer>
+    <integer name="motion_medium">250</integer>
+    <integer name="motion_long">350</integer>
+</resources>
