@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.booking_app.core.session.*
 import com.example.booking_app.feature.notification.data.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -24,7 +25,7 @@ class NotificationPushHandlerTest {
         override fun currentUid() = uid
         override fun currentAppRole() = AppRole.PLAYER
     }
-    @Test fun injectedPayloadPostsGenericContentAndRejectsOtherAccountLogoutAndNotificationBlock() {
+    @Test fun injectedPayloadPostsGenericContentAndRejectsOtherAccountLogoutAndNotificationBlock() = runBlocking {
         assertTrue(context.packageName.endsWith(".adminlocal"))
         assumeTrue(NotificationManagerCompat.from(context).areNotificationsEnabled())
         val session = Session("local-handler")
@@ -47,7 +48,7 @@ class NotificationPushHandlerTest {
             assertFalse(handler.handle(mapOf("recipientUid" to "local-handler", "notificationId" to "../bad")))
         } finally { manager.cancel(tag, 0) }
     }
-    @Test fun deniedPermissionDoesNotPostInjectedPayload() {
+    @Test fun deniedPermissionDoesNotPostInjectedPayload() = runBlocking {
         assumeTrue(!NotificationManagerCompat.from(context).areNotificationsEnabled())
         val session = Session("local-handler")
         val handler = NotificationPushHandler(context, session, NotificationChannels(context), NotificationPushRenderer(context))
