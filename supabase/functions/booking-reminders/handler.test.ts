@@ -97,6 +97,20 @@ T("B2 exact due boundary, earliest unordered items, late catchup and after-start
   for (let i = 0; i < ids.length; i++) assertEquals((await inbox(uids[i])).length, i < 2 ? 1 : 0);
   assertEquals(((await inbox(uids[0]))[0].data.data as any).reminderStartAt.getTime(), future(120).getTime());
 });
+T("B2 rollout schedules only reminders first due at or after the authenticated cutoff", async () => {
+  const pastCutoverId = `${prefix}-past-cutover`, dueAtCutoverId = `${prefix}-at-cutover`;
+  const oldUser = await seed(pastCutoverId, "CONFIRMED", [future(100)]);
+  const newUser = await seed(dueAtCutoverId, "CONFIRMED", [future(119)]);
+  const request = req();
+  request.headers.set("x-notification-push-not-before", future(-1).toISOString());
+  const result = await handleBookingReminders(request, {
+    firestore: sourceFor([pastCutoverId, dueAtCutoverId]), cronSecret: "local", now: () => now,
+  });
+  assertEquals(result.status, 200);
+  await result.body?.cancel();
+  assertEquals(await inbox(oldUser), []);
+  assertEquals((await inbox(newUser)).map(row => row.data.type), ["BOOKING_REMINDER"]);
+});
 T("B2 all non-CONFIRMED states, invalid items, derived mismatch and inactive recipient excluded", async () => {
   const states = ["HOLD", "PENDING", "CANCELLED", "REJECTED", "COMPLETED", "NO_SHOW", "EXPIRED"];
   const ids = [];

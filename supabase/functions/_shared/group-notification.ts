@@ -2,7 +2,7 @@ import { HttpError } from "./auth.ts";
 import * as fs from "./firestore.ts";
 import { requireRequestId } from "./group-tx.ts";
 import { groupPath, memberPath, type GroupEvent } from "./groups.ts";
-import { notificationInboxId, prepareNotification, sha256, type InboxContent } from "./notification-enqueue.ts";
+import { notificationInboxId, pendingFanoutFilters, prepareNotification, sha256, type InboxContent } from "./notification-enqueue.ts";
 
 const family = "group";
 const pageSize = 100;
@@ -152,10 +152,8 @@ async function materializePage(tx: fs.FirestoreTransaction, path: string, now: D
   return true;
 }
 
-export async function processGroupFanouts(store: FanoutStore, now: Date): Promise<number> {
-  const jobs = await store.query("notificationFanouts", [
-    { field: "family", op: "EQUAL", value: family }, { field: "state", op: "EQUAL", value: "PENDING" },
-  ], { limit: 5 });
+export async function processGroupFanouts(store: FanoutStore, now: Date, notBefore?: Date): Promise<number> {
+  const jobs = await store.query("notificationFanouts", pendingFanoutFilters(family, notBefore), { limit: 5 });
   let processed = 0, failure: unknown;
   for (const job of jobs) {
     try {

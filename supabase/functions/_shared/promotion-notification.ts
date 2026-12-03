@@ -1,5 +1,5 @@
 import * as fs from "./firestore.ts";
-import { activeRecipient, notificationInboxId, prepareNotification, sha256 } from "./notification-enqueue.ts";
+import { activeRecipient, notificationInboxId, pendingFanoutFilters, prepareNotification, sha256 } from "./notification-enqueue.ts";
 import { checkVoucher, loadUserUsageCount, loadVoucher } from "./payment-voucher.ts";
 
 const family = "promotion";
@@ -21,11 +21,13 @@ export async function preparePromotionPublication(
   });
 }
 
-export async function publishDueVouchers(store: Store, now: Date): Promise<number> {
+export async function publishDueVouchers(store: Store, now: Date, pushNotBefore?: Date): Promise<number> {
+  if (pushNotBefore && pushNotBefore > now) return 0;
   const rows = await store.query("vouchers", [
     { field: "isActive", op: "EQUAL", value: true },
     { field: "publishedAt", op: "EQUAL", value: null },
     { field: "validFrom", op: "LESS_THAN_OR_EQUAL", value: now },
+    ...(pushNotBefore ? [{ field: "validFrom", op: "GREATER_THAN_OR_EQUAL" as const, value: pushNotBefore }] : []),
     { field: "validTo", op: "GREATER_THAN_OR_EQUAL", value: now },
   ], { allDescendants: true, limit: 10, orderBy: [{ field: "validFrom" }, { field: "validTo" }] });
   let published = 0;
@@ -34,7 +36,7 @@ export async function publishDueVouchers(store: Store, now: Date): Promise<numbe
     if (collection !== "venues" || vouchers !== "vouchers" || !venueId || !code || extra) continue;
     if (await store.runTransaction(async tx => {
       const current = await tx.get(row.path);
-      if (!current) return false;
+      if (!current || (pushNotBefore && current.validFrom instanceof Date && current.validFrom < pushNotBefore)) return false;
       const job = await preparePromotionPublication(current, venueId, code, now);
       if (!job) return false;
       tx.write(fs.updateWrite(row.path, { publishedAt: now }));
@@ -45,10 +47,8 @@ export async function publishDueVouchers(store: Store, now: Date): Promise<numbe
   return published;
 }
 
-export async function processPromotionFanouts(store: Store, now: Date): Promise<number> {
-  const jobs = await store.query("notificationFanouts", [
-    { field: "family", op: "EQUAL", value: family }, { field: "state", op: "EQUAL", value: "PENDING" },
-  ], { limit: 5 });
+export async function processPromotionFanouts(store: Store, now: Date, notBefore?: Date): Promise<number> {
+  const jobs = await store.query("notificationFanouts", pendingFanoutFilters(family, notBefore), { limit: 5 });
   let pages = 0;
   for (const job of jobs) {
     if (await store.runTransaction(async tx => {

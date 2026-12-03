@@ -4,7 +4,13 @@ import { earliestBookingStart } from "./booking-notification.ts";
 
 type Doc = Record<string, unknown>;
 export type DeliveryStore = Pick<typeof fs, "runTransaction" | "query" | "listPage" | "commit">;
-export type SendResult = { kind: "accepted" | "unregistered" | "retry" | "failed"; retryAfterMs?: number };
+type PermanentFcmError = "FCM_SENDER_ID_MISMATCH" | "FCM_API_DISABLED" | "FCM_PERMISSION_DENIED" |
+  "FCM_UNAUTHENTICATED" | "FCM_INVALID_ARGUMENT" | "FCM_NOT_FOUND";
+export type SendResult =
+  | { kind: "accepted" }
+  | { kind: "unregistered" }
+  | { kind: "retry"; retryAfterMs?: number; errorCode?: "FCM_AUTH_TOKEN_UNAVAILABLE" | "FCM_QUOTA" }
+  | { kind: "failed"; errorCode?: PermanentFcmError };
 export type Sender = (token: string, data: { recipientUid: string; notificationId: string }) => Promise<SendResult>;
 const delays = [60_000, 300_000, 900_000, 3_600_000, 10_800_000];
 const ms = (v: unknown) => v instanceof Date ? v.getTime() : 0;
@@ -15,7 +21,9 @@ const end = (state: string, now: Date, code: string | null = null) => ({ state, 
 
 /** Bounded invocation. Every external send follows a fenced, committed per-token reservation.
  * Unknown provider outcomes may duplicate a push, never the persisted inbox. */
-export async function runDeliveryWorker(store: DeliveryStore, send: Sender, clock: () => Date = () => new Date()) {
+export async function runDeliveryWorker(
+  store: DeliveryStore, send: Sender, clock: () => Date = () => new Date(), pushNotBefore?: Date,
+) {
   const now = clock();
   const deadline = now.getTime() + 90_000;
   const pending = await store.query("notificationDeliveries", [
@@ -27,19 +35,24 @@ export async function runDeliveryWorker(store: DeliveryStore, send: Sender, cloc
   // Alternate queues so a constant backlog cannot starve crash recovery.
   const candidates = Array.from({ length: Math.max(pending.length, expired.length) }, (_, i) => [expired[i], pending[i]])
     .flat().filter(Boolean).slice(0, 50);
-  let requests = 0, claims = 0;
+  let requests = 0, claims = 0, skippedBeforeCutover = 0;
   for (const candidate of candidates) {
     if (requests >= 50 || clock().getTime() >= deadline) break;
     const path = candidate.path, owner = crypto.randomUUID();
     const claimed = await store.runTransaction(async tx => {
       const job = await tx.get(path), at = clock();
       if (!job || terminal(job.state) || (job.state === "LEASED" ? ms(job.leaseUntil) > at.getTime() : ms(job.nextAttemptAt) > at.getTime())) return false;
+      if (pushNotBefore && (!(job.createdAt instanceof Date) || job.createdAt < pushNotBefore)) {
+        tx.write(fs.updateWrite(path, end("SKIPPED", at, "BEFORE_PUSH_CUTOVER")));
+        return "before-cutover";
+      }
       const user = await tx.get(`users/${job.recipientUid}`);
       if (!activeRecipient(user)) { tx.write(fs.updateWrite(path, end("SKIPPED", at, "RECIPIENT_UNAVAILABLE"))); return false; }
       tx.write(fs.updateWrite(path, { state: "LEASED", leaseOwner: owner, leaseUntil: new Date(at.getTime() + 120_000),
         attemptCount: Number(job.attemptCount) + 1, updatedAt: at }));
       return true;
     });
+    if (claimed === "before-cutover") { skippedBeforeCutover++; continue; }
     if (!claimed) continue;
     claims++;
     // Freeze hashes once. Raw tokens are re-resolved only from the current profile before send.
@@ -127,11 +140,13 @@ export async function runDeliveryWorker(store: DeliveryStore, send: Sender, cloc
         const job = await tx.get(path), receipt = await tx.get(receiptPath), at = clock();
         if (!owns(job, owner, at) || receipt?.attemptId !== attemptId || receipt.state !== "SENDING") return;
         const user = result.kind === "unregistered" ? await tx.get(`users/${reserved.uid}`) : null;
-        const retry = result.kind === "retry" && reserved.count < 6;
-        const state = result.kind === "accepted" ? "SENT" : result.kind === "unregistered" ? "SKIPPED" : retry ? "PENDING" : "FAILED";
+        const nextAttemptAt = result.kind === "retry" && reserved.count < 6
+          ? new Date(at.getTime() + Math.max(delays[reserved.count - 1], result.retryAfterMs ?? 0)) : null;
+        const state = result.kind === "accepted" ? "SENT" : result.kind === "unregistered" ? "SKIPPED" : nextAttemptAt ? "PENDING" : "FAILED";
         tx.write(fs.updateWrite(receiptPath, { state, acceptedAt: state === "SENT" ? at : null,
-          nextAttemptAt: retry ? new Date(at.getTime() + Math.max(delays[reserved.count - 1], result.retryAfterMs ?? 0)) : null,
-          lastErrorCode: result.kind === "accepted" ? null : result.kind === "unregistered" ? "UNREGISTERED" : result.kind === "failed" ? "PROVIDER_REJECTED" : "TRANSIENT", updatedAt: at }));
+          nextAttemptAt,
+          lastErrorCode: result.kind === "accepted" ? null : result.kind === "unregistered" ? "UNREGISTERED" :
+            result.kind === "failed" ? result.errorCode ?? "PROVIDER_REJECTED" : result.errorCode ?? "TRANSIENT", updatedAt: at }));
         if (user && tokens(user).includes(reserved.raw)) tx.write(fs.updateWrite(`users/${reserved.uid}`, {
           fcmTokens: (user.fcmTokens as unknown[]).filter(t => t !== reserved.raw), updatedAt: at,
         }));
@@ -148,7 +163,7 @@ export async function runDeliveryWorker(store: DeliveryStore, send: Sender, cloc
       } else tx.write(fs.updateWrite(path, end(receipts.some(r => r?.state === "FAILED") ? "FAILED" : receipts.some(r => r?.state === "SENT") ? "SENT" : "SKIPPED", at)));
     });
   }
-  return { claims, requests };
+  return { claims, requests, skippedBeforeCutover };
 }
 
 /** Child-first cleanup; profile deletion gate prevents new enqueue. No worker can recreate a parent. */

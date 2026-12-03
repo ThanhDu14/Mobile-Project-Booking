@@ -109,6 +109,8 @@ test("P2 delayed cron: active in the valid window once, concurrently, with no le
   await command({ validFrom: due.toISOString(), validTo: later.toISOString() });
   assertEquals((await fs.get(path))?.publishedAt, null);
   assertEquals(await publishDueVouchers(fs, new Date(due.getTime() - 1)), 0);
+  assertEquals(await publishDueVouchers(fs, later, later), 0);
+  assertEquals((await fs.get(path))?.publishedAt, null);
   const results = await Promise.all([publishDueVouchers(fs, due), publishDueVouchers(fs, due)]);
   assertEquals(results.reduce((sum, n) => sum + n, 0), 1);
   assertEquals((await fs.get(path))?.publishedAt, due);
