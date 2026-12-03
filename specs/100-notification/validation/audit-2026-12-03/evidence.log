@@ -1,0 +1,84 @@
+[Hosted before activation]
+2026-12-03T10:42:32.71598Z pg_cron=1.6.4 pg_net=0.20.4 supabase_vault=0.3.1
+supabase_migrations=20261123220000,20261124100000
+booking-reminders active=false lastRun=null runsLast24h=0
+notification-delivery active=false lastRun=null runsLast24h=0
+Firestore delivery=PENDING:64,LEASED:0,SENT:0,FAILED:0,SKIPPED:0 fanouts_Pending=13
+
+[Installed Android APK / project binding]
+device=V2247 androidApi=35 package=com.example.booking_app variant=debug targetSdk=37 versionName=1.0 versionCode=1
+apkSha256=8EC91FD96B2DE4116964D208A7E61E2C0E47E6F0188115CBCB21F657C0A27875
+firebase=mobile-22e6c sender=1069839133567 supabase=dbjzrpmtslncogipwpai
+POST_NOTIFICATIONS=true cachedSenderMatches=true cachedTokenMatchesRegistrationHash=true firestoreTokenMatchesHash=true
+
+[Hosted deploy / configuration probe]
+admin-broadcast-notification v9 ACTIVE bundle=98d8af19419efd4bc1300bf22ed8cabbe43d87f0b4e2f32a355ec9d450716c74
+booking-reminders v5 ACTIVE bundle=98005745751cfbc15fb1ff2478212318a61c2d862e97c0066eb09504295d10cc
+notification-delivery v5 ACTIVE bundle=f2b7c03cbc2eeafe6d615d5b1200c49cfbf0226c1fa92319e79546d6500d17f3
+firestore.notificationFanouts(family,state,createdAt)=READY requiredCompositeIndexesReady=7
+firebaseFcmApi=ENABLED
+2026-12-03T11:20:48.356313Z configurationProbe HTTP=200 IAM_HTTP=200 firebaseProject=mobile-22e6c messagingTokenAvailable=true canSend=true
+2026-12-03T11:22:05.374Z activated=booking-reminders,notification-delivery hasCutoverHeader=true usesVault=true
+2026-12-03T11:23:00Z notification-delivery HTTP=200 skippedBeforeCutover=50 requests=0
+2026-12-03T11:24:00Z notification-delivery HTTP=200 skippedBeforeCutover=14 requests=0
+2026-12-03T11:27:46.425968Z both_job_runs_sql_succeeded=5 each HTTP=200 across first 5 ticks
+2026-12-03T11:26:31.236Z Firestore delivery=PENDING:0,LEASED:0,SENT:0,FAILED:0,SKIPPED:64 fanouts_Pending=13
+
+[Scoped hosted trace on connected OWNER, SHA-256 prefixes only]
+2026-12-03T11:26:31.848Z recipient=39fd252113c7 inboxSample=22 jobSample=15 inboxSinceCutover=0
+DIRECT source=17f200f62386 sourceExists=true recipientMatches=true actorExcluded=true inbox=8223a287b0f4 job=648baa6604be SKIPPED BEFORE_PUSH_CUTOVER attempts=0 receipt=none androidActiveRecord=false
+BOOKING_NEW source=a10cd369a494 sourceExists=true recipientMatches=true actorExcluded=true inbox=16d3e370802e job=6b2440c307d7 SKIPPED BEFORE_PUSH_CUTOVER attempts=0 receipt=none androidActiveRecord=false
+BOOKING_NEW PAID source=d1335ac728c5 sourceExists=true recipientMatches=true inbox=6bf9607e8f0d job=2336692ffc67 SKIPPED BEFORE_PUSH_CUTOVER attempts=0 receipt=none androidActiveRecord=false
+2026-12-03T11:34:34.898Z UID same as above ownerVenuesSampled=2 pendingBookings=0 incomingDirectSinceCutover=0 inboxSinceCutover=0 paidHistoricalBookingMethod=AT_VENUE
+2026-12-03T11:40:02.338Z fresh scoped snapshot incomingDirect=0 newPendingBooking=0 newInbox=0
+
+[Local pipeline trace, SHA-256 prefixes only]
+Unauthenticated cron handler HTTP=401
+CHAT_MESSAGE source=96ca990fdb91 recipient=8c4868ed5ef5 inbox=4f0e48679839 job=8e402e163f76 PENDING -> SENT, fake FCM accepted
+BOOKING_NEW source=459c39475534 recipient=8c4868ed5ef5 inbox=421d4d565f20 job=1d84fa44d540 PENDING -> SENT, fake FCM accepted
+BOOKING_REMINDER source=bf7081207c31 recipient=897ac1b4887f inbox=557a9bf2154d job=0b4caeae81f8 SENT, fake FCM accepted
+pg_net HTTP=200 for both handlers on two ticks; second reminder scan created=0. The reminder scan also included a leftover demo fixture from an earlier seed attempt.
+
+[Representative commands and test summaries]
+git status --short --branch; git rev-parse HEAD
+SPECIFY_FEATURE_DIRECTORY=specs/100-notification .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks
+supabase functions list --remote=dbjzrpmtslncogipwpai --output json
+supabase functions download <slug> --use-api --remote=dbjzrpmtslncogipwpai  # separate folders, compare with git archive dfe9817e
+supabase functions deploy <slug> --use-api --remote=dbjzrpmtslncogipwpai --yes  # only three deployed slugs above
+supabase db query --file scripts/notification/activate-cron.sql --remote=dbjzrpmtslncogipwpai --yes
+supabase db query --read-only --remote=dbjzrpmtslncogipwpai  # filtered cron/pg_net SQL
+Firestore Admin REST collectionGroups/-/indexes, Rules REST releases/cloud.firestore, read-only runQuery/runAggregationQuery
+supabase start --exclude logflare,vector,studio,realtime,imgproxy,edge-runtime  # isolated local ports 29421/29422
+node <firebase-cli>/lib/bin/firebase.js emulators:start --project demo-f100-audit --only auth,firestore --config firebase.json
+node firestore-tests/node_modules/vitest/vitest.mjs --root firestore-tests run test/notification-security.test.ts test/notification-delivery-security.test.ts test/users-profile.test.ts test/chats.test.ts test/reviews.test.ts
+rules: 5 files, 61 passed
+powershell -ExecutionPolicy Bypass -File scripts/notification/validate-backend.ps1 -Suite Fake -DenoExecutable <deno.exe>
+fake: 69 passed, 0 failed
+deno test --allow-env --allow-net=127.0.0.1:8080,127.0.0.1:9099 <Feature 100 provider and producer suites>
+catalog emulator: 160 passed, 0 failed
+cron rollout: 39 worker/reminder cases passed, 0 failed
+delivery/history emulator: 2 cases passed, 0 failed
+deno test --allow-env --allow-net=127.0.0.1 supabase/functions/delete-account/handler.test.ts
+account deletion: 21 passed, 0 failed
+deno test scripts/notification/plan-timestamp-repair.test.ts
+planner: 6 passed, 0 failed
+deno run <local permissions> scripts/notification/trace-local-cron.ts seed <demo-state-file>
+deno run <local permissions> scripts/notification/trace-local-cron.ts verify <demo-state-file>
+
+[Android and Gradle after code changes]
+gradlew.bat --offline --console=plain -PadminLocalAppId=true -PadminFeature120Only=true -PadminTestRunner=com.example.booking_app.feature.notification.NotificationTestRunner assembleDebug assembleDebugAndroidTest
+gradlew.bat --offline --console=plain -PadminLocalAppId=true -PadminFeature120Only=true -PadminTestRunner=com.example.booking_app.feature.notification.NotificationTestRunner lintDebug testDebugUnitTest
+unit: 280 suites, 1814 tests, 2 skipped, 0 failures, 0 errors, 56 Feature 100 tests
+lint: 0 errors, 915 warnings
+gradlew.bat --offline --console=plain assembleDebug
+regular debug APK: build successful, SHA-256 A6E0C84748677F9BE3557FDE8C0EED0D130A375395DDB768661EF172451199E9
+validate-device.ps1 -SkipInstall -Variant phone-light/phone-dark/tablet-light/tablet-dark: 13/13 in each, phone-light passed on retest
+validate-device-push.ps1: channel/renderer/handler 6, denied 1, granted settings 1, deny/grant settings 1
+validate-device-emulator.ps1 -SkipInstall -FirestorePort 18080 -AuthPort 19099: core 1/1, DIRECT 1/1, group 1/1, payment 1/1
+DIRECT Android demo HTTP /chat-send 201 then 200; one inbox on muted OWNER, route resolved and deleted source fell back
+BOOKING_NEW Android demo HTTP /booking-payment-confirm 200 twice; one owner inbox and saved detail
+Posted notification PendingIntent opened and marked read: foreground, background, reopened (shade=false)
+Shade direct retest: Expected text was not shown: Feature 100 local tap foreground. Active window: com.android.systemui
+adb shell am force-stop com.example.booking_app.adminlocal -> stopped=true
+adb shell am instrument -w -r -e class com.example.booking_app.feature.notification.NotificationChannelsTest <isolated-runner> -> OK (3 tests), stopped=false
+USB reverse list empty; physical density 440

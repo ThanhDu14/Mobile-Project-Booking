@@ -42,6 +42,25 @@ npx.cmd --yes firebase-tools@15 emulators:exec --project demo-f100-backend --onl
 
 Run Rules suites notification-delivery-security, notification-security, users-profile and chats against Firestore Emulator. With Supabase local and Docker running, use pg_cron/pg_net with a demo Vault target pointed at the local `scripts/notification/serve-local.ts` harness. That harness invokes the real handlers with a fake FCM sender. See the [26/11 validation](validation/f1-2026-11-26/README.md).
 
+### Trace DIRECT, BOOKING_NEW và BOOKING_REMINDER qua cron local
+
+Khởi động Auth/Firestore Emulator với một project `demo-*` và chạy `scripts/notification/serve-local.ts` trên cổng 18765 với `NOTIFICATION_LOCAL_CRON_SECRET`. Với Docker Desktop, dùng `NOTIFICATION_LOCAL_BIND=0.0.0.0` và cấu hình `project_url` trong Vault **local** là `http://host.docker.internal:18765`. Đặt `cron_secret` local bằng cùng giá trị của harness. Giữ hai cron tạm dừng khi tạo fixture để ghi được trạng thái `PENDING` trước lần chạy đầu.
+
+```powershell
+$state = Join-Path $env:TEMP 'f100-local-trace.json'
+deno run --allow-env --allow-net=127.0.0.1:8080,127.0.0.1:9099,127.0.0.1:18765 "--allow-write=$state" scripts/notification/trace-local-cron.ts seed $state
+# Bật hai lịch trong stack local đã áp dụng migration bằng cron.alter_job.
+deno run --allow-env --allow-net=127.0.0.1:8080,127.0.0.1:9099 "--allow-read=$state" scripts/notification/trace-local-cron.ts verify $state
+```
+
+`seed` gọi producer với ID token do Auth Emulator cấp. `verify` đối chiếu cùng ID đã che qua inbox, job và receipt của fake FCM. Kiểm tra thêm HTTP của hai handler trong `net._http_response`. Với Android SDK, dùng các Rules tương ứng với bản build và project demo của `AdminLocalBackendModule`.
+
+### Kích hoạt một hàng đợi hosted đã tạm dừng
+
+Hai migration hiện hành khai báo cron. Với project đã có lịch nhưng từng tạm dừng, kiểm tra queue, index `READY`, bản Edge và Vault trước khi bật. Sau khi deploy cả hai handler có hỗ trợ mốc, gọi `POST /functions/v1/notification-delivery?check=fcm-config` qua cùng URL và `x-cron-secret` từ Vault. Phản hồi cho biết `firebaseProject`, khả năng cấp OAuth token và `cloudmessaging.messages.create` của service account hiện hành. Đây là kiểm tra cấu hình qua IAM.
+
+`scripts/notification/activate-cron.sql` bật đúng hai lịch đang tạm dừng với một mốc UTC. Lịch giữ `x-cron-secret` đọc từ Vault và truyền mốc công khai qua `x-notification-push-not-before`. Delivery mark `SKIPPED/BEFORE_PUSH_CUTOVER` cho job cũ. Outbox cũ và đợt phát voucher đã đến hạn trước mốc được giữ ngoài lượt xử lý. Reminder chỉ nhận booking có mốc nhắc lần đầu từ thời điểm kích hoạt. Sau lượt đầu, đối chiếu `cron.job_run_details`, HTTP `pg_net`, bộ đếm worker và trạng thái Firestore. [Bằng chứng 03/12](validation/audit-2026-12-03/README.md)
+
 ## Scenarios and expected outcomes
 
 1. **Inbox list**: Seed mixed types and read states with different server timestamps. Verify newest-first ordering, cursor continuation without duplicates, loading/empty/error states, and no query outside current uid.
@@ -60,7 +79,7 @@ Run Rules suites notification-delivery-security, notification-security, users-pr
 
 Để chạy repository thật trên điện thoại USB, build APK và APK test với `-PadminLocalAppId=true` và `-PadminTestRunner=com.example.booking_app.feature.notification.NotificationTestRunner`. Từ root, chạy `npx.cmd --yes firebase-tools@15 emulators:exec --project demo-admin-repair --only auth,firestore 'powershell -ExecutionPolicy Bypass -File scripts/notification/validate-device-emulator.ps1'`. Harness tạo hai tài khoản demo có claim PLAYER, kiểm tra inbox/preferences/route bằng SDK và Rules, rồi gỡ các USB reverse port mà nó đã mở.
 
-Để chạy cùng các producer, khởi động `scripts/notification/serve-local.ts` với Deno, các biến emulator ở trên và `NOTIFICATION_LOCAL_CRON_SECRET` của phiên demo. Truyền cùng giá trị vào `-ProducerSecret` của script thiết bị. Dùng `-ProducerPhase group` hoặc `-ProducerPhase payment` để kiểm thử riêng. Nếu emulator dùng cổng host khác 8080/9099, truyền `-FirestorePort` và `-AuthPort`.
+Để chạy cùng các producer, khởi động `scripts/notification/serve-local.ts` với Deno, các biến emulator ở trên và `NOTIFICATION_LOCAL_CRON_SECRET` của phiên demo. Truyền cùng giá trị vào `-ProducerSecret` của script thiết bị. Dùng `-ProducerPhase direct`, `-ProducerPhase group` hoặc `-ProducerPhase payment` để kiểm thử riêng. Nếu emulator dùng cổng host khác 8080/9099, truyền `-FirestorePort` và `-AuthPort`.
 
 - Firestore Rules tests on Emulator for own/other uid, isRead-only mutation, preference/token scope.
 - Server tests for event validation, idempotency, fan-out, preference routing, SYSTEM recipients, reminder eligibility, and FCM retry behavior.
