@@ -329,6 +329,12 @@ class NotificationUiTest {
         val renderer = com.example.booking_app.feature.notification.data.NotificationPushRenderer(context)
         com.example.booking_app.feature.notification.data.NotificationChannels(context).ensureCreated()
         val tapFromShade = InstrumentationRegistry.getArguments().getString("notificationTapFromShade") == "true"
+        val originalAccessibilityFlags = automation.serviceInfo.flags
+        if (tapFromShade) {
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
+        }
 
         fun tapNotification(state: String) {
             val title = "Saved $state title"
@@ -340,20 +346,19 @@ class NotificationUiTest {
             val notification = renderer.build(push)
             val postedNotification = if (tapFromShade) {
                 val publicVersion = android.app.Notification.Builder.recoverBuilder(context, notification.publicVersion)
-                    .setContentText(label).build()
+                    .setContentTitle(label).setContentText(label).build()
                 android.app.Notification.Builder.recoverBuilder(context, notification)
-                    .setContentText(label).setPublicVersion(publicVersion).build()
+                    .setContentTitle(label).setContentText(label).setPublicVersion(publicVersion).build()
             } else notification
             manager.notify(id, 1, postedNotification)
             val postedDeadline = android.os.SystemClock.uptimeMillis() + 3_000
             while (manager.activeNotifications.none { it.tag == id } && android.os.SystemClock.uptimeMillis() < postedDeadline) Thread.sleep(50)
             val posted = manager.activeNotifications.single { it.tag == id }.notification
             if (tapFromShade) {
-                // Pull from the left, where devices with split system panels open notifications.
-                val metrics = context.resources.displayMetrics
-                val x = metrics.widthPixels / 4
-                automation.executeShellCommand("input swipe $x 1 $x ${metrics.heightPixels / 2} 450").use { }
-                val entry = awaitWindowWithText(label).findAccessibilityNodeInfosByText(label).first { it.isVisibleToUser }
+                // Open the notification panel explicitly on devices that split it from quick settings.
+                org.junit.Assert.assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+                val entry = awaitWindowWithText(label, includeOtherWindows = true)
+                    .findAccessibilityNodeInfosByText(label).first { it.isVisibleToUser }
                 val target = generateSequence(entry) { it.parent }.first { it.isClickable }
                 org.junit.Assert.assertTrue(target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
             } else {
@@ -386,12 +391,19 @@ class NotificationUiTest {
             ActivityScenario.launch(com.example.booking_app.MainActivity::class.java).use {
                 awaitDisplayed(withContentDescription(R.string.notification_title))
                 org.junit.Assert.assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))
+                val homeDeadline = android.os.SystemClock.uptimeMillis() + 3_000
+                while (it.state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                    android.os.SystemClock.uptimeMillis() < homeDeadline) Thread.sleep(50)
+                org.junit.Assert.assertFalse(it.state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
                 tapNotification("background")
             }
             tapNotification("reopened")
         } finally {
             listOf("foreground", "background", "reopened").forEach { manager.cancel("tap-$it", 1) }
-            if (tapFromShade) automation.executeShellCommand("cmd statusbar collapse").use { }
+            if (tapFromShade) {
+                automation.executeShellCommand("cmd statusbar collapse").use { }
+                automation.serviceInfo = automation.serviceInfo.apply { flags = originalAccessibilityFlags }
+            }
             instrumentation.runOnMainSync {
                 val monitor = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 monitor.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
@@ -400,12 +412,12 @@ class NotificationUiTest {
         }
     }
 
-    private fun awaitWindowWithText(value: String): android.view.accessibility.AccessibilityNodeInfo {
+    private fun awaitWindowWithText(value: String, includeOtherWindows: Boolean = false): android.view.accessibility.AccessibilityNodeInfo {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val deadline = android.os.SystemClock.uptimeMillis() + 8_000
         while (android.os.SystemClock.uptimeMillis() < deadline) {
-            val root = automation.rootInActiveWindow
-            if (root?.findAccessibilityNodeInfosByText(value)?.any { it.isVisibleToUser } == true) return root
+            val roots = if (includeOtherWindows) automation.windows.mapNotNull { it.root } else listOfNotNull(automation.rootInActiveWindow)
+            roots.firstOrNull { root -> root.findAccessibilityNodeInfosByText(value).any { it.isVisibleToUser } }?.let { return it }
             Thread.sleep(50)
         }
         throw AssertionError("Expected text was not shown: $value. Active window: ${automation.rootInActiveWindow?.packageName}")

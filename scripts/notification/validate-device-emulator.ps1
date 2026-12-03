@@ -3,7 +3,7 @@ param(
     [int]$FirestorePort = 8080,
     [int]$AuthPort = 9099,
     [string]$ProducerSecret,
-    [ValidateSet('all', 'group', 'payment')]
+    [ValidateSet('all', 'direct', 'group', 'payment')]
     [string]$ProducerPhase = 'all',
     [switch]$SkipInstall
 )
@@ -12,8 +12,10 @@ $ErrorActionPreference = 'Stop'
 $adb = Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'
 $package = 'com.example.booking_app.adminlocal'
 $runner = "$package.test/com.example.booking_app.feature.notification.NotificationTestRunner"
-$metadata = Get-Content app/build/outputs/apk/debug/output-metadata.json -Raw | ConvertFrom-Json
-if ($metadata.applicationId -ne $package) { throw 'Build the isolated .adminlocal APK first' }
+if (!$SkipInstall) {
+    $metadata = Get-Content app/build/outputs/apk/debug/output-metadata.json -Raw | ConvertFrom-Json
+    if ($metadata.applicationId -ne $package) { throw 'Build the isolated .adminlocal APK first' }
+}
 
 $added = @()
 try {

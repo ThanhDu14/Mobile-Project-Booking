@@ -45,6 +45,7 @@ import java.util.UUID
 @HiltAndroidTest
 class NotificationEmulatorDeviceTest {
     @get:Rule val hilt = HiltAndroidRule(this)
+    @javax.inject.Inject lateinit var isolatedAuth: FirebaseAuth
 
     @Test
     fun serverPagingPreferencesRoutingAndAccountSwitch(): Unit = runBlocking {
@@ -53,7 +54,8 @@ class NotificationEmulatorDeviceTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             assumeTrue(InstrumentationRegistry.getArguments().getString("notificationEmulator") == "true")
             check(context.packageName.endsWith(".adminlocal"))
-            val options = FirebaseApp.getInstance().options
+            hilt.inject()
+            val options = isolatedAuth.app.options
             val project = checkNotNull(options.projectId)
             check(project.startsWith("demo-"))
             val runId = UUID.randomUUID().toString()
@@ -116,7 +118,6 @@ class NotificationEmulatorDeviceTest {
                 return uid
             }
             // Keep the test package in the foreground during the SDK journey on physical devices.
-            hilt.inject()
             NotificationUiFixture.reset()
             NotificationUiFixture.response.complete(NotificationPage(emptyList(), null))
             val activity = ActivityScenario.launch(NotificationTestActivity::class.java)
