@@ -74,6 +74,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 68  | 2026-11-30 | Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120                                                                                                                                                           | 12             |
 | 69  | 2026-11-30 | Giảm tải trùng, sửa thông báo hủy và thống nhất khu vực, ngày giờ trên ADMIN và OWNER                                                                                                                              | 11, 12         |
 | 70  | 2026-11-30 | Sửa check-in bằng mã rút gọn và QR, bỏ dấu gạch ở mã hiển thị và triển khai checkin-booking                                                                                                                        | 06, 08, 11     |
+| 71  | 2026-12-03 | Rà soát Feature 100, sửa lỗi Android và khôi phục cron thông báo trên hosted                                                                                                                                       | 10             |
 
 ---
 
@@ -6526,5 +6527,68 @@ Báo cáo tiếng Việt gồm nguyên nhân, file sửa, kết quả test và p
 - Samsung A54 quét QR demo bằng camera thật. Bản app cô lập dùng Edge local và Firebase Emulator để tra cùng đơn như khi nhập tay, ghi nhận thu tiền một lần. Lần check-in tiếp theo trả `ALREADY_CHECKED_IN`. [Log camera](../validation/owner-checkin-short-code-2026-11-30/camera-test.txt) · [Ảnh thành công](../validation/owner-checkin-short-code-2026-11-30/camera-checkin-success.png)
 - Vivo V2247 chạy ca nhập `SN2812` và dùng payload QR đã giải mã trên cùng đơn demo. Kết quả chỉ ghi check-in một lần. Build debug thành công, 43 ca JVM và 109 ca Deno/Emulator đạt. [Log kiểm thử](../validation/compact-public-codes-2026-11-30/verification.txt) · [Ảnh nhập mã](../validation/compact-public-codes-2026-11-30/booking-SN2812.png)
 - Trước deploy, 15 ca Deno của `checkin-booking` và `deno check` đạt. Sau deploy, bundle tải lại từ Supabase khớp mã đã kiểm thử. GET trả HTTP 405 và POST thiếu xác thực trả HTTP 401. Lượt xác minh production dừng ở smoke test. Chưa xác minh thao tác nhập lại `SN2812` trên backend thật sau deploy.
+
+---
+
+## Mục 71: Tìm lỗi thông báo đẩy và khôi phục cron Feature 100
+
+| Thông tin                | Nội dung                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                                          |
+| Người thực hiện          | Minh Nhựt                                                                          |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                                                  |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                         |
+| Mục đích                 | Tìm nguyên nhân Android chưa nhận thông báo đẩy, khôi phục cron và kiểm tra 19 loại |
+| Nhánh Git                | `fix-feat/100-notification`                                                         |
+
+### Prompt đã dùng
+
+```text
+Rà soát và hoàn thiện toàn bộ Feature 100 — Notification trong repo datcau. Mục tiêu là tìm nguyên nhân vì sao Android chưa có thông báo đẩy, sửa các lỗi đã xác định, triển khai đúng phần còn thiếu trong phạm vi đã được cấp quyền và kiểm chứng lại sau khi sửa. Hãy thực thi đến khi hoàn tất hoặc gặp blocker cụ thể.
+
+1. Xác định môi trường và đường đi của thông báo
+- Ghi lại branch/commit, APK/build variant, Firebase project và Supabase project mà app đang trỏ tới. Đọc `.specify/memory/constitution.md`, `specs/100-notification/{quickstart.md,tasks.md,contracts/}` và code hiện hành. Đối chiếu ghi chú cũ với code và trạng thái runtime.
+- Bắt đầu bằng chat DIRECT A → B và BOOKING_NEW sau chuyển trạng thái thanh toán hợp lệ. Theo dấu từng ca theo cùng ID đã lọc: sự kiện nguồn → đúng người nhận → Firestore inbox → delivery job/outbox → cron → worker → kết quả FCM → Android receiver → khay hệ thống → đích sau khi chạm.
+- Chỉ rõ chặng đầu tiên bị đứt. Phân biệt các trường hợp thiếu inbox, inbox có nhưng thiếu job, job nằm chờ, job bị bỏ qua đúng policy, FCM từ chối, và FCM chấp nhận nhưng thiết bị chưa hiển thị.
+
+2. Kiểm tra phần deploy và cấu hình
+- Đối chiếu version đang chạy của `notification-delivery`, `booking-reminders` và các producer liên quan với commit cần phát hành. Xác minh Firestore Rules và các composite index cần thiết đã được áp dụng, index đã sẵn sàng.
+- Kiểm tra hai migration `20261123220000_cron_notification_delivery.sql` và `20261124100000_cron_booking_reminders.sql` trong lịch sử hosted. Kiểm tra `pg_cron`, `pg_net`, trạng thái job, lần chạy gần nhất và HTTP status. Xác minh Vault `project_url`/`cron_secret` trỏ đúng đích và khớp cấu hình `CRON_SECRET` phía Edge.
+- Kiểm tra Firebase project giữa APK, token và backend; `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT`, FCM HTTP v1 API và quyền gửi của service account. Dùng log đã che dữ liệu nhạy cảm để khoanh vùng lỗi. Giữ nguyên xác thực cron và quyền truy cập.
+- Sửa tận gốc và chạy regression trước khi deploy. Khi đã có quyền trên đúng môi trường, deploy có chọn lọc các Rules/index/function/migration liên quan theo thứ tự phụ thuộc. Sau đó kiểm tra index đã sẵn sàng, cron đã gọi đúng endpoint và job thực sự tiến trạng thái. Không gửi broadcast thử, backfill push hay phát lại hàng loạt dữ liệu cũ.
+
+3. Chạy ma trận kiểm thử toàn bộ 19 loại thông báo
+- Lập bảng từ contract và code gồm loại thông báo, sự kiện, người nhận, điều kiện push, đích khi chạm và bằng chứng. Bao phủ booking/payment/reminder, drop-in/waitlist, voucher, OWNER, review, group/chat và SYSTEM.
+- Kiểm tra tạo inbox, phân trang, badge, đọc từng mục/đọc tất cả, settings, cache offline và fallback khi nguồn bị xóa hoặc mất quyền. Bao phủ gửi trùng, retry, fan-out nhiều trang, lỗi tạm thời, token hết hạn, nhiều thiết bị, đăng xuất và đổi tài khoản.
+- Kiểm tra các trường hợp đúng policy: BOOKING_NEW không cho tắt theo loại, PROMOTION mặc định tắt, không gửi cho actor khi contract loại actor, và chat mute/đang xem đúng cuộc trò chuyện.
+- Chạy Gradle unit/build/lint, Deno, Firebase Auth/Firestore Emulator, Supabase local cron và các script phù hợp trong `scripts/notification/`. Trên Android, kiểm tra cấp/từ chối quyền, channel, foreground, background, mở lại sau khi tiến trình bị hệ điều hành dừng và thao tác chạm trực tiếp từ khay. Ghi riêng ca force-stop.
+- Tuân thủ constitution của repo. Chạy test tự động bằng local/emulator/fake. Với hosted, đối chiếu cấu hình và quan sát sự kiện đã được phép. Chỉ xác nhận FCM thật khi có bằng chứng trên thiết bị qua quy trình được phép. Ghi riêng kết quả fake FCM, FCM chấp nhận và thiết bị nhận/hiển thị.
+
+4. Báo cáo kết quả
+- Nêu nguyên nhân gốc kèm bằng chứng, file đã sửa, thành phần đã deploy và môi trường tương ứng.
+- Đính kèm ma trận Pass/Fail/Blocked, lệnh đã chạy, log đã lọc và phần còn thiếu bằng chứng. Chỉ đóng T056 khi đủ các ca nghiệm thu áp dụng.
+- Nếu thiếu quyền, môi trường hoặc thiết bị, hoàn tất mọi phần độc lập trước. Nêu đúng thao tác còn thiếu, vì sao bị chặn và cần ai cấp quyền hoặc cung cấp thiết bị.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Trên nhánh `fix-feat/100-notification` tại `dfe9817e`, tôi đối chiếu hai sự kiện DIRECT và `BOOKING_NEW` có sẵn của tài khoản OWNER trên Vivo V2247. Cả hai đã ghi đúng người nhận, inbox và delivery job. Hai migration đã có trên Supabase nhưng `notification-delivery` và `booking-reminders` đều bị tắt.
+- Tôi bật lại hai lịch trên Supabase `dbjzrpmtslncogipwpai`. Hai lượt delivery đầu chuyển 64 job cũ sang `SKIPPED` với 0 yêu cầu gửi FCM. Các inbox đã lưu và 13 outbox cũ vẫn còn trong Firestore.
+- Supabase chạy `notification-delivery` v5, `booking-reminders` v5 và `admin-broadcast-notification` v9. Index fan-out mới đã `READY` cùng sáu composite index liên quan. Tôi đối chiếu APK, token trên Vivo và cấu hình Edge với Firebase `mobile-22e6c`. Kiểm tra IAM xác nhận service account có quyền gửi FCM.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                                        | Quyết định                                                                                  | Lý do                                                                                 |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `scripts/notification/activate-cron.sql` và hai lịch `pg_cron`              | Bật lịch với cùng mốc UTC. URL và bí mật xác thực vẫn lấy từ Vault.                         | Hai lịch gọi đúng endpoint mỗi phút. Worker bỏ qua các job trước mốc.                 |
+| `notification-worker.ts`, `notification-fcm.ts` và `firestore.indexes.json` | Ghi mã lỗi FCM theo nhóm nguyên nhân và thêm composite index cho truy vấn fan-out theo mốc. | Có thể phân biệt job bị bỏ qua, lỗi gửi và FCM đã chấp nhận.                          |
+| `NotificationMessagingService.kt` và `NotificationPushHandler.kt`           | Chờ phiên khôi phục tối đa 3 giây trước khi kiểm tra lại UID, quyền thông báo và channel.   | Receiver có thể được gọi khi tiến trình vừa khởi tạo và phiên đăng nhập còn đang tải. |
+| `admin-broadcast-notification`                                              | Kiểm tra lại quyền ADMIN trong từng giao dịch chia nhóm người nhận.                         | Quyền của người gửi có thể đổi giữa hai giao dịch.                                    |
+
+### Cách kiểm chứng
+
+- Sau khi bật lịch, mỗi cron có năm lượt chạy thành công và trả HTTP 200 qua `pg_net`. Trên Supabase local, DIRECT, `BOOKING_NEW` và `BOOKING_REMINDER` đi từ inbox đến receipt `SENT` qua fake FCM. Bộ fake bao phủ 19 loại thông báo, 160 ca producer trên Emulator và 61 ca Firestore Rules đạt. [Ma trận kiểm thử](../../specs/100-notification/validation/audit-2026-12-03/README.md) · [Log đã lọc](../../specs/100-notification/validation/audit-2026-12-03/evidence.log)
+- Build APK debug và APK `.adminlocal` thành công. JVM chạy 1.814 ca, bỏ qua 2 ca và không có lỗi. Lint ghi 0 lỗi. Vivo đạt 52 ca UI ở hai kích thước màn hình với chế độ sáng và tối, 9 ca quyền và channel, cùng bốn hành trình SDK gồm inbox, DIRECT, group và payment. `PendingIntent` mở đúng chi tiết ở foreground, background và khi tạo lại Activity.
+- Tôi giữ `T056` mở. Đến 18:40, tài khoản trên Vivo chưa có DIRECT hoặc `BOOKING_NEW` mới sau lúc bật cron để đối chiếu FCM thật. Ca force-stop xác nhận trạng thái package và mở lại thành công. Tự động hóa vẫn chưa chạm được mục demo trong khay, và ca nhận sau khi hệ điều hành thu hồi tiến trình còn thiếu bằng chứng. [T056](../../specs/100-notification/tasks.md#phase-8-polish--cross-cutting-concerns)
 
 ---
