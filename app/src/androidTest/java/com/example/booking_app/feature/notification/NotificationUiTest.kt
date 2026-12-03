@@ -59,7 +59,12 @@ object NotificationUiModule {
                 if (offset + 30 < items.size) NotificationUiFixture.Cursor(offset + 30) else null)
         }
         override suspend fun loadById(id: String): Notification? { NotificationUiFixture.lookedUp += id; return NotificationUiFixture.pushItem }
-        override suspend fun markRead(id: String) { NotificationUiFixture.marked += id }
+        override suspend fun markRead(id: String) {
+            NotificationUiFixture.pushItem?.takeIf { it.id == id }?.let {
+                NotificationUiFixture.pushItem = it.copy(isRead = true)
+            }
+            NotificationUiFixture.marked += id
+        }
         override suspend fun markAllRead() {
             NotificationUiFixture.allReadCalls++
             NotificationUiFixture.allItems = NotificationUiFixture.allItems?.map { it.copy(isRead = true) }
@@ -328,9 +333,12 @@ class NotificationUiTest {
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
         val renderer = com.example.booking_app.feature.notification.data.NotificationPushRenderer(context)
         com.example.booking_app.feature.notification.data.NotificationChannels(context).ensureCreated()
-        val tapFromShade = InstrumentationRegistry.getArguments().getString("notificationTapFromShade") == "true"
+        val arguments = InstrumentationRegistry.getArguments()
+        val tapFromShade = arguments.getString("notificationTapFromShade") == "true"
+        val manualShadeTap = arguments.getString("notificationManualShadeTap") == "true"
+        require(!manualShadeTap || tapFromShade)
         val originalAccessibilityFlags = automation.serviceInfo.flags
-        if (tapFromShade) {
+        if (tapFromShade && !manualShadeTap) {
             automation.serviceInfo = automation.serviceInfo.apply {
                 flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             }
@@ -354,7 +362,12 @@ class NotificationUiTest {
             val postedDeadline = android.os.SystemClock.uptimeMillis() + 3_000
             while (manager.activeNotifications.none { it.tag == id } && android.os.SystemClock.uptimeMillis() < postedDeadline) Thread.sleep(50)
             val posted = manager.activeNotifications.single { it.tag == id }.notification
-            if (tapFromShade) {
+            if (manualShadeTap) {
+                // Keep the fixture alive while an operator taps the demo row in SystemUI.
+                val command = automation.executeShellCommand("cmd statusbar expand-notifications")
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(command).use { it.readBytes() }
+                android.util.Log.i("NotificationAcceptance", "Manual shade tap ready: $state")
+            } else if (tapFromShade) {
                 // Open the notification panel explicitly on devices that split it from quick settings.
                 org.junit.Assert.assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
                 val entry = awaitWindowWithText(label, includeOtherWindows = true)
@@ -373,14 +386,20 @@ class NotificationUiTest {
                     automation.dropShellPermissionIdentity()
                 }
             }
-            awaitWindowWithText(body)
+            awaitWindowWithText(body, timeoutMillis = if (manualShadeTap) 120_000 else 8_000)
             org.junit.Assert.assertTrue(id in NotificationUiFixture.lookedUp)
             org.junit.Assert.assertTrue(id in NotificationUiFixture.marked)
+            org.junit.Assert.assertEquals(true, NotificationUiFixture.pushItem?.isRead)
             val config = context.resources.configuration
-            val theme = InstrumentationRegistry.getArguments().getString("notificationTheme", "light")
+            val theme = arguments.getString("notificationTheme", "light")
+            val method = when {
+                manualShadeTap -> "manual-shade"
+                tapFromShade -> "accessibility-shade"
+                else -> "pending-intent"
+            }
             val screenshot = java.io.File(context.getExternalFilesDir(null), "notification-${config.screenWidthDp}dp-$theme-tap-$state.png")
             screenshot.outputStream().use { automation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-            android.util.Log.i("NotificationAcceptance", "Posted notification opened and marked read: $state (shade=$tapFromShade)")
+            android.util.Log.i("NotificationAcceptance", "Posted notification opened and marked read: $state method=$method destination=saved-detail isRead=true")
         }
 
         try {
@@ -388,6 +407,7 @@ class NotificationUiTest {
                 awaitDisplayed(withContentDescription(R.string.notification_title))
                 tapNotification("foreground")
             }
+            if (manualShadeTap) return
             ActivityScenario.launch(com.example.booking_app.MainActivity::class.java).use {
                 awaitDisplayed(withContentDescription(R.string.notification_title))
                 org.junit.Assert.assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))
@@ -412,9 +432,13 @@ class NotificationUiTest {
         }
     }
 
-    private fun awaitWindowWithText(value: String, includeOtherWindows: Boolean = false): android.view.accessibility.AccessibilityNodeInfo {
+    private fun awaitWindowWithText(
+        value: String,
+        includeOtherWindows: Boolean = false,
+        timeoutMillis: Long = 8_000,
+    ): android.view.accessibility.AccessibilityNodeInfo {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val deadline = android.os.SystemClock.uptimeMillis() + 8_000
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMillis
         while (android.os.SystemClock.uptimeMillis() < deadline) {
             val roots = if (includeOtherWindows) automation.windows.mapNotNull { it.root } else listOfNotNull(automation.rootInActiveWindow)
             roots.firstOrNull { root -> root.findAccessibilityNodeInfosByText(value).any { it.isVisibleToUser } }?.let { return it }
