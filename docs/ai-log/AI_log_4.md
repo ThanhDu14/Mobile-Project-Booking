@@ -75,6 +75,8 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 69  | 2026-11-30 | Giảm tải trùng, sửa thông báo hủy và thống nhất khu vực, ngày giờ trên ADMIN và OWNER                                                                                                                              | 11, 12         |
 | 70  | 2026-11-30 | Sửa check-in bằng mã rút gọn và QR, bỏ dấu gạch ở mã hiển thị và triển khai checkin-booking                                                                                                                        | 06, 08, 11     |
 | 71  | 2026-12-03 | Rà soát Feature 100, sửa lỗi Android và khôi phục cron thông báo trên hosted                                                                                                                                       | 10             |
+| 72  | 2026-12-03 | Kiểm thử chạm thông báo từ khay trên vivo, cập nhật APK có bản sửa cold-start và ghi kết quả nghiệm thu T056                                                                                                       | 10             |
+| 73  | 2026-12-03 | Chuẩn bị AVD gửi DIRECT cho T056, kiểm thử với cặp tài khoản demo trên Firebase Emulator và lưu bằng chứng                                                                                                         | 10             |
 
 ---
 
@@ -6658,5 +6660,75 @@ cho 19 loại và các bộ local. Chạy lại những ca bị ảnh hưởng n
 
 - Build APK demo và instrumentation thành công. Chạy lại bốn cấu hình UI, đạt 52/52 ca. Khi gọi `PendingIntent`, instrumentation mở đúng chi tiết ở foreground, background và khi tạo lại Activity. Ca force-stop chạy riêng, xác nhận mở lại APK demo và đạt 3/3 kiểm tra channel.
 - Hồ sơ lưu ảnh mục demo trong khay và ảnh chi tiết sau khi chạm, kèm mã băm APK và kết quả đọc hosted. FCM thật ở foreground, background và cold-start vẫn Blocked. [Ma trận T056](../../specs/100-notification/validation/t056-2026-12-03/README.md) · [Log đã lọc](../../specs/100-notification/validation/t056-2026-12-03/evidence.log)
+
+---
+
+## Mục 73: Chuẩn bị AVD gửi DIRECT cho T056
+
+| Thông tin                | Nội dung                                                      |
+| ------------------------ | ------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                    |
+| Người thực hiện          | Minh Nhựt                                                    |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                            |
+| Công cụ AI               | Codex (GPT-6)                                                 |
+| Mục đích                 | Chuẩn bị máy gửi, kiểm tra DIRECT local và cập nhật hồ sơ T056 |
+| Nhánh Git                | `fix-feat/100-notification`                                   |
+
+### Prompt đã dùng
+
+```text
+Tiếp tục T056. Khởi động thêm một Android Emulator (AVD) làm máy gửi A và giữ vivo
+làm máy nhận B. Ưu tiên dùng AVD có sẵn. Dùng `adb devices -l` và chỉ định serial
+cho từng lệnh để thao tác đúng máy.
+
+Cài APK chính trỏ đúng môi trường lên AVD. Dùng hai tài khoản riêng đã được phép
+và có chat DIRECT với nhau. Kiểm tra vivo đang dùng APK chứa bản sửa cold-start,
+đúng tài khoản B, có quyền thông báo và channel đang bật.
+
+Dùng AVD gửi ba tin DIRECT mới sau cutover qua giao diện chat thông thường.
+Chờ hoàn tất từng ca rồi mới gửi tin tiếp theo:
+
+1. Foreground — vivo mở app ở màn khác, bên ngoài cuộc chat A–B.
+2. Background — vivo đã về Home.
+3. Cold-start — xác nhận vivo không còn PID của app và `stopped=false` ngay trước
+   khi gửi. Dùng `am kill` nếu cần mô phỏng tiến trình bị thu hồi.
+
+Ở mỗi ca, đối chiếu cùng ID đã băm từ tin nhắn → inbox/job → receipt
+`SENT/acceptedAt` → callback Android → mục hiện trong khay. Chạm trực tiếp vào
+mục trên vivo, xác nhận mở đúng chat và `isRead=true`. Nếu ADB không tìm thấy
+mục trong SystemUI, báo đúng lúc cần người dùng chạm tay rồi tiếp tục xác minh.
+
+Chạy test tự động ở local/emulator. Trên hosted, chỉ quan sát thao tác chat
+nghiệp vụ đã được phép. Giữ nguyên cutover, không replay job cũ. Nếu thiếu
+tài khoản A đã được phép, chuẩn bị AVD và hoàn tất phần local trước, rồi ghi
+rõ phần hosted còn Blocked.
+
+Cập nhật ma trận T056 với log đã che thông tin nhạy cảm và ảnh cho từng ca.
+Chỉ đánh dấu hoàn thành khi cả ba ca có bằng chứng FCM thật và chạm từ khay
+mở đúng chat.
+
+tu tao tai khoan demo
+
+xong nho xoa may ao
+```
+
+### Tóm tắt phản hồi của AI
+
+- Máy chưa có AVD, nên tôi tạo `DatCau_T056_A` với serial `emulator-5554` từ system image đã cài. APK chính đọc lại từ AVD có cùng SHA-256 với APK chứa bản sửa cold-start trên vivo B.
+- Theo yêu cầu tạo tài khoản demo, tôi chạy ca DIRECT với hai tài khoản Firebase Auth Emulator trên AVD. Producer local ghi đúng inbox, SDK phân giải đúng route chat và xác nhận `isRead=true` sau khi đánh dấu đã đọc.
+- Hai cron hosted vẫn giữ cutover và trả HTTP 200. Lượt đọc lúc 12:50:17 UTC chưa thấy DIRECT mới cho B. Tôi tắt và xóa AVD theo yêu cầu sau khi lưu ảnh và log.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần              | Quyết định                                                            | Lý do                                                               |
+| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| AVD máy gửi       | Tạo AVD và cài APK chính cùng bản đang chạy trên vivo.                  | Tách thao tác gửi trên A khỏi trạng thái nhận trên B.               |
+| Harness DIRECT    | Dùng APK `.adminlocal` và tạo hai tài khoản trong Firebase Emulator. | Kiểm tra luồng DIRECT với dữ liệu demo theo phạm vi local.          |
+| Hồ sơ T056        | Bổ sung kết quả AVD, ba ảnh chi tiết demo và log UTC.                   | Phân biệt kết quả `PendingIntent` với ba ca FCM thật đang Blocked.  |
+
+### Cách kiểm chứng
+
+- Ca DIRECT trên AVD đạt 1/1, bộ fake đạt 69/69 và UI đạt 13/13. Harness dò mục trong khay bằng accessibility hết thời gian. Lượt gọi `PendingIntent` mở đúng chi tiết demo ở foreground, background và khi tạo lại Activity.
+- Vivo B có quyền thông báo, channel bật và token khớp đăng ký Firestore. Khi kiểm tra lúc 12:50:07 UTC, app không có PID và `stopped=false`. Vẫn cần tài khoản A trên hosted và một DIRECT mới cho từng trạng thái để ghi receipt FCM và chạm từ khay. [Ma trận và ảnh T056](../../specs/100-notification/validation/t056-2026-12-03/README.md) · [Log AVD đã lọc](../../specs/100-notification/validation/t056-2026-12-03/avd-evidence.log)
 
 ---
