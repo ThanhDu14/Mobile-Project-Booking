@@ -1,0 +1,82 @@
+Feature 100 T056 · 2026-12-03 · all times UTC
+Branch fix-feat/100-notification
+Base commit 399f97e1c12100ebd56a1627e5d091e34e1e535f
+Receiver fix e9293939
+Device vivo V2247 Android API 35
+IDs shown below are the first 12 hex digits of SHA-256.
+
+BUILD
+gradlew.bat --offline --console=plain -PadminLocalAppId=true -PadminFeature120Only=true -PadminTestRunner=com.example.booking_app.feature.notification.NotificationTestRunner assembleDebug assembleDebugAndroidTest
+BUILD SUCCESSFUL in 1m 15s
+app package=com.example.booking_app.adminlocal SHA-256=B49C905AD856D283E2DB71BA2DB6B3E134B09CD9941E34ECF300D9D145FDD716
+test package=com.example.booking_app.adminlocal.test SHA-256=AB4F5058579F45AB76629FCE65DC4E20994BFA0F8247096F0C890274A8553DF0
+adb install -r <verified-adminlocal-apk> -> Success
+adb install -r -t <verified-adminlocal-test-apk> -> Success
+
+ACCESSIBILITY SHADE
+adb shell am instrument -w -r -e class com.example.booking_app.feature.notification.NotificationUiTest#postedNotificationIntentOpensMainActivityInEachLifecycleState -e notificationTapFromShade true -e localSupabaseKey notification-local-placeholder com.example.booking_app.adminlocal.test/com.example.booking_app.feature.notification.NotificationTestRunner
+2026-12-03T12:12:41.300Z item=b736dc7758b5 package=com.example.booking_app.adminlocal activeNotification=true
+2026-12-03T12:12:43.412Z screenshot contains demo title
+2026-12-03T12:12:51.519Z instrument result FAIL (1 test); demo entry absent from accessibility search
+
+MANUAL SHADE · DEMO SYSTEM
+adb shell am instrument -w -r -e class com.example.booking_app.feature.notification.NotificationUiTest#postedNotificationIntentOpensMainActivityInEachLifecycleState -e notificationTapFromShade true -e notificationManualShadeTap true -e localSupabaseKey notification-local-placeholder com.example.booking_app.adminlocal.test/com.example.booking_app.feature.notification.NotificationTestRunner
+2026-12-03T12:16:26.332Z invocation start
+2026-12-03T12:16:37.388Z NotificationAcceptance: Manual shade tap ready: foreground; activeNotification=true; fixture=b736dc7758b5
+2026-12-03T12:16:38.432Z logcat -b events: notification_visibility matched fixture b736dc7758b5
+2026-12-03T12:16:46.452Z adb exec-out screencap -p: demo title visible; focusedWindow=NotificationShade
+Operator confirmed one physical tap on the demo row from the shade.
+2026-12-03T12:17:27.186Z instrumentation result written: OK (1 test); expected saved detail shown; lookup, markRead and fixture isRead=true assertions passed
+2026-12-03T12:17:28.658Z invocation end; QA permission restored
+shade-demo.png: crop of the fixture in NotificationShade, SHA-256=13239A4D5D1A7B4596C8E6F8A49AD9E9665E1E397EAC9A776F600B9212FE6167
+demo-detail.png: crop of the fixture's saved detail, SHA-256=A45B4243E520988C10B4FBA71A96B8C827E45B145D3426FAAF1AF111124A888A
+
+UI REGRESSION · PENDINGINTENT INSTRUMENTATION
+scripts/notification/validate-device.ps1 -SkipInstall -Device <vivo> -EvidenceRoot .gradle/t056/device/regression -Variant <phone-light|phone-dark|tablet-light|tablet-dark>
+2026-12-03T12:18:53.442Z foreground item=b736dc7758b5 method=pending-intent destination=saved-detail isRead=true
+2026-12-03T12:18:56.828Z background item=3e884be4ff11 method=pending-intent destination=saved-detail isRead=true
+2026-12-03T12:18:58.450Z reopened-activity item=157372663cbb method=pending-intent destination=saved-detail isRead=true
+2026-12-03T12:19:33.347Z phone-light OK (13 tests)
+2026-12-03T12:23:21.564Z phone-dark OK (13 tests)
+2026-12-03T12:24:38.594Z tablet-light OK (13 tests)
+2026-12-03T12:25:55.831Z tablet-dark OK (13 tests)
+
+FORCE-STOP · ISOLATED DEMO
+2026-12-03T12:25:56.416Z adb shell am force-stop com.example.booking_app.adminlocal
+dumpsys package and pidof: stopped=true pidPresent=false
+adb shell am instrument -w -r -e class com.example.booking_app.feature.notification.NotificationChannelsTest -e localSupabaseKey notification-local-placeholder com.example.booking_app.adminlocal.test/com.example.booking_app.feature.notification.NotificationTestRunner
+2026-12-03T12:26:03.165Z OK (3 tests); stopped=false; density=440
+
+HOSTED CRON · READ ONLY
+supabase db query --read-only --remote=dbjzrpmtslncogipwpai --file .gradle/f100-audit/hosted-cron.sql --output json
+SELECT jobname, active, schedule, position('2026-12-03T11:22:05.374Z' in command) > 0 AS cutover_matches FROM cron.job WHERE jobname IN ('notification-delivery','booking-reminders');
+2026-12-03T12:09:05.415Z pg_cron=1.6.4 pg_net=0.20.4; both active; last SQL succeeded; migration history 20261123220000 and 20261124100000
+2026-12-03T12:17:14.512Z both active every minute; cutover_matches=true; usesExpectedEndpoint=true; usesVault=true; last SQL succeeded; runsLast24h=55 each
+2026-12-03T12:17:00.034Z pg_net response row: notification-delivery HTTP 200 timeout=false claims=0 requests=0
+2026-12-03T12:17:00.034Z pg_net response row: booking-reminders HTTP 200 timeout=false scanned=0 created=0
+
+RECEIVER APK AND ACCOUNT
+adb shell pm path com.example.booking_app; adb pull <installed-base-apk> <local-path>; Get-FileHash <local-path>
+aapt2 dump resources <apk>; inspect classes DEX for awaitPushUid, submitted log marker and Supabase URL
+apksigner verify --print-certs <apk>; compare SHA-256 of the signing certificate for the old and fixed APKs
+old SHA-256=8EC91FD96B2DE4116964D208A7E61E2C0E47E6F0188115CBCB21F657C0A27875 awaitPushUid=false submittedMarker=false
+fixed SHA-256=A6E0C84748677F9BE3557FDE8C0EED0D130A375395DDB768661EF172451199E9 awaitPushUid=true submittedMarker=true sameSigner=true
+both firebaseProject=mobile-22e6c firebaseSender=1069839133567 supabaseProject=dbjzrpmtslncogipwpai
+2026-12-03T12:18:27.117Z authorized device-only update began: adb install -r .gradle/t056/apks/receiver-fixed-debug.apk
+2026-12-03T12:18:30.471Z install Success; read-back SHA-256 matched fixed APK
+2026-12-03T12:20:39.540Z dumpsys package/notification and pidof: POST_NOTIFICATIONS=true channel=smashnow_notifications importance=3 deleted=false pidPresent=false stopped=false
+node .gradle/f100-audit/device-token-metadata.cjs
+android registration readable=true rotationRequired=false sender matches=true SDK token matches registration hash=true Firestore fcmTokens match=true HTTP=200
+2026-12-03T12:25:37.483Z Firebase Auth store auth user entry present=true cached account count=1 cached auth account key matches device registration=true
+
+HOSTED TARGETED OBSERVATION · READ ONLY
+node .gradle/f100-audit/trace-hosted-device.cjs
+node .gradle/t056/trace-hosted-receiver.cjs
+Firestore REST GET and documents:runQuery projections for authorized receiver inbox, delivery jobs, token receipts, chat memberships and DIRECT messages with createdAt >= cutover; owned venues and PENDING bookings.
+2026-12-03T12:11:38.293Z receiver=39fd252113c7 role=OWNER inbox=22 jobs=15 newInbox=0 inboundDirectSinceCutover=0 pendingBookings=0
+2026-12-03T12:20:48.875Z receiver=39fd252113c7 role=OWNER inbox=22 jobs=15 newInbox=0 inboundDirectSinceCutover=0 pendingBookings=0
+2026-12-03T12:23:31.396Z receiver=39fd252113c7 role=OWNER inbox=22 jobs=15 chatMemberships=4 scopedDirectChats=3 newInbox=0 inboundDirectSinceCutover=0 ownedVenues=2 pendingBookings=0
+DIRECT before cutover: source=17f200f62386 sourceAt=2026-12-03T01:23:59.659Z recipientMatches=true actorExcluded=true inbox=8223a287b0f4 inboxAt=2026-12-03T01:23:59.509Z isRead=false job=648baa6604be jobAt=2026-12-03T01:23:59.509Z updatedAt=2026-12-03T11:24:00.669Z state=SKIPPED reason=BEFORE_PUSH_CUTOVER attempts=0 receipt=null acceptedAt=null androidCallback=null activeNotification=false
+BOOKING_NEW before cutover: source=a10cd369a494 pendingAt=2026-12-03T01:31:37.239Z recipientMatches=true actorExcluded=true inbox=16d3e370802e inboxAt=2026-12-03T01:31:37.239Z isRead=false job=6b2440c307d7 jobAt=2026-12-03T01:31:37.239Z updatedAt=2026-12-03T11:24:00.735Z state=SKIPPED reason=BEFORE_PUSH_CUTOVER attempts=0 receipt=null acceptedAt=null androidCallback=null activeNotification=false
+2026-12-03T12:29:57.044Z receiver=39fd252113c7 inbox=22 jobs=15 scopedDirectChats=3 newInbox=0 inboundDirectSinceCutover=0 ownedVenues=2 pendingBookings=0
+Post-cutover FCM acceptance, Android receipt, shade and route/read evidence: BLOCKED for foreground, background and cold-start. No permitted sender available during the run.
