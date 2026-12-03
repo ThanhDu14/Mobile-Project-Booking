@@ -6592,3 +6592,71 @@ Rà soát và hoàn thiện toàn bộ Feature 100 — Notification trong repo d
 - Tôi giữ `T056` mở. Đến 18:40, tài khoản trên Vivo chưa có DIRECT hoặc `BOOKING_NEW` mới sau lúc bật cron để đối chiếu FCM thật. Ca force-stop xác nhận trạng thái package và mở lại thành công. Tự động hóa vẫn chưa chạm được mục demo trong khay, và ca nhận sau khi hệ điều hành thu hồi tiến trình còn thiếu bằng chứng. [T056](../../specs/100-notification/tasks.md#phase-8-polish--cross-cutting-concerns)
 
 ---
+
+## Mục 72: Kiểm tra thao tác chạm từ khay và trạng thái T056
+
+| Thông tin                | Nội dung                                                            |
+| ------------------------ | ------------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                          |
+| Người thực hiện          | Minh Nhựt                                                          |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                                  |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`         |
+| Mục đích                 | Kiểm tra thao tác chạm từ khay và điều kiện nhận FCM thật trên vivo |
+| Nhánh Git                | `fix-feat/100-notification`                                         |
+
+### Prompt đã dùng
+
+```text
+Hoàn thành T056 của Feature 100 trên nhánh hiện tại. Đọc tasks.md, quickstart.md và
+specs/100-notification/validation/audit-2026-12-03/README.md. Dùng lại bằng chứng đã có
+cho 19 loại và các bộ local. Chạy lại những ca bị ảnh hưởng nếu có sửa code.
+
+1. Dùng APK .adminlocal và harness hiện có để đăng thông báo demo trên vivo.
+   Kiểm tra bằng thao tác chạm trực tiếp từ khay hệ thống. Nếu accessibility
+   không tìm thấy mục nhưng mục xuất hiện trên màn hình, phối hợp một lần chạm
+   tay và ghi lại ảnh/video, route mở ra và trạng thái đã đọc.
+   Ghi riêng kết quả gọi PendingIntent bằng instrumentation.
+
+2. Xác minh chỉ đọc rằng hai cron hosted vẫn chạy và APK thiết bị nhận chứa bản
+   sửa cold-start, trỏ đúng Firebase/Supabase, có token đúng tài khoản, quyền OS
+   và channel bật. Ưu tiên quan sát một chat DIRECT mới sau mốc cutover cho tài khoản
+   nhận đã được phép. Dùng một sự kiện mới cho mỗi trạng thái foreground, background
+   và cold-start. Ở cold-start, xác nhận PID đã biến mất trước khi sự kiện đến
+   và package vẫn ở trạng thái unstopped. Ghi force-stop thành ca riêng.
+
+3. Với mỗi ca, liên kết theo ID đã băm và timestamp UTC: source → inbox → delivery
+   job → receipt SENT/acceptedAt → Android nhận → mục hiển thị trong khay → chạm
+   mở đúng đích → isRead=true. Ghi riêng kết quả FCM chấp nhận và thiết bị hiển thị.
+   Nếu có lỗi, tìm chặng đầu tiên bị đứt, sửa đúng phần đó và chạy lại ca liên quan.
+
+4. Tuân thủ constitution: test tự động chỉ ở local/emulator/fake. Trên hosted,
+   quan sát sự kiện đã được phép. Giữ nguyên mốc cutover, không replay job cũ,
+   không broadcast thử và không ghi token hoặc nội dung riêng tư vào evidence.
+   Nếu thiếu sự kiện được phép hoặc thiếu người thao tác trên thiết bị, hoàn thành
+   phần local trước và ghi chính xác bằng chứng nào còn Blocked.
+
+5. Lưu ma trận Pass/Fail/Blocked cùng commit, APK, thiết bị và log đã lọc.
+   Chỉ đánh dấu [X] T056 khi đã có bằng chứng FCM thật sau cutover và chạm trực tiếp
+   từ khay mở đúng đích, kể cả ca cold-start.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Thông báo demo hiện trong khay trên vivo V2247. Harness hết thời gian dò mục qua accessibility, nên tôi thêm chế độ chờ chạm tay trên `.adminlocal`. Người dùng chạm mục demo từ khay, app mở đúng chi tiết đã lưu và fixture chuyển sang `isRead=true`.
+- APK chính đang cài thiếu bản sửa cold-start. Sau khi người dùng cho phép, tôi cập nhật tại chỗ bằng bản cùng chữ ký rồi đối chiếu SHA-256 trên máy. Cấu hình Firebase và Supabase khớp môi trường, token SDK khớp đăng ký Firestore của tài khoản và quyền thông báo cùng channel đều bật.
+- Hai cron hosted trả HTTP 200 và giữ mốc cutover. Lượt đọc đến 12:29:57 UTC chưa thấy DIRECT hoặc `BOOKING_NEW` mới cho tài khoản đang quan sát. T056 còn mở vì chưa có người gửi được phép để phối hợp ba ca nhận.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                         | Quyết định                                                 | Lý do                                                                           |
+| ---------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `NotificationUiTest.kt`      | Thêm chế độ chờ chạm tay và kiểm tra `isRead` của fixture. | Mục demo đã hiện trong khay khi harness hết thời gian dò qua accessibility.     |
+| Audit Feature 100 ngày 03/12 | Dùng lại ma trận 19 loại và log local, emulator, fake FCM. | Lượt này sửa harness kiểm thử Android.                                          |
+| `tasks.md` và hồ sơ T056     | Giữ T056 mở. Lưu ma trận, ảnh demo và log UTC.             | Cần một DIRECT mới ở mỗi trạng thái nhận để đối chiếu receipt FCM với thiết bị. |
+
+### Cách kiểm chứng
+
+- Build APK demo và instrumentation thành công. Chạy lại bốn cấu hình UI, đạt 52/52 ca. Khi gọi `PendingIntent`, instrumentation mở đúng chi tiết ở foreground, background và khi tạo lại Activity. Ca force-stop chạy riêng, xác nhận mở lại APK demo và đạt 3/3 kiểm tra channel.
+- Hồ sơ lưu ảnh mục demo trong khay và ảnh chi tiết sau khi chạm, kèm mã băm APK và kết quả đọc hosted. FCM thật ở foreground, background và cold-start vẫn Blocked. [Ma trận T056](../../specs/100-notification/validation/t056-2026-12-03/README.md) · [Log đã lọc](../../specs/100-notification/validation/t056-2026-12-03/evidence.log)
+
+---
