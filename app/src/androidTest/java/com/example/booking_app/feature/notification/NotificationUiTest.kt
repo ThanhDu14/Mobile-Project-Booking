@@ -14,7 +14,13 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
 import com.example.booking_app.R
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.feature.notification.data.DataStoreNotificationPreferenceCache
+import com.example.booking_app.feature.notification.data.FirestoreNotificationPreferencesRepository
+import com.example.booking_app.feature.notification.data.FirestoreNotificationRepository
+import com.example.booking_app.feature.notification.data.FirestoreNotificationRouteResolver
 import com.example.booking_app.feature.notification.data.NotificationModule
+import com.example.booking_app.feature.notification.data.NotificationPreferenceCache
 import com.example.booking_app.feature.notification.domain.*
 import dagger.Module
 import dagger.Provides
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.hamcrest.Matchers.allOf
+import javax.inject.Provider
 
 class NotificationTestRunner : AndroidJUnitRunner() {
     override fun newApplication(cl: ClassLoader, className: String, context: Context): Application =
@@ -50,8 +57,15 @@ object NotificationUiFixture {
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [NotificationModule::class])
 object NotificationUiModule {
-    @Provides fun session(): NotificationSession = object : NotificationSession { override val uids = NotificationUiFixture.uids }
-    @Provides fun repository(): NotificationRepository = object : NotificationRepository {
+    private fun ownerEmulator() = InstrumentationRegistry.getArguments().getString("notificationOwnerEmulator") == "true"
+
+    @Provides fun cache(real: DataStoreNotificationPreferenceCache): NotificationPreferenceCache = real
+
+    @Provides fun session(manager: SessionManager): NotificationSession =
+        if (ownerEmulator()) NotificationModule.session(manager)
+        else object : NotificationSession { override val uids = NotificationUiFixture.uids }
+
+    @Provides fun repository(real: Provider<FirestoreNotificationRepository>): NotificationRepository = if (ownerEmulator()) real.get() else object : NotificationRepository {
         override suspend fun loadPage(after: NotificationCursor?): NotificationPage {
             val items = NotificationUiFixture.allItems ?: return NotificationUiFixture.response.await()
             val offset = (after as? NotificationUiFixture.Cursor)?.offset ?: 0
@@ -70,15 +84,16 @@ object NotificationUiModule {
             NotificationUiFixture.allItems = NotificationUiFixture.allItems?.map { it.copy(isRead = true) }
         }
     }
-    @Provides fun preferences(): NotificationPreferencesRepository = object : NotificationPreferencesRepository {
-        override suspend fun load() = NotificationUiFixture.preferences.await()
-        override suspend fun loadSnapshot() = NotificationPreferenceSnapshot(load(), NotificationUiFixture.fromCache)
-        override suspend fun setEnabled(types: Set<NotificationType>, enabled: Boolean) {
-            if (NotificationUiFixture.failSave) error("offline")
-            NotificationUiFixture.values = NotificationUiFixture.values + types.associateWith { enabled }
+    @Provides fun preferences(real: Provider<FirestoreNotificationPreferencesRepository>): NotificationPreferencesRepository =
+        if (ownerEmulator()) real.get() else object : NotificationPreferencesRepository {
+            override suspend fun load() = NotificationUiFixture.preferences.await()
+            override suspend fun loadSnapshot() = NotificationPreferenceSnapshot(load(), NotificationUiFixture.fromCache)
+            override suspend fun setEnabled(types: Set<NotificationType>, enabled: Boolean) {
+                if (NotificationUiFixture.failSave) error("offline")
+                NotificationUiFixture.values = NotificationUiFixture.values + types.associateWith { enabled }
+            }
         }
-    }
-    @Provides fun resolver(): NotificationRouteResolver = object : NotificationRouteResolver {
+    @Provides fun resolver(real: Provider<FirestoreNotificationRouteResolver>): NotificationRouteResolver = if (ownerEmulator()) real.get() else object : NotificationRouteResolver {
         override suspend fun resolve(item: Notification): String? = null
     }
 }

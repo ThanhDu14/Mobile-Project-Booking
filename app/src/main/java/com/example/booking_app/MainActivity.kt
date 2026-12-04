@@ -12,6 +12,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import androidx.annotation.IdRes
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -167,10 +168,20 @@ class MainActivity : AppCompatActivity() {
         com.example.booking_app.feature.booking.ui.BookingSlotGridFragment.clearViewCache()
     }
 
-    /** Deep link `smashnow://...` tới khi app đang mở (thông báo, adb): điều hướng như lúc khởi động (spec 030 T005). */
+    /** Deep link `smashnow://...` khi app đang mở (spec 030 T005). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.data?.scheme == "smashnow") navController.handleDeepLink(intent)
+        val uri = intent.data?.takeIf { it.scheme == "smashnow" } ?: return
+        val root = viewModel.lastRootGraph
+        // PendingIntent từ NotificationPushRenderer có component tường minh và không đặt action.
+        // Mở inbox trên stack hiện tại để Back vẫn về đúng màn của vai trò đang dùng.
+        if (intent.action == null && uri.host == "notifications" && uri.pathSegments.size == 2 &&
+            root != null && hasBackStackEntry(root)
+        ) {
+            lifecycleScope.launch { lifecycle.withResumed { navController.navigate(uri) } }
+        } else {
+            navController.handleDeepLink(intent)
+        }
     }
 
     /**
