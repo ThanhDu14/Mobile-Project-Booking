@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 
 class FirestoreNotificationRepositoryTest {
     private val session = mockk<SessionManager>()
@@ -36,6 +37,19 @@ class FirestoreNotificationRepositoryTest {
         val request = async { runCatching { FirestoreNotificationRepository(session, fs).loadById("one") } }
         testScheduler.runCurrent(); uid = "bob"; pending.setResult(doc)
         assertTrue(request.await().isFailure)
+    }
+
+    @Test fun `loads saved ISO timestamp for legacy notification details`() = runTest {
+        val ref = mockk<DocumentReference>()
+        val doc = document(1)
+        val time = Instant.parse("2026-12-01T03:12:45.678Z")
+        every { inbox.document("1") } returns ref
+        every { ref.get(Source.SERVER) } returns Tasks.forResult(doc)
+        every { doc.exists() } returns true
+        every { doc.get("createdAt") } returns time.toString()
+
+        val item = checkNotNull(FirestoreNotificationRepository(session, fs).loadById("1"))
+        assertEquals(time.toEpochMilli(), item.createdAtMillis)
     }
 
     @Test fun `push preview uses saved contents for every non-chat type`() = runTest {
@@ -99,7 +113,7 @@ class FirestoreNotificationRepositoryTest {
         every { getString("body") } returns "Body"
         every { this@mockk.get("data") } returns mapOf("bookingId" to "booking")
         every { getBoolean("isRead") } returns read
-        every { getTimestamp("createdAt") } returns Timestamp(java.util.Date(id.toLong()))
+        every { this@mockk.get("createdAt") } returns Timestamp(java.util.Date(id.toLong()))
         every { reference } returns mockk()
     }
     private fun page(docs: List<DocumentSnapshot>): QuerySnapshot = mockk { every { documents } returns docs }

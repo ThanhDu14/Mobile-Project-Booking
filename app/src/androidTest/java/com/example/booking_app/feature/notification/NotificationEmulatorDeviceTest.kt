@@ -135,21 +135,25 @@ class NotificationEmulatorDeviceTest {
                     val booking = "notification-$runId"
                     seed.put("bookings/$booking", mapOf("userId" to alice, "status" to "CONFIRMED", "venueId" to "demo-venue"))
                     for (i in 0..64) {
+                        val createdAt = Instant.ofEpochSecond(1_700_000_000L + i).plusMillis(123)
                         seed.put("users/$alice/notifications/item-$i", mapOf(
                             "type" to "BOOKING_CONFIRMED", "title" to "Demo booking $i", "body" to "Saved details",
                             "data" to mapOf("bookingId" to booking), "isRead" to false,
-                            "createdAt" to Instant.ofEpochSecond(1_700_000_000L + i),
+                            "createdAt" to if (i % 2 == 0) createdAt else createdAt.toString(),
                         ))
                     }
-                    android.util.Log.i("NotificationAcceptance", "Core seeded 65 inbox rows")
+                    android.util.Log.i("NotificationAcceptance", "Core seeded 65 inbox rows with native and legacy timestamps")
                     val first = inbox.loadPage()
                     assertEquals((64 downTo 35).map { "item-$it" }, first.items.map { it.id })
                     val next = checkNotNull(first.nextCursor)
+                    inbox.markRead("item-33")
                     val second = inbox.loadPage(next)
                     assertEquals((34 downTo 5).map { "item-$it" }, second.items.map { it.id })
+                    assertTrue(second.items.first { it.id == "item-33" }.isRead)
                     val third = inbox.loadPage(checkNotNull(second.nextCursor))
                     assertEquals((4 downTo 0).map { "item-$it" }, third.items.map { it.id })
                     assertNull(third.nextCursor)
+                    assertEquals(1_700_000_001_123L, third.items.first { it.id == "item-1" }.createdAtMillis)
                     val offPage = inbox.loadById("item-0")!!
                     assertEquals(offPage, third.items.last())
                     assertEquals("smashnow://notifications/booking/$booking", routes.resolve(offPage))
