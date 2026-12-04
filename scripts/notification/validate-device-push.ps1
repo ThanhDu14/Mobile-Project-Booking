@@ -23,7 +23,15 @@ function Run-Case([string]$Name, [string]$Classes, [int]$Expected) {
 try {
     & $adb -s $Device shell input keyevent KEYCODE_WAKEUP
     & $adb -s $Device shell pm grant $package $permission
-    Run-Case 'channels-renderer-handler' 'com.example.booking_app.feature.notification.NotificationChannelsTest,com.example.booking_app.feature.notification.NotificationPushRendererTest,com.example.booking_app.feature.notification.NotificationPushHandlerTest#injectedPayloadPostsGenericContentAndRejectsOtherAccountLogoutAndNotificationBlock' 6
+    $testPackage = 'com.example.booking_app.feature.notification'
+    $pushCases = @(
+        "$testPackage.NotificationChannelsTest"
+        "$testPackage.NotificationPushRendererTest"
+        "$testPackage.NotificationPushHandlerTest#injectedPayloadPostsGenericContentAndRejectsOtherAccountLogoutAndNotificationBlock"
+        "$testPackage.NotificationPushHandlerTest#acceptedPreviewIsPostedThenRemovedWhenAccountChanges"
+        "$testPackage.NotificationPushHandlerTest#previewLoadFailuresFallBackAndChangedSessionsDoNotPost"
+    ) -join ','
+    Run-Case 'channels-renderer-handler' $pushCases 10
     & $adb -s $Device shell pm revoke $package $permission
     Run-Case 'denied-handler' 'com.example.booking_app.feature.notification.NotificationPushHandlerTest#deniedPermissionDoesNotPostInjectedPayload' 1
     foreach ($method in @('grantedPermissionHidesNoticeWithoutChangingPreferences', 'deniedPermissionKeepsPreferencesAndInboxAndRefreshesAfterSystemSettingsGrant')) {

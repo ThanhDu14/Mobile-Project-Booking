@@ -31,10 +31,14 @@ data class NotificationPage(
     val nextCursor: NotificationCursor?,
 )
 
+data class NotificationPreview(val title: String, val body: String, val imageOnly: Boolean = false)
+
 interface NotificationRepository {
     suspend fun loadPage(after: NotificationCursor? = null): NotificationPage
     /** Own-user server lookup for an authenticated push tap; absent item opens the inbox. */
     suspend fun loadById(id: String): Notification? = null
+    suspend fun loadPushPreview(id: String): NotificationPreview? =
+        loadById(id)?.let { NotificationPreview(it.title, it.body) }
     suspend fun markRead(id: String)
     /** Covers the entire inbox, including items outside the currently displayed page. */
     suspend fun markAllRead()

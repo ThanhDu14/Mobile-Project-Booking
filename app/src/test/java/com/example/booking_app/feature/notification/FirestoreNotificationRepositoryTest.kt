@@ -3,6 +3,7 @@ package com.example.booking_app.feature.notification
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.feature.notification.data.FirestoreNotificationRepository
 import com.example.booking_app.feature.notification.data.FirestoreNotificationPreferencesRepository
+import com.example.booking_app.feature.notification.domain.NotificationPreview
 import com.example.booking_app.feature.notification.domain.NotificationType
 import com.example.booking_app.core.network.AppError
 import com.google.android.gms.tasks.Tasks
@@ -35,6 +36,53 @@ class FirestoreNotificationRepositoryTest {
         val request = async { runCatching { FirestoreNotificationRepository(session, fs).loadById("one") } }
         testScheduler.runCurrent(); uid = "bob"; pending.setResult(doc)
         assertTrue(request.await().isFailure)
+    }
+
+    @Test fun `push preview uses saved contents for every non-chat type`() = runTest {
+        val ref = mockk<DocumentReference>()
+        val doc = document(1)
+        every { inbox.document("one") } returns ref
+        every { ref.get(Source.SERVER) } returns Tasks.forResult(doc)
+        every { doc.exists() } returns true
+        val repo = FirestoreNotificationRepository(session, fs)
+        for (type in NotificationType.entries - NotificationType.CHAT_MESSAGE) {
+            every { doc.getString("type") } returns type.name
+            assertEquals(NotificationPreview("Title 1", "Body"), repo.loadPushPreview("one"))
+        }
+        verify(exactly = 0) { fs.collection("chats") }
+    }
+
+    @Test fun `chat preview reads the exact server message and hides removed content`() = runTest {
+        val inboxRef = mockk<DocumentReference>()
+        val item = document(1)
+        every { inbox.document("one") } returns inboxRef
+        every { inboxRef.get(Source.SERVER) } returns Tasks.forResult(item)
+        every { item.exists() } returns true
+        every { item.getString("type") } returns NotificationType.CHAT_MESSAGE.name
+        every { item.get("data") } returns mapOf("chatId" to "chat", "messageId" to "message")
+        val chat = mockk<DocumentSnapshot>()
+        val chatRef = mockk<DocumentReference>()
+        every { fs.collection("chats").document("chat") } returns chatRef
+        every { chatRef.get(Source.SERVER) } returns Tasks.forResult(chat)
+        every { chat.exists() } returns true
+        every { chat.getString("status") } returns "ACTIVE"
+        val msg = mockk<DocumentSnapshot>()
+        every { chatRef.collection("messages").document("message").get(Source.SERVER) } returns Tasks.forResult(msg)
+        every { msg.exists() } returns true
+        every { msg.getString("status") } returns "NORMAL"
+        every { msg.getString("text") } returns "Exact message"
+        val repo = FirestoreNotificationRepository(session, fs)
+        assertEquals(NotificationPreview("Title 1", "Exact message"), repo.loadPushPreview("one"))
+        every { msg.getString("text") } returns ""
+        every { msg.getString("imagePath") } returns "private-path"
+        assertEquals(NotificationPreview("Title 1", "", imageOnly = true), repo.loadPushPreview("one"))
+        for (status in listOf("HIDDEN", "RECALLED")) {
+            every { msg.getString("status") } returns status
+            assertEquals(NotificationPreview("Title 1", ""), repo.loadPushPreview("one"))
+        }
+        every { msg.getString("status") } returns "NORMAL"
+        every { chat.getString("status") } returns "DELETED"
+        assertEquals(NotificationPreview("Title 1", ""), repo.loadPushPreview("one"))
     }
     init {
         every { session.currentUid() } answers { uid }
