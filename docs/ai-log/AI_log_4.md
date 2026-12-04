@@ -81,6 +81,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 75  | 2026-12-04 | Kiểm chứng FCM thật ở ba trạng thái trên vivo và đóng T056                                                                                                                                                         | 10             |
 | 76  | 2026-12-04 | Bổ sung nội dung xem trước cho thông báo Android và kiểm tra trên AVD                                                                                                                                             | 10             |
 | 77  | 2026-12-04 | Kiểm chứng bản xem trước DIRECT trên vivo khi khóa và mở khóa bảo mật                                                                                                                                             | 10             |
+| 78  | 2026-12-04 | Sửa lỗi tải Trung tâm thông báo do ngày ISO cũ, cài APK mới trên vivo và AVD                                                                                                                                      | 10             |
 
 ---
 
@@ -6934,5 +6935,45 @@ Tiep tuc ne
 
 - Cả ca vivo mở khóa chạy nền và ca khóa rồi mở lại đều có receipt FCM `SENT` và callback Android. Ảnh màn hình khóa chụp khi `secure=true` và `showing=true`. Sau mở khóa, SystemUI ghi mục hiện trong khay rồi ghi lần chạm. [Ma trận và ảnh](../../specs/100-notification/validation/t056-2026-12-03/README.md#kiểm-chứng-bản-xem-trước-trên-vivo) · [Log UTC đã lọc](../../specs/100-notification/validation/t056-2026-12-03/vivo-owner-2026-12-04.log)
 - Một tin đến lúc vivo còn mở chat bị `SKIPPED / CHAT_SUPPRESSED`. Các ca đạt dùng tin mới sau khi vivo rời chat. Ảnh gốc lưu cục bộ vì khay và màn chat có nội dung ngoài phạm vi nghiệm thu.
+
+---
+
+## Mục 78: Sửa lỗi tải Trung tâm thông báo
+
+| Thông tin                | Nội dung                                                         |
+| ------------------------ | ---------------------------------------------------------------- |
+| Ngày                     | 2026-12-04                                                       |
+| Người thực hiện          | Minh Nhựt                                                       |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                               |
+| Công cụ AI               | Codex (GPT-6)                                                    |
+| Mục đích                 | Sửa lỗi tải inbox và cập nhật APK trên vivo, AVD                  |
+| Nhánh Git                | `fix-feat/100-notification`                                      |
+
+### Prompt đã dùng
+
+```text
+Cần fix trong trung tâm thông báo, nó còn hiện "Không thể tải hoặc lưu thông báo. Kiểm tra kết nối và thử lại"
+
+chưa deploy thì deploy
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi tái hiện màn lỗi trên vivo với phiên OWNER. Hai trong 30 mục mà truy vấn đầu tiên trả về lưu `createdAt` dưới dạng chuỗi ISO, nên lệnh đọc `Timestamp` làm cả trang tải thất bại.
+- App đọc được cả hai định dạng khi tải danh sách hoặc mở từng mục. Với inbox có dữ liệu cũ, app ghép kết quả theo thời điểm và tiếp tục từ mục cuối đã hiển thị của từng định dạng.
+- Supabase báo `notification-delivery` và `booking-reminders` đang `ACTIVE` ở v5. Bản sửa nằm trong APK Android. Tôi cài đè APK chính trên vivo và AVD bằng chữ ký đã đăng ký.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                    | Quyết định                                                         | Lý do                                                             |
+| --------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `FirestoreNotificationRepository.kt`    | Dùng chung phần đọc ngày cho danh sách và chi tiết. Ghép hai truy vấn khi inbox có cả hai định dạng. | Hai định dạng cần được sắp theo thời điểm trước khi chia trang. |
+| `NotificationEmulatorDeviceTest.kt`      | Trộn 65 mục thuộc hai định dạng và cập nhật một mục trước khi tải trang sau. | Kiểm tra đủ mục, đúng thứ tự và thấy trạng thái đã đọc mới nhất. |
+| APK chính trên vivo và AVD               | Cài đè và đối chiếu SHA-256 `048db5e9f7e7…`.                        | Xác nhận hai thiết bị nhận đúng bản sửa và giữ phiên đăng nhập.   |
+
+### Cách kiểm chứng
+
+- `assembleDebug`, `testDebugUnitTest` và `lintDebug` đạt. Có 1.818 ca JVM đạt, trong đó có 62 ca thông báo, và 2 ca bỏ qua. Lint ghi 0 lỗi và 921 cảnh báo. Firestore Emulator trả đủ ba trang 30/30/5 theo đúng thứ tự. Hai ca UI kiểm tra tải lại sau lỗi và phân trang đều đạt.
+- Lúc `03:34:52Z`, vivo mở Trung tâm thông báo từ phiên OWNER và hiện các mục đã lưu. Lúc `03:34:55Z`, nút **Xem thêm** tải xong trang kế tiếp. Cả hai lượt đều không hiện lỗi. AVD vẫn mở được màn Tài khoản từ phiên PLAYER sau khi cài.
 
 ---
