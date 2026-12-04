@@ -1,6 +1,6 @@
 # Feature 100 · Nghiệm thu T056 ngày 2026-12-03
 
-**T056 còn mở.** Demo trên vivo và AVD đều mở đúng chi tiết từ khay và chuyển fixture sang `isRead=true`. Một DIRECT sau cutover đã có inbox và job hosted, rồi worker bỏ qua vì `NO_TOKEN`. Vivo hiện có token khớp đăng ký Firestore. Cần sự kiện mới từ tài khoản A đã được phép để kiểm chứng ba ca FCM thật.
+**T056 đạt ngày 04/12.** Ba DIRECT mới đều được FCM chấp nhận, hiện trong khay vivo và mở đúng chat với `isRead=true` sau khi người dùng chạm. [Kết quả lượt 04/12](#kiểm-chứng-lại-trên-vivo-ngày-2026-12-04)
 
 ## Môi trường
 
@@ -17,7 +17,7 @@
 | Demo `.adminlocal` | `B49C905AD856D283E2DB71BA2DB6B3E134B09CD9941E34ECF300D9D145FDD716` |
 | Instrumentation demo | `AB4F5058579F45AB76629FCE65DC4E20994BFA0F8247096F0C890274A8553DF0` |
 
-## Ma trận
+## Ma trận ngày 2026-12-03
 
 | Ca | Kết quả | Bằng chứng |
 |---|---|---|
@@ -55,3 +55,32 @@ Lượt dùng AVD kiểm tra lại đến `12:50:17Z` và vẫn thấy 0 DIRECT 
 Ca giao diện chat dùng một bản `.adminlocal` riêng, trỏ Auth/Firestore đến Firebase Emulator và hai handler chat đến loopback. Ca gửi và nhận trên AVD đạt, sau đó AVD được tắt và xóa lúc `13:25:59Z`. [Ảnh tin demo trong hộp thư](avd-direct-ui-receiver.png) · [Log chạy và dọn AVD](avd-evidence.log)
 
 Để lặp lại ca demo chạm tay, chạy harness với `notificationTapFromShade=true` và `notificationManualShadeTap=true` trên APK `.adminlocal`. Chạm dòng demo khi `NotificationAcceptance` báo mục đã sẵn sàng. Lấy ảnh chi tiết trước khi chạy lượt mặc định gọi `PendingIntent`, vì hai lượt dùng cùng tên ảnh trên thiết bị. [Lệnh instrument](evidence.log)
+
+## Kiểm chứng lại trên vivo ngày 2026-12-04
+
+- B dùng vivo V2247, API 35. A dùng `DatCau_F100_Player`, serial `emulator-5554`, API 37. Các lệnh thao tác thiết bị dùng `adb -s` với serial tương ứng. APK debug chính chứa các thay đổi OWNER đang có trong working tree. DEX của APK kéo từ vivo có retry đăng ký token, bộ điều phối sync và nhánh xử lý notification tap trong `MainActivity`.
+- Cả hai APK đọc từ thiết bị có SHA-256 `468DA8B5300FABD3A1535AF318464C08C87919C19DF153AEFC30E4376D4AF54E`. Firebase project `mobile-22e6c`, sender `1069839133567`, Supabase `dbjzrpmtslncogipwpai` và `USE_EMULATOR=false`. Người dùng báo lần đầu chọn Google xong vivo vẫn ở màn đăng nhập. Truy vấn cấu hình Firebase xác nhận chứng thư debug của lần cài đầu chưa được đăng ký. Sau khi cài lại bằng khóa debug đã đăng ký, vivo vào màn Tổng quan OWNER.
+- Vivo có `POST_NOTIFICATIONS=true`, app importance `DEFAULT` và channel `smashnow_notifications` importance 3. Tại `2026-12-04T01:15:34.428Z`, hash của token SDK khớp metadata đăng ký và `users/{uid}.fcmTokens` trả HTTP 200. UID đăng ký khớp phiên Firebase Auth hiện tại của B, hash `39fd252113c7`.
+- Gradle `assembleDebug`, `testDebugUnitTest` và `lintDebug` đạt. JVM có 1.815 ca đạt và 2 ca bỏ qua, trong đó `NotificationTokenEngineTest` đạt 13/13. Lint có 921 cảnh báo. Deno fake đạt 69/69, Rules trên Firestore Emulator đạt 48/48 và tích hợp Deno trên Auth/Firestore Emulator đạt 20/20.
+- Quan sát hosted lúc `01:05:27Z` thấy cả hai cron hoạt động, có header cutover và các lượt HTTP 200 gần nhất. Tiếp tục dùng cutover `2026-12-03T11:22:05.374Z`.
+
+A và B có một chat DIRECT đang hoạt động, hash `1dde573a5a81`. Mỗi ca dùng một tin mới. Mốc bên dưới là UTC ngày 04/12. Cả ba inbox có `isRead=false` trước khi chạm. ID và toàn bộ mốc source, inbox, job, receipt, callback và SystemUI nằm trong [log đã lọc](vivo-owner-2026-12-04.log).
+
+| Ca | Trạng thái trước gửi | FCM chấp nhận | Android nhận và hiện trong khay | Người dùng chạm, mở đúng chat và đọc | Ảnh tại máy nghiệm thu |
+|---|---|---|---|---|---|
+| Foreground | Ứng dụng ở foreground, ngoài chat A–B, B không có presence đang xem | `SENT`, `01:24:01.698Z` | Callback `01:24:01.840Z`, khay hiện `01:24:37.788Z` | Chạm `01:24:49.831Z`, đúng chat, `isRead=true` | [Khay](../../../../.gradle/t056-2026-12-04/foreground-shade.png) · [Chat](../../../../.gradle/t056-2026-12-04/foreground-chat.png) |
+| Background | Launcher ở foreground, app còn PID, B không có presence đang xem | `SENT`, `01:27:01.444Z` | Callback `01:27:01.705Z`, khay hiện `01:27:05.183Z` | Chạm `01:27:11.656Z`, đúng chat, `isRead=true` | [Khay](../../../../.gradle/t056-2026-12-04/background-shade.png) · [Chat](../../../../.gradle/t056-2026-12-04/background-chat.png) |
+| Cold-start | Vivo ở Home. `am kill --user 0` để lại `stopped=false` và không còn PID tại `01:29:01.464Z`, trước khi tin được tạo tại `01:29:01.860Z` | `SENT`, `01:30:04.059Z` | Tiến trình có lại trong mẫu `01:30:04.807Z`, callback `01:30:07.104Z`, khay hiện `01:30:09.114Z` | Chạm `01:30:13.802Z`, đúng chat, `isRead=true` | [Khay](../../../../.gradle/t056-2026-12-04/cold-start-shade.png) · [Chat](../../../../.gradle/t056-2026-12-04/cold-start-chat.png) |
+
+Tin foreground đầu tiên có receipt `SKIPPED / CHAT_SUPPRESSED` vì cuộc chat đã mở trên vivo trước lượt worker chọn gửi. Lượt đạt dùng một tin và job mới sau khi B rời chat. Cả ba ca đạt đều chọn đúng token thiết bị ngay trong lần thử đầu tiên. Ảnh gốc nằm trong thư mục cục bộ `.gradle/t056-2026-12-04` vì màn chat chứa tên và lịch sử hội thoại.
+
+## Kiểm chứng bản xem trước trên vivo
+
+B vẫn dùng tài khoản OWNER và APK có bản xem trước. Lượt này quan sát các tin DIRECT mới do PLAYER gửi từ AVD sau cutover. Các mốc dùng UTC ngày 04/12/2026. Nội dung bản xem trước trong bản ghi Android khớp nguyên văn với tin gốc của từng ca bên dưới. [Log đã lọc](vivo-owner-2026-12-04.log)
+
+| Ca | FCM và Android | Hiển thị | Chạm và mở | Ảnh tại máy nghiệm thu |
+|---|---|---|---|---|
+| B mở khóa, app chạy nền | Inbox `4a65ac123446`, FCM `SENT` lúc `02:08:01.205Z`, callback lúc `02:08:02.444Z` | Tiêu đề và nội dung tin gốc hiện trong khay | SystemUI ghi nhận chạm lúc `02:08:45.545Z`. Mở chat `1dde573a5a81` và inbox chuyển `isRead=true` | [Khay](../../../../.gradle/t056-2026-12-04/preview-shade.png) · [Chat](../../../../.gradle/t056-2026-12-04/preview-chat.png) |
+| B khóa rồi mở khóa | Inbox `889d4ebf6221`, FCM `SENT` lúc `02:11:01.097Z`, callback lúc `02:11:02.346Z` | Bản ghi vẫn hoạt động với `visibility=SECRET`. Mục SmashNow vắng trên màn hình khóa bảo mật lúc `02:11:41.545Z` và hiện lại với nội dung gốc trong khay lúc `02:13:31.664Z` | SystemUI ghi nhận chạm lúc `02:13:32.364Z`. Mở chat `1dde573a5a81` và inbox chuyển `isRead=true` | [Màn hình khóa](../../../../.gradle/t056-2026-12-04/preview-locked.png) · [Khay sau mở khóa](../../../../.gradle/t056-2026-12-04/preview-after-unlock.png) · [Chat](../../../../.gradle/t056-2026-12-04/preview-lock-chat.png) |
+
+Kiểm chứng FCM thật dành cho bản xem trước DIRECT đã đạt trên vivo. Các ảnh gốc được lưu cục bộ vì khay và màn chat chứa nội dung ngoài phạm vi nghiệm thu.
