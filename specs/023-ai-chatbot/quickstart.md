@@ -118,3 +118,11 @@ Test process restart chạy hai invocation riêng cho `AssistantHistoryRestartTe
 Kết thúc: gỡ riêng `com.example.booking_app.assistantstorage.test`, gỡ package `.adminlocal` nếu chính đợt test vừa tạo. Build lại `./gradlew assembleDebug` không các flag test và cài bản bình thường khi đã thử bằng package chính. Kiểm tra label SmashNow, launcher MainActivity và đăng nhập/player mode. Không để APK storage không có launcher làm bản app cuối trên máy.
 
 Bộ này kiểm chứng storage, không thay test icon/chat/navigation/booking/report, Hilt session/deletion, backup/transfer hoặc model thật. Không check toàn T074 chỉ vì storage pass.
+
+## Trạng thái triển khai RAG 2026-12-05
+
+Đã có xác nhận riêng từ người dùng để deploy production. Model được chốt `gemini-3.5-flash-lite`, secrets cấu hình trên Supabase; runtime được bật sau capability probe thật. Xem [rag-amendment.md](rag-amendment.md) và [validation.md](validation.md), không dùng cấu hình parser-only ở các checkpoint cũ để suy ra trạng thái hiện tại.
+
+Khi cấu hình lại: giữ key/digest trong secret store; tạo operator token riêng tạm thời, dùng ASSISTANT_ADMIN/CHECK_ENABLE (không nhận câu hỏi tùy ý), kiểm tra STATUS rồi unset token. Thay model phải kiểm chứng lại; không tự tăng output/token caps. Function giữ verify_jwt=false vì tự xác thực Firebase JWT ở handler; không bỏ bước requireUser.
+
+Index cache đã READY. Không cần migration SQL, bucket mới, Firebase Cloud Function, vector DB hoặc mở quyền client ledger/runtime. Không dùng Firebase TTL trả phí thay cho task cleanup chưa triển khai. Rules quản trị120 có chênh lệch cần rà riêng, không nằm trong bước bật DuBai.

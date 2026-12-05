@@ -1,3 +1,5 @@
+> Cập nhật 2026-12-05: yêu cầu mới dùng Gemini 3.5 Flash-Lite để trả lời hướng dẫn bằng RAG được đặc tả tại [rag-amendment.md](rag-amendment.md). Nội dung parser-only bên dưới là thiết kế gốc; phần mở rộng này thay giới hạn không sinh prose cho GUIDE, vẫn giữ JSON schema/budget/quyền nghiệp vụ.
+
 # Implementation Plan: Trợ lý AI xuyên suốt SmashNow
 
 **Branch**: `feature/023-ai-chatbot` | **Date**: 2026-12-05 | **Spec**: [spec.md](spec.md)
@@ -106,7 +108,7 @@ Ngưỡng kỹ thuật là cấu hình khởi điểm, không giả làm quyết
 1. **Host**: Activity có vùng icon riêng dưới vùng nội dung, không overlay nút map/booking. Policy destination + mode/session ẩn tại auth/OTP/QR/confirm/chatbot và quản lý. Giữ back stack, listeners và lựa chọn màn dưới.
 2. **Guest**: Chủ đề hướng dẫn trong resources/assets, không network AI; gửi tự do cần đăng nhập. Không endpoint AI anonymous hoặc tin installationId để cấp AI.
 3. **Send**: UUID requestId, conversationId và epoch. Mọi tin tự do được server auth, kiểm tra rate/lock, canonicalize theo allowlist và phân loại chắc chắn; không gửi transcript hoặc phần chưa chắc an toàn sang provider. FAQ/off-topic/chip trả enum/mã mẫu không gọi provider. Client không thể bypass bằng cờ skipAI/mode.
-4. **AI parse**: Khi cần, server cấp ngân sách transaction, count exact payload một lần, generation một lần, validate JSON; lỗi trả mã cố định. Quy tắc quyền/phạm vi không phụ thuộc model. Không văn bản tự do từ model.
+4. **AI parse**: Khi cần, server cấp ngân sách transaction, count exact payload một lần, generation một lần, validate JSON; lỗi trả mã cố định. Quy tắc quyền/phạm vi không phụ thuộc model. Không văn bản ngoài JSON schema; GUIDE RAG có thể dùng answerText đã kiểm tra nguồn theo amendment.
 5. **Orchestrate**: Use cases gọi domain repositories để tìm sân/tra lịch/estimate; Rules của data source kiểm tra quyền. ID chỉ từ dữ liệu thật có quyền, mơ hồ hỏi lại. Không gửi nghiệp vụ hoặc history riêng tư sang model. Bridge chỉ đọc, không gọi hold/cancel/payment/send.
 6. **Render/action**: Mẫu có nguồn/phiên bản, ≤600 ký tự, ≤5 thẻ, ≤3 action. Sealed navigation, không URL tùy ý. Thẻ cũ revalidate khi bấm; 040 kiểm tra toàn khoảng, chọn trước đúng một lần.
 7. **Lifecycle**: Epoch đổi khi clear/logout/mode switch, bỏ response cũ trước UI và ghi file. Lưu nguyên tử 50 tin mã hóa; không persist in-flight tasks/QR/secrets. Restore để tham khảo, không tự send. “Mới” tách context; xóa history không đổi quota server.

@@ -52,7 +52,7 @@ POST function `ai-search-parse`, Authorization Firebase JWT đã xác minh. Khô
 }
 ```
 
-Token sample chỉ minh họa, không số đo. Parser không trả availability/price/booking state; app lấy từ domain repositories sau đó. Output model chỉ gồm `intent`, bounded `patch`, `missingField`, `guideTopic`; output server thêm templateId/usage. Intent enum: GUIDE, SEARCH, PREPARE_BOOKING, MY_BOOKINGS, BOOKING_STATUS, POLICY, UNCLEAR, OFF_TOPIC. Patch không nhận business ID/role/URL; validate ngày, giờ, tiền, enum và nguồn danh mục trước dùng.
+Token sample chỉ minh họa, không số đo. Parser không trả availability/price/booking state; app lấy từ domain repositories sau đó. Output task model gồm `intent`, bounded `patch`, `missingField`, `guideTopic`; nhánh GUIDE RAG bổ sung `answerText`/`evidenceIds` theo amendment bên dưới. Output server thêm templateId/usage. Intent enum: GUIDE, SEARCH, PREPARE_BOOKING, MY_BOOKINGS, BOOKING_STATUS, POLICY, UNCLEAR, OFF_TOPIC. Patch không nhận business ID/role/URL; validate ngày, giờ, tiền, enum và nguồn danh mục trước dùng.
 
 ## 2. Execution contract
 
@@ -103,3 +103,11 @@ payloadDigest/requestId dùng cho identity chống gửi trùng, có conversatio
 Cùng nội dung/ngữ cảnh với UUID mới và revision tăng phải có thể hit cache thành công: không count, không generate, nhưng vẫn kiểm tra auth/rate/lock và tạo ledger cho UUID mới. Response echo UUID/conversationId/revision hiện tại, usage/serverNow hiện tại; không trả nguyên envelope từ cache. Lỗi, UNCLEAR/OFF_TOPIC và dữ liệu nghiệp vụ không được tái dùng. Same UUID + revision khác vẫn409; same UUID/payload retransmit không tạo request mới hoặc dispatch lại. Đổi điều kiện/uid/conversation/ngày/kiến thức/config/quyền thì không dùng lại intent cache cũ.
 
 Kiểm thử adapter/UI phải chứng minh response cache của UUID mới không bị revision guard loại nhầm; đồng thời cache hit vẫn làm mới dữ liệu app, không biến quote/slot/đơn cũ thành hiện tại. Hợp đồng trường của ledger và khóa cụ thể ở data-model §11.
+
+## Bổ sung RAG 2026-12-05
+
+Theo [amendment](../rag-amendment.md), response hợp lệ có thể có status `GROUNDED`, intent `GUIDE`, patch `{}`, `guideTopic`, `answerText` (1–600 codepoint) và `evidenceIds` (1–3 ID như `guide:QR`). Server chỉ chấp nhận ID trong retrieval hiện tại. Android giải nguồn/nút từ catalog app; model không gửi action/URL. Cache chỉ lưu đáp hướng dẫn công khai cùng intent, không lưu dữ liệu đơn. Corpus hash phía server tham gia cache key.
+
+`AssistantContext.guideTopic` tùy chọn giúp câu follow-up ngắn giữ topic; không gửi raw transcript. GUIDE RAG không gửi context nghiệp vụ/danh mục sang model. FAQ chính xác, lạc đề rõ hoặc không có nguồn vẫn không gọi model.
+
+Operator action `ASSISTANT_ADMIN` có STATUS/CHECK_ENABLE/DISABLE/CHECK_FLOW và token server riêng; không thuộc API mà người chơi được phép gọi. Không dùng Firebase JWT hoặc anon key để bật model. Không có endpoint LLM mới và nhánh 022 không đổi.

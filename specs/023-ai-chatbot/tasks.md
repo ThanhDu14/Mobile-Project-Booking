@@ -223,3 +223,16 @@ T078 chỉ được check khi model thực sự qua capability gate; thiếu c�
 ## Làm rõ A4/A5
 
 Cache hit semantic không dùng lại response correlation, không né rate/lock và không thay nguồn dữ liệu nghiệp vụ. Per-uid operation gate phải được triển khai trước khi coi US5 storage/lifecycle hoàn tất; test clear giữa thao tác ghi là test bắt buộc, không chỉ happy path. Vẫn81task/20[P], IDs và thứ tự story giữ nguyên.
+
+## Bổ sung RAG theo yêu cầu mới (R001–R008)
+
+Không thay số/đánh dấu xong các task gốc chỉ vì có pipeline RAG.
+
+- [X] R001 Mở rộng JSON Parsed/Reply và kiểm thử câu trả lời/citation giả, schema sai, cache correlation trong `assistant-rag.test.ts`.
+- [X] R002 Nối retrieval public + safe question + topic follow-up; hash corpus server trong cache; chặn lạc đề/PII; kiểm thử thiếu index cache.
+- [X] R003 Tách schema GUIDE RAG khỏi task extraction; tối đa một count/generation, thinking minimal, kiểm chứng model Gemini 3.5 Flash-Lite thực.
+- [X] R004 Android hiển thị lời đáp, ẩn nhãn nguồn kỹ thuật và tạo nút app-owned; unit test VM/API, giữ session/revision/history guards.
+- [X] R005 Domain reader tìm sân và lịch đặt trong phạm vi đã tải; server revalidation cho booking detail, venue ACTIVE/recurring support; unit test. Chưa bao hàm các yêu cầu nâng cao T031–T051.
+- [X] R006 Operator gate có token riêng/capability probe/throttle/fence/disable; test quyền, failure; deploy Supabase sau xác nhận người dùng.
+- [X] R007 Audit Firebase Rules và tạo riêng index cache, không sửa quyền đọc/ghi AI ở client hoặc triển khai các thay đổi Rules ngoài phạm vi.
+- [X] R008 Test đường Android → Gemini → lời đáp/nút (nguồn kiểm tra nội bộ) và câu lạc đề trên điện thoại; ghi AI log/validation kết quả thật, thu hồi token operator sau khi xong.

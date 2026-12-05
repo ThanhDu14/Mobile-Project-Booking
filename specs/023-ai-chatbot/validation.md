@@ -1,6 +1,6 @@
 # Validation — 023 AI Chatbot
 
-Branch: `feature/023-ai-chatbot`. Trạng thái: **đang triển khai**, chưa đạt DoD/release gate. Không deploy, push hoặc gọi provider thật trong các kiểm thử dưới đây.
+Branch: `feature/023-ai-chatbot`. Trạng thái: **LLM/RAG đã triển khai và test Gemini thật**, toàn bộ spec 023 chưa đạt DoD. Những mục cũ bên dưới là lịch sử theo từng checkpoint; xem checkpoint RAG mới nhất để biết trạng thái hiện tại. Không push code trong đợt này.
 
 ## Kết quả đã xác nhận (2026-12-05)
 
@@ -87,3 +87,29 @@ Build debug và27unit tests assistant qua; lintDebug thành công7m14s. Test m�
 User yêu cầu bỏ dải chữnhật cheảnh. Đã đổi reserved dock thành transparent overlaywrap-content, icontròn56dp; chạm1mởrộngnhãn, chạm2mởchat. Builddebug thànhcông, cậpnhậtđè giữlogin. Đã nhìn screenshot A54 thấy nội dung ảnh phía sau tiếp tục tớiBottomNav, chỉnúttròn phủ vùng nhỏ; UI dump collapsedbounds158×158px, expandedlabel=true/chatclosed, secondtapchat=true. Không cófullwidthblackstrip. Chỉ thử nhanhcác ca UI này, không mở rộngvòngtest.
 
 Gemini đãđược người dùngchọn. `assistant-knowledge` mới cótestretrieval1pass, chưawireprovider/LLManswerrender; modelthật chưa chạy, khôngdeploy. Chi tiết thayđổi contract và phầncònthiếu ở rag-amendment.md.
+
+## Checkpoint LLM/RAG và deployment — 2026-12-05
+
+Người dùng đồng ý triển khai/test Gemini trên Supabase và chỉ định `gemini-3.5-flash-lite`. Sau đó yêu cầu ẩn dòng “Nguồn: DuBai RAG · feature 060” khỏi chat.
+
+| Phần | Kết quả mới nhất |
+|---|---|
+| Deno `deno test -A ai-search-parse` | 61 pass, 0 fail; 4 test legacy 022 opt-in emulator không chạy ở lượt này. Test fake không gọi model thật. |
+| Android assistant | 32 unit test pass; gồm grounded reply không hiển thị source kỹ thuật, session/revision và domain reader. |
+| Hồi quy quản lý đặt sân | 20 unit test pass. |
+| APK | `testDebugUnitTest --tests '*Assistant*Test' --tests '*BookingManagement*Test' assembleDebug` thành công; build bổ sung adapter ẩn nhãn cũ thành công. Cài cập nhật `-r`, giữ phiên đăng nhập. |
+| Gemini thật | Model/version `gemini-3.5-flash-lite`; payload RAG cuối: count 453, total usage 524, STOP, JSON/citation hợp lệ, output dưới cap 384. Probe chỉ dùng câu hướng dẫn công khai cố định; không dùng đơn của người chơi. |
+| Supabase | Function `ai-search-parse` và secrets AI_CHAT đã deploy; runtime enabled/capability/caps đã xác nhận; nhánh 022 giữ nguyên. Token operator tạm được thu hồi sau setup, file token local đã xóa. |
+| Firebase index | Tạo riêng COLLECTION index `assistantRequests(semanticCacheKey ASC, cacheableSuccess ASC)` qua API; đã xác nhận READY. Không deploy tràn toàn bộ index. |
+| Firebase Rules đang deploy | Đọc release hiện tại và thử bản Rules đó trên Emulator: 44 ca từ chối client ledger/runtime + 3 positive control đọc hồ sơ của mình đều qua. Guest/alice/bob/admin không sửa được ngân sách hoặc bật AI. |
+| Audit Rules | Deployed Rules khác repo tại quản trị districts/amenities, guard LOCKED và admin dailyStats. Không cần thay cho RAG; chưa deploy các thay đổi ngoài phạm vi đó. |
+
+Điện thoại Galaxy A54 (Android 14): câu hỏi tự nhiên “tới sân lấy mã check-in ở đâu” nhận lời đáp Gemini đúng hướng dẫn Lịch đặt → đơn → Mã check-in. Câu “viết code Python giải bài tập” bị từ chối theo phạm vi; quota trước/sau vẫn 17/20. Câu local “lịch đặt của tôi” tải các thẻ đơn thật của tài khoản hiện tại và có nút Xem chi tiết đơn; không tốn thêm lượt AI. Chỉ kiểm tra đọc/điều hướng; không hold/đặt/thanh toán/hủy đơn. Không lưu ảnh hoặc dữ liệu đơn thật vào repo.
+
+Lỗi đã phát hiện/sửa: lúc mở chat, quota chưa tải xong bị hiểu nhầm là AI tắt → thêm usageKnown và test giữ request khi trạng thái còn chưa biết; model 2.5 Flash-Lite trả 404 → chốt 3.5 theo người dùng; schema trộn hướng dẫn/tác vụ gây INVALID_MODEL_RESULT → tách schema/prompt RAG tối giản, không gửi catalog nghiệp vụ; index cache chưa deploy → tạo index và cho phép cache miss khi index chưa sẵn; chuyển task venue sang GUIDE không được mang context nghiệp vụ vào prompt.
+
+Các task gốc chưa thực hiện (preselect đúng court/slot, TOTAL quote, cleanup/delete-account, Espresso đủ story, user study/p95) vẫn mở; không coi các kiểm tra trên là bằng chứng toàn feature 023 hoàn tất.
+
+Kiểm tra trực tiếp toàn pipeline production bằng CHECK_FLOW (câu hỏi bản đồ cố định, định danh probe riêng): HTTP 200 / GROUNDED, diagnostic null; Gemini trả hướng dẫn kiểm tra mạng và thử tải lại, evidence `guide:MAP`. Không đọc hồ sơ/đơn thật và không nhận query/uid tùy ý qua API operator. Một lần test điện thoại trước đó trả SERVICE_UNAVAILABLE; không tái hiện trong kiểm tra server trực tiếp, nên chưa suy diễn nguyên nhân hoặc coi đây là đo độ ổn định/p95. HTTP lỗi từ provider đã được map về MODEL_UNAVAILABLE, không lặp generation.
+
+Lần kiểm tra cuối trên APK mới (sau bản sửa usageKnown và ẩn nhãn): điện thoại nhận đáp “Nếu bản đồ không tải, bạn hãy kiểm tra kết nối mạng của mình rồi thử lại nhé.”; bot DuBai hiển thị bình thường, số dòng “Nguồn: DuBai RAG” bằng 0, không có error ở response cuối. Có nút app-owned để mở Tìm sân; trước đó đã quan sát màn Tìm kiếm/bản đồ sau điều hướng. Token operator chẩn đoán được thu hồi lại sau CHECK_FLOW.

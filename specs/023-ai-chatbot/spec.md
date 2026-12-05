@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-05
 
-**Status**: Draft — đã có spec, clarify, plan và tasks; chưa triển khai
+**Status**: Đang triển khai — đã tích hợp UI và pipeline LLM/RAG; chưa đạt toàn bộ DoD.
+
+**Bổ sung đã chốt 2026-12-05**: [rag-amendment.md](rag-amendment.md) cho phép Gemini sinh lời đáp hướng dẫn có nguồn trong JSON, thay quyết định parser-only trước đây; nghiệp vụ vẫn do domain/backend xử lý.
 
 **Input**: Người dùng muốn một tính năng AI Chatbot mới, mở bằng icon trong app, có thể hỏi cách sử dụng app, hỗ trợ người chơi đặt sân và báo cáo đã đặt những sân nào. Áp dụng Spec Kit, viết đặc tả trước.
 
