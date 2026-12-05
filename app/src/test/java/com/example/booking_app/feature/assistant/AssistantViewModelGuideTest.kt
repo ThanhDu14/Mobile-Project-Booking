@@ -8,6 +8,7 @@ import com.example.booking_app.feature.assistant.ui.AssistantViewModel
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
@@ -38,8 +39,10 @@ class AssistantViewModelGuideTest {
         override suspend fun myBookings(period: String?) = AssistantPresentation.create("own bookings", sourceVersion = "060", complete = true)
         override suspend fun validateAction(action: AssistantAction) = true
     }
-    private fun setup(guest: Boolean = false): Triple<AssistantViewModel, Api, History> {
-        val states = MutableStateFlow<SessionState>(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true))
+    private fun setup(guest: Boolean = false,
+        states: MutableStateFlow<SessionState> = MutableStateFlow(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true)),
+        gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
+    ): Triple<AssistantViewModel, Api, History> {
         val session = mockk<SessionManager>(); every { session.sessionState } returns states
         every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
         val mode = mockk<AppModeController>(); every { mode.mode } returns MutableStateFlow(AppMode.PLAYER)
@@ -50,7 +53,7 @@ class AssistantViewModelGuideTest {
         }
         val provider = AssistantGuideProvider { guides }
         val api = Api(); val history = History()
-        return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, AssistantHistoryOperationCoordinator()), api, history)
+        return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, gate), api, history)
     }
     @Test fun `guest can choose guide but cannot send free text`() = runTest {
         val (vm, api, _) = setup(guest = true); runCurrent()
@@ -74,6 +77,20 @@ class AssistantViewModelGuideTest {
         advanceTimeBy(15_001); runCurrent()
         assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
         assertEquals(1, api.calls.size)
+    }
+    @Test fun `unrelated session refresh cannot cancel an account transition queued behind a writer`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.PLAYER, true))
+        val gate = AssistantHistoryOperationCoordinator()
+        val (vm, api, _) = setup(states = states, gate = gate); runCurrent()
+        val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
+        backgroundScope.launch { gate.ifCurrent(gate.current("a")!!) { entered.complete(Unit); release.await() } }
+        runCurrent(); entered.await()
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, false); runCurrent()
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, true); runCurrent()
+        release.complete(Unit); runCurrent()
+        vm.send("tìm sân q3"); runCurrent()
+        assertEquals(1, api.calls.size)
+        api.finish(0, "q3"); runCurrent()
     }
     @Test fun `failed clear blocks submit until an explicit successful retry`() = runTest {
         val (vm, api, history) = setup(); runCurrent()

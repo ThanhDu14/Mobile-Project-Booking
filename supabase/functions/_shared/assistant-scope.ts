@@ -27,7 +27,10 @@ export function scope(
     [/ban do/, "MAP"],
     [/nhan tin|chu san/, "CHAT"],
     [/huy (san|don)|hoan tien/, "CANCEL"],
-    [/thanh toan|dat coc|tien chua|chuyen khoan/, "PAYMENT"],
+    [
+      /thanh toan|dat coc|tien chua|tien trong don.*chua|chuyen khoan/,
+      "PAYMENT",
+    ],
     [/voucher|ma giam/, "VOUCHER"],
     [/cach dat|dat san nhu the nao/, "BOOKING"],
     [/ho so|tai khoan/, "PROFILE"],

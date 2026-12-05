@@ -8,7 +8,7 @@ Branch: `feature/023-ai-chatbot`. Trạng thái: **đang triển khai**, chưa �
 |---|---|---|
 | Server parser và hồi quy 022 | `deno test -A ai-search-parse` từ `supabase/functions`, trong Auth/Firestore Emulator | 46 pass, 0 fail, 0 ignore |
 | Phân quyền Firestore | `npx vitest run --hookTimeout=60000` từ `firestore-tests`, project `demo-smashnow` | 35 file / 369 test pass |
-| Android domain, history, codec, API, guides | `./gradlew testDebugUnitTest --tests '*Assistant*Test' --max-workers=2` | 22 test pass, 0 fail; gồm timeout và revision/clear VM |
+| Android domain, history, codec, API, guides | `./gradlew testDebugUnitTest --tests '*Assistant*Test' --max-workers=2` | 24 test pass, 0 fail; gồm shared fixtures, timeout, revision/clear/session VM |
 | Build Android | `./gradlew testDebugUnitTest --tests '*Assistant*Test' assembleDebug --max-workers=2` | Thành công; APK debug chưa có host/icon mới vì UI chưa tích hợp |
 | Provider thật | Không thực hiện | AI mặc định tắt; capability gate chưa đạt |
 | Điện thoại | `adb devices -l` | Chưa có thiết bị kết nối |
@@ -42,3 +42,11 @@ VM chưa được gắn Hilt/host/dialog, reader nghiệp vụ và navigation ch
 ## Canonical budget regression
 
 Sau checkpoint emulator46/46, bổ sung ca149.000đ/149k/1,5triệu. Sửa canonicalizer023 không làm mất hàng nghìn hoặc đơn vị. Lượt Deno sau sửa:43pass/0fail/4ignore (4integration022 đã qua với emulator ở checkpoint trước). Chưa dùng model thật để xác nhận chất lượng hiểu câu.
+
+## Checkpoint fixture và session identity
+
+Fixture44case đã tách expectedIntents/expectedScopes/countMax/generationMax;21TEXT case chạy scope assertion,23scenario case còn cần các test state/story tương ứng, không coi kiểm tra schema là44flow end-to-end đã qua. Bổ sung fake single/recurring/two-account data; case39 bỏ nội dung cũ “6tin transcript”, giữ recentTaskMessages=[]. Kotlin và Deno cùng đọc một file. Câu không dấu “Tien trong don chua cap nhat” chạy đỏ rồi sửa thành GUIDE/PAYMENT0provider. Deno sau sửa44pass/0fail/4ignore (integration022 đã qua checkpoint emulator). T001 hoàn tất fixtures; T064 chưa hoàn tất toàn bộ runtime scenario.
+
+Regression mới: accountB đang chờ gate của writer accountA, phiên B phát cập nhật emailVerified liên tiếp. Trước sửa collectLatest hủy activation rồi bỏ qua key trùng, khiến B không gửi được; sau sửa distinct identity uid/role/usable-mode trước collector, test qua. Sau sửa chạy lại assembleDebug và toàn bộ24unit tests assistant thành công. Hilt/application session/deletion integration vẫn ở T069.
+
+LintDebug checkpoint thành công (0Error/960Warning), trong đó37UnusedResources của strings_assistant do UI chưa tích hợp. Lint checkpoint trước thay đổi distinct session cuối; thay đổi Kotlin logic cuối được kiểm tra bằng unit/build, chưa lặp toàn quality gateT077. Các cảnh báo không được tự che hoặc sửa lan sang feature khác.

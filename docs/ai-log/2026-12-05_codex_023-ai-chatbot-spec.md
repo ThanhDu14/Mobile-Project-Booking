@@ -150,3 +150,11 @@ Thêm ViewModel StateFlow/Channel qua domain ports, observer session/mode, local
 Test mới phát hiện149.000đ bị rút thành149 và1,5triệu chưa giữ đúng đơn vị. Sửa grammar tiền theo nhóm hàng nghìn/thập phân và scale k/nghìn/ngàn/triệu thành nguyênLongVND trước provider;149.000đ và149k cùng ra149000dong,1,5triệu ra1500000dong. Giữ cap0..1tỷ, số không nguyên/sai grammar không được làm tròn hoặc nâng ngân sách. Không đổi policy/contract022 hay gọi model.
 
 Test mới chạy đỏ trước sửa, sau sửa toàn bộ Deno ai-search-parse43tests pass;4emulator022 không chạy trong lượt không emulator này (đã qua trong full46test trước đó). Thay đổi chỉ ở canonicalizer023; không cần chạy lại Rules không đổi.
+
+## Implement — milestone 10: shared fixtures và session transition regression
+
+Hoàn thiện fixture44case với expectedintent/scope/count/generation riêng,21TEXT scope assertions và23scenario metadata, fake single/recurring/two-account data vàclockVN. Kotlin/Deno dùng chung JSON, không coi schema test là44flow runtime đã đạt. Cập nhật case39 theo contract transcript rỗng. Test mới đỏ ở câu không dấu “Tien trong don chua cap nhat”; sửa thành hướng dẫnPAYMENT0provider. Deno44tests pass,4legacy integration không chạy trong lượt không emulator này (đã qua checkpoint46tests). Hoàn tất T001.
+
+Test chuyển account khi writer cũ đang giữ gate phát hiện emailVerified refresh cùnguid hủy activation đang chờ rồi bị lastKey bỏ qua. Sửa distinct uid/role/usable-mode trước collectLatest để refresh không liên quan không cắt activation; mode/role/uid đổi vẫn invalidate. Test đỏ trước sửa, sau sửa assembleDebug và24unit tests assistant qua. LintDebug checkpoint trước sửa logic cuối qua0error/960warning;37warningUnusedResources mới là strings chưa gắnUI. Không suppress cảnh báo, không thay dependency/toolchain.
+
+Tổng10implementation commits theo các milestone (ngoài6commit tài liệu trước đó); số commit không đồng nghĩa feature hoàn tất. Host/icon/DialogFragment/Hilt production readers, search→grid040/041, own reports/policy, lifecycle/cleanup và các quality/device/model/user-study gate còn mở theo tasks.md. ADB vẫn chưa có thiết bị; không deploy/push/gọi AI thật/cài APK. Duy trì AI mặc định tắt. validation.md ghi các kết quả và giới hạn; docs/reports/presentation không stage.

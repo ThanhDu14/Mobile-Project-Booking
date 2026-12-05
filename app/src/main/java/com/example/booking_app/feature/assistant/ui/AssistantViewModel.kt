@@ -49,13 +49,13 @@ class AssistantViewModel @Inject constructor(
             catch (_: Exception) { state.update { it.copy(error = "Chưa tải được hướng dẫn.") } }
         }
         viewModelScope.launch {
-            var lastKey: Pair<String?, Boolean>? = null
-            combine(session.sessionState, modes.mode) { s, mode -> s to mode }.collectLatest { (s, mode) ->
+            combine(session.sessionState, modes.mode) { s, mode -> s to mode }
+                .distinctUntilChangedBy { (s, mode) ->
+                    val usable = mode == AppMode.PLAYER && (s is SessionState.SignedIn || s is SessionState.SignedOut)
+                    Triple((s as? SessionState.SignedIn)?.uid?.takeIf { usable }, (s as? SessionState.SignedIn)?.appRole, usable)
+                }.collectLatest { (s, mode) ->
                 val available = mode == AppMode.PLAYER && (s is SessionState.SignedIn || s is SessionState.SignedOut)
                 val nextUid = (s as? SessionState.SignedIn)?.uid?.takeIf { available }
-                val key = nextUid to available
-                if (lastKey == key) return@collectLatest
-                lastKey = key
                 val oldUid = uid
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()

@@ -16,7 +16,7 @@
 
 **Independent Test**: Fixture không chứa PII thật; contract fake có thể chạy mà không Firebase/model thật.
 
-- [ ] T001 Tạo fixture 44 ca phạm vi từ clarification-review, hai uid giả, clock qua nửa đêm, venue trùng tên và lịch thường/định kỳ trong `scripts/testdata/assistant/cases.json`; tách expected intent/count/generate để chạy chung Kotlin và Deno.
+- [X] T001 Tạo fixture 44 ca phạm vi từ clarification-review, hai uid giả, clock qua nửa đêm, venue trùng tên và lịch thường/định kỳ trong `scripts/testdata/assistant/cases.json`; tách expected intent/count/generate để chạy chung Kotlin và Deno.
 - [X] T002 [P] Ghi cấu hình mẫu không chứa secret trong `supabase/functions/ai-search-parse/.env.assistant.example`: AI_CHAT_ENABLED=false, model bắt buộc, cap user 20 lượt/20k token và global 200 lượt/200k token, input 4096/output 384; hướng dẫn secret digest/key chỉ qua secret store; fixture runtime config mặc định enabled=false, approvedModelId/configVersion/caps rõ, không tự bật server doc khi khởi động.
 - [ ] T003 Khai báo port parser/history/readers và host/navigator trong `app/src/main/java/com/example/booking_app/feature/assistant/domain/AssistantPorts.kt`, `app/src/main/java/com/example/booking_app/core/assistant/AssistantHost.kt`, `app/src/main/java/com/example/booking_app/core/assistant/AssistantNavigator.kt`; sealed action types và fake bindings dùng được ở các story, không import UI/data xuyên feature.
 
