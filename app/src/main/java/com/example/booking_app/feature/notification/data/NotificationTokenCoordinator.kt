@@ -14,6 +14,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,10 +52,12 @@ class NotificationTokenCoordinator @Inject constructor(
     private val engine = NotificationTokenEngine(source, store, prefs, session::currentUid) {
         NotificationManagerCompat.from(app).areNotificationsEnabled()
     }
+    private val syncRequests = Channel<Unit>(Channel.CONFLATED)
     private var started = false
     fun start() {
         if (started) return
         started = true
+        scope.launch { syncRequests.receiveAsFlow().collect { engine.sync() } }
         scope.launch { session.sessionState.collect { state ->
             when (state) {
                 is SessionState.SignedIn -> { engine.signedIn(); requestSync() }
@@ -74,6 +78,6 @@ class NotificationTokenCoordinator @Inject constructor(
             override fun onAvailable(network: Network) { requestSync() }
         })
     }
-    fun requestSync() { scope.launch { engine.sync() } }
+    fun requestSync() { syncRequests.trySend(Unit) }
     override suspend fun pauseRegistration(uid: String) { engine.beforeSignOut() }
 }

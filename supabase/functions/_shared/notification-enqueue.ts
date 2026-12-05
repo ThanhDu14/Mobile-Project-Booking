@@ -15,6 +15,22 @@ export const activeRecipient = (u: Record<string, unknown> | null) => !!u && u.a
 export async function notificationInboxId(family: string, identity: string, uid: string, type: string): Promise<string> {
   return `n_${await sha256(JSON.stringify([family, identity, uid, type]))}`;
 }
+export function pendingFanoutFilters(family: string, notBefore?: Date): fs.QueryFilter[] {
+  const filters: fs.QueryFilter[] = [
+    { field: "family", op: "EQUAL", value: family }, { field: "state", op: "EQUAL", value: "PENDING" },
+  ];
+  if (notBefore) filters.push({ field: "createdAt", op: "GREATER_THAN_OR_EQUAL", value: notBefore });
+  return filters;
+}
+
+/** Read only after x-cron-secret verification. A paused schedule can pin its own rollout boundary. */
+export function readNotificationCutover(req: Request): Date | null | undefined {
+  const value = Deno.env.get("NOTIFICATION_PUSH_NOT_BEFORE") ?? req.headers.get("x-notification-push-not-before");
+  if (value === null) return undefined;
+  const date = new Date(value);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value) || !Number.isFinite(date.getTime())) return null;
+  return date;
+}
 export interface InboxContent { type: string; title: string; body: string; data: Record<string, unknown> }
 
 /** Read phase only. Caller appends returned writes after ALL source reads, in the SAME transaction.

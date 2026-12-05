@@ -74,6 +74,14 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 68  | 2026-11-30 | Chạy đủ ma trận thiết bị và đóng R120-31 của Feature 120                                                                                                                                                           | 12             |
 | 69  | 2026-11-30 | Giảm tải trùng, sửa thông báo hủy và thống nhất khu vực, ngày giờ trên ADMIN và OWNER                                                                                                                              | 11, 12         |
 | 70  | 2026-11-30 | Sửa check-in bằng mã rút gọn và QR, bỏ dấu gạch ở mã hiển thị và triển khai checkin-booking                                                                                                                        | 06, 08, 11     |
+| 71  | 2026-12-03 | Rà soát Feature 100, sửa lỗi Android và khôi phục cron thông báo trên hosted                                                                                                                                       | 10             |
+| 72  | 2026-12-03 | Kiểm thử chạm thông báo từ khay trên vivo, cập nhật APK có bản sửa cold-start và ghi kết quả nghiệm thu T056                                                                                                       | 10             |
+| 73  | 2026-12-03 | Chuẩn bị AVD gửi DIRECT cho T056, kiểm thử với cặp tài khoản demo trên Firebase Emulator và lưu bằng chứng                                                                                                         | 10             |
+| 74  | 2026-12-03 | Sửa lỗi thử lại đăng ký token trên Android và kiểm tra thông báo OWNER với Firebase Emulator                                                                                                                       | 10, 11         |
+| 75  | 2026-12-04 | Kiểm chứng FCM thật ở ba trạng thái trên vivo và đóng T056                                                                                                                                                         | 10             |
+| 76  | 2026-12-04 | Bổ sung nội dung xem trước cho thông báo Android và kiểm tra trên AVD                                                                                                                                             | 10             |
+| 77  | 2026-12-04 | Kiểm chứng bản xem trước DIRECT trên vivo khi khóa và mở khóa bảo mật                                                                                                                                             | 10             |
+| 78  | 2026-12-04 | Sửa lỗi tải Trung tâm thông báo do ngày ISO cũ, cài APK mới trên vivo và AVD                                                                                                                                      | 10             |
 
 ---
 
@@ -6526,5 +6534,446 @@ Báo cáo tiếng Việt gồm nguyên nhân, file sửa, kết quả test và p
 - Samsung A54 quét QR demo bằng camera thật. Bản app cô lập dùng Edge local và Firebase Emulator để tra cùng đơn như khi nhập tay, ghi nhận thu tiền một lần. Lần check-in tiếp theo trả `ALREADY_CHECKED_IN`. [Log camera](../validation/owner-checkin-short-code-2026-11-30/camera-test.txt) · [Ảnh thành công](../validation/owner-checkin-short-code-2026-11-30/camera-checkin-success.png)
 - Vivo V2247 chạy ca nhập `SN2812` và dùng payload QR đã giải mã trên cùng đơn demo. Kết quả chỉ ghi check-in một lần. Build debug thành công, 43 ca JVM và 109 ca Deno/Emulator đạt. [Log kiểm thử](../validation/compact-public-codes-2026-11-30/verification.txt) · [Ảnh nhập mã](../validation/compact-public-codes-2026-11-30/booking-SN2812.png)
 - Trước deploy, 15 ca Deno của `checkin-booking` và `deno check` đạt. Sau deploy, bundle tải lại từ Supabase khớp mã đã kiểm thử. GET trả HTTP 405 và POST thiếu xác thực trả HTTP 401. Lượt xác minh production dừng ở smoke test. Chưa xác minh thao tác nhập lại `SN2812` trên backend thật sau deploy.
+
+---
+
+## Mục 71: Tìm lỗi thông báo đẩy và khôi phục cron Feature 100
+
+| Thông tin                | Nội dung                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                                          |
+| Người thực hiện          | Minh Nhựt                                                                          |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                                                  |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`                         |
+| Mục đích                 | Tìm nguyên nhân Android chưa nhận thông báo đẩy, khôi phục cron và kiểm tra 19 loại |
+| Nhánh Git                | `fix-feat/100-notification`                                                         |
+
+### Prompt đã dùng
+
+```text
+Rà soát và hoàn thiện toàn bộ Feature 100 — Notification trong repo datcau. Mục tiêu là tìm nguyên nhân vì sao Android chưa có thông báo đẩy, sửa các lỗi đã xác định, triển khai đúng phần còn thiếu trong phạm vi đã được cấp quyền và kiểm chứng lại sau khi sửa. Hãy thực thi đến khi hoàn tất hoặc gặp blocker cụ thể.
+
+1. Xác định môi trường và đường đi của thông báo
+- Ghi lại branch/commit, APK/build variant, Firebase project và Supabase project mà app đang trỏ tới. Đọc `.specify/memory/constitution.md`, `specs/100-notification/{quickstart.md,tasks.md,contracts/}` và code hiện hành. Đối chiếu ghi chú cũ với code và trạng thái runtime.
+- Bắt đầu bằng chat DIRECT A → B và BOOKING_NEW sau chuyển trạng thái thanh toán hợp lệ. Theo dấu từng ca theo cùng ID đã lọc: sự kiện nguồn → đúng người nhận → Firestore inbox → delivery job/outbox → cron → worker → kết quả FCM → Android receiver → khay hệ thống → đích sau khi chạm.
+- Chỉ rõ chặng đầu tiên bị đứt. Phân biệt các trường hợp thiếu inbox, inbox có nhưng thiếu job, job nằm chờ, job bị bỏ qua đúng policy, FCM từ chối, và FCM chấp nhận nhưng thiết bị chưa hiển thị.
+
+2. Kiểm tra phần deploy và cấu hình
+- Đối chiếu version đang chạy của `notification-delivery`, `booking-reminders` và các producer liên quan với commit cần phát hành. Xác minh Firestore Rules và các composite index cần thiết đã được áp dụng, index đã sẵn sàng.
+- Kiểm tra hai migration `20261123220000_cron_notification_delivery.sql` và `20261124100000_cron_booking_reminders.sql` trong lịch sử hosted. Kiểm tra `pg_cron`, `pg_net`, trạng thái job, lần chạy gần nhất và HTTP status. Xác minh Vault `project_url`/`cron_secret` trỏ đúng đích và khớp cấu hình `CRON_SECRET` phía Edge.
+- Kiểm tra Firebase project giữa APK, token và backend; `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT`, FCM HTTP v1 API và quyền gửi của service account. Dùng log đã che dữ liệu nhạy cảm để khoanh vùng lỗi. Giữ nguyên xác thực cron và quyền truy cập.
+- Sửa tận gốc và chạy regression trước khi deploy. Khi đã có quyền trên đúng môi trường, deploy có chọn lọc các Rules/index/function/migration liên quan theo thứ tự phụ thuộc. Sau đó kiểm tra index đã sẵn sàng, cron đã gọi đúng endpoint và job thực sự tiến trạng thái. Không gửi broadcast thử, backfill push hay phát lại hàng loạt dữ liệu cũ.
+
+3. Chạy ma trận kiểm thử toàn bộ 19 loại thông báo
+- Lập bảng từ contract và code gồm loại thông báo, sự kiện, người nhận, điều kiện push, đích khi chạm và bằng chứng. Bao phủ booking/payment/reminder, drop-in/waitlist, voucher, OWNER, review, group/chat và SYSTEM.
+- Kiểm tra tạo inbox, phân trang, badge, đọc từng mục/đọc tất cả, settings, cache offline và fallback khi nguồn bị xóa hoặc mất quyền. Bao phủ gửi trùng, retry, fan-out nhiều trang, lỗi tạm thời, token hết hạn, nhiều thiết bị, đăng xuất và đổi tài khoản.
+- Kiểm tra các trường hợp đúng policy: BOOKING_NEW không cho tắt theo loại, PROMOTION mặc định tắt, không gửi cho actor khi contract loại actor, và chat mute/đang xem đúng cuộc trò chuyện.
+- Chạy Gradle unit/build/lint, Deno, Firebase Auth/Firestore Emulator, Supabase local cron và các script phù hợp trong `scripts/notification/`. Trên Android, kiểm tra cấp/từ chối quyền, channel, foreground, background, mở lại sau khi tiến trình bị hệ điều hành dừng và thao tác chạm trực tiếp từ khay. Ghi riêng ca force-stop.
+- Tuân thủ constitution của repo. Chạy test tự động bằng local/emulator/fake. Với hosted, đối chiếu cấu hình và quan sát sự kiện đã được phép. Chỉ xác nhận FCM thật khi có bằng chứng trên thiết bị qua quy trình được phép. Ghi riêng kết quả fake FCM, FCM chấp nhận và thiết bị nhận/hiển thị.
+
+4. Báo cáo kết quả
+- Nêu nguyên nhân gốc kèm bằng chứng, file đã sửa, thành phần đã deploy và môi trường tương ứng.
+- Đính kèm ma trận Pass/Fail/Blocked, lệnh đã chạy, log đã lọc và phần còn thiếu bằng chứng. Chỉ đóng T056 khi đủ các ca nghiệm thu áp dụng.
+- Nếu thiếu quyền, môi trường hoặc thiết bị, hoàn tất mọi phần độc lập trước. Nêu đúng thao tác còn thiếu, vì sao bị chặn và cần ai cấp quyền hoặc cung cấp thiết bị.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Trên nhánh `fix-feat/100-notification` tại `dfe9817e`, tôi đối chiếu hai sự kiện DIRECT và `BOOKING_NEW` có sẵn của tài khoản OWNER trên Vivo V2247. Cả hai đã ghi đúng người nhận, inbox và delivery job. Hai migration đã có trên Supabase nhưng `notification-delivery` và `booking-reminders` đều bị tắt.
+- Tôi bật lại hai lịch trên Supabase `dbjzrpmtslncogipwpai`. Hai lượt delivery đầu chuyển 64 job cũ sang `SKIPPED` với 0 yêu cầu gửi FCM. Các inbox đã lưu và 13 outbox cũ vẫn còn trong Firestore.
+- Supabase chạy `notification-delivery` v5, `booking-reminders` v5 và `admin-broadcast-notification` v9. Index fan-out mới đã `READY` cùng sáu composite index liên quan. Tôi đối chiếu APK, token trên Vivo và cấu hình Edge với Firebase `mobile-22e6c`. Kiểm tra IAM xác nhận service account có quyền gửi FCM.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                                        | Quyết định                                                                                  | Lý do                                                                                 |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `scripts/notification/activate-cron.sql` và hai lịch `pg_cron`              | Bật lịch với cùng mốc UTC. URL và bí mật xác thực vẫn lấy từ Vault.                         | Hai lịch gọi đúng endpoint mỗi phút. Worker bỏ qua các job trước mốc.                 |
+| `notification-worker.ts`, `notification-fcm.ts` và `firestore.indexes.json` | Ghi mã lỗi FCM theo nhóm nguyên nhân và thêm composite index cho truy vấn fan-out theo mốc. | Có thể phân biệt job bị bỏ qua, lỗi gửi và FCM đã chấp nhận.                          |
+| `NotificationMessagingService.kt` và `NotificationPushHandler.kt`           | Chờ phiên khôi phục tối đa 3 giây trước khi kiểm tra lại UID, quyền thông báo và channel.   | Receiver có thể được gọi khi tiến trình vừa khởi tạo và phiên đăng nhập còn đang tải. |
+| `admin-broadcast-notification`                                              | Kiểm tra lại quyền ADMIN trong từng giao dịch chia nhóm người nhận.                         | Quyền của người gửi có thể đổi giữa hai giao dịch.                                    |
+
+### Cách kiểm chứng
+
+- Sau khi bật lịch, mỗi cron có năm lượt chạy thành công và trả HTTP 200 qua `pg_net`. Trên Supabase local, DIRECT, `BOOKING_NEW` và `BOOKING_REMINDER` đi từ inbox đến receipt `SENT` qua fake FCM. Bộ fake bao phủ 19 loại thông báo, 160 ca producer trên Emulator và 61 ca Firestore Rules đạt. [Ma trận kiểm thử](../../specs/100-notification/validation/audit-2026-12-03/README.md) · [Log đã lọc](../../specs/100-notification/validation/audit-2026-12-03/evidence.log)
+- Build APK debug và APK `.adminlocal` thành công. JVM chạy 1.814 ca, bỏ qua 2 ca và không có lỗi. Lint ghi 0 lỗi. Vivo đạt 52 ca UI ở hai kích thước màn hình với chế độ sáng và tối, 9 ca quyền và channel, cùng bốn hành trình SDK gồm inbox, DIRECT, group và payment. `PendingIntent` mở đúng chi tiết ở foreground, background và khi tạo lại Activity.
+- Tôi giữ `T056` mở. Đến 18:40, tài khoản trên Vivo chưa có DIRECT hoặc `BOOKING_NEW` mới sau lúc bật cron để đối chiếu FCM thật. Ca force-stop xác nhận trạng thái package và mở lại thành công. Tự động hóa vẫn chưa chạm được mục demo trong khay, và ca nhận sau khi hệ điều hành thu hồi tiến trình còn thiếu bằng chứng. [T056](../../specs/100-notification/tasks.md#phase-8-polish--cross-cutting-concerns)
+
+---
+
+## Mục 72: Kiểm tra thao tác chạm từ khay và trạng thái T056
+
+| Thông tin                | Nội dung                                                            |
+| ------------------------ | ------------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                          |
+| Người thực hiện          | Minh Nhựt                                                          |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                                  |
+| Công cụ AI               | Codex (GPT-6), `$speckit-implement`, `$humanizer:humanizer`         |
+| Mục đích                 | Kiểm tra thao tác chạm từ khay và điều kiện nhận FCM thật trên vivo |
+| Nhánh Git                | `fix-feat/100-notification`                                         |
+
+### Prompt đã dùng
+
+```text
+Hoàn thành T056 của Feature 100 trên nhánh hiện tại. Đọc tasks.md, quickstart.md và
+specs/100-notification/validation/audit-2026-12-03/README.md. Dùng lại bằng chứng đã có
+cho 19 loại và các bộ local. Chạy lại những ca bị ảnh hưởng nếu có sửa code.
+
+1. Dùng APK .adminlocal và harness hiện có để đăng thông báo demo trên vivo.
+   Kiểm tra bằng thao tác chạm trực tiếp từ khay hệ thống. Nếu accessibility
+   không tìm thấy mục nhưng mục xuất hiện trên màn hình, phối hợp một lần chạm
+   tay và ghi lại ảnh/video, route mở ra và trạng thái đã đọc.
+   Ghi riêng kết quả gọi PendingIntent bằng instrumentation.
+
+2. Xác minh chỉ đọc rằng hai cron hosted vẫn chạy và APK thiết bị nhận chứa bản
+   sửa cold-start, trỏ đúng Firebase/Supabase, có token đúng tài khoản, quyền OS
+   và channel bật. Ưu tiên quan sát một chat DIRECT mới sau mốc cutover cho tài khoản
+   nhận đã được phép. Dùng một sự kiện mới cho mỗi trạng thái foreground, background
+   và cold-start. Ở cold-start, xác nhận PID đã biến mất trước khi sự kiện đến
+   và package vẫn ở trạng thái unstopped. Ghi force-stop thành ca riêng.
+
+3. Với mỗi ca, liên kết theo ID đã băm và timestamp UTC: source → inbox → delivery
+   job → receipt SENT/acceptedAt → Android nhận → mục hiển thị trong khay → chạm
+   mở đúng đích → isRead=true. Ghi riêng kết quả FCM chấp nhận và thiết bị hiển thị.
+   Nếu có lỗi, tìm chặng đầu tiên bị đứt, sửa đúng phần đó và chạy lại ca liên quan.
+
+4. Tuân thủ constitution: test tự động chỉ ở local/emulator/fake. Trên hosted,
+   quan sát sự kiện đã được phép. Giữ nguyên mốc cutover, không replay job cũ,
+   không broadcast thử và không ghi token hoặc nội dung riêng tư vào evidence.
+   Nếu thiếu sự kiện được phép hoặc thiếu người thao tác trên thiết bị, hoàn thành
+   phần local trước và ghi chính xác bằng chứng nào còn Blocked.
+
+5. Lưu ma trận Pass/Fail/Blocked cùng commit, APK, thiết bị và log đã lọc.
+   Chỉ đánh dấu [X] T056 khi đã có bằng chứng FCM thật sau cutover và chạm trực tiếp
+   từ khay mở đúng đích, kể cả ca cold-start.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Thông báo demo hiện trong khay trên vivo V2247. Harness hết thời gian dò mục qua accessibility, nên tôi thêm chế độ chờ chạm tay trên `.adminlocal`. Người dùng chạm mục demo từ khay, app mở đúng chi tiết đã lưu và fixture chuyển sang `isRead=true`.
+- APK chính đang cài thiếu bản sửa cold-start. Sau khi người dùng cho phép, tôi cập nhật tại chỗ bằng bản cùng chữ ký rồi đối chiếu SHA-256 trên máy. Cấu hình Firebase và Supabase khớp môi trường, token SDK khớp đăng ký Firestore của tài khoản và quyền thông báo cùng channel đều bật.
+- Hai cron hosted trả HTTP 200 và giữ mốc cutover. Lượt đọc đến 12:29:57 UTC chưa thấy DIRECT hoặc `BOOKING_NEW` mới cho tài khoản đang quan sát. T056 còn mở vì chưa có người gửi được phép để phối hợp ba ca nhận.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                         | Quyết định                                                 | Lý do                                                                           |
+| ---------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `NotificationUiTest.kt`      | Thêm chế độ chờ chạm tay và kiểm tra `isRead` của fixture. | Mục demo đã hiện trong khay khi harness hết thời gian dò qua accessibility.     |
+| Audit Feature 100 ngày 03/12 | Dùng lại ma trận 19 loại và log local, emulator, fake FCM. | Lượt này sửa harness kiểm thử Android.                                          |
+| `tasks.md` và hồ sơ T056     | Giữ T056 mở. Lưu ma trận, ảnh demo và log UTC.             | Cần một DIRECT mới ở mỗi trạng thái nhận để đối chiếu receipt FCM với thiết bị. |
+
+### Cách kiểm chứng
+
+- Build APK demo và instrumentation thành công. Chạy lại bốn cấu hình UI, đạt 52/52 ca. Khi gọi `PendingIntent`, instrumentation mở đúng chi tiết ở foreground, background và khi tạo lại Activity. Ca force-stop chạy riêng, xác nhận mở lại APK demo và đạt 3/3 kiểm tra channel.
+- Hồ sơ lưu ảnh mục demo trong khay và ảnh chi tiết sau khi chạm, kèm mã băm APK và kết quả đọc hosted. FCM thật ở foreground, background và cold-start vẫn Blocked. [Ma trận T056](../../specs/100-notification/validation/t056-2026-12-03/README.md) · [Log đã lọc](../../specs/100-notification/validation/t056-2026-12-03/evidence.log)
+
+---
+
+## Mục 73: Chuẩn bị AVD gửi DIRECT cho T056
+
+| Thông tin                | Nội dung                                                      |
+| ------------------------ | ------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                    |
+| Người thực hiện          | Minh Nhựt                                                    |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                            |
+| Công cụ AI               | Codex (GPT-6)                                                 |
+| Mục đích                 | Chuẩn bị máy gửi, kiểm tra DIRECT local và cập nhật hồ sơ T056 |
+| Nhánh Git                | `fix-feat/100-notification`                                   |
+
+### Prompt đã dùng
+
+```text
+Tiếp tục T056. Khởi động thêm một Android Emulator (AVD) làm máy gửi A và giữ vivo
+làm máy nhận B. Ưu tiên dùng AVD có sẵn. Dùng `adb devices -l` và chỉ định serial
+cho từng lệnh để thao tác đúng máy.
+
+Cài APK chính trỏ đúng môi trường lên AVD. Dùng hai tài khoản riêng đã được phép
+và có chat DIRECT với nhau. Kiểm tra vivo đang dùng APK chứa bản sửa cold-start,
+đúng tài khoản B, có quyền thông báo và channel đang bật.
+
+Dùng AVD gửi ba tin DIRECT mới sau cutover qua giao diện chat thông thường.
+Chờ hoàn tất từng ca rồi mới gửi tin tiếp theo:
+
+1. Foreground — vivo mở app ở màn khác, bên ngoài cuộc chat A–B.
+2. Background — vivo đã về Home.
+3. Cold-start — xác nhận vivo không còn PID của app và `stopped=false` ngay trước
+   khi gửi. Dùng `am kill` nếu cần mô phỏng tiến trình bị thu hồi.
+
+Ở mỗi ca, đối chiếu cùng ID đã băm từ tin nhắn → inbox/job → receipt
+`SENT/acceptedAt` → callback Android → mục hiện trong khay. Chạm trực tiếp vào
+mục trên vivo, xác nhận mở đúng chat và `isRead=true`. Nếu ADB không tìm thấy
+mục trong SystemUI, báo đúng lúc cần người dùng chạm tay rồi tiếp tục xác minh.
+
+Chạy test tự động ở local/emulator. Trên hosted, chỉ quan sát thao tác chat
+nghiệp vụ đã được phép. Giữ nguyên cutover, không replay job cũ. Nếu thiếu
+tài khoản A đã được phép, chuẩn bị AVD và hoàn tất phần local trước, rồi ghi
+rõ phần hosted còn Blocked.
+
+Cập nhật ma trận T056 với log đã che thông tin nhạy cảm và ảnh cho từng ca.
+Chỉ đánh dấu hoàn thành khi cả ba ca có bằng chứng FCM thật và chạm từ khay
+mở đúng chat.
+
+tu tao tai khoan demo
+
+xong nho xoa may ao
+```
+
+### Tóm tắt phản hồi của AI
+
+- Máy chưa có AVD, nên tôi tạo `DatCau_T056_A` với serial `emulator-5554` từ system image đã cài. APK chính đọc lại từ AVD có cùng SHA-256 với APK chứa bản sửa cold-start trên vivo B.
+- Theo yêu cầu tạo tài khoản demo, tôi chạy ca DIRECT với hai tài khoản Firebase Auth Emulator trên AVD. Producer local ghi đúng inbox, SDK phân giải đúng route chat và xác nhận `isRead=true` sau khi đánh dấu đã đọc.
+- Hai cron hosted vẫn giữ cutover và trả HTTP 200. Lượt đọc lúc 12:50:17 UTC chưa thấy DIRECT mới cho B. Tôi tắt và xóa AVD theo yêu cầu sau khi lưu ảnh và log.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần              | Quyết định                                                            | Lý do                                                               |
+| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| AVD máy gửi       | Tạo AVD và cài APK chính cùng bản đang chạy trên vivo.                  | Tách thao tác gửi trên A khỏi trạng thái nhận trên B.               |
+| Harness DIRECT    | Dùng APK `.adminlocal` và tạo hai tài khoản trong Firebase Emulator. | Kiểm tra luồng DIRECT với dữ liệu demo theo phạm vi local.          |
+| Hồ sơ T056        | Bổ sung kết quả AVD, ba ảnh chi tiết demo và log UTC.                   | Phân biệt kết quả `PendingIntent` với ba ca FCM thật đang Blocked.  |
+
+### Cách kiểm chứng
+
+- Ca DIRECT trên AVD đạt 1/1, bộ fake đạt 69/69 và UI đạt 13/13. Harness dò mục trong khay bằng accessibility hết thời gian. Lượt gọi `PendingIntent` mở đúng chi tiết demo ở foreground, background và khi tạo lại Activity.
+- Vivo B có quyền thông báo, channel bật và token khớp đăng ký Firestore. Khi kiểm tra lúc 12:50:07 UTC, app không có PID và `stopped=false`. Vẫn cần tài khoản A trên hosted và một DIRECT mới cho từng trạng thái để ghi receipt FCM và chạm từ khay. [Ma trận và ảnh T056](../../specs/100-notification/validation/t056-2026-12-03/README.md) · [Log AVD đã lọc](../../specs/100-notification/validation/t056-2026-12-03/avd-evidence.log)
+
+---
+
+## Mục 74: Sửa đăng ký token và kiểm tra thông báo OWNER
+
+| Thông tin                | Nội dung                                                        |
+| ------------------------ | --------------------------------------------------------------- |
+| Ngày                     | 2026-12-03                                                      |
+| Người thực hiện          | Minh Nhựt                                                      |
+| Nhóm tính năng liên quan | 10 (100 thông báo), 11 (112 vận hành chủ sân)                    |
+| Công cụ AI               | Codex (GPT-6)                                                   |
+| Mục đích                 | Tái hiện lỗi đăng ký token và kiểm tra luồng thông báo OWNER    |
+| Nhánh Git                | `fix-feat/100-notification`                                     |
+
+### Prompt đã dùng
+
+```text
+Rà soát và sửa tính năng thông báo phía OWNER trên nhánh hiện tại. Giữ các thay đổi
+đang có trong working tree. Bắt đầu từ Feature 100, contract Owner Operations 112
+và báo cáo T056 ngày 03/12. Tái hiện lỗi trước khi sửa.
+Dùng AVD làm PLAYER và vivo làm OWNER. Kiểm tra BOOKING_NEW sau thanh toán,
+DIRECT, NO_TOKEN, vòng đời đăng ký token, chuông, inbox, Settings và Back.
+Thêm test hồi quy. Chỉ quan sát sự kiện được phép trên hosted.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Test cho phiên OWNER tái hiện được lỗi chỉ với một tín hiệu đồng bộ. Khi lần ghi Firestore đầu tiên gặp lỗi tạm thời, lượt đăng ký kết thúc và hồ sơ có thể thiếu token cho tới tín hiệu kế tiếp.
+- Tôi thêm lần thử lại có giới hạn trong cùng phiên và gộp các tín hiệu đồng bộ đến liên tiếp. Lượt thử cũ dừng khi đổi UID. Lần đăng ký chỉ cập nhật token của thiết bị hiện tại.
+- Khi thông báo mở lại `MainActivity` đang chạy, app điều hướng trên stack của vai trò hiện tại để nút Back có thể trở về màn OWNER.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                        | Quyết định                                                            | Lý do                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `NotificationTokenEngine.kt`, `NotificationTokenCoordinator.kt` | Thử lại lỗi ghi token tạm thời và gộp yêu cầu đồng bộ đến dồn.      | Một lỗi ghi có thể làm thiết bị thiếu đăng ký dù phiên còn hiệu lực.   |
+| `MainActivity.kt`                                          | Mở thông báo trên stack đang dùng khi Activity đã có sẵn.            | Giữ đường Back của vai trò đang đăng nhập.                            |
+| `NotificationTokenEngineTest.kt`, `OwnerNotificationDeviceTest.kt` | Thêm ca ghi lỗi một lần và dùng cặp PLAYER/OWNER trên Emulator. | Kiểm tra lần thử lại, token của thiết bị khác và các ca nhận DIRECT.   |
+
+### Cách kiểm chứng
+
+- `ownerRegistrationRecoversAfterOneSessionTriggerAndATransientWriteFailure` thất bại trước khi sửa. Sau khi sửa, ca đăng ký trên vivo đạt và xác nhận token của thiết bị khác vẫn còn trong hồ sơ. [Test đăng ký token](../../app/src/test/java/com/example/booking_app/feature/notification/data/NotificationTokenEngineTest.kt) · [Test thiết bị OWNER](../../app/src/androidTest/java/com/example/booking_app/feature/notification/OwnerNotificationDeviceTest.kt)
+- Với Firebase Emulator và fake FCM, các ca delivery, tắt tiếng, đang xem chat và `NO_TOKEN` trên AVD đều đạt. Lượt kiểm tra tab OWNER trên vivo gặp `NoMatchingRootException`, còn ca điều hướng từ push dừng ở assertion.
+
+---
+
+## Mục 75: Nghiệm thu FCM thật trên vivo và đóng T056
+
+| Thông tin                | Nội dung                                                       |
+| ------------------------ | -------------------------------------------------------------- |
+| Ngày                     | 2026-12-04                                                     |
+| Người thực hiện          | Minh Nhựt                                                     |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                             |
+| Công cụ AI               | Codex (GPT-6)                                                  |
+| Mục đích                 | Kiểm chứng ba ca nhận và chạm thông báo FCM thật trên vivo      |
+| Nhánh Git                | `fix-feat/100-notification`                                    |
+
+### Prompt đã dùng
+
+```text
+Kiểm chứng thông báo đẩy thật trên vivo để hoàn thành phần còn thiếu của T056.
+Đọc ma trận T056 mới nhất và giữ các thay đổi OWNER đang có trong working tree.
+
+1. Chuẩn bị máy nhận B là vivo đăng nhập OWNER. Dùng máy thật thứ hai hoặc AVD
+   làm máy gửi A đăng nhập PLAYER. Chỉ định serial cho mỗi lệnh ADB. Xác nhận
+   APK trên vivo chứa bản sửa cần nghiệm thu, trỏ đúng môi trường, có quyền
+   POST_NOTIFICATIONS, channel đang bật và token SDK đã được ghi vào đúng
+   users/{uid}.fcmTokens. Chỉ ghi hash hoặc trạng thái khớp của token.
+
+2. Quan sát ba tin DIRECT mới sau cutover từ tài khoản A đã được phép. Chạy
+   lần lượt, mỗi trạng thái dùng một tin riêng:
+   - Foreground: vivo đang mở app ở màn khác, ngoài cuộc chat A–B.
+   - Background: đưa vivo về Home và xác nhận app đã xuống nền.
+   - Cold-start: đưa app về nền, dùng `adb shell am kill <package>` nếu cần,
+     rồi xác nhận không còn PID và package có `stopped=false` ngay trước lúc
+     gửi. Ghi force-stop thành ca riêng nếu có chạy.
+
+3. Với mỗi tin, đối chiếu cùng ID đã băm và mốc UTC qua source → inbox → job
+   → receipt FCM `SENT/acceptedAt` → callback Android → mục trong khay.
+   Chạm trực tiếp thông báo trên vivo, kiểm tra mở đúng chat và `isRead=true`.
+   Nếu cần chạm tay, báo ngay khi mục xuất hiện rồi tiếp tục thu bằng chứng.
+   Ghi riêng FCM chấp nhận, Android nhận và người dùng chạm mở đúng đích.
+
+4. Nếu gặp NO_TOKEN lần nữa, so thời điểm worker chọn thiết bị với thời điểm
+   app ghi token. Nếu FCM đã chấp nhận mà vivo chưa hiển thị, kiểm tra callback,
+   trạng thái phiên, quyền OS và channel. Sửa phần đã tái hiện được, chạy
+   regression ở local/emulator rồi kiểm chứng lại bằng một sự kiện mới.
+
+5. Chạy test tự động trên local/emulator theo constitution. Trên hosted, chỉ
+   quan sát thao tác nghiệp vụ đã được phép. Giữ nguyên cutover và không replay
+   job cũ. Cập nhật ma trận T056 với kết quả từng trạng thái, log đã lọc và ảnh
+   khay/đích mở. Chỉ đóng T056 khi cả ba ca có bằng chứng FCM thật và chạm khay
+   thành công. Nếu thiếu tài khoản gửi hoặc sự kiện được phép, ghi rõ ca Blocked.
+
+đăng nhập google xong nó vẫn ở màn đăng nhập
+
+cài lại máy ảo nữa
+
+test khi khong mo app nua
+```
+
+### Tóm tắt phản hồi của AI
+
+- Khi Google quay về màn đăng nhập, tôi đối chiếu chứng thư với Firebase. Sau khi cài lại APK ký bằng khóa debug đã đăng ký trên vivo và AVD, vivo vào màn Tổng quan OWNER. Hai máy dùng đúng cặp tài khoản PLAYER và OWNER, còn token SDK của vivo khớp đăng ký Firestore.
+- Tin foreground đầu tiên bị worker bỏ qua với `CHAT_SUPPRESSED` vì vivo vẫn mở cuộc chat. Tôi đưa B ra khỏi chat rồi phối hợp gửi một tin mới. Ba tin dùng để nghiệm thu đều có receipt FCM `SENT` và callback Android.
+- Người dùng chạm trực tiếp từng mục trong khay. Cả ba lần mở đúng chat và chuyển inbox sang `isRead=true`. Riêng cold-start, vivo không còn PID và package có `stopped=false` ngay trước lúc gửi.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                      | Quyết định                                                                    | Lý do                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| APK chính trên vivo và AVD | Dùng bản chứa các thay đổi OWNER, ký bằng khóa debug đã đăng ký.               | Hai thiết bị cần đăng nhập đúng vai trò trên môi trường nghiệm thu.     |
+| Hai cron hosted            | Đối chiếu trạng thái lịch, HTTP và cutover qua truy vấn chỉ đọc.               | Giữ cùng mốc cho các tin DIRECT mới.                                   |
+| `tasks.md` và ma trận T056  | Đóng T056 sau khi xác minh cả ba ca và lưu ảnh khay, ảnh chat cùng log UTC.     | Mỗi ca có bằng chứng riêng cho FCM, callback và kết quả chạm trên vivo. |
+
+### Cách kiểm chứng
+
+- `assembleDebug`, `testDebugUnitTest` và `lintDebug` đạt. JVM có 1.815 ca đạt và 2 ca bỏ qua, gồm 13 ca `NotificationTokenEngineTest` đạt. Deno fake đạt 69/69, Firestore Rules đạt 48/48 và bộ tích hợp trên Auth/Firestore Emulator đạt 20/20.
+- Đối chiếu source, inbox, job và receipt bằng ID băm. Ca cold-start xác nhận PID đã mất trước lúc gửi, rồi app có tiến trình mới khi nhận push. Ma trận lưu riêng kết quả foreground, background và cold-start. [Ma trận và ảnh T056](../../specs/100-notification/validation/t056-2026-12-03/README.md#kiểm-chứng-lại-trên-vivo-ngày-2026-12-04) · [Log UTC đã lọc](../../specs/100-notification/validation/t056-2026-12-03/vivo-owner-2026-12-04.log)
+
+---
+
+## Mục 76: Hiển thị bản xem trước thông báo khi mở khóa
+
+| Thông tin                | Nội dung                                                        |
+| ------------------------ | --------------------------------------------------------------- |
+| Ngày                     | 2026-12-04                                                      |
+| Người thực hiện          | Minh Nhựt                                                      |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                              |
+| Công cụ AI               | Codex (GPT-6)                                                   |
+| Mục đích                 | Hiện nội dung push khi mở khóa và ẩn mục xem trước khi khóa     |
+| Nhánh Git                | `fix-feat/100-notification`                                     |
+
+### Prompt đã dùng
+
+```text
+Toi muon thong bao hien ro noi dung tren push
+
+Mọi loại thông báo khi đã mở khóa
+
+Ẩn mục xem trước khi khóa (đề xuất)
+```
+
+### Tóm tắt phản hồi của AI
+
+- FCM gửi `recipientUid` và `notificationId`. Android kiểm tra UID của phiên rồi lấy tiêu đề và nội dung từ inbox trên Firestore. Với tin chat, app đọc tin gốc còn hiển thị. Nếu lượt tải lỗi hoặc quá thời hạn, app dùng câu thông báo chung.
+- Thông báo có bản xem trước dùng `VISIBILITY_SECRET` để ẩn mục đó trên màn hình khóa bảo mật. Khi đổi hoặc mất phiên, app dọn các mục của tài khoản cũ khỏi khay.
+- Tôi cập nhật APK tại chỗ trên vivo và kiểm tra lại phiên OWNER cùng đăng ký token. Đến cuối lượt này, cặp PLAYER và OWNER chưa có tin DIRECT mới kể từ khi cài bản xem trước.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                               | Quyết định                                                                  | Lý do                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `FirestoreNotificationRepository.kt` | Đọc inbox đúng người nhận, lấy nội dung tin gốc nếu đó là tin chat.         | Bản xem trước dùng dữ liệu được Firestore cho phép đọc.           |
+| `NotificationPushHandler.kt`        | Giới hạn thời gian tải, kiểm tra lại phiên trước khi đăng và dọn mục cũ.     | Phiên có thể đổi trong lúc app đang chờ Firestore.                 |
+| `NotificationPushRenderer.kt`       | Hiện tiêu đề và nội dung khi mở khóa, đặt `VISIBILITY_SECRET` cho bản xem trước. | Người dùng chọn ẩn cả mục có bản xem trước khi khóa.           |
+| `spec.md` và `research.md`           | Ghi chính sách hiển thị khi mở khóa và fallback khi tải lỗi.                 | Lưu quyết định dành cho mọi loại thông báo Android.                |
+
+### Cách kiểm chứng
+
+- Build, lint và 61 ca JVM của Feature 100 đạt. Test kiểm tra nội dung của 18 loại ngoài chat, tin gốc và ảnh đính kèm, cùng các trường hợp tin bị thu hồi, ẩn hoặc đã mất nguồn. [Quyết định hiển thị](../../specs/100-notification/research.md#bản-xem-trước-thông-báo-ngày-04122026)
+- AVD đạt 13 ca instrumentation về channel, renderer, handler và quyền hệ điều hành. Ca DIRECT qua Auth/Firestore Emulator và `chat-send` cục bộ kiểm tra đúng tin gốc, `isRead=false` trước khi mở và ẩn nội dung khi chat bị xóa. Cấu hình `.adminlocal` đầy đủ vướng binding của test OWNER cũ, nên tôi dùng cấu hình cô lập có `NotificationTestRunner`. [Chi tiết build và test](2026-12-04-notification-preview.md)
+
+---
+
+## Mục 77: Kiểm chứng bản xem trước DIRECT trên vivo
+
+| Thông tin                | Nội dung                                                         |
+| ------------------------ | ---------------------------------------------------------------- |
+| Ngày                     | 2026-12-04                                                       |
+| Người thực hiện          | Minh Nhựt                                                       |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                               |
+| Công cụ AI               | Codex (GPT-6)                                                    |
+| Mục đích                 | Đối chiếu nội dung push thật khi vivo khóa và sau khi mở khóa     |
+| Nhánh Git                | `fix-feat/100-notification`                                      |
+
+### Prompt đã dùng
+
+```text
+Tiep tuc ne
+```
+
+### Tóm tắt phản hồi của AI
+
+- Khi vivo ở Home và đã mở khóa, khay hiện tiêu đề và nội dung của tin DIRECT. Tôi đối chiếu bản ghi Android với tin gốc trên Firestore và xác nhận nội dung khớp.
+- Trong ca khóa rồi mở lại, Android giữ bản ghi `SECRET` và ẩn mục SmashNow trên màn hình khóa. Khi người dùng mở khóa, cùng mục đó hiện lại trong khay với nội dung gốc.
+- Người dùng chạm tin trong khay. SystemUI ghi nhận lần chạm, app mở đúng chat và inbox chuyển sang `isRead=true`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                     | Quyết định                                                           | Lý do                                                              |
+| ------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| APK có bản xem trước      | Kiểm tra lại SHA-256, phiên OWNER và đăng ký FCM trên vivo.            | Gắn bằng chứng với đúng APK và thiết bị nhận.                       |
+| Quan sát DIRECT từ AVD    | Dùng tin mới do PLAYER gửi, đối chiếu receipt và callback theo ID băm. | Theo được cùng tin từ Firestore đến Android.                        |
+| Ma trận và log T056       | Bổ sung ảnh khay, ảnh màn hình khóa rồi mở khóa và mốc người dùng chạm. | Xác nhận phần hiển thị của cùng một thông báo trước và sau mở khóa. |
+
+### Cách kiểm chứng
+
+- Cả ca vivo mở khóa chạy nền và ca khóa rồi mở lại đều có receipt FCM `SENT` và callback Android. Ảnh màn hình khóa chụp khi `secure=true` và `showing=true`. Sau mở khóa, SystemUI ghi mục hiện trong khay rồi ghi lần chạm. [Ma trận và ảnh](../../specs/100-notification/validation/t056-2026-12-03/README.md#kiểm-chứng-bản-xem-trước-trên-vivo) · [Log UTC đã lọc](../../specs/100-notification/validation/t056-2026-12-03/vivo-owner-2026-12-04.log)
+- Một tin đến lúc vivo còn mở chat bị `SKIPPED / CHAT_SUPPRESSED`. Các ca đạt dùng tin mới sau khi vivo rời chat. Ảnh gốc lưu cục bộ vì khay và màn chat có nội dung ngoài phạm vi nghiệm thu.
+
+---
+
+## Mục 78: Sửa lỗi tải Trung tâm thông báo
+
+| Thông tin                | Nội dung                                                         |
+| ------------------------ | ---------------------------------------------------------------- |
+| Ngày                     | 2026-12-04                                                       |
+| Người thực hiện          | Minh Nhựt                                                       |
+| Nhóm tính năng liên quan | 10 (100 thông báo)                                               |
+| Công cụ AI               | Codex (GPT-6)                                                    |
+| Mục đích                 | Sửa lỗi tải inbox và cập nhật APK trên vivo, AVD                  |
+| Nhánh Git                | `fix-feat/100-notification`                                      |
+
+### Prompt đã dùng
+
+```text
+Cần fix trong trung tâm thông báo, nó còn hiện "Không thể tải hoặc lưu thông báo. Kiểm tra kết nối và thử lại"
+
+chưa deploy thì deploy
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi tái hiện màn lỗi trên vivo với phiên OWNER. Hai trong 30 mục mà truy vấn đầu tiên trả về lưu `createdAt` dưới dạng chuỗi ISO, nên lệnh đọc `Timestamp` làm cả trang tải thất bại.
+- App đọc được cả hai định dạng khi tải danh sách hoặc mở từng mục. Với inbox có dữ liệu cũ, app ghép kết quả theo thời điểm và tiếp tục từ mục cuối đã hiển thị của từng định dạng.
+- Supabase báo `notification-delivery` và `booking-reminders` đang `ACTIVE` ở v5. Bản sửa nằm trong APK Android. Tôi cài đè APK chính trên vivo và AVD bằng chữ ký đã đăng ký.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                    | Quyết định                                                         | Lý do                                                             |
+| --------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `FirestoreNotificationRepository.kt`    | Dùng chung phần đọc ngày cho danh sách và chi tiết. Ghép hai truy vấn khi inbox có cả hai định dạng. | Hai định dạng cần được sắp theo thời điểm trước khi chia trang. |
+| `NotificationEmulatorDeviceTest.kt`      | Trộn 65 mục thuộc hai định dạng và cập nhật một mục trước khi tải trang sau. | Kiểm tra đủ mục, đúng thứ tự và thấy trạng thái đã đọc mới nhất. |
+| APK chính trên vivo và AVD               | Cài đè và đối chiếu SHA-256 `048db5e9f7e7…`.                        | Xác nhận hai thiết bị nhận đúng bản sửa và giữ phiên đăng nhập.   |
+
+### Cách kiểm chứng
+
+- `assembleDebug`, `testDebugUnitTest` và `lintDebug` đạt. Có 1.818 ca JVM đạt, trong đó có 62 ca thông báo, và 2 ca bỏ qua. Lint ghi 0 lỗi và 921 cảnh báo. Firestore Emulator trả đủ ba trang 30/30/5 theo đúng thứ tự. Hai ca UI kiểm tra tải lại sau lỗi và phân trang đều đạt.
+- Lúc `03:34:52Z`, vivo mở Trung tâm thông báo từ phiên OWNER và hiện các mục đã lưu. Lúc `03:34:55Z`, nút **Xem thêm** tải xong trang kế tiếp. Cả hai lượt đều không hiện lỗi. AVD vẫn mở được màn Tài khoản từ phiên PLAYER sau khi cài.
 
 ---

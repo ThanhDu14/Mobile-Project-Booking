@@ -14,7 +14,13 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
 import com.example.booking_app.R
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.feature.notification.data.DataStoreNotificationPreferenceCache
+import com.example.booking_app.feature.notification.data.FirestoreNotificationPreferencesRepository
+import com.example.booking_app.feature.notification.data.FirestoreNotificationRepository
+import com.example.booking_app.feature.notification.data.FirestoreNotificationRouteResolver
 import com.example.booking_app.feature.notification.data.NotificationModule
+import com.example.booking_app.feature.notification.data.NotificationPreferenceCache
 import com.example.booking_app.feature.notification.domain.*
 import dagger.Module
 import dagger.Provides
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.hamcrest.Matchers.allOf
+import javax.inject.Provider
 
 class NotificationTestRunner : AndroidJUnitRunner() {
     override fun newApplication(cl: ClassLoader, className: String, context: Context): Application =
@@ -50,8 +57,15 @@ object NotificationUiFixture {
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [NotificationModule::class])
 object NotificationUiModule {
-    @Provides fun session(): NotificationSession = object : NotificationSession { override val uids = NotificationUiFixture.uids }
-    @Provides fun repository(): NotificationRepository = object : NotificationRepository {
+    private fun ownerEmulator() = InstrumentationRegistry.getArguments().getString("notificationOwnerEmulator") == "true"
+
+    @Provides fun cache(real: DataStoreNotificationPreferenceCache): NotificationPreferenceCache = real
+
+    @Provides fun session(manager: SessionManager): NotificationSession =
+        if (ownerEmulator()) NotificationModule.session(manager)
+        else object : NotificationSession { override val uids = NotificationUiFixture.uids }
+
+    @Provides fun repository(real: Provider<FirestoreNotificationRepository>): NotificationRepository = if (ownerEmulator()) real.get() else object : NotificationRepository {
         override suspend fun loadPage(after: NotificationCursor?): NotificationPage {
             val items = NotificationUiFixture.allItems ?: return NotificationUiFixture.response.await()
             val offset = (after as? NotificationUiFixture.Cursor)?.offset ?: 0
@@ -59,21 +73,27 @@ object NotificationUiModule {
                 if (offset + 30 < items.size) NotificationUiFixture.Cursor(offset + 30) else null)
         }
         override suspend fun loadById(id: String): Notification? { NotificationUiFixture.lookedUp += id; return NotificationUiFixture.pushItem }
-        override suspend fun markRead(id: String) { NotificationUiFixture.marked += id }
+        override suspend fun markRead(id: String) {
+            NotificationUiFixture.pushItem?.takeIf { it.id == id }?.let {
+                NotificationUiFixture.pushItem = it.copy(isRead = true)
+            }
+            NotificationUiFixture.marked += id
+        }
         override suspend fun markAllRead() {
             NotificationUiFixture.allReadCalls++
             NotificationUiFixture.allItems = NotificationUiFixture.allItems?.map { it.copy(isRead = true) }
         }
     }
-    @Provides fun preferences(): NotificationPreferencesRepository = object : NotificationPreferencesRepository {
-        override suspend fun load() = NotificationUiFixture.preferences.await()
-        override suspend fun loadSnapshot() = NotificationPreferenceSnapshot(load(), NotificationUiFixture.fromCache)
-        override suspend fun setEnabled(types: Set<NotificationType>, enabled: Boolean) {
-            if (NotificationUiFixture.failSave) error("offline")
-            NotificationUiFixture.values = NotificationUiFixture.values + types.associateWith { enabled }
+    @Provides fun preferences(real: Provider<FirestoreNotificationPreferencesRepository>): NotificationPreferencesRepository =
+        if (ownerEmulator()) real.get() else object : NotificationPreferencesRepository {
+            override suspend fun load() = NotificationUiFixture.preferences.await()
+            override suspend fun loadSnapshot() = NotificationPreferenceSnapshot(load(), NotificationUiFixture.fromCache)
+            override suspend fun setEnabled(types: Set<NotificationType>, enabled: Boolean) {
+                if (NotificationUiFixture.failSave) error("offline")
+                NotificationUiFixture.values = NotificationUiFixture.values + types.associateWith { enabled }
+            }
         }
-    }
-    @Provides fun resolver(): NotificationRouteResolver = object : NotificationRouteResolver {
+    @Provides fun resolver(real: Provider<FirestoreNotificationRouteResolver>): NotificationRouteResolver = if (ownerEmulator()) real.get() else object : NotificationRouteResolver {
         override suspend fun resolve(item: Notification): String? = null
     }
 }
@@ -328,7 +348,16 @@ class NotificationUiTest {
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
         val renderer = com.example.booking_app.feature.notification.data.NotificationPushRenderer(context)
         com.example.booking_app.feature.notification.data.NotificationChannels(context).ensureCreated()
-        val tapFromShade = InstrumentationRegistry.getArguments().getString("notificationTapFromShade") == "true"
+        val arguments = InstrumentationRegistry.getArguments()
+        val tapFromShade = arguments.getString("notificationTapFromShade") == "true"
+        val manualShadeTap = arguments.getString("notificationManualShadeTap") == "true"
+        require(!manualShadeTap || tapFromShade)
+        val originalAccessibilityFlags = automation.serviceInfo.flags
+        if (tapFromShade && !manualShadeTap) {
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
+        }
 
         fun tapNotification(state: String) {
             val title = "Saved $state title"
@@ -340,20 +369,24 @@ class NotificationUiTest {
             val notification = renderer.build(push)
             val postedNotification = if (tapFromShade) {
                 val publicVersion = android.app.Notification.Builder.recoverBuilder(context, notification.publicVersion)
-                    .setContentText(label).build()
+                    .setContentTitle(label).setContentText(label).build()
                 android.app.Notification.Builder.recoverBuilder(context, notification)
-                    .setContentText(label).setPublicVersion(publicVersion).build()
+                    .setContentTitle(label).setContentText(label).setPublicVersion(publicVersion).build()
             } else notification
             manager.notify(id, 1, postedNotification)
             val postedDeadline = android.os.SystemClock.uptimeMillis() + 3_000
             while (manager.activeNotifications.none { it.tag == id } && android.os.SystemClock.uptimeMillis() < postedDeadline) Thread.sleep(50)
             val posted = manager.activeNotifications.single { it.tag == id }.notification
-            if (tapFromShade) {
-                // Pull from the left, where devices with split system panels open notifications.
-                val metrics = context.resources.displayMetrics
-                val x = metrics.widthPixels / 4
-                automation.executeShellCommand("input swipe $x 1 $x ${metrics.heightPixels / 2} 450").use { }
-                val entry = awaitWindowWithText(label).findAccessibilityNodeInfosByText(label).first { it.isVisibleToUser }
+            if (manualShadeTap) {
+                // Keep the fixture alive while an operator taps the demo row in SystemUI.
+                val command = automation.executeShellCommand("cmd statusbar expand-notifications")
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(command).use { it.readBytes() }
+                android.util.Log.i("NotificationAcceptance", "Manual shade tap ready: $state")
+            } else if (tapFromShade) {
+                // Open the notification panel explicitly on devices that split it from quick settings.
+                org.junit.Assert.assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+                val entry = awaitWindowWithText(label, includeOtherWindows = true)
+                    .findAccessibilityNodeInfosByText(label).first { it.isVisibleToUser }
                 val target = generateSequence(entry) { it.parent }.first { it.isClickable }
                 org.junit.Assert.assertTrue(target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
             } else {
@@ -368,14 +401,20 @@ class NotificationUiTest {
                     automation.dropShellPermissionIdentity()
                 }
             }
-            awaitWindowWithText(body)
+            awaitWindowWithText(body, timeoutMillis = if (manualShadeTap) 120_000 else 8_000)
             org.junit.Assert.assertTrue(id in NotificationUiFixture.lookedUp)
             org.junit.Assert.assertTrue(id in NotificationUiFixture.marked)
+            org.junit.Assert.assertEquals(true, NotificationUiFixture.pushItem?.isRead)
             val config = context.resources.configuration
-            val theme = InstrumentationRegistry.getArguments().getString("notificationTheme", "light")
+            val theme = arguments.getString("notificationTheme", "light")
+            val method = when {
+                manualShadeTap -> "manual-shade"
+                tapFromShade -> "accessibility-shade"
+                else -> "pending-intent"
+            }
             val screenshot = java.io.File(context.getExternalFilesDir(null), "notification-${config.screenWidthDp}dp-$theme-tap-$state.png")
             screenshot.outputStream().use { automation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-            android.util.Log.i("NotificationAcceptance", "Posted notification opened and marked read: $state (shade=$tapFromShade)")
+            android.util.Log.i("NotificationAcceptance", "Posted notification opened and marked read: $state method=$method destination=saved-detail isRead=true")
         }
 
         try {
@@ -383,15 +422,23 @@ class NotificationUiTest {
                 awaitDisplayed(withContentDescription(R.string.notification_title))
                 tapNotification("foreground")
             }
+            if (manualShadeTap) return
             ActivityScenario.launch(com.example.booking_app.MainActivity::class.java).use {
                 awaitDisplayed(withContentDescription(R.string.notification_title))
                 org.junit.Assert.assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))
+                val homeDeadline = android.os.SystemClock.uptimeMillis() + 3_000
+                while (it.state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                    android.os.SystemClock.uptimeMillis() < homeDeadline) Thread.sleep(50)
+                org.junit.Assert.assertFalse(it.state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
                 tapNotification("background")
             }
             tapNotification("reopened")
         } finally {
             listOf("foreground", "background", "reopened").forEach { manager.cancel("tap-$it", 1) }
-            if (tapFromShade) automation.executeShellCommand("cmd statusbar collapse").use { }
+            if (tapFromShade) {
+                automation.executeShellCommand("cmd statusbar collapse").use { }
+                automation.serviceInfo = automation.serviceInfo.apply { flags = originalAccessibilityFlags }
+            }
             instrumentation.runOnMainSync {
                 val monitor = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 monitor.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
@@ -400,12 +447,16 @@ class NotificationUiTest {
         }
     }
 
-    private fun awaitWindowWithText(value: String): android.view.accessibility.AccessibilityNodeInfo {
+    private fun awaitWindowWithText(
+        value: String,
+        includeOtherWindows: Boolean = false,
+        timeoutMillis: Long = 8_000,
+    ): android.view.accessibility.AccessibilityNodeInfo {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val deadline = android.os.SystemClock.uptimeMillis() + 8_000
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMillis
         while (android.os.SystemClock.uptimeMillis() < deadline) {
-            val root = automation.rootInActiveWindow
-            if (root?.findAccessibilityNodeInfosByText(value)?.any { it.isVisibleToUser } == true) return root
+            val roots = if (includeOtherWindows) automation.windows.mapNotNull { it.root } else listOfNotNull(automation.rootInActiveWindow)
+            roots.firstOrNull { root -> root.findAccessibilityNodeInfosByText(value).any { it.isVisibleToUser } }?.let { return it }
             Thread.sleep(50)
         }
         throw AssertionError("Expected text was not shown: $value. Active window: ${automation.rootInActiveWindow?.packageName}")

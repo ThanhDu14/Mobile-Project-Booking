@@ -101,3 +101,7 @@ User approved B1 (payment source will be supplied later) and B2 with the stated 
 Các producer booking kết quả/timeout dùng bookingId/type. B1 giữ inbox ID checkout hiện có và dùng bookingId của buổi sớm nhất cho đơn định kỳ. B2 và RR1 dùng bookingId/type cho mỗi reminder một lần. D3 dùng session/UID/requestId, D4 dùng session/requestId/type, W1 giữ identity đã chốt của waitlist. Owner review và revoke giữ identity nguồn đã chốt, R1 dùng reviewId/generation/type. SYSTEM dùng adminUid/requestId.
 
 F1 dùng groupId, type, subtype hoặc chatId và ID nguồn. P2 dùng venueId/code/type và publishedAt để bảo toàn lần phát đầu. Worker ghép family, identity, UID và type cho ID inbox/job. Cursor và writes cùng commit ở mọi nhánh phân trang. Điều kiện reminder B2, RR1 và audit chi tiết nguồn được lưu trong [event-integration](contracts/event-integration.md).
+
+## Bản xem trước thông báo ngày 04/12/2026
+
+Người dùng duyệt bản xem trước cho tất cả loại thông báo khi đã mở khóa và chọn ẩn mục có bản xem trước trên màn hình khóa bảo mật. Quyết định này cập nhật phần hiển thị Android của P1. FCM vẫn gửi đúng `recipientUid` và `notificationId` qua data-only. Sau khi đối chiếu UID, Android đọc tiêu đề và nội dung từ Firestore inbox của phiên đang dùng. Chat đọc thêm tin gốc nếu còn hiển thị và Firestore cho phép. Android dùng `VISIBILITY_SECRET` cho mục có bản xem trước và câu chung khi tải thất bại hoặc quá thời gian chờ. Khi đổi hoặc mất phiên, Android xóa các mục của tài khoản trước khỏi khay.

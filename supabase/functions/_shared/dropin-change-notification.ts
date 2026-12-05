@@ -1,7 +1,7 @@
 import { HttpError } from "./auth.ts";
 import { UUID } from "./dropin-tx.ts";
 import * as fs from "./firestore.ts";
-import { notificationInboxId, prepareNotification, sha256 } from "./notification-enqueue.ts";
+import { notificationInboxId, pendingFanoutFilters, prepareNotification, sha256 } from "./notification-enqueue.ts";
 
 export function requireDropInCommandId(value: unknown): string {
   if (typeof value !== "string" || !UUID.test(value)) {
@@ -81,10 +81,8 @@ async function writeRecipients(tx: fs.FirestoreTransaction, identity: string, ui
 type FanoutStore = Pick<typeof fs, "query" | "runTransaction">;
 
 /** Each page writes inbox/jobs and advances its cursor atomically. FCM runs in the D1 worker. */
-export async function processDropInChangeFanouts(store: FanoutStore, now: Date): Promise<number> {
-  const jobs = await store.query("notificationFanouts", [
-    { field: "family", op: "EQUAL", value: family }, { field: "state", op: "EQUAL", value: "PENDING" },
-  ], { limit: 5 });
+export async function processDropInChangeFanouts(store: FanoutStore, now: Date, notBefore?: Date): Promise<number> {
+  const jobs = await store.query("notificationFanouts", pendingFanoutFilters(family, notBefore), { limit: 5 });
   let processed = 0;
   for (const job of jobs) {
     if (job.data.family !== family) continue;

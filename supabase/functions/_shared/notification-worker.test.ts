@@ -2,7 +2,7 @@ import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.19";
 import * as fs from "./firestore.ts";
 import { NOTIFICATION_TYPES, prepareNotification, sha256 } from "./notification-enqueue.ts";
 import { runDeliveryWorker, cleanupDeliveries, type DeliveryStore, type Sender } from "./notification-worker.ts";
-import { httpV1Sender } from "./notification-fcm.ts";
+import { checkFcmConfiguration, httpV1Sender } from "./notification-fcm.ts";
 import { handleNotificationDelivery } from "../notification-delivery/handler.ts";
 Deno.env.set("FIREBASE_PROJECT_ID", "demo-notification-delivery");
 type Doc = Record<string, unknown>;
@@ -186,6 +186,24 @@ Deno.test("worker: target budget failure is explicit, never truncated into parti
   assertEquals(sends, 0); assertEquals(m.docs.get(job)?.state, "FAILED");
   assertEquals(m.docs.get(job)?.lastErrorCode, "TARGET_BUDGET"); assertEquals(m.docs.has("users/u/notifications/inbox"), true);
 });
+Deno.test("rollout cutoff keeps old inboxes, skips their queued pushes and sends events at the boundary", async () => {
+  const { store, docs, enqueue } = memory();
+  const job = await enqueue();
+  const old = `${job}-old`, expired = `${job}-leased`;
+  docs.set(old, { ...docs.get(job)!, createdAt: new Date(at.getTime() - 1) });
+  docs.set(expired, { ...docs.get(old)!, state: "LEASED", leaseUntil: at });
+  const sent: string[] = [];
+  const result = await runDeliveryWorker(store, async token => { sent.push(token); return { kind: "accepted" }; }, () => at, at);
+  assertEquals(result, { claims: 1, requests: 2, skippedBeforeCutover: 2 });
+  assertEquals(sent, ["a", "b"]);
+  for (const path of [old, expired]) {
+    assertEquals(docs.get(path)?.state, "SKIPPED");
+    assertEquals(docs.get(path)?.lastErrorCode, "BEFORE_PUSH_CUTOVER");
+    assertEquals([...docs.keys()].some(key => key.startsWith(`${path}/tokens/`)), false);
+  }
+  assertEquals(docs.get(job)?.state, "SENT");
+  assertEquals(docs.get("users/u/notifications/inbox")?.isRead, false);
+});
 Deno.test("retention cleanup resumes at 100 child receipts per job without deleting parent early", async () => {
   const m = memory(), job = await m.enqueue();
   Object.assign(m.docs.get(job)!, { state: "SENT", updatedAt: at });
@@ -210,10 +228,33 @@ Deno.test("FCM adapter: data-only payload and typed UNREGISTERED vs invalid argu
     const send = httpV1Sender(async () => Response.json({ error: { details } }, { status, headers: { "Retry-After": "120" } }), async () => "fake", () => "demo");
     assertEquals((await send("raw", { recipientUid: "u", notificationId: "n" })).kind, expected);
   }
+  const resultFor = async (status: number, details: object[]) => await httpV1Sender(
+    async () => Response.json({ error: { message: "private body", details } }, { status }),
+    async () => "fake", () => "demo",
+  )("raw", { recipientUid: "u", notificationId: "n" });
+  assertEquals(await resultFor(403, [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "SENDER_ID_MISMATCH" }]),
+    { kind: "failed", errorCode: "FCM_SENDER_ID_MISMATCH" });
+  assertEquals(await resultFor(403, [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "SERVICE_DISABLED" }]),
+    { kind: "failed", errorCode: "FCM_API_DISABLED" });
+  assertEquals(await resultFor(403, []), { kind: "failed", errorCode: "FCM_PERMISSION_DENIED" });
+  assertEquals(await resultFor(400, [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "UNREGISTERED" }]),
+    { kind: "failed", errorCode: "FCM_INVALID_ARGUMENT" });
 });
 Deno.test("worker HTTP entrypoint: POST and cron auth required; emulator cannot use real FCM", async () => {
   assertEquals((await handleNotificationDelivery(new Request("http://localhost", { method: "GET" }))).status, 405);
   assertEquals((await handleNotificationDelivery(new Request("http://localhost", { method: "POST" }), { cronSecret: "x" })).status, 401);
+  assertEquals((await handleNotificationDelivery(new Request("http://localhost?check=fcm-config", { method: "POST" }),
+    { cronSecret: "x" })).status, 401);
+});
+Deno.test("FCM configuration checks OAuth scopes and IAM without calling the send endpoint", async () => {
+  const scopes: string[] = [];
+  const result = await checkFcmConfiguration(async (url, options) => {
+    assertEquals(url, "https://cloudresourcemanager.googleapis.com/v3/projects/demo-notification:testIamPermissions");
+    assertEquals(JSON.parse(String(options?.body)), { permissions: ["cloudmessaging.messages.create"] });
+    return Response.json({ permissions: ["cloudmessaging.messages.create"] });
+  }, async requested => { scopes.push(...requested); return "fake"; }, () => "demo-notification");
+  assertEquals(result, { firebaseProject: "demo-notification", messagingTokenAvailable: true, iamHttpStatus: 200, canSend: true });
+  assertEquals(scopes, ["https://www.googleapis.com/auth/cloud-platform", "https://www.googleapis.com/auth/firebase.messaging"]);
 });
 Deno.test("worker HTTP authorized harness uses fake FCM and refuses emulator calls without it", async () => {
   const previous = Deno.env.get("FIRESTORE_EMULATOR_HOST");
@@ -224,8 +265,39 @@ Deno.test("worker HTTP authorized harness uses fake FCM and refuses emulator cal
     const response = await handleNotificationDelivery(request(), { store: m.store, cronSecret: "secret", send: async () => ({ kind: "accepted" }) });
     assertEquals(response.status, 200);
     assertEquals(await response.json(), {
-      claims: 0, requests: 0, cleaned: 0, dropInPages: 0, groupPages: 0, vouchersPublished: 0, promotionPages: 0,
+      claims: 0, requests: 0, skippedBeforeCutover: 0, cleaned: 0, dropInPages: 0, groupPages: 0, vouchersPublished: 0, promotionPages: 0,
     });
     assertEquals((await handleNotificationDelivery(request(), { store: m.store, cronSecret: "secret" })).status, 503);
+    const probe = await handleNotificationDelivery(new Request("http://localhost?check=fcm-config", {
+      method: "POST", headers: { "x-cron-secret": "secret" },
+    }), { cronSecret: "secret" });
+    assertEquals(probe.status, 503);
+    assertEquals(await probe.json(), { error: "HOSTED_CONFIGURATION_ONLY" });
   } finally { if (previous === undefined) Deno.env.delete("FIRESTORE_EMULATOR_HOST"); else Deno.env.set("FIRESTORE_EMULATOR_HOST", previous); }
+});
+Deno.test("worker HTTP refuses a malformed rollout boundary without touching the store", async () => {
+  const previous = Deno.env.get("NOTIFICATION_PUSH_NOT_BEFORE");
+  Deno.env.set("NOTIFICATION_PUSH_NOT_BEFORE", "0");
+  try {
+    const response = await handleNotificationDelivery(new Request("http://localhost", {
+      method: "POST", headers: { "x-cron-secret": "secret" },
+    }), { cronSecret: "secret", send: async () => ({ kind: "accepted" }) });
+    assertEquals(response.status, 503);
+    assertEquals(await response.json(), { error: "INVALID_PUSH_CUTOVER" });
+  } finally {
+    if (previous === undefined) Deno.env.delete("NOTIFICATION_PUSH_NOT_BEFORE");
+    else Deno.env.set("NOTIFICATION_PUSH_NOT_BEFORE", previous);
+  }
+});
+Deno.test("worker uses the cutoff pinned by the authenticated cron schedule", async () => {
+  const m = memory(), job = await m.enqueue();
+  const request = new Request("http://localhost", { method: "POST", headers: {
+    "x-cron-secret": "secret", "x-notification-push-not-before": new Date(at.getTime() + 1).toISOString(),
+  } });
+  const response = await handleNotificationDelivery(request, { store: m.store, cronSecret: "secret", now: () => at,
+    send: async () => { throw new Error("an old job must not call FCM"); } });
+  assertEquals(response.status, 200);
+  const result = await response.json();
+  assertEquals([result.requests, result.skippedBeforeCutover], [0, 1]);
+  assertEquals(m.docs.get(job)?.lastErrorCode, "BEFORE_PUSH_CUTOVER");
 });

@@ -1,0 +1,109 @@
+2026-12-04 UTC · T056 · hosted observation and local test summaries
+Serials: B vivo V2247 API 35 SHA-256 prefix ed5aa54484bb; A emulator-5554 DatCau_F100_Player API 37.
+ADB device commands targeted the intended serial with -s. Package com.example.booking_app, version 1.0 (1).
+Build from b17da1d7 and existing OWNER working-tree changes. DEX verification found awaitPushUid, NotificationMessaging,
+syncOnce, RETRY_DELAYS_MS, syncRequests and MainActivity$onNewIntent$1 in the APK pulled from B.
+Firebase mobile-22e6c sender 1069839133567; Supabase dbjzrpmtslncogipwpai; USE_EMULATOR=false.
+Firebase apps:android:sha:list (read only): initial debug SHA-1 registered=false; historical debug SHA-1 registered=true.
+01:12:39.108Z B: reinstalled main APK with registered signer; pulled base.apk and matched SHA-256 below.
+01:12:59.485Z A: reinstalled same APK; pulled base.apk and matched SHA-256 below.
+APK SHA-256=468DA8B5300FABD3A1535AF318464C08C87919C19DF153AEFC30E4376D4AF54E
+01:13:55.541Z B: Firebase Auth notified ID-token listeners. Activity later showed tab_owner_today.
+01:14:30.718Z B: POST_NOTIFICATIONS=true after permission grant for the main package.
+01:15:12Z B: app importance DEFAULT; general channel smashnow_notifications importance 3.
+01:15:29.615Z B: after returning from Home, registration metadata absent while SDK token cache was being refreshed.
+01:15:34.428Z B: rotationRequired=false; SDK sender matches; SDK token hash matches local metadata and Firestore fcmTokens (HTTP 200).
+01:15:56.259Z B: UID hash 39fd252113c7; saved registered UID matches current Firebase Auth UID.
+
+Hosted pg_cron/pg_net read-only sample 01:05:27.368Z:
+  booking-reminders, notification-delivery active; schedule per minute; expected endpoints and cutover header present.
+  Both had 823 runs in the sampled 24h, latest at 01:05:00Z with SQL succeeded and HTTP 200.
+  Cutover retained: 2026-12-03T11:22:05.374Z. No replay or jobs run manually.
+01:46:55.731Z read-only recheck: cutover_matches=true in both active cron commands.
+
+Local Gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug: BUILD SUCCESSFUL.
+  JVM 1817 total, 2 skipped, 0 failures and 0 errors; NotificationTokenEngineTest 13 passed.
+  Lint 0 errors, 921 warnings.
+Local Deno validate-backend.ps1 -Suite Fake: 69 passed, 0 failed.
+Local Firebase emulators:exec --project demo-smashnow --only auth,firestore:
+  Rules (notification-security, notification-delivery-security, users-profile, chats): 48 passed.
+  Deno (notification-emulator, chats, chat-send, booking-payment-confirm notification): 20 passed.
+
+01:19:55.762Z hosted preflight: A PLAYER ACTIVE uid=8bc7fce58202; B OWNER APPROVED ACTIVE uid=39fd252113c7.
+DIRECT chat=1dde573a5a81, one matching pair, chat ACTIVE, B not muted. All IDs use SHA-256 prefixes.
+
+Foreground initial attempt, excluded from acceptance:
+01:20:11.635Z B app focused with live PID, outside chat.
+01:21:08.007Z source=7cf2082f9ed7; 01:21:07.791Z inbox=44c34c5020f8 and job=cc078e023cbb created.
+01:21:25.233Z B participant viewing=true; chat opened before delivery, inbox isRead=false.
+01:22:01.428Z job updated SKIPPED, B token selected, device receipt SKIPPED / CHAT_SUPPRESSED, acceptedAt absent.
+01:22:39.910Z B viewing=false after leaving chat. The following attempt used a new source and job.
+
+Foreground accepted attempt:
+01:22:43.112Z B app focused with live PID, outside chat.
+01:23:18.858Z source=b176726b09da; 01:23:18.672Z inbox=91bbd8ba665d and job=b911207270b5 created.
+01:24:01.698Z B device receipt SENT, acceptedAt. 01:24:01.772Z job SENT, attempt=1.
+01:24:01.840Z Android callback inbox=91bbd8ba665d submitted=true, active notification verified.
+01:24:37.788Z SystemUI visibility; 01:24:39.492Z shade captured.
+01:24:49.831Z SystemUI clicked. 01:25:16.617Z destination chat hash=1dde573a5a81; 01:25:17.494Z chat captured.
+01:25:19.503Z Firestore inbox=91bbd8ba665d isRead=true.
+
+Background:
+01:25:51.339Z B launcher focused, app PID present, stopped=false. 01:25:53.261Z B viewing=false.
+01:26:29.142Z source=e87db130651c; 01:26:29.009Z inbox=96d2e36289fd and job=eea2e301fbdd created.
+01:27:01.444Z B device receipt SENT, acceptedAt. 01:27:01.501Z job SENT, attempt=1.
+01:27:01.705Z Android callback inbox=96d2e36289fd submitted=true, active notification verified.
+01:27:05.183Z SystemUI visibility; 01:27:07.062Z shade captured.
+01:27:11.656Z SystemUI clicked. 01:27:40.554Z destination chat hash=1dde573a5a81; 01:27:41.473Z chat captured.
+01:27:43.444Z Firestore inbox=96d2e36289fd isRead=true.
+
+Cold-start:
+01:28:11.667Z B launcher focused after Home; first am kill left the process present.
+01:28:31.286Z B after adb -s <B> shell am kill --user 0 com.example.booking_app: PID absent, stopped=false.
+01:29:01.464Z PID absent, stopped=false. 01:29:01.860Z source=18e2d304732a.
+01:29:01.721Z inbox=f844735673f3 and job=5f47364e8192 created. 01:29:02.412Z PID still absent, stopped=false.
+01:30:03.846Z PID still absent, stopped=false.
+01:30:04.059Z B device receipt SENT, acceptedAt. 01:30:04.151Z job SENT, attempt=1.
+01:30:04.807Z first sample with PID present. 01:30:07.104Z Android callback inbox=f844735673f3 submitted=true, active notification verified.
+01:30:09.114Z SystemUI visibility; 01:30:11.168Z shade captured.
+01:30:13.802Z SystemUI clicked. 01:30:36.586Z destination chat hash=1dde573a5a81; 01:30:37.455Z chat captured.
+01:30:39.608Z Firestore inbox=f844735673f3 isRead=true.
+
+Source createdAt is Firestore REQUEST_TIME. Inbox and job createdAt are captured by the producer before the transaction commits.
+Screenshot SHA-256 (.gradle/t056-2026-12-04):
+foreground-shade.png 02BF852837E68A61D026290A1D4281EFF3C6127850A372D219D270F2523CC728
+foreground-chat.png 6DE53F15FD8B649E94BBE187A1E40CE6F5C27EE4AD0C34DC356AD40C9329444C
+background-shade.png BB20ADE791A8DAC3FCD102FE1B661D776F24BDB342807826BDCE0612DCF128ED
+background-chat.png 184F54B763BFFD547DFD6B598EA44CB6904AAD4BD92E107CA6FBAD15A892888F
+cold-start-shade.png 1E48D42FE84784BC3572E9F92C811B3B71693A6EB2F1FBFB44D4596E3BB9C726
+cold-start-chat.png 05D62271338577090F1F7244A0FEAF75CAE5135FA232DEF8408C729E50A2F16E
+
+Preview follow-up:
+02:02Z device check: B vivo at Home, POST_NOTIFICATIONS=true, OWNER session and SDK token match Firestore registration. A PLAYER on emulator-5554; DIRECT chat=1dde573a5a81. APK SHA-256 read from B: 06F22B957C7A2FA8D539574AF0FD556BA8AA26AB2C15BB8FBC1E72B2D59508ED.
+02:01:55.159Z source=ed450a58d41f; 02:01:55.016Z inbox=dda8a6db328d and job=da15d559ce8a created.
+02:02:01.868Z B receipt SENT. 02:02:03.514Z callback submitted=true. 02:02:57.345Z SystemUI clicked before the first screenshot. The 02:03:50.160Z sample found isRead=true.
+02:03:20.560Z source=4cdcb00d25bd; 02:03:20.325Z inbox=50c1e1ec48b5 and job=3088236683a0 created. 02:04:01.318Z job SKIPPED, B receipt CHAT_SUPPRESSED while B viewed the chat.
+
+Preview visible while unlocked:
+02:04:15.007Z B returned to Home. 02:04:43.457Z B viewing=false.
+02:07:14.301Z source=96e67764eccc; 02:07:13.824Z inbox=4a65ac123446 and job=9a39c0781bb4 created.
+02:08:01.205Z B receipt SENT. 02:08:02.444Z callback submitted=true. 02:08:09.627Z SystemUI visibility. 02:08:11.547Z screenshot showed the chat preview text in the shade.
+02:08:31.252Z the active Android record body matched the Firestore source text and visibility=SECRET. Inbox isRead=false.
+02:08:45.545Z SystemUI clicked. 02:09:57.770Z Firestore inbox=4a65ac123446 isRead=true. 02:09:58.846Z destination chat hash=1dde573a5a81 confirmed; screenshot saved at 02:09:59.555Z.
+The same shade screenshot also shows source=4946efbf907b, inbox=d71be6861916 and job=0e7ccff41be1. B receipt SENT at 02:08:01.902Z, callback submitted=true at 02:08:03.036Z and SystemUI clicked at 02:08:12.408Z. The 02:08:31.252Z sample found isRead=true for that inbox.
+
+Preview while secure keyguard is showing:
+02:10:27.851Z B at secure keyguard. 02:10:29.863Z B viewing=false.
+02:10:39.362Z source=13a827fa2189; 02:10:38.875Z inbox=889d4ebf6221 and job=c1ba2f08b742 created. 02:11:01.097Z B receipt SENT; callback submitted=true at 02:11:02.346Z.
+02:11:04.312Z keyguard was already dismissed at the first capture check. Locked B again while the record was still active.
+02:11:40.640Z and 02:11:41.668Z device policy showed secure=true, showing=true and SCREEN_STATE_ON on either side of the 02:11:41.545Z screenshot. Other apps' notifications were visible. The SmashNow record was absent from the lock screen.
+02:12:16.785Z Android record still active with SECRET visibility and text matching the Firestore source. Inbox isRead=false.
+02:13:29.308Z secure keyguard no longer showing; 02:13:29.841Z SystemUI visibility for the same notification. The 02:13:31.664Z screenshot showed the source text after unlocking.
+02:13:32.364Z SystemUI clicked. 02:15:03.244Z Firestore inbox=889d4ebf6221 isRead=true. 02:15:03.695Z destination chat hash=1dde573a5a81 confirmed; screenshot saved at 02:15:04.757Z.
+
+Preview screenshot SHA-256 (.gradle/t056-2026-12-04):
+preview-shade.png E042D46B720D4AD6FEF0EE4CBE0D623F131E5D5F150447DCBB70FE4D4E5A0F7A
+preview-chat.png D8B0A39F5C61DA1E0C172BC44E5417E61FDA0D5A1D51E051D39EAEE54B968BFB
+preview-locked.png A17135B790488AD46194D59AE99344E4ACE1650BA48391AE47711C6880393FDC
+preview-after-unlock.png 0FEA4CBD5F22086436502DE5C6907766D80E3E3C720F59C5918892C5B6D93532
+preview-lock-chat.png E926500842EA46DD36F3CFEBF25A9ED92114D3417C5339F182613AFC6B34964E

@@ -1,0 +1,112 @@
+Feature 100 T056 · additional sender AVD run · 2026-12-03 UTC
+Branch fix-feat/100-notification; base d6606b83
+adb devices -l: B vivo V2247, Android API 35, serial SHA-256 prefix ed5aa54484bb
+adb devices -l: A emulator-5554, DatCau_T056_A, Android API 37, sdk_gphone16k_x86_64
+Device operations used adb -s with the individual serial. The vivo serial is omitted below.
+
+SENDER AVD
+emulator -list-avds -> no existing AVD before setup
+emulator -accel-check -> WHPX installed and usable
+Android SDK tools Windows archive commandlinetools-win-15859902_latest.zip SHA-256=90AE805D20434428BFFCB699C290860F19BB5F66A67E6B330067E3DE801FB04A
+avdmanager create avd --name DatCau_T056_A --package "system-images;android-37.2;google_apis_ps16k;x86_64" --path <workspace AVD data path> --device pixel_6
+2026-12-03T12:43:25.785Z emulator -avd DatCau_T056_A -port 5554 -gpu software -memory 1536 -cores 2 -no-snapshot-load -no-snapshot-save -no-boot-anim
+2026-12-03T12:44:52.291Z adb -s emulator-5554 shell getprop sys.boot_completed -> 1
+adb -s emulator-5554 install -r <fixed debug APK> -> Success
+adb -s emulator-5554 shell pm path com.example.booking_app; adb -s emulator-5554 pull <base.apk> <local inspection file>; Get-FileHash <local inspection file>
+2026-12-03T12:45:29.328Z A main app resumed; read-back SHA-256 A6E0C84748677F9BE3557FDE8C0EED0D130A375395DDB768661EF172451199E9
+2026-12-03T12:50:07Z main APK on A has no Firebase Auth account store
+2026-12-03T12:52:17.482Z A main app returned to foreground after local instrumentation
+
+RECEIVER B
+adb -s <vivo serial> shell pm path com.example.booking_app; adb -s <vivo serial> pull <base.apk> <local inspection file>; Get-FileHash <local inspection file>
+2026-12-03T12:39:57.062Z B read-back SHA-256 A6E0C84748677F9BE3557FDE8C0EED0D130A375395DDB768661EF172451199E9 matches the build with awaitPushUid and the debug callback marker
+APK configuration firebaseProject=mobile-22e6c firebaseSender=1069839133567 supabaseProject=dbjzrpmtslncogipwpai
+adb -s <vivo serial> shell dumpsys package com.example.booking_app; adb -s <vivo serial> shell dumpsys notification
+POST_NOTIFICATIONS=true channel=smashnow_notifications importance=3 deleted=false
+node .gradle/t056-avd/receiver-token-metadata.cjs with T056_RECEIVER_SERIAL set to B
+2026-12-03T12:42:05Z device registration readable, sender and SDK token match Firestore fcmTokens, rotationRequired=false, Firebase HTTP 200, recipient hash=39fd252113c7
+2026-12-03T12:50:07.346Z adb -s <vivo serial> shell pidof com.example.booking_app -> no PID; dumpsys package stopped=false; POST_NOTIFICATIONS=true
+
+LOCAL DIRECT AND FAKE FCM
+adb -s emulator-5554 install -r <.adminlocal demo APK> -> Success
+adb -s emulator-5554 install -r -t <demo instrumentation APK> -> Success
+2026-12-03T12:48:24.450Z firebase emulators:exec --config .gradle/f100-audit/device-firebase.json --project demo-admin-repair --only auth,firestore <local AVD DIRECT runner>
+Local runner uses Deno scripts/notification/serve-local.ts bound to 127.0.0.1:18765, Auth Emulator host port 19099 and Firestore Emulator host port 18080.
+scripts/notification/validate-device-emulator.ps1 -SkipInstall -Serial emulator-5554 -FirestorePort 18080 -AuthPort 19099 -ProducerPhase direct -ProducerSecret <ephemeral local secret>
+2026-12-03T12:48:53.077Z OK (1 test); two synthetic Firebase Emulator accounts, initial DIRECT HTTP 201, duplicate HTTP 200, actor excluded, one recipient inbox item, authenticated chat route, isRead=true, deleted-source fallback
+The DIRECT test uses a muted synthetic OWNER recipient and verifies the inbox path.
+2026-12-03T12:49:45.160Z scripts/notification/validate-backend.ps1 -Suite Fake -> 69 passed, 0 failed
+
+LOCAL AVD SHADE AND PENDINGINTENT
+adb -s emulator-5554 shell am instrument -w -r -e class com.example.booking_app.feature.notification.NotificationUiTest#postedNotificationIntentOpensMainActivityInEachLifecycleState -e notificationTapFromShade true -e localSupabaseKey notification-local-placeholder com.example.booking_app.adminlocal.test/com.example.booking_app.feature.notification.NotificationTestRunner
+2026-12-03T12:50:11.122Z FAIL (1 test); expected demo foreground text absent from accessibility search; active window com.android.systemui
+scripts/notification/validate-device.ps1 -SkipInstall -Device emulator-5554 -Variant phone-light -EvidenceRoot .gradle/t056-avd/device/regression
+2026-12-03T12:50:50.174Z item=b736dc7758b5 foreground method=pending-intent destination=saved-detail isRead=true
+2026-12-03T12:50:55.593Z item=3e884be4ff11 background method=pending-intent destination=saved-detail isRead=true
+2026-12-03T12:50:58.763Z item=157372663cbb reopened-activity method=pending-intent destination=saved-detail isRead=true
+2026-12-03T12:52:17.482Z OK (13 tests); cropped evidence shows only the demo fixture route
+avd-pending-intent-foreground.png SHA-256=2425B449CBBC911CA58FC4B26CF9E99E32C083F7C9B6C514501893FDD0D35164
+avd-pending-intent-background.png SHA-256=09A748AC5067DF94184248A652E0B7FEACF01468485D22CF5E7C958F9EB805A5
+avd-pending-intent-reopened.png SHA-256=871AE382D795509708051BF94FA52AC1855427074155C693C0FEAD0451F7F9A1
+
+HOSTED READ-ONLY OBSERVATION
+node .gradle/t056-avd/trace-hosted-receiver.cjs with T056_RECEIVER_SERIAL set to B
+2026-12-03T12:42:05.037Z B=39fd252113c7; 22 inbox, 15 delivery jobs, 3 DIRECT chats, 0 new inbox and 0 inbound DIRECT since cutover
+2026-12-03T12:50:17.808Z B=39fd252113c7; 3 DIRECT chats, 0 new inbox and 0 inbound DIRECT since cutover
+supabase db query --read-only --remote=dbjzrpmtslncogipwpai --file .gradle/f100-audit/hosted-cron.sql --output json
+2026-12-03T12:51:32.572Z notification-delivery and booking-reminders active, schedule=* * * * *, SQL succeeded, expected endpoints, cutover_matches=true (2026-12-03T11:22:05.374Z), HTTP 200 for both
+Foreground: BLOCKED at source; authorized hosted sender A is missing.
+Background: BLOCKED at source; authorized hosted sender A is missing.
+Cold-start: BLOCKED at source; B readiness observed; fresh event pending.
+For the three hosted cases, receipt, Android callback, shade, route and read state remain unobserved.
+
+AVD CLEANUP
+2026-12-03T12:57:31.536Z Verified exact DatCau_T056_A AVD path and evidence files.
+2026-12-03T12:58:22.920Z adb -s emulator-5554 emu kill -> stopped; adb devices -l listed vivo B.
+2026-12-03T12:58:35.367Z avdmanager delete avd --name DatCau_T056_A -> deleted; checked AVD list, manifest and data directory.
+
+RERUN · 2026-12-03 UTC
+2026-12-03T13:02:40.066Z recreated DatCau_T056_A from Android 37.2 Google APIs x86_64; emulator-5554
+2026-12-03T13:05:01.233Z application com.example.booking_app launched on A; apk read-back SHA-256=A6E0C84748677F9BE3557FDE8C0EED0D130A375395DDB768661EF172451199E9; same hash on vivo B
+2026-12-03T13:02:50.697Z B=8bc7fce58202 PLAYER; SDK token matches current Firestore registration; POST_NOTIFICATIONS=true, channel importance=3
+2026-12-03T13:07:20.604Z B foreground preflight: app focused, chat view absent, pidPresent=true, stopped=false
+2026-12-03T13:08:03.075Z hosted read only: both cron active, last SQL succeeded, correct endpoint and cutover header present, HTTP 200
+2026-12-03T13:11:30.405Z post-cutover DIRECT history for B=8bc7fce58202: one scoped incoming message
+source=09c65028adff sourceAt=2026-12-03T12:53:54.491Z chat=1dde573a5a81 recipientMatches=true actorExcluded=true
+inbox=07de8764fa46 inboxAt=2026-12-03T12:53:54.258Z isRead=false job=360c82a74af9 jobAt=2026-12-03T12:53:54.258Z jobUpdatedAt=2026-12-03T12:54:00.531Z
+jobState=SKIPPED reason=NO_TOKEN jobClaimCount=1 deviceReceipt=null acceptedAt=null androidCallback=null activeNotification=false
+The worker closes this job before issuing an FCM request when the snapshot of eligible target tokens is empty.
+
+RERUN LOCAL DIRECT, SHADE AND PENDINGINTENT
+scripts/notification/validate-backend.ps1 -Suite Fake -> 69 passed, 0 failed
+2026-12-03T13:09:29.552Z local DIRECT test on emulator-5554 OK (1 test); chat-send HTTP 201, duplicate HTTP 200; Firebase Emulator demo recipient inbox, route and isRead=true
+adb -s emulator-5554 shell am instrument -w -r -e class com.example.booking_app.feature.notification.NotificationUiTest#postedNotificationIntentOpensMainActivityInEachLifecycleState -e notificationTapFromShade true -e notificationManualShadeTap true -e localSupabaseKey notification-local-placeholder com.example.booking_app.adminlocal.test/com.example.booking_app.feature.notification.NotificationTestRunner
+2026-12-03T13:10:13.406Z fixture b736dc7758b5 ready
+2026-12-03T13:10:16.556Z SystemUI notification_visibility fixture=b736dc7758b5
+2026-12-03T13:10:23.214Z AVD screenshot shows NotificationShade and the foreground demo row
+2026-12-03T13:10:35.502Z host sent adb -s emulator-5554 shell input tap 548 751 at the demo row
+2026-12-03T13:10:35.430Z device SystemUI notification_clicked fixture=b736dc7758b5
+2026-12-03T13:10:39.026Z foreground method=manual-shade destination=saved-detail isRead=true
+2026-12-03T13:10:41.573Z OK (1 test)
+avd-shade-rerun.png SHA-256=5BA09F3601872A09B42D3FF07974BE75A1FA64BBFB51325AEEB7CE783F0CE7AD
+avd-shade-detail-rerun.png SHA-256=D26CBA81D6D816B3A8DD8733C72BBAC8289983989F750081DC4098156C9015A7
+2026-12-03T13:12:14.725Z foreground method=pending-intent destination=saved-detail isRead=true
+2026-12-03T13:12:19.433Z background method=pending-intent destination=saved-detail isRead=true
+2026-12-03T13:12:21.686Z reopened-activity method=pending-intent destination=saved-detail isRead=true
+2026-12-03T13:12:25.249Z OK (1 targeted instrumentation test)
+
+RERUN CHAT UI SEND · DEMO ONLY
+Isolated checkout d6606b83. Built com.example.booking_app.adminlocal with USE_EMULATOR=true, Firestore 10.0.2.2:18080, Auth 10.0.2.2:19099 and chat handlers 10.0.2.2:18768. Android test change in the isolated checkout adjusts local ports and captures the recipient screen.
+gradlew.bat --offline --console=plain --max-workers=2 -PadminLocalAppId=true -PadminFeature120Only=true assembleDebug assembleDebugAndroidTest -> BUILD SUCCESSFUL
+UI APK SHA-256=FAF5211F53813723D96381EC5673CD5F318C091ED8C3E334AD933E210E5B14EE
+UI test APK SHA-256=62E66B2545E6127D952FB5B89DBB2B95BE313D2AFB34D87E0F8BA17548991BDC
+adb -s emulator-5554 install -r <local chat UI APK>; adb -s emulator-5554 install -r -t <local instrumentation APK>
+adb -s emulator-5554 shell pm grant com.example.booking_app.adminlocal android.permission.ACCESS_LOCAL_NETWORK
+firebase emulators:exec --config .gradle/f100-audit/device-firebase.json --project demo-admin-repair --only auth,firestore <local Android chat UI runner>
+adb -s emulator-5554 shell am instrument -w -r -e class com.example.booking_app.feature.chat.PlayerOwnerChatFlowTest com.example.booking_app.adminlocal.test/androidx.test.runner.AndroidJUnitRunner
+2026-12-03T13:24:29.042Z local /functions/v1/chat-action HTTP 200
+2026-12-03T13:24:30.720Z local /functions/v1/chat-send HTTP 201 message=4fc53f615377
+2026-12-03T13:24:41.985Z OK (1 test); Espresso pressed the send button, verified message in the chat list, then signed in as the demo owner and verified the same message preview in the owner inbox.
+avd-direct-ui-receiver.png SHA-256=B47B5D5EC1E6AAD4C1ADE88CF5C9D4D49A67B766297E6C8DD8607AD083427837
+2026-12-03T13:25:26.692Z adb -s emulator-5554 emu kill -> stopped
+2026-12-03T13:25:59.333Z avdmanager delete avd --name DatCau_T056_A -> deleted; verified AVD list and paths

@@ -100,6 +100,10 @@ test("F1 GROUP_ACTIVITY: all seven subtypes, current permissions, durable replay
   assertEquals(await fs.get(postPath(groupId, postId)), null);
   assertEquals(fixture.notifications.sent, []);
   assertEquals((await inbox(member)).length, 0);
+  const cutover = new Date(Date.now() + 1_000);
+  assertEquals(await processGroupFanouts(scoped(groupId), cutover, cutover), 0);
+  assertEquals((await inbox(member)).length, 0);
+  assert((await fanouts(groupId)).every(row => row.data.state === "PENDING"));
   await drain(groupId);
 
   const events = async (uid: string) => (await inbox(uid)).map(row => row.data.data).sort((a, b) =>

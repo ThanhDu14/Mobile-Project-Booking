@@ -150,6 +150,7 @@ Người dùng liên quan nhận cập nhật kết quả hồ sơ chủ sân, p
 - **FR-004**: Người dùng PHẢI xem được thông báo thuộc hộp thư của mình và KHÔNG ĐƯỢC xem hoặc cập nhật trạng thái thông báo của tài khoản khác.
 - **FR-005**: Người dùng PHẢI đánh dấu được từng thông báo của mình là đã đọc và PHẢI có thể đánh dấu tất cả thông báo thuộc hộp thư của mình là đã đọc; trường duy nhất người dùng được sửa trên các bản ghi thông báo là `isRead`.
 - **FR-006**: Tính năng PHẢI cung cấp trung tâm thông báo, hành vi bật/tắt từng loại và thông báo đẩy FCM theo phạm vi Feature 10.
+  - Khi đã mở khóa, Android hiển thị bản xem trước cho mọi loại push từ hộp thư của tài khoản đang đăng nhập. Với tin nhắn chat, bản xem trước dùng tin gốc còn hiển thị mà người nhận có quyền đọc. Thông báo có bản xem trước PHẢI ẩn trên màn hình khóa bảo mật. Khi không tải được bản xem trước, Android dùng câu chung. FCM chỉ chuyển hai ID của người nhận và bản tin.
 - **FR-007**: Cài đặt bật/tắt theo loại PHẢI điều khiển việc gửi push. Tắt một loại KHÔNG ĐƯỢC ngăn tạo hoặc hiển thị bản tin tương ứng trong trung tâm thông báo.
 - **FR-008**: Hệ thống PHẢI xin quyền runtime cho thông báo theo constitution; từ chối quyền không được làm các chức năng khác của ứng dụng bị lỗi.
 - **FR-009**: Màn hình trung tâm và cài đặt PHẢI xử lý trạng thái đang tải, có dữ liệu, rỗng và lỗi theo constitution; lỗi/mất mạng không được làm app crash.

@@ -45,6 +45,7 @@ import java.util.UUID
 @HiltAndroidTest
 class NotificationEmulatorDeviceTest {
     @get:Rule val hilt = HiltAndroidRule(this)
+    @javax.inject.Inject lateinit var isolatedAuth: FirebaseAuth
 
     @Test
     fun serverPagingPreferencesRoutingAndAccountSwitch(): Unit = runBlocking {
@@ -53,7 +54,8 @@ class NotificationEmulatorDeviceTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             assumeTrue(InstrumentationRegistry.getArguments().getString("notificationEmulator") == "true")
             check(context.packageName.endsWith(".adminlocal"))
-            val options = FirebaseApp.getInstance().options
+            hilt.inject()
+            val options = isolatedAuth.app.options
             val project = checkNotNull(options.projectId)
             check(project.startsWith("demo-"))
             val runId = UUID.randomUUID().toString()
@@ -116,7 +118,6 @@ class NotificationEmulatorDeviceTest {
                 return uid
             }
             // Keep the test package in the foreground during the SDK journey on physical devices.
-            hilt.inject()
             NotificationUiFixture.reset()
             NotificationUiFixture.response.complete(NotificationPage(emptyList(), null))
             val activity = ActivityScenario.launch(NotificationTestActivity::class.java)
@@ -134,21 +135,25 @@ class NotificationEmulatorDeviceTest {
                     val booking = "notification-$runId"
                     seed.put("bookings/$booking", mapOf("userId" to alice, "status" to "CONFIRMED", "venueId" to "demo-venue"))
                     for (i in 0..64) {
+                        val createdAt = Instant.ofEpochSecond(1_700_000_000L + i).plusMillis(123)
                         seed.put("users/$alice/notifications/item-$i", mapOf(
                             "type" to "BOOKING_CONFIRMED", "title" to "Demo booking $i", "body" to "Saved details",
                             "data" to mapOf("bookingId" to booking), "isRead" to false,
-                            "createdAt" to Instant.ofEpochSecond(1_700_000_000L + i),
+                            "createdAt" to if (i % 2 == 0) createdAt else createdAt.toString(),
                         ))
                     }
-                    android.util.Log.i("NotificationAcceptance", "Core seeded 65 inbox rows")
+                    android.util.Log.i("NotificationAcceptance", "Core seeded 65 inbox rows with native and legacy timestamps")
                     val first = inbox.loadPage()
                     assertEquals((64 downTo 35).map { "item-$it" }, first.items.map { it.id })
                     val next = checkNotNull(first.nextCursor)
+                    inbox.markRead("item-33")
                     val second = inbox.loadPage(next)
                     assertEquals((34 downTo 5).map { "item-$it" }, second.items.map { it.id })
+                    assertTrue(second.items.first { it.id == "item-33" }.isRead)
                     val third = inbox.loadPage(checkNotNull(second.nextCursor))
                     assertEquals((4 downTo 0).map { "item-$it" }, third.items.map { it.id })
                     assertNull(third.nextCursor)
+                    assertEquals(1_700_000_001_123L, third.items.first { it.id == "item-1" }.createdAtMillis)
                     val offPage = inbox.loadById("item-0")!!
                     assertEquals(offPage, third.items.last())
                     assertEquals("smashnow://notifications/booking/$booking", routes.resolve(offPage))
@@ -224,11 +229,14 @@ class NotificationEmulatorDeviceTest {
                     val item = inbox.loadPage().items.single()
                     assertEquals("CHAT_MESSAGE", item.type)
                     assertEquals(mapOf("chatId" to chatId, "messageId" to messageId), item.data)
+                    assertEquals("Owner chat test", inbox.loadPushPreview(item.id)?.body)
+                    assertFalse(inbox.loadById(item.id)!!.isRead)
                     assertEquals("smashnow://chat/$chatId", routes.resolve(item))
                     inbox.markRead(item.id)
                     assertTrue(inbox.loadById(item.id)!!.isRead)
                     seed.put(path, chat("DELETED"))
                     assertNull(routes.resolve(item))
+                    assertEquals("", inbox.loadPushPreview(item.id)?.body)
                     assertTrue(inbox.loadById(item.id)!!.body.isNotBlank())
                     android.util.Log.i("NotificationAcceptance", "Direct chat: one muted OWNER inbox item after replay, server route and deleted-source fallback")
                     return@withTimeout
