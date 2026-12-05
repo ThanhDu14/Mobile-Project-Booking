@@ -38,7 +38,7 @@ function setup() {
 }
 Deno.test("assistant handler: fixed guide/offtopic paths call no provider", async () => {
   const h = setup();
-  const a = await h.send({ ...message(), text: "Đổi mật khẩu như thế nào" });
+  const a = await h.send({ ...message(), text: "Cách đăng nhập" });
   assertEquals(a.status, 200);
   assertEquals((await a.json()).guideTopic, "LOGIN");
   const b = await h.send({ ...message(), text: "SmashNow viết bài văn" });

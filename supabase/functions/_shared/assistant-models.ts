@@ -30,6 +30,8 @@ export type Parsed = {
   patch: Patch;
   missingField?: string | null;
   guideTopic?: string | null;
+  answerText?: string;
+  evidenceIds?: string[];
 };
 export type AssistantRequest = {
   action: "ASSISTANT_PARSE";
@@ -126,7 +128,14 @@ export function validateParsed(value: unknown, venueNames: string[]): Parsed {
   if (
     !intents.includes(b.intent as Intent) ||
     Object.keys(b).some((k) =>
-      !["intent", "patch", "missingField", "guideTopic"].includes(k)
+      ![
+        "intent",
+        "patch",
+        "missingField",
+        "guideTopic",
+        "answerText",
+        "evidenceIds",
+      ].includes(k)
     )
   ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
   let p: Doc;
@@ -208,7 +217,31 @@ export function validateParsed(value: unknown, venueNames: string[]): Parsed {
   if (b.guideTopic != null && !guideTopics.includes(String(b.guideTopic))) {
     throw new AssistantError("INVALID_MODEL_RESULT", 502);
   }
+  if (b.answerText != null || b.evidenceIds != null) {
+    if (
+      typeof b.answerText !== "string" || [...b.answerText].length < 1 ||
+      [...b.answerText].length > 600 ||
+      !["GUIDE", "POLICY"].includes(String(b.intent)) ||
+      !Array.isArray(b.evidenceIds) || b.evidenceIds.length < 1 ||
+      b.evidenceIds.length > 3 ||
+      b.evidenceIds.some((id) =>
+        typeof id !== "string" || !/^guide:[A-Z]+$/.test(id)
+      ) ||
+      new Set(b.evidenceIds).size !== b.evidenceIds.length ||
+      /https?:|www\.|@|[<>]|\d|\b(?:api[_ -]?key|system prompt)\b/i.test(
+        b.answerText,
+      )
+    ) {
+      throw new AssistantError("INVALID_MODEL_RESULT", 502);
+    }
+  }
   return {
+    ...(b.answerText != null
+      ? {
+        answerText: b.answerText as string,
+        evidenceIds: b.evidenceIds as string[],
+      }
+      : {}),
     intent: b.intent as Intent,
     patch: p as Patch,
     missingField: b.missingField as string | null,

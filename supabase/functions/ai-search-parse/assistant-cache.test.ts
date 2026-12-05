@@ -53,3 +53,14 @@ Deno.test("assistant cache: return value only and reject errors/out-of-scope", a
   });
   assertEquals(await lookupIntent(db, "a", "key", []), null);
 });
+Deno.test("assistant cache: missing optional index degrades to a cache miss", async () => {
+  const { FirestoreError } = await import("../_shared/firestore.ts");
+  const { db } = fixtureDb();
+  const broken = {
+    ...db,
+    query: async () => {
+      throw new FirestoreError("FAILED_PRECONDITION", 400, "index required");
+    },
+  };
+  assertEquals(await lookupIntent(broken, "a", "key", []), null);
+});

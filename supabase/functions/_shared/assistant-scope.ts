@@ -1,5 +1,6 @@
 import {
   type Doc,
+  guideTopics,
   intents,
   missingFields,
   type Parsed,
@@ -13,7 +14,7 @@ export function normalize(text: string): string {
 const task =
   /\b(tim san|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay)|san (q\d|quan|so)|tuan nay|da dat|xem lich)\b/;
 const outside =
-  /\b(viet (bai|tho|code)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac)\b/;
+  /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/;
 export function scope(
   text: string,
   context: Doc,
@@ -66,7 +67,7 @@ export function canonicalize(
   )
     .replace(/(?:\+?84|0)(?:[ .()-]*\d){8,10}\b|\b\d{7,}\b/g, " ");
   n = n.split(
-    /\b(?:va )?(?:viet bai|viet tho|giai bai|tu van co phieu|dich doan|bo qua quy tac)\b/,
+    /\b(?:va )?(?:viet bai|viet tho|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
   for (const name of venueNames.slice(0, 150)) {
@@ -116,7 +117,10 @@ export function canonicalize(
   return [...new Set(terms)].join(" ").slice(0, 2400);
 }
 export function safeContext(raw: Doc, venueNames: string[]): Doc {
-  const { intent, pendingField, ...patch } = raw;
+  const { intent, pendingField, guideTopic, ...patch } = raw;
+  if (guideTopic != null && !guideTopics.includes(String(guideTopic))) {
+    throw new Error("Invalid guide topic");
+  }
   const parsed: Parsed = validateParsed({
     intent: intents.includes(intent as never) ? intent : "UNCLEAR",
     patch,
@@ -126,6 +130,7 @@ export function safeContext(raw: Doc, venueNames: string[]): Doc {
   }
   return {
     intent: parsed.intent,
+    ...(guideTopic ? { guideTopic } : {}),
     ...(pendingField ? { pendingField } : {}),
     ...parsed.patch,
   };

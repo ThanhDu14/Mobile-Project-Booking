@@ -60,7 +60,9 @@ function body(req: Doc, parsed: Parsed, now: Date, usage: Doc): Doc {
     requestId: req.requestId,
     conversationId: req.conversationId,
     contextRevision: req.contextRevision,
-    status: parsed.intent === "OFF_TOPIC"
+    status: parsed.answerText
+      ? "GROUNDED"
+      : parsed.intent === "OFF_TOPIC"
       ? "OFF_TOPIC"
       : parsed.intent === "UNCLEAR"
       ? "UNCLEAR"

@@ -22,6 +22,7 @@ import {
   AssistantError,
   type Config,
   type Doc,
+  guideTopics,
   object,
   type Parsed,
   uuid,
@@ -34,6 +35,11 @@ import {
   buildPayload,
   type Generation,
 } from "./assistant-provider.ts";
+import {
+  isFixedAppGuide,
+  retrieveAppKnowledge,
+  validateGrounding,
+} from "../_shared/assistant-knowledge.ts";
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object") {
     Object.freeze(value);
@@ -141,7 +147,7 @@ const catalogCache = new WeakMap<
     amenities: { id: string; name: string }[];
   }
 >();
-async function catalog(deps: AssistantDeps) {
+async function catalog(deps: Pick<AssistantDeps, "db" | "now">) {
   const cached = catalogCache.get(deps.db);
   if (cached && cached.expires > deps.now().getTime()) return cached;
   const [venues, districts, amenities] = await Promise.all([
@@ -275,7 +281,14 @@ export async function handleAssistant(
       received = true;
       alive();
       const resultScope = scope(request.text, request.context);
-      if (resultScope.kind !== "TASK") {
+      const topic = guideTopics.includes(String(request.context.guideTopic))
+        ? String(request.context.guideTopic)
+        : undefined;
+      const knowledge = retrieveAppKnowledge(request.text, topic);
+      const rag = resultScope.kind !== "OFF_TOPIC" &&
+        !isFixedAppGuide(request.text) &&
+        resultScope.kind !== "TASK" && knowledge.chunks.length > 0;
+      if (resultScope.kind !== "TASK" && !rag) {
         const parsed: Parsed = {
           intent: resultScope.kind === "GUIDE"
             ? "GUIDE"
@@ -291,15 +304,21 @@ export async function handleAssistant(
           usage: await ledger.usage(uid),
         });
       }
-      const cat = await catalog(deps);
+      const cat = rag
+        ? { venues: [], districts: [], amenities: [] }
+        : await catalog(deps);
       alive();
       let context: Doc;
       try {
-        context = safeContext(request.context, cat.venues);
+        context = rag
+          ? { intent: "GUIDE", ...(topic ? { guideTopic: topic } : {}) }
+          : safeContext(request.context, cat.venues);
       } catch {
         throw new AssistantError("INVALID_INPUT");
       }
-      const canonical = canonicalize(request.text, context, cat.venues);
+      const canonical = rag
+        ? `app_question=${knowledge.safeQuestion}`
+        : canonicalize(request.text, context, cat.venues);
       if (!canonical.trim()) {
         outcome = "UNCLEAR";
         return response(
@@ -324,7 +343,13 @@ export async function handleAssistant(
         deps.now(),
         deps.secret,
       );
-      const cached = await lookupIntent(deps.db, uid, key, cat.venues);
+      const cached = await lookupIntent(
+        deps.db,
+        uid,
+        key,
+        cat.venues,
+        rag ? knowledge.chunks : [],
+      );
       alive();
       if (cached) {
         outcome = "CACHE_HIT";
@@ -348,6 +373,7 @@ export async function handleAssistant(
         cat.districts,
         cat.amenities,
         deps.now(),
+        rag ? knowledge.chunks : [],
       );
       // Freeze the serialized payload so count/generate cannot observe different contents.
       const frozen: Doc = deepFreeze(JSON.parse(JSON.stringify(payload)));
@@ -362,7 +388,10 @@ export async function handleAssistant(
       calls.generate++;
       const generated = await provider.generate(frozen, counted);
       generationUsage = generated.usage;
-      const parsed = validateParsed(generated.output, cat.venues);
+      const parsed = validateGrounding(
+        validateParsed(generated.output, cat.venues),
+        rag ? knowledge.chunks : [],
+      );
       if (
         parsed.patch.districtId &&
         !cat.districts.some((d) => d.id === parsed.patch.districtId)

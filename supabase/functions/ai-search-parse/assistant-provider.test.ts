@@ -88,3 +88,25 @@ Deno.test("assistant provider: truncated output retains trustworthy usage for bi
   assertEquals(result.usage, 484);
   assertEquals(result.output, null);
 });
+Deno.test("RAG provider: help questions do not send business catalogs or task extraction schema", async () => {
+  const { retrieveAppKnowledge } = await import(
+    "../_shared/assistant-knowledge.ts"
+  );
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  const knowledge = retrieveAppKnowledge(
+    "Không tìm thấy mã check-in trong app thì làm thế nào?",
+  );
+  const payload = buildPayload(
+    knowledge.safeQuestion,
+    {},
+    cfg,
+    ["Public Venue Sentinel"],
+    [{ id: "q1", name: "District Sentinel" }],
+    [],
+    new Date(),
+    knowledge.chunks,
+  );
+  const serialized = JSON.stringify(payload);
+  assertEquals(serialized.includes("Sentinel"), false);
+  assertEquals(serialized.includes("priceMax"), false);
+});
