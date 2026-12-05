@@ -19,10 +19,10 @@ import org.junit.Test
 
 class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
-    private class Api(private val enabled: Boolean = true) : AssistantApi {
+    private class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
         override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
-        override suspend fun usage(requestId: String?) = AssistantUsage(serviceAvailable = enabled)
+        override suspend fun usage(requestId: String?) = usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled)
         fun finish(index: Int, district: String) {
             val (r, d) = calls[index]
             d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
@@ -43,6 +43,7 @@ class AssistantViewModelGuideTest {
         states: MutableStateFlow<SessionState> = MutableStateFlow(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true)),
         gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
         aiEnabled: Boolean = true,
+        usagePending: CompletableDeferred<AssistantUsage>? = null,
     ): Triple<AssistantViewModel, Api, History> {
         val session = mockk<SessionManager>(); every { session.sessionState } returns states
         every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
@@ -53,7 +54,7 @@ class AssistantViewModelGuideTest {
             override fun match(text: String) = if (text == "xin chào") get("HELP") else null
         }
         val provider = AssistantGuideProvider { guides }
-        val api = Api(aiEnabled); val history = History()
+        val api = Api(aiEnabled, usagePending); val history = History()
         return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, gate), api, history)
     }
     @Test fun `DuBai fixed guide and local navigation work without model calls when service is off`() = runTest {
@@ -65,6 +66,14 @@ class AssistantViewModelGuideTest {
         vm.send("câu hỏi chưa được nhận diện"); runCurrent()
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
         assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `unknown usage during startup cannot silently replace a question with offline FAQ`() = runTest {
+        val usage = CompletableDeferred<AssistantUsage>()
+        val (vm, api, _) = setup(usagePending = usage); runCurrent()
+        vm.send("Không biết lấy mã check-in ở đâu"); runCurrent()
+        assertEquals(1, api.calls.size)
+        usage.complete(AssistantUsage(serviceAvailable = true)); runCurrent()
+        api.finish(0, "q1"); runCurrent()
     }
     @Test fun `natural app question displays grounded answer without internal source labels`() = runTest {
         val (vm, api, _) = setup(); runCurrent()

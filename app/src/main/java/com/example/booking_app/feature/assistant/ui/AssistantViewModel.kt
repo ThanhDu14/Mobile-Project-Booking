@@ -17,7 +17,7 @@ import kotlinx.coroutines.withTimeout
 
 /** Shared by the activity: dismissing the dialog does not restart a request or discard context. */
 data class AssistantUiState(
-    val initialized: Boolean = false, val sessionGeneration: Long = 0, val guidesReady: Boolean = false, val available: Boolean = false, val guest: Boolean = true, val phase: AssistantPhase = AssistantPhase.IDLE,
+    val initialized: Boolean = false, val usageKnown: Boolean = false, val sessionGeneration: Long = 0, val guidesReady: Boolean = false, val available: Boolean = false, val guest: Boolean = true, val phase: AssistantPhase = AssistantPhase.IDLE,
     val messages: List<AssistantMessage> = emptyList(), val usage: AssistantUsage = AssistantUsage(),
     val error: String? = null, val clearing: Boolean = false, val clearFailed: Boolean = false, val historyFailed: Boolean = false,
 )
@@ -88,7 +88,7 @@ class AssistantViewModel @Inject constructor(
         val account = uid ?: return
         val current = operations.current(account) ?: return
         viewModelScope.launch {
-            try { val usage = api.usage(); operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(usage = usage) } } }
+            try { val usage = api.usage(); operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(usage = usage, usageKnown = true) } } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Guide buttons remain available when usage cannot be refreshed. */ }
         }
@@ -123,7 +123,7 @@ class AssistantViewModel @Inject constructor(
                     operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext() } }
                     accept(current, result); return@launch
                 }
-                if (!state.value.usage.serviceAvailable) {
+                if (state.value.usageKnown && !state.value.usage.serviceAvailable) {
                     accept(current, AssistantPresentation.create(
                         "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
                         actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-1"))
@@ -132,7 +132,7 @@ class AssistantViewModel @Inject constructor(
                 val reply = withinDeadline { api.parse(AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
                     contextRevision = current.contextRevision, text = text.trim(), context = requestContext)) }
                 if (!valid(current) || !current.accepts(reply)) return@launch
-                operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(usage = reply.usage, phase = AssistantPhase.READING) } }
+                operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } }
                 val merged = base.merge(reply.patch)
                 val result = if (reply.status == "PENDING") {
                     AssistantPresentation.create("Yêu cầu vẫn đang được xử lý. Không gửi lại ngay vì có thể dùng một lượt AI mới.", sourceVersion = "023")
