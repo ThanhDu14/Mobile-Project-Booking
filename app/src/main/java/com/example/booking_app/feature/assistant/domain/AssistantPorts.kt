@@ -1,0 +1,18 @@
+package com.example.booking_app.feature.assistant.domain
+
+import com.example.booking_app.core.assistant.AssistantAction
+
+interface AssistantApi {
+    suspend fun parse(request: AssistantRequest): AssistantReply
+    suspend fun usage(requestId: String? = null): AssistantUsage
+}
+interface AssistantHistory {
+    suspend fun load(uid: String): List<AssistantMessage>
+    suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean
+    suspend fun clear(uid: String)
+}
+interface AssistantReader {
+    suspend fun search(patch: AssistantPatch): List<AssistantCard>
+    suspend fun myBookings(period: String?): List<AssistantCard>
+    suspend fun validateAction(action: AssistantAction): Boolean
+}
