@@ -91,9 +91,22 @@ export function canonicalize(
   }
   for (
     const match of n.matchAll(
-      /\b(?:duoi|tren|gia|ngan sach|toi da)\s*(\d{1,6})\s*(k|nghin|ngan|trieu|dong|d)?\b/g,
+      /\b(?:duoi|tren|gia|ngan sach|toi da)\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?(?![a-z0-9.,])/g,
     )
-  ) terms.push(`price=${match[1]}${match[2] ?? ""}`);
+  ) {
+    const numeric = /^\d{1,3}(?:[.,]\d{3})+$/.test(match[1])
+      ? match[1].replace(/[.,]/g, "")
+      : match[1].replace(",", ".");
+    const factor = match[2] === "trieu"
+      ? 1_000_000
+      : ["k", "nghin", "ngan"].includes(match[2])
+      ? 1_000
+      : 1;
+    const vnd = Number(numeric) * factor;
+    if (Number.isSafeInteger(vnd) && vnd >= 0 && vnd <= 1_000_000_000) {
+      terms.push(`price=${vnd}dong`);
+    }
+  }
   for (const token of n.match(/[a-z]+\d*|\d+/g) ?? []) {
     if (words.has(token) || /^q\d{1,2}$/.test(token)) terms.push(token);
   }

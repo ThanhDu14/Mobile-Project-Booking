@@ -38,3 +38,7 @@ Chỉ check `tasks.md` theo công việc đã thực hiện và bằng chứng p
 VM mới được kiểm tra bằng fake ports: khách không gửi free text, guide vẫn dùng; hai parser result về ngược thứ tự thì chỉ result mới được đọc/render/persist; clear lỗi chặn submit đến khi retry thành công. Policy chỉ hiện trên allowlist destination của player graph, ẩn auth/confirm/cancel/admin/modeOWNER. Timeout test đi từ fail (cancellation khiến phase còn SUBMITTING) sang pass sau khi phân biệt timeout với lifecycle cancellation; request không tự gửi lại. Parser và domain read chia cùng deadline15giây.
 
 VM chưa được gắn Hilt/host/dialog, reader nghiệp vụ và navigation chưa triển khai; APK build chỉ chứng minh source/dependencies hiện tại biên dịch được. Không coi là demo end-to-end hoặc hoàn tấtUS1. T021/T024/T025/T027–T030 và các task story còn thiếu vẫn mở.
+
+## Canonical budget regression
+
+Sau checkpoint emulator46/46, bổ sung ca149.000đ/149k/1,5triệu. Sửa canonicalizer023 không làm mất hàng nghìn hoặc đơn vị. Lượt Deno sau sửa:43pass/0fail/4ignore (4integration022 đã qua với emulator ở checkpoint trước). Chưa dùng model thật để xác nhận chất lượng hiểu câu.

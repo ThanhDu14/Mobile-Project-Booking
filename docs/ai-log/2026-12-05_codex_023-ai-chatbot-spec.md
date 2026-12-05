@@ -144,3 +144,9 @@ Thêm guide version assistant-guide-1, updatedAt2026-12-05,10chủ đề/30câu 
 Thêm ViewModel StateFlow/Channel qua domain ports, observer session/mode, local FAQ guest gate, guide/usage/error states, new conversation/clear retry và correlation trước domain read/history/effect. Chỉ UI tuple mới nhất được cập nhật; clear thất bại chặn submit; old request server vẫn settle. Thêm visibility allowlist player graph và test. Chưa gắn Hilt/host/dialog/readers thật nên taskUS1 integration vẫn mở; không mở icon tạm hoặc giả lập dữ liệu trong app chính.
 
 22JUnit tests assistant qua và assembleDebug thành công. Timeout test trước sửa phát hiện15giây đã cancel nhưng phase vẫn SUBMITTING; sửa catch timeout riêng, dùng deadline chung cho parser/read và không tự resend. Guest, out-of-order same-conversation reply, failed-clear retry và visibility đều qua. Lint đang chạy riêng; chưa đánh dấu T077. T020/T026 hoàn tất; T021/T024 và lifecycle còn ca/integration cần bổ sung. validation.md ghi bằng chứng và các giới hạn.
+
+## Implement — milestone 9: giữ đúng số tiền khi canonicalize tiếng Việt
+
+Test mới phát hiện149.000đ bị rút thành149 và1,5triệu chưa giữ đúng đơn vị. Sửa grammar tiền theo nhóm hàng nghìn/thập phân và scale k/nghìn/ngàn/triệu thành nguyênLongVND trước provider;149.000đ và149k cùng ra149000dong,1,5triệu ra1500000dong. Giữ cap0..1tỷ, số không nguyên/sai grammar không được làm tròn hoặc nâng ngân sách. Không đổi policy/contract022 hay gọi model.
+
+Test mới chạy đỏ trước sửa, sau sửa toàn bộ Deno ai-search-parse43tests pass;4emulator022 không chạy trong lượt không emulator này (đã qua trong full46test trước đó). Thay đổi chỉ ở canonicalizer023; không cần chạy lại Rules không đổi.

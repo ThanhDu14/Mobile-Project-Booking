@@ -78,3 +78,19 @@ Deno.test("assistant scope: asking how to book is a fixed guide even with bookin
   assertEquals(scope("Cách đặt sân", {}).kind, "GUIDE");
   assertEquals(scope("Đặt sân như thế nào", {}).topic, "BOOKING");
 });
+Deno.test("assistant canonicalizer: Vietnamese thousands and decimal units preserve exact VND budget", () => {
+  assertEquals(
+    canonicalize("tìm sân ngân sách dưới 149.000 đồng", {}, []).includes(
+      "price=149000dong",
+    ),
+    true,
+  );
+  assertEquals(
+    canonicalize("tìm sân giá 1,5 triệu", {}, []).includes("price=1500000dong"),
+    true,
+  );
+  assertEquals(
+    canonicalize("tìm sân dưới 149k", {}, []).includes("price=149000dong"),
+    true,
+  );
+});
