@@ -23,6 +23,9 @@ android {
 
         testInstrumentationRunner = providers.gradleProperty("adminTestRunner")
             .orElse("androidx.test.runner.AndroidJUnitRunner").get()
+        if (providers.gradleProperty("assistantStorageDeviceTest").orNull == "true") {
+            testApplicationId = "com.example.booking_app.assistantstorage.test"
+        }
     }
 
     buildTypes {
@@ -45,13 +48,17 @@ android {
         viewBinding = true
         buildConfig = true
     }
+    if (providers.gradleProperty("assistantStorageDeviceTest").orNull == "true") {
+        sourceSets.getByName("debug").manifest.srcFile("src/assistantStorageDeviceTest/AndroidManifest.xml")
+    }
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
     // Spec 050: bảng ca test tiền payment-calc-cases.json dùng chung với Edge Function (deno test).
     // Đọc thẳng từ thư mục contracts để chỉ có một bản, không chép vào src/test/resources.
     sourceSets.getByName("test").resources.srcDir("../specs/050-payment-voucher/contracts")
-    if (providers.gradleProperty("adminLocalAppId").orNull == "true") {
+    if (providers.gradleProperty("adminLocalAppId").orNull == "true" &&
+        providers.gradleProperty("assistantStorageDeviceTest").orNull != "true") {
         if (providers.gradleProperty("adminFeature120Only").orNull == "true") {
             val stagedSources = layout.buildDirectory.dir("generated/feature120DeviceTests").get().asFile
             val feature120Sources = tasks.register<Sync>("prepareFeature120DeviceTests") {

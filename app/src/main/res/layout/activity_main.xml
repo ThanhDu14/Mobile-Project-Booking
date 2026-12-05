@@ -8,14 +8,32 @@
     android:orientation="vertical"
     tools:context=".MainActivity">
 
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/nav_host_fragment"
         android:name="androidx.navigation.fragment.NavHostFragment"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         app:defaultNavHost="true"
         app:navGraph="@navigation/nav_main" />
+
+    <!-- Transparent floating launcher: only the circular button covers content. -->
+    <LinearLayout android:id="@+id/assistantDock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end" android:layout_margin="16dp" android:background="@android:color/transparent" android:visibility="gone">
+        <com.google.android.material.card.MaterialCardView android:id="@+id/assistantOpen" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:clickable="true" android:focusable="true" android:contentDescription="@string/assistant_expand" app:cardCornerRadius="28dp"
+            app:cardBackgroundColor="@color/sn_court_container" app:strokeWidth="0dp" app:cardElevation="0dp">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:importantForAccessibility="noHideDescendants">
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:padding="4dp" android:src="@drawable/dubai_avatar" android:contentDescription="@null" />
+                <LinearLayout android:id="@+id/assistantLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginStart="8dp" android:layout_marginEnd="16dp" android:visibility="gone">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_title" android:textStyle="bold" android:textColor="?attr/colorOnPrimaryContainer" android:textSize="15sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_dock_caption" android:textColor="?attr/colorOnPrimaryContainer" android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+
+    </FrameLayout>
 
     <!-- BottomNav người chơi: chỉ hiện ở màn gốc của tab (MainActivity.updateBottomNav). -->
     <LinearLayout

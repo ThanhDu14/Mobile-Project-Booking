@@ -40,3 +40,6 @@ docs/reports/weekly/*.zip
 
 # Local Android/Emulator validation state
 .android-user-home/
+
+# Assistant sample configuration (contains no credentials)
+!supabase/functions/ai-search-parse/.env.assistant.example

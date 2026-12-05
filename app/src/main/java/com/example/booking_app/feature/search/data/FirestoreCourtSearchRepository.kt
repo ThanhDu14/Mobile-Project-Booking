@@ -47,7 +47,7 @@ class FirestoreCourtSearchRepository @Inject constructor(
         val venues = firestore.collection("venues").whereEqualTo("status", "ACTIVE")
         val query = criteria.districtId?.let { venues.whereEqualTo("districtId", it) } ?: venues
         // Danh sách mặc định phải duyệt hết các cơ sở hoạt động, kể cả khi vượt giới hạn tìm kiếm có lọc.
-        val browseAll = !criteria.hasFilters() && criteria.sort != CourtSearchSort.NEAREST
+        val browseAll = !criteria.boundedCandidates && !criteria.hasFilters() && criteria.sort != CourtSearchSort.NEAREST
         val snapshots = if (browseAll) {
             val all = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
             var page = query.orderBy(FieldPath.documentId()).limit(BROWSE_PAGE_SIZE)

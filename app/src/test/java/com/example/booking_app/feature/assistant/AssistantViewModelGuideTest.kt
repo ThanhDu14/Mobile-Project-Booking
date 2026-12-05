@@ -1,0 +1,186 @@
+package com.example.booking_app.feature.assistant
+
+import com.example.booking_app.core.testing.MainDispatcherRule
+import com.example.booking_app.core.session.*
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.feature.assistant.domain.*
+import com.example.booking_app.feature.assistant.ui.AssistantViewModel
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class AssistantViewModelGuideTest {
+    @get:Rule val main = MainDispatcherRule()
+    private class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
+        val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
+        var usageCalls = 0
+        override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
+        override suspend fun usage(requestId: String?): AssistantUsage { usageCalls++; return usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled) }
+        fun finish(index: Int, district: String) {
+            val (r, d) = calls[index]
+            d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
+        }
+    }
+    private class History : AssistantHistory {
+        val saved = mutableListOf<AssistantMessage>(); var failClear = false; var clearCalls = 0
+        override suspend fun load(uid: String) = saved.toList()
+        override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean { saved += message; return true }
+        override suspend fun clear(uid: String) { clearCalls++; if (failClear) error("IO"); saved.clear() }
+    }
+    private class Reader : AssistantReader {
+        override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = AssistantPresentation.create(patch.districtId ?: "search",
+            cards = if (patch.sort == "RATING") listOf(AssistantCard("Cơ sở mẫu", "Quận 12", AssistantAction(com.example.booking_app.core.assistant.AssistantActionKind.OPEN_VENUE,
+                venueId = if ("v1" in options.excludeVenueIds) "v2" else "v1"))) else emptyList(), sourceVersion = "020", complete = true)
+        override suspend fun myBookings(period: String?) = AssistantPresentation.create("own bookings", sourceVersion = "060", complete = true)
+        override suspend fun validateAction(action: AssistantAction) = true
+    }
+    private fun setup(guest: Boolean = false,
+        states: MutableStateFlow<SessionState> = MutableStateFlow(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true)),
+        gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
+        aiEnabled: Boolean = true,
+        usagePending: CompletableDeferred<AssistantUsage>? = null,
+    ): Triple<AssistantViewModel, Api, History> {
+        val session = mockk<SessionManager>(); every { session.sessionState } returns states
+        every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
+        val mode = mockk<AppModeController>(); every { mode.mode } returns MutableStateFlow(AppMode.PLAYER)
+        val guides = object : AssistantGuideCatalog {
+            override val version = "test"
+            override fun get(topic: String) = if (topic == "HELP") AssistantGuide(topic, "Hướng dẫn", listOf("xin chào"), emptyList(), listOf("023")) else null
+            override fun match(text: String) = if (text == "xin chào") get("HELP") else null
+        }
+        val provider = AssistantGuideProvider { guides }
+        val api = Api(aiEnabled, usagePending); val history = History()
+        return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, gate), api, history)
+    }
+    @Test fun `DuBai fixed guide and local navigation work without model calls when service is off`() = runTest {
+        val (vm, api, _) = setup(aiEnabled = false); runCurrent()
+        vm.send("xin chào"); runCurrent()
+        assertEquals("Hướng dẫn", vm.uiState.value.messages.last().text)
+        vm.send("tìm sân"); runCurrent()
+        assertEquals("search", vm.uiState.value.messages.last().text)
+        vm.send("câu hỏi chưa được nhận diện"); runCurrent()
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+        assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `common recommendation works with AI off and never falls back to generic help`() = runTest {
+        val (vm, api, _) = setup(aiEnabled = false); runCurrent()
+        vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
+        assertEquals("search", vm.uiState.value.messages.last().text)
+        assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `recommendation retains a search context for the next district question`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("Gợi ý giúp mình một sân cầu lông"); runCurrent()
+        assertTrue(api.calls.isEmpty())
+        vm.send("Ở Quận 12 nhé"); runCurrent()
+        assertEquals(AssistantIntent.SEARCH, api.calls.single().first.context.intent)
+        assertEquals("RATING", api.calls.single().first.context.sort)
+        api.finish(0, "q12"); runCurrent()
+    }
+    @Test fun `usage arriving after a local suggestion still updates quota without duplicate usage requests`() = runTest {
+        val usage = CompletableDeferred<AssistantUsage>()
+        val (vm, api, _) = setup(usagePending = usage); runCurrent()
+        vm.refreshUsage(); runCurrent()
+        vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
+        usage.complete(AssistantUsage(serviceAvailable = true, turnsUsed = 5)); runCurrent()
+        assertEquals(1, api.usageCalls)
+        assertTrue(vm.uiState.value.usageKnown)
+        assertEquals(15, vm.uiState.value.usage.remaining)
+    }
+    @Test fun `another suggestion excludes earlier venue cards in the same conversation without model calls`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
+        assertEquals("v1", vm.uiState.value.messages.last().cards.single().action?.venueId)
+        vm.send("Có chỗ khác không?"); runCurrent()
+        assertEquals("v2", vm.uiState.value.messages.last().cards.single().action?.venueId)
+        assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `unknown usage during startup cannot silently replace a question with offline FAQ`() = runTest {
+        val usage = CompletableDeferred<AssistantUsage>()
+        val (vm, api, _) = setup(usagePending = usage); runCurrent()
+        vm.send("Không biết lấy mã check-in ở đâu"); runCurrent()
+        assertEquals(1, api.calls.size)
+        usage.complete(AssistantUsage(serviceAvailable = true)); runCurrent()
+        api.finish(0, "q1"); runCurrent()
+    }
+    @Test fun `natural app question displays grounded answer without internal source labels`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("Không biết lấy mã check-in khi tới sân ở đâu"); runCurrent()
+        val (request, deferred) = api.calls.single()
+        deferred.complete(AssistantReply(requestId = request.requestId, conversationId = request.conversationId,
+            contextRevision = request.contextRevision, status = "GROUNDED", intent = AssistantIntent.GUIDE,
+            guideTopic = "HELP", answerText = "Mở Lịch đặt để xem mã check-in.", evidenceIds = listOf("guide:HELP")))
+        runCurrent()
+        val message = vm.uiState.value.messages.last()
+        assertTrue(message.text.startsWith("Mở Lịch đặt để xem mã check-in."))
+        assertFalse(message.text.contains("Nguồn:"))
+        assertFalse(message.text.contains("feature"))
+        assertFalse(message.text.contains("RAG"))
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+    }
+    @Test fun `a clear confirmation from previous account cannot delete current account history`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.PLAYER, true))
+        val (vm, _, history) = setup(states = states); runCurrent()
+        val previous = vm.uiState.value.sessionGeneration
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, true); runCurrent()
+        vm.clearHistory(previous); runCurrent()
+        assertEquals(0, history.clearCalls)
+        vm.clearHistory(vm.uiState.value.sessionGeneration); runCurrent()
+        assertEquals(1, history.clearCalls)
+    }
+    @Test fun `guest can choose guide but cannot send free text`() = runTest {
+        val (vm, api, _) = setup(guest = true); runCurrent()
+        vm.send("tìm sân"); runCurrent(); assertTrue(api.calls.isEmpty())
+        vm.guide("HELP"); runCurrent(); assertEquals("Hướng dẫn", vm.uiState.value.messages.last().text)
+    }
+    @Test fun `new revision accepts latest result and discards older response before reading or persisting`() = runTest {
+        val (vm, api, history) = setup(); runCurrent()
+        vm.send("tìm sân q10"); runCurrent()
+        vm.send("tìm sân q3"); runCurrent()
+        assertEquals(2, api.calls.size)
+        api.finish(1, "q3"); runCurrent()
+        api.finish(0, "q10"); runCurrent()
+        assertEquals("q3", vm.uiState.value.messages.last().text)
+        assertFalse(history.saved.any { !it.fromUser && it.text == "q10" })
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+    }
+    @Test fun `timeout ends waiting without automatically resending the question`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("tìm sân q10"); runCurrent()
+        advanceTimeBy(15_001); runCurrent()
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+        assertEquals(1, api.calls.size)
+    }
+    @Test fun `unrelated session refresh cannot cancel an account transition queued behind a writer`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.PLAYER, true))
+        val gate = AssistantHistoryOperationCoordinator()
+        val (vm, api, _) = setup(states = states, gate = gate); runCurrent()
+        val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
+        backgroundScope.launch { gate.ifCurrent(gate.current("a")!!) { entered.complete(Unit); release.await() } }
+        runCurrent(); entered.await()
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, false); runCurrent()
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, true); runCurrent()
+        release.complete(Unit); runCurrent()
+        vm.send("tìm sân q3"); runCurrent()
+        assertEquals(1, api.calls.size)
+        api.finish(0, "q3"); runCurrent()
+    }
+    @Test fun `failed clear blocks submit until an explicit successful retry`() = runTest {
+        val (vm, api, history) = setup(); runCurrent()
+        history.failClear = true; vm.clearHistory(); runCurrent()
+        vm.send("tìm sân q3"); runCurrent(); assertTrue(api.calls.isEmpty())
+        assertTrue(vm.uiState.value.clearFailed)
+        history.failClear = false; vm.clearHistory(); runCurrent()
+        assertFalse(vm.uiState.value.clearFailed)
+        vm.send("tìm sân q3"); runCurrent(); assertEquals(1, api.calls.size)
+        api.finish(0, "q3"); runCurrent()
+    }
+}
