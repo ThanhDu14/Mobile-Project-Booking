@@ -114,3 +114,9 @@ Bổ sung index equality cho cache ledger; các helper reserve/count/dispatch/se
 ## Implement — milestone 3: domain contracts và operation gate
 
 Tạo Kotlin DTO/context/typed action/ports, correlation guard và Unicode input validation, merge patch giữ điều kiện cũ. Tạo gate Singleton theo uid tuần tự clear/write/revision; khóa clear thất bại chỉ mở sau retry thành công, chặn re-entry và giữ phiên giữa các instance. 6JUnit tests qua sau khi chạy đỏ vì chưa có class: correlation, Unicode1000codepoints, merge, clear đang có writer/queued writer, failed clear và đổi revision/account. Không dùng Android Keystore thật ở milestone này; cipher/disk adapter và test thiết bị còn ở task sau. Hoàn tất T004; T063/T067 chưa check do chưa tích hợp persistence/lifecycle thật.
+
+## Implement — milestone 4: endpoint và provider có giới hạn
+
+Dispatch additive ASSISTANT_PARSE/ASSISTANT_USAGE trong function022; parser023 dùng requireUser, catalog public nhỏ, canonical text/context, fixed/cache branches, payload đóng băng trước count/dispatch, provider tối đa1count+1generation, schema-only và không retry/fallback/repair. Poll own uid giới hạn1giây; lỗi/log không chứa prompt/key/order. Model/capability sai làm tắt config023, không đổi policy022. Bổ sung trường hợp “Cách đặt sân” đi hướng dẫn cố định, không nhầm sang task cần AI.
+
+Test đỏ trước module provider/handler; sau sửa42Deno tests qua,4 integration022 được bỏ qua khi chạy không emulator. Bộ4Rules tests mới qua trên demo-smashnow: guest/A/B/admin đều không đọc/sửa assistant counters/ledger/global/config. Không cần sửa Rules vì deny mặc định đã đúng. Dùng Java25 có sẵn cho Firebase CLI và config tạm cổng8180 do8080 có dịch vụ khác, không đổi toolchain repo. Full regression Rules và Deno với emulator đang được chạy riêng; chưa gọi model/project thật, chưa deploy. Hoàn tất T009/T013–T016; tổng feature chưa hoàn tất.

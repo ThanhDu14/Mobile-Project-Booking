@@ -117,14 +117,24 @@ export const missingFields = [
   "task",
 ];
 export function validateParsed(value: unknown, venueNames: string[]): Parsed {
-  const b = object(value);
+  let b: Doc;
+  try {
+    b = object(value);
+  } catch {
+    throw new AssistantError("INVALID_MODEL_RESULT", 502);
+  }
   if (
     !intents.includes(b.intent as Intent) ||
     Object.keys(b).some((k) =>
       !["intent", "patch", "missingField", "guideTopic"].includes(k)
     )
   ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
-  const p = object(b.patch ?? {});
+  let p: Doc;
+  try {
+    p = object(b.patch ?? {});
+  } catch {
+    throw new AssistantError("INVALID_MODEL_RESULT", 502);
+  }
   const allowed = [
     "venueQuery",
     "courtLabel",

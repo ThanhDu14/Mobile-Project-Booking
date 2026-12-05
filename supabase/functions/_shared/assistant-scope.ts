@@ -33,7 +33,7 @@ export function scope(
     [/ho so|tai khoan/, "PROFILE"],
     [/^(xin chao|chao|cam on|help)\b/, "HELP"],
   ];
-  if (!strong) {
+  if (!strong || /cach dat san|dat san nhu the nao/.test(n)) {
     for (const [pattern, topic] of topics) {
       if (pattern.test(n)) return { kind: "GUIDE", topic };
     }

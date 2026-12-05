@@ -74,3 +74,7 @@ Deno.test("assistant request rejects transcripts and arbitrary authority", async
     }, [])
   );
 });
+Deno.test("assistant scope: asking how to book is a fixed guide even with booking task words", () => {
+  assertEquals(scope("Cách đặt sân", {}).kind, "GUIDE");
+  assertEquals(scope("Đặt sân như thế nào", {}).topic, "BOOKING");
+});
