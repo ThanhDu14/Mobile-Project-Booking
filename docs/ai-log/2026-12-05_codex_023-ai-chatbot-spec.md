@@ -98,3 +98,9 @@ Người dùng yêu cầu xử lý hai lỗi MEDIUM mới. Đã chỉnh spec/pla
 Làm rõ history operation gate Singleton theo uid cho load/append/clear/key và accepted epoch/revision transition; clear pending/failure barrier, không re-enter Mutex hoặc lồng khóa hai tài khoản, không báo thành công trước khi xóa hoàn tất. Bổ sung ca ghi đang chạy/hai writer/hai repository/rollback/delete failure/retry/cancellation trong tasks hiện có. Không đổi task IDs, vẫn81task/20[P],33FR/11SC và5câu clarify.
 
 Chỉ sửa tài liệu thiết kế; kiểm tra cấu trúc/IDs/link/JSON/whitespace và độ phủ hai quyết định, chưa viết source hoặc chạy test ứng dụng/model. Các commit đã có giữ nguyên; không tạo commit mới hoặc push trong lần chỉnh này. Tài liệu thuyết trình vẫn giữ riêng.
+
+## Implement — milestone 1: input, phạm vi và cấu hình
+
+Đã commit tài liệu A4/A5 ở7a707b43, bắt đầu implement theo skill; checklist21/21. Người dùng cho phép làm trước phần chưa cần điện thoại; ADB hiện không có thiết bị, phần test máy thật chờ sau. Không đánh dấu release gate/DoD đã đạt.
+
+Tạo fixture44ca mô tả, cấu hình mẫu không secret, request/parse validators, scope/canonicalization allowlist và config env/server/capability AND/min caps/fail-closed. Không nối endpoint022 ở milestone này. Deno test đỏ vì thiếu module trước khi code; sau implementation7test scope/config qua, gồm Unicode/code-point, từ chối transcript/uid/ID giả, lạc đề/mixed/follow-up và config sai kiểu. Không gọi provider thật. Hoàn tất T002/T005/T006/T010; các phần còn lại vẫn chưa check.
