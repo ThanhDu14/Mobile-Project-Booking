@@ -19,20 +19,20 @@ import org.junit.Test
 
 class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
-    private class Api : AssistantApi {
+    private class Api(private val enabled: Boolean = true) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
         override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
-        override suspend fun usage(requestId: String?) = AssistantUsage(serviceAvailable = true)
+        override suspend fun usage(requestId: String?) = AssistantUsage(serviceAvailable = enabled)
         fun finish(index: Int, district: String) {
             val (r, d) = calls[index]
             d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
         }
     }
     private class History : AssistantHistory {
-        val saved = mutableListOf<AssistantMessage>(); var failClear = false
+        val saved = mutableListOf<AssistantMessage>(); var failClear = false; var clearCalls = 0
         override suspend fun load(uid: String) = saved.toList()
         override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean { saved += message; return true }
-        override suspend fun clear(uid: String) { if (failClear) error("IO"); saved.clear() }
+        override suspend fun clear(uid: String) { clearCalls++; if (failClear) error("IO"); saved.clear() }
     }
     private class Reader : AssistantReader {
         override suspend fun search(patch: AssistantPatch) = AssistantPresentation.create(patch.districtId ?: "search", sourceVersion = "020", complete = true)
@@ -42,6 +42,7 @@ class AssistantViewModelGuideTest {
     private fun setup(guest: Boolean = false,
         states: MutableStateFlow<SessionState> = MutableStateFlow(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true)),
         gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
+        aiEnabled: Boolean = true,
     ): Triple<AssistantViewModel, Api, History> {
         val session = mockk<SessionManager>(); every { session.sessionState } returns states
         every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
@@ -52,8 +53,28 @@ class AssistantViewModelGuideTest {
             override fun match(text: String) = if (text == "xin chào") get("HELP") else null
         }
         val provider = AssistantGuideProvider { guides }
-        val api = Api(); val history = History()
+        val api = Api(aiEnabled); val history = History()
         return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, gate), api, history)
+    }
+    @Test fun `DuBai fixed guide and local navigation work without model calls when service is off`() = runTest {
+        val (vm, api, _) = setup(aiEnabled = false); runCurrent()
+        vm.send("xin chào"); runCurrent()
+        assertEquals("Hướng dẫn", vm.uiState.value.messages.last().text)
+        vm.send("tìm sân"); runCurrent()
+        assertEquals("search", vm.uiState.value.messages.last().text)
+        vm.send("câu hỏi chưa được nhận diện"); runCurrent()
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+        assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `a clear confirmation from previous account cannot delete current account history`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.PLAYER, true))
+        val (vm, _, history) = setup(states = states); runCurrent()
+        val previous = vm.uiState.value.sessionGeneration
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, true); runCurrent()
+        vm.clearHistory(previous); runCurrent()
+        assertEquals(0, history.clearCalls)
+        vm.clearHistory(vm.uiState.value.sessionGeneration); runCurrent()
+        assertEquals(1, history.clearCalls)
     }
     @Test fun `guest can choose guide but cannot send free text`() = runTest {
         val (vm, api, _) = setup(guest = true); runCurrent()
@@ -95,11 +116,11 @@ class AssistantViewModelGuideTest {
     @Test fun `failed clear blocks submit until an explicit successful retry`() = runTest {
         val (vm, api, history) = setup(); runCurrent()
         history.failClear = true; vm.clearHistory(); runCurrent()
-        vm.send("tìm sân"); runCurrent(); assertTrue(api.calls.isEmpty())
+        vm.send("tìm sân q3"); runCurrent(); assertTrue(api.calls.isEmpty())
         assertTrue(vm.uiState.value.clearFailed)
         history.failClear = false; vm.clearHistory(); runCurrent()
         assertFalse(vm.uiState.value.clearFailed)
-        vm.send("tìm sân"); runCurrent(); assertEquals(1, api.calls.size)
+        vm.send("tìm sân q3"); runCurrent(); assertEquals(1, api.calls.size)
         api.finish(0, "q3"); runCurrent()
     }
 }

@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.assistant.ui
 
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.booking_app.core.assistant.AssistantAction
@@ -16,12 +17,13 @@ import kotlinx.coroutines.withTimeout
 
 /** Shared by the activity: dismissing the dialog does not restart a request or discard context. */
 data class AssistantUiState(
-    val available: Boolean = false, val guest: Boolean = true, val phase: AssistantPhase = AssistantPhase.IDLE,
+    val initialized: Boolean = false, val sessionGeneration: Long = 0, val guidesReady: Boolean = false, val available: Boolean = false, val guest: Boolean = true, val phase: AssistantPhase = AssistantPhase.IDLE,
     val messages: List<AssistantMessage> = emptyList(), val usage: AssistantUsage = AssistantUsage(),
     val error: String? = null, val clearing: Boolean = false, val clearFailed: Boolean = false, val historyFailed: Boolean = false,
 )
 data class AssistantNavigation(val action: AssistantAction, val correlation: AssistantCorrelation?, val guestEpoch: Long)
 
+@HiltViewModel
 class AssistantViewModel @Inject constructor(
     private val api: AssistantApi,
     private val history: AssistantHistory,
@@ -44,7 +46,7 @@ class AssistantViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            try { guides = GuideAssistantUseCase(guideProvider.catalog()) }
+            try { guides = GuideAssistantUseCase(guideProvider.catalog()); state.update { it.copy(guidesReady = true) } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { state.update { it.copy(error = "Chưa tải được hướng dẫn.") } }
         }
@@ -60,7 +62,7 @@ class AssistantViewModel @Inject constructor(
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
-                state.value = AssistantUiState(available = available, guest = nextUid == null)
+                state.value = AssistantUiState(initialized = true, sessionGeneration = guestEpoch, available = available, guest = nextUid == null, guidesReady = guides != null)
                 if (s is SessionState.SignedOut && s.reason == SignOutReason.ACCOUNT_DELETED && oldUid != null) {
                     try { history.clear(oldUid) }
                     catch (e: CancellationException) { throw e }
@@ -115,6 +117,18 @@ class AssistantViewModel @Inject constructor(
                 operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null) } }
                 val fixed = guides?.forText(text.trim())
                 if (fixed != null) { accept(current, fixed); return@launch }
+                val local = AssistantLocalCommands.action(text)
+                if (local != null) {
+                    val result = if (local == AssistantActionKind.OPEN_SEARCH) reader.search(AssistantPatch()) else reader.myBookings(null)
+                    operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext() } }
+                    accept(current, result); return@launch
+                }
+                if (!state.value.usage.serviceAvailable) {
+                    accept(current, AssistantPresentation.create(
+                        "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
+                        actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-1"))
+                    return@launch
+                }
                 val reply = withinDeadline { api.parse(AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
                     contextRevision = current.contextRevision, text = text.trim(), context = requestContext)) }
                 if (!valid(current) || !current.accepts(reply)) return@launch
@@ -171,14 +185,15 @@ class AssistantViewModel @Inject constructor(
     fun newConversation() {
         if (state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
         viewModelScope.launch {
-            uid?.let { operations.newConversation(it) }
+            val fresh = uid?.let { operations.newConversation(it) }
             guestEpoch++; guestConversation = java.util.UUID.randomUUID().toString()
             patch = AssistantPatch(); context = AssistantContext()
             state.update { it.copy(phase = AssistantPhase.IDLE, error = null) }
+            if (fresh != null) guides?.topic("HELP")?.let { accept(fresh, it) }
         }
     }
-    fun clearHistory() {
-        if (state.value.clearing) return
+    fun clearHistory(expectedSessionGeneration: Long? = null) {
+        if (!state.value.available || state.value.clearing || (expectedSessionGeneration != null && expectedSessionGeneration != state.value.sessionGeneration)) return
         val account = uid
         state.update { it.copy(clearing = true, error = null) }
         viewModelScope.launch {
