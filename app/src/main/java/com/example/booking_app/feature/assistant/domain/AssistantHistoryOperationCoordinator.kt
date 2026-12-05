@@ -25,6 +25,9 @@ class AssistantHistoryOperationCoordinator @Inject constructor() {
     private val switches = Mutex()
     @Volatile private var activeUid: String? = null
 
+    internal suspend fun requireHeld(uid: String) {
+        check(currentCoroutineContext()[HeldAccount]?.uid == uid) { "HISTORY_GATE_REQUIRED" }
+    }
     private suspend fun ensureOutside() {
         check(currentCoroutineContext()[HeldAccount] == null) { "NESTED_HISTORY_OPERATION" }
     }
@@ -63,7 +66,7 @@ class AssistantHistoryOperationCoordinator @Inject constructor() {
         result.takeIf { isCurrent(value) }
     }
     suspend fun <T> load(uid: String, block: suspend () -> T): T? = operation(uid) {
-        if (current(uid) == null) null else block()
+        if (current(uid) == null) null else block().takeIf { current(uid) != null }
     }
     suspend fun clear(uid: String, delete: suspend () -> Unit) {
         ensureOutside()
