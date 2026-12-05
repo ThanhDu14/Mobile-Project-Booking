@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { type AssistantDeps, handleAssistant } from "./assistant-handler.ts";
 import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";
+import { AssistantError } from "../_shared/assistant-models.ts";
 import { HttpError } from "../_shared/auth.ts";
 function setup() {
   const { fake, db } = fixtureDb();
@@ -191,4 +192,23 @@ Deno.test("assistant handler: additive router never enters legacy providers for 
   assertEquals(result.status, 200);
   assertEquals((await result.json()).guideTopic, "BOOKING");
   assertEquals(h.calls(), { count: 0, generate: 0 });
+});
+
+Deno.test("assistant handler: provider HTTP failures stay bounded and preserve model-unavailable semantics", async () => {
+  const h = setup();
+  h.deps.provider = () => ({
+    count: async () => {
+      throw new AssistantError("MODEL_HTTP_429", 503);
+    },
+    generate: async () => {
+      throw Error("must not generate");
+    },
+  });
+  const response = await h.send(message());
+  assertEquals(response.status, 503);
+  assertEquals((await response.json()).error.code, "MODEL_UNAVAILABLE");
+  assertEquals(
+    h.fake.read("users/a/assistantUsage/20261205")?.usedTurns ?? 0,
+    0,
+  );
 });

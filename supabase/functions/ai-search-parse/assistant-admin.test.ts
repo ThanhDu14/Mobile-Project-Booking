@@ -97,3 +97,37 @@ Deno.test("assistant operator: concurrent disable wins over a late capability su
   await late.body?.cancel();
   assertEquals(h.fake.read("assistantRuntime/config")?.enabled, false);
 });
+Deno.test("assistant operator: flow diagnostic is fixed, authenticated, throttled and never changes enablement", async () => {
+  const h = setup();
+  let calls = 0;
+  h.deps.flow = async () => {
+    calls++;
+    return { status: 200, outcome: "GROUNDED" };
+  };
+  const unauthorized = await h.send("CHECK_FLOW", "firebase-user-token");
+  assertEquals(unauthorized.status, 401);
+  await unauthorized.body?.cancel();
+  const injected = await handleAssistantAdmin(
+    new Request("http://local", {
+      method: "POST",
+      headers: { authorization: `Bearer ${h.deps.operatorKey}` },
+    }),
+    {
+      action: "ASSISTANT_ADMIN",
+      mode: "CHECK_FLOW",
+      text: "arbitrary query",
+      uid: "victim",
+    },
+    h.deps,
+  );
+  assertEquals(injected.status, 400);
+  await injected.body?.cancel();
+  const response = await h.send("CHECK_FLOW");
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).flow.status, 200);
+  const again = await h.send("CHECK_FLOW");
+  assertEquals(again.status, 429);
+  await again.body?.cancel();
+  assertEquals(calls, 1);
+  assertEquals(h.fake.read("assistantRuntime/config")?.enabled, true);
+});

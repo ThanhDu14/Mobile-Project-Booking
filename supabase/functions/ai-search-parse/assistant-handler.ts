@@ -136,6 +136,7 @@ function safeError(error: unknown): string {
   const code = error instanceof AssistantError || error instanceof HttpError
     ? error.code
     : "SERVICE_UNAVAILABLE";
+  if (/^MODEL_HTTP_[0-9]{3}$/.test(code)) return "MODEL_UNAVAILABLE";
   return codes.has(code) ? code : "SERVICE_UNAVAILABLE";
 }
 const catalogCache = new WeakMap<
