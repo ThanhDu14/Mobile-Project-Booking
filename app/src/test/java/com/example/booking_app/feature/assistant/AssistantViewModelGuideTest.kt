@@ -1,0 +1,88 @@
+package com.example.booking_app.feature.assistant
+
+import com.example.booking_app.core.testing.MainDispatcherRule
+import com.example.booking_app.core.session.*
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.feature.assistant.domain.*
+import com.example.booking_app.feature.assistant.ui.AssistantViewModel
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class AssistantViewModelGuideTest {
+    @get:Rule val main = MainDispatcherRule()
+    private class Api : AssistantApi {
+        val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
+        override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
+        override suspend fun usage(requestId: String?) = AssistantUsage(serviceAvailable = true)
+        fun finish(index: Int, district: String) {
+            val (r, d) = calls[index]
+            d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
+        }
+    }
+    private class History : AssistantHistory {
+        val saved = mutableListOf<AssistantMessage>(); var failClear = false
+        override suspend fun load(uid: String) = saved.toList()
+        override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean { saved += message; return true }
+        override suspend fun clear(uid: String) { if (failClear) error("IO"); saved.clear() }
+    }
+    private class Reader : AssistantReader {
+        override suspend fun search(patch: AssistantPatch) = AssistantPresentation.create(patch.districtId ?: "search", sourceVersion = "020", complete = true)
+        override suspend fun myBookings(period: String?) = AssistantPresentation.create("own bookings", sourceVersion = "060", complete = true)
+        override suspend fun validateAction(action: AssistantAction) = true
+    }
+    private fun setup(guest: Boolean = false): Triple<AssistantViewModel, Api, History> {
+        val states = MutableStateFlow<SessionState>(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true))
+        val session = mockk<SessionManager>(); every { session.sessionState } returns states
+        every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
+        val mode = mockk<AppModeController>(); every { mode.mode } returns MutableStateFlow(AppMode.PLAYER)
+        val guides = object : AssistantGuideCatalog {
+            override val version = "test"
+            override fun get(topic: String) = if (topic == "HELP") AssistantGuide(topic, "Hướng dẫn", listOf("xin chào"), emptyList(), listOf("023")) else null
+            override fun match(text: String) = if (text == "xin chào") get("HELP") else null
+        }
+        val provider = AssistantGuideProvider { guides }
+        val api = Api(); val history = History()
+        return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, AssistantHistoryOperationCoordinator()), api, history)
+    }
+    @Test fun `guest can choose guide but cannot send free text`() = runTest {
+        val (vm, api, _) = setup(guest = true); runCurrent()
+        vm.send("tìm sân"); runCurrent(); assertTrue(api.calls.isEmpty())
+        vm.guide("HELP"); runCurrent(); assertEquals("Hướng dẫn", vm.uiState.value.messages.last().text)
+    }
+    @Test fun `new revision accepts latest result and discards older response before reading or persisting`() = runTest {
+        val (vm, api, history) = setup(); runCurrent()
+        vm.send("tìm sân q10"); runCurrent()
+        vm.send("tìm sân q3"); runCurrent()
+        assertEquals(2, api.calls.size)
+        api.finish(1, "q3"); runCurrent()
+        api.finish(0, "q10"); runCurrent()
+        assertEquals("q3", vm.uiState.value.messages.last().text)
+        assertFalse(history.saved.any { !it.fromUser && it.text == "q10" })
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+    }
+    @Test fun `timeout ends waiting without automatically resending the question`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("tìm sân q10"); runCurrent()
+        advanceTimeBy(15_001); runCurrent()
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+        assertEquals(1, api.calls.size)
+    }
+    @Test fun `failed clear blocks submit until an explicit successful retry`() = runTest {
+        val (vm, api, history) = setup(); runCurrent()
+        history.failClear = true; vm.clearHistory(); runCurrent()
+        vm.send("tìm sân"); runCurrent(); assertTrue(api.calls.isEmpty())
+        assertTrue(vm.uiState.value.clearFailed)
+        history.failClear = false; vm.clearHistory(); runCurrent()
+        assertFalse(vm.uiState.value.clearFailed)
+        vm.send("tìm sân"); runCurrent(); assertEquals(1, api.calls.size)
+        api.finish(0, "q3"); runCurrent()
+    }
+}

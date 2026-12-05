@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.booking_app.core.di.IoDispatcher
 import com.example.booking_app.feature.assistant.domain.AssistantGuide
 import com.example.booking_app.feature.assistant.domain.AssistantGuideCatalog
+import com.example.booking_app.feature.assistant.domain.AssistantGuideProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.Normalizer
 import javax.inject.Inject
@@ -36,9 +37,9 @@ class JsonAssistantGuideCatalog(raw: String) : AssistantGuideCatalog {
 class AssetAssistantGuideRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     @param:IoDispatcher private val io: CoroutineDispatcher,
-) {
+) : AssistantGuideProvider {
     @Volatile private var cached: AssistantGuideCatalog? = null
-    suspend fun catalog(): AssistantGuideCatalog = withContext(io) {
+    override suspend fun catalog(): AssistantGuideCatalog = withContext(io) {
         cached ?: JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json").bufferedReader().use { it.readText() }).also { cached = it }
     }
 }

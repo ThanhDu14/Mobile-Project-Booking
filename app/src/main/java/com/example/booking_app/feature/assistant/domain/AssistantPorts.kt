@@ -12,7 +12,9 @@ interface AssistantHistory {
     suspend fun clear(uid: String)
 }
 interface AssistantReader {
-    suspend fun search(patch: AssistantPatch): List<AssistantCard>
-    suspend fun myBookings(period: String?): List<AssistantCard>
+    suspend fun search(patch: AssistantPatch): AssistantPresentation
+    suspend fun myBookings(period: String?): AssistantPresentation
     suspend fun validateAction(action: AssistantAction): Boolean
 }
+
+fun interface AssistantGuideProvider { suspend fun catalog(): AssistantGuideCatalog }

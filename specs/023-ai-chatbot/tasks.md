@@ -53,13 +53,13 @@
 
 **Independent Test**: Từ home/search/map/account mở/đóng trợ lý, kiểm tra guest/login/mode và30 câu FAQ; không cần đơn đặt sân.
 
-- [ ] T020 [P] [US1] Viết tests scope/guide/visibility trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantGuideTest.kt`:30 câu đã duyệt, lạc đề fixed0 AI, guide chưa biết không bịa, guest chỉ buttons, owner/admin chỉ dùng ở player mode.
+- [X] T020 [P] [US1] Viết tests scope/guide/visibility trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantGuideTest.kt`:30 câu đã duyệt, lạc đề fixed0 AI, guide chưa biết không bịa, guest chỉ buttons, owner/admin chỉ dùng ở player mode.
 - [ ] T021 [P] [US1] Viết VM interaction tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantViewModelGuideTest.kt`:4 trạng thái, auth thành công/thất bại, request đang chờ, close/open, message roles và no direct datasource. Test Q10→Q3 cùng epoch và chip ngày đổi trong lúc parser/domain-read đang chạy: success/error cũ không đổi UI/context/history.
 - [X] T022 [US1] Đối chiếu source app hiện hành và tạo guide versioned trong `app/src/main/assets/assistant/guides.vi.json` cùng `app/src/main/res/values/strings_assistant.xml`: đặt sân, QR, liên hệ chủ sân, login/map/payment issue, source/updatedAt; không FAQ ví giả lập cũ.
 - [X] T023 [US1] Triển khai guide repository/renderer trong `app/src/main/java/com/example/booking_app/feature/assistant/data/AssetAssistantGuideRepository.kt` và `app/src/main/java/com/example/booking_app/feature/assistant/domain/GuideAssistantUseCase.kt`; fixed greetings/refusal, một câu hỏi làm rõ/lượt, ba chip chức năng khi thiếu context.
 - [ ] T024 [US1] Tạo `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` với StateFlow/Channel, gọi port/usecase thay vì Firebase; điều phối guide intents và giữ working session/epoch, history dùng port chưa phụ thuộc storageUS5. Coordinator tăng contextRevision khi send/chip/đối tượng đổi; chỉ áp dụng tuple uid/epoch/conversationId/contextRevision/currentRequestId khớp, kể cả callback lỗi.
 - [ ] T025 [US1] Tạo DialogFragment và message/card/chip adapters trong `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantFragment.kt`, `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantMessageAdapter.kt`, `app/src/main/res/layout/fragment_assistant.xml`, `app/src/main/res/layout/item_assistant_message.xml`; XML/ViewBinding, đủ loading/content/empty/error, label/icon resources,48dp, sáng/tối.
-- [ ] T026 [US1] Tạo visibility policy trong `app/src/main/java/com/example/booking_app/core/assistant/AssistantVisibilityPolicy.kt`: hiện ở các destination player củaUS1, ẩn auth/OTP/QR/confirm/assistant/management; close và epoch invalidate khi mode đổi, không dựa appRole để lộ màn quản lý.
+- [X] T026 [US1] Tạo visibility policy trong `app/src/main/java/com/example/booking_app/core/assistant/AssistantVisibilityPolicy.kt`: hiện ở các destination player củaUS1, ẩn auth/OTP/QR/confirm/assistant/management; close và epoch invalidate khi mode đổi, không dựa appRole để lộ màn quản lý.
 - [ ] T027 [US1] Triển khai guide/search/list navigation allowlist cơ bản trong `app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt` và `app/src/main/res/navigation/nav_main.xml`; full-height dialog giữ màn dưới, Back đóng dialog, không URL tùy ý hoặc action riêng graph030.
 - [ ] T028 [US1] Tích hợp vùng icon dành riêng tại `app/src/main/res/layout/activity_main.xml` và host trong `app/src/main/java/com/example/booking_app/MainActivity.kt`; chừa vùng map/lưới/nút chính, dùng interface core, không listener dư và không mất scroll/filter/hold timer.
 - [ ] T029 [US1] Kết nối guide/error/login actions vào `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` và `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantFragment.kt`; action chưa có dữ liệu dẫn tới picker/màn gốc, không tự chọn booking/owner.
@@ -214,7 +214,7 @@ US1 + US2 + US3 + US4 + US5 → Phase cuối: integration/release validation
 | 7 | US5 | T062–T074 | 13 | 4 |
 | 8 | Shared | T075–T081 | 7 | 1 |
 
-**Tổng: 81 task**, tất cả chưa check; 20 task có [P] khi đủ phụ thuộc. Đã bổ sung phạm vi041, revision guard, config precedence và TOTAL theo remediation analyze.
+**Tổng: 81 task**, trạng thái check được cập nhật theo bằng chứng implementation; 20 task có [P] khi đủ phụ thuộc. Đã bổ sung phạm vi041, revision guard, config precedence và TOTAL theo remediation analyze.
 
 ## Release gate và phạm vi hoàn thành
 
