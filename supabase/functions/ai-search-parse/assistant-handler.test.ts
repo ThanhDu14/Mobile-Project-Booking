@@ -212,3 +212,23 @@ Deno.test("assistant handler: provider HTTP failures stay bounded and preserve m
     0,
   );
 });
+Deno.test("assistant handler: unfiltered suggestions need no provider even when AI is unavailable", async () => {
+  const h = setup();
+  const config = h.fake.read("assistantRuntime/config")!;
+  h.fake.seed("assistantRuntime/config", { ...config, enabled: false });
+  for (
+    const text of [
+      "Đề xuất 1 sân cho tôi đánh",
+      "Có sân nào phù hợp không?",
+      "Nên đánh ở sân nào?",
+    ]
+  ) {
+    const response = await h.send({ ...message(), text });
+    assertEquals(response.status, 200);
+    const body = await response.json();
+    assertEquals(body.intent, "SEARCH");
+    assertEquals(body.patch.sort, "RATING");
+    assertEquals(body.missingField ?? null, null);
+  }
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});

@@ -236,3 +236,8 @@ Không thay số/đánh dấu xong các task gốc chỉ vì có pipeline RAG.
 - [X] R006 Operator gate có token riêng/capability probe/throttle/fence/disable; test quyền, failure; deploy Supabase sau xác nhận người dùng.
 - [X] R007 Audit Firebase Rules và tạo riêng index cache, không sửa quyền đọc/ghi AI ở client hoặc triển khai các thay đổi Rules ngoài phạm vi.
 - [X] R008 Test đường Android → Gemini → lời đáp/nút (nguồn kiểm tra nội bộ) và câu lạc đề trên điện thoại; ghi AI log/validation kết quả thật, thu hồi token operator sau khi xong.
+
+## Rà câu hỏi thường gặp theo phản hồi người dùng (R009–R010)
+
+- [X] R009 Sửa recommendation/đơn/hướng dẫn/follow-up routing; giữ số quận, ngày ISO, giờ/court trong canonical task; hướng dẫn model không bắt đủ lịch khi chỉ xin gợi ý; câu gợi ý rõ không cần model. Thêm options số lượng và loại cơ sở đã gợi ý tại thiết bị; reader trả thẻ thật/giá tham khảo/đánh giá, cap150 candidates, không bịa lịch trống. Quota cập nhật theo phiên tài khoản, không rơi mất vì local request đổi revision và không poll chồng.
+- [X] R010 Kiểm thử bộ37 câu hỏi routing/canonicalization + unit reader/VM/search regression; build/cài và test câu ví dụ/câu tiếp theo trên điện thoại, cập nhật báo cáo và AI log. Không dùng kết quả routing fake để tuyên bố đã đánh giá model thật cho cả37 câu.

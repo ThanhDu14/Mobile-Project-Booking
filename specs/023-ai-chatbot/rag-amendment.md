@@ -42,3 +42,7 @@ Chưa hoàn tất DoD của toàn bộ spec 023: tự chọn chính xác court/s
 - [Pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
 Kết quả lệnh, probe thực và test điện thoại được ghi riêng tại [validation.md](validation.md).
+
+## Bổ sung theo câu hỏi thường gặp
+
+Câu gợi ý chung đã nhận diện chắc chắn có thể dùng dữ liệu020 trực tiếp với0model calls. SEARCH không có bộ lọc là hợp lệ; không bắt venue/date/time trước khi gợi ý. `AssistantSearchOptions(limit, excludeVenueIds)` chỉ là điều kiện trình bày tại thiết bị, không gửi ID sang prompt/context. Reader trả cơ sở ACTIVE, cap150 candidates, dùng cùng xếp hạng020 và kiểm tra lại quyền/trạng thái khi mở. Xem [QA37 câu](../../docs/qa/dubai-common-questions.md).

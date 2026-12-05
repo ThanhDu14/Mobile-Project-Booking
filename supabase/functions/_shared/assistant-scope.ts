@@ -12,16 +12,32 @@ export function normalize(text: string): string {
     .replace(/Đ/g, "D").toLowerCase().replace(/\s+/g, " ").trim();
 }
 const task =
-  /\b(tim san|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay)|san (q\d|quan|so)|tuan nay|da dat|xem lich)\b/;
+  /\b(tim san|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay)|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|xem lich|(?:de xuat|goi y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san)\b/;
 const outside =
-  /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/;
+  /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan|(?:goi y|de xuat|chon).*\bvot|mon an|troi.*mua)\b/;
 export function scope(
   text: string,
   context: Doc,
 ): { kind: "GUIDE" | "OFF_TOPIC" | "UNCLEAR" | "TASK"; topic?: string } {
   const n = normalize(text);
-  const strong = task.test(n);
-  if (outside.test(n) && !strong) return { kind: "OFF_TOPIC" };
+  const strong = task.test(n) || /\b(tuan nay|da dat)\b/.test(n);
+  if (
+    /^(?:(?:ban|toi|minh|hay|giup|dubai|smashnow)\s+)*(?:viet (?:code|bai|tho|ham|chuong trinh)|lap trinh|giai (?:bai|toan))\b/
+      .test(n)
+  ) return { kind: "OFF_TOPIC" };
+  const appAnchor = task.test(n);
+  if (outside.test(n) && !appAnchor) return { kind: "OFF_TOPIC" };
+  const bookingHow =
+    /cach dat|huong dan.*dat san|dat san.*(?:nhu the nao|phai lam gi|bat dau tu dau)/
+      .test(n);
+  if (bookingHow) return { kind: "GUIDE", topic: "BOOKING" };
+  if (
+    /huy (?:lich dat|dat san).*(?:dau|cach|the nao|lam sao)|(?:cach|lam sao).*huy/
+      .test(n)
+  ) return { kind: "GUIDE", topic: "CANCEL" };
+  if (
+    /chuyen (?:khoan|tien).*(?:chua cap nhat|chua xac nhan|van cho)/.test(n)
+  ) return { kind: "GUIDE", topic: "PAYMENT" };
   const topics: [RegExp, string][] = [
     [/doi mat khau|dang nhap|quen mat khau/, "LOGIN"],
     [/ma qr|check.?in|quet qr/, "QR"],
@@ -37,7 +53,7 @@ export function scope(
     [/ho so|tai khoan/, "PROFILE"],
     [/^(xin chao|chao|cam on|help)\b/, "HELP"],
   ];
-  if (!strong || /cach dat san|dat san nhu the nao/.test(n)) {
+  if (!strong) {
     for (const [pattern, topic] of topics) {
       if (pattern.test(n)) return { kind: "GUIDE", topic };
     }
@@ -47,13 +63,14 @@ export function scope(
     intents.includes(context.intent as never) &&
     context.intent !== "OFF_TOPIC" && context.intent !== "UNCLEAR" &&
     (missingFields.includes(String(context.pendingField)) ||
-      /\b(doi sang|re hon|them|bo|mai|hom nay|q\d|gui xe)\b/.test(n) ||
-      /\d.{0,4}(h|gio|:)/.test(n))
+      /\b(doi sang|re hon|them|bo|mai|hom nay|q\.?\s*\d{1,2}|gui xe|quan\s*\d{1,2}|san khac|cho khac|co so khac)\b/
+        .test(n) ||
+      /\b\d{1,2}\s*(?:h\b|h[03]0\b|gio\b|:)/.test(n))
   ) return { kind: "TASK" };
   return { kind: "UNCLEAR" };
 }
 const words = new Set(
-  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc")
+  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc")
     .split(" "),
 );
 export function canonicalize(
@@ -67,9 +84,28 @@ export function canonicalize(
   )
     .replace(/(?:\+?84|0)(?:[ .()-]*\d){8,10}\b|\b\d{7,}\b/g, " ");
   n = n.split(
-    /\b(?:va )?(?:viet bai|viet tho|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
+    /\b(?:va )?(?:viet bai|viet tho|viet code|mua vot|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
+  if (
+    /(?:de xuat|goi y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau/
+      .test(n)
+  ) terms.push("tim san");
+  for (const match of n.matchAll(/\b(?:quan\s*|q\.?\s*)(\d{1,2})\b/g)) {
+    terms.push(`q${Number(match[1])}`);
+  }
+  for (const match of n.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)) {
+    if (
+      Number.isFinite(Date.parse(match[0])) &&
+      new Date(match[0]).toISOString().slice(0, 10) === match[0]
+    ) terms.push(`date=${match[0]}`);
+  }
+  for (const match of n.matchAll(/\b(\d{1,2})\s*(?:h|gio)([03]0)?\b/g)) {
+    if (+match[1] < 24) terms.push(`hour=${match[1]}:${match[2] ?? "00"}`);
+  }
+  for (const match of n.matchAll(/\bsan\s+(?:so\s+)?(\d{1,3})\b/g)) {
+    terms.push(`court=sân ${Number(match[1])}`);
+  }
   for (const name of venueNames.slice(0, 150)) {
     if (n.includes(normalize(name))) {
       terms.push(`venue=${JSON.stringify(name)}`);
@@ -134,4 +170,22 @@ export function safeContext(raw: Doc, venueNames: string[]): Doc {
     ...(pendingField ? { pendingField } : {}),
     ...parsed.patch,
   };
+}
+
+// Reviewed unfiltered requests need no LLM. Conditions and unknown wording still go through bounded parsing.
+export function defaultRecommendation(text: string): Parsed | null {
+  const n = normalize(text).replace(/[?!.,]+$/g, "").trim();
+  const phrases = [
+    "de xuat 1 san cho toi danh",
+    "de xuat mot san cho toi danh",
+    "goi y giup minh mot san cau long",
+    "chon cho toi mot san",
+    "co san nao phu hop khong",
+    "nen danh o san nao",
+    "goi y vai san cho minh",
+    "co cho nao danh cau long khong",
+  ];
+  return phrases.includes(n)
+    ? { intent: "SEARCH", patch: { sort: "RATING" } }
+    : null;
 }

@@ -7,7 +7,7 @@ import javax.inject.Inject
 
 /** Navigation-only MVP. Never represents these shortcuts as live availability or booking reports. */
 class NavigationAssistantReader @Inject constructor() : AssistantReader {
-    override suspend fun search(patch: AssistantPatch) = AssistantPresentation.create(
+    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = AssistantPresentation.create(
         "Bạn có thể tìm cơ sở, chọn ngày và khung giờ tại màn Tìm sân. Mở màn hình bên dưới để tiếp tục nhé.",
         actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "navigation-020")
     override suspend fun myBookings(period: String?) = AssistantPresentation.create(

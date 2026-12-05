@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -37,6 +38,8 @@ class AssistantViewModel @Inject constructor(
     val uiState: StateFlow<AssistantUiState> = state.asStateFlow()
     private val navigation = Channel<AssistantNavigation>(Channel.BUFFERED)
     val effects = navigation.receiveAsFlow()
+    private var usageJob: Job? = null
+    private var usageVersion = 0L
     private var guides: GuideAssistantUseCase? = null
     private var context = AssistantContext()
     private var patch = AssistantPatch()
@@ -59,6 +62,7 @@ class AssistantViewModel @Inject constructor(
                 val available = mode == AppMode.PLAYER && (s is SessionState.SignedIn || s is SessionState.SignedOut)
                 val nextUid = (s as? SessionState.SignedIn)?.uid?.takeIf { available }
                 val oldUid = uid
+                usageJob?.cancel(); usageJob = null; usageVersion++
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
@@ -86,9 +90,17 @@ class AssistantViewModel @Inject constructor(
 
     fun refreshUsage() {
         val account = uid ?: return
-        val current = operations.current(account) ?: return
-        viewModelScope.launch {
-            try { val usage = api.usage(); operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(usage = usage, usageKnown = true) } } }
+        if (usageJob?.isActive == true) return
+        val generation = state.value.sessionGeneration
+        val version = ++usageVersion
+        usageJob = viewModelScope.launch {
+            try {
+                val usage = api.usage()
+                // Quota belongs to the account, not a conversation revision. A newer parse result wins.
+                if (uid == account && session.currentUid() == account && state.value.available &&
+                    state.value.sessionGeneration == generation && version == usageVersion)
+                    state.update { it.copy(usage = usage, usageKnown = true) }
+            }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Guide buttons remain available when usage cannot be refreshed. */ }
         }
@@ -115,12 +127,27 @@ class AssistantViewModel @Inject constructor(
                 val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))
                 if (!history.append(current, user)) return@launch
                 operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null) } }
+                val previousVenueIds = state.value.messages.asSequence().filter { !it.fromUser && it.conversationId == current.conversationId }
+                    .flatMap { it.cards.asSequence() }.mapNotNull { it.action?.venueId }.take(150).toSet()
+                val searchOptions = AssistantSearchHints.options(text, previousVenueIds)
+                if (AssistantSearchHints.isGenericSuggestion(text)) {
+                    val recommendation = (if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) base else AssistantPatch()).copy(sort = "RATING")
+                    val result = withinDeadline { reader.search(recommendation, searchOptions) }
+                    operations.ifCurrent(current) { if (valid(current)) { patch = recommendation; context = AssistantContext.of(AssistantIntent.SEARCH, null, recommendation) } }
+                    accept(current, result); return@launch
+                }
+                if (AssistantSearchHints.isOtherSuggestion(text) && requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
+                    val result = withinDeadline { reader.search(base, searchOptions) }
+                    accept(current, result); return@launch
+                }
                 val fixed = guides?.forText(text.trim())
                 if (fixed != null) { accept(current, fixed); return@launch }
                 val local = AssistantLocalCommands.action(text)
                 if (local != null) {
-                    val result = if (local == AssistantActionKind.OPEN_SEARCH) reader.search(AssistantPatch()) else reader.myBookings(null)
-                    operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext() } }
+                    val result = if (local == AssistantActionKind.OPEN_SEARCH && AssistantSearchHints.opensSearchScreen(text)) {
+                        AssistantPresentation.create("Mở Tìm sân để xem danh sách và bản đồ cơ sở.", actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
+                    } else if (local == AssistantActionKind.OPEN_SEARCH) withinDeadline { reader.search(AssistantPatch(), searchOptions) } else withinDeadline { reader.myBookings(null) }
+                    operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = if (local == AssistantActionKind.OPEN_SEARCH) AssistantContext(intent = AssistantIntent.SEARCH) else AssistantContext() } }
                     accept(current, result); return@launch
                 }
                 if (state.value.usageKnown && !state.value.usage.serviceAvailable) {
@@ -132,7 +159,7 @@ class AssistantViewModel @Inject constructor(
                 val reply = withinDeadline { api.parse(AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
                     contextRevision = current.contextRevision, text = text.trim(), context = requestContext)) }
                 if (!valid(current) || !current.accepts(reply)) return@launch
-                operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } }
+                operations.ifCurrent(current) { if (valid(current)) { usageVersion++; state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } } }
                 val merged = base.merge(reply.patch)
                 val result = if (reply.status == "PENDING") {
                     AssistantPresentation.create("Yêu cầu vẫn đang được xử lý. Không gửi lại ngay vì có thể dùng một lượt AI mới.", sourceVersion = "023")
@@ -140,7 +167,7 @@ class AssistantViewModel @Inject constructor(
                     AssistantPresentation.create(question(reply.missingField), sourceVersion = "023")
                 } else when (reply.intent) {
                     AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback()
-                    AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> withinDeadline { reader.search(merged) }
+                    AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> withinDeadline { reader.search(merged, searchOptions) }
                     AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> withinDeadline { reader.myBookings(merged.period) }
                     AssistantIntent.POLICY -> guides?.topic("CANCEL") ?: fallback()
                     AssistantIntent.OFF_TOPIC -> AssistantPresentation.create("Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?", sourceVersion = "023")

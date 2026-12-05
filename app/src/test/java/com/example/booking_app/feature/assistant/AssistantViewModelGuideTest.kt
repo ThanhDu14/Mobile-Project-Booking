@@ -21,8 +21,9 @@ class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
     private class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
+        var usageCalls = 0
         override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
-        override suspend fun usage(requestId: String?) = usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled)
+        override suspend fun usage(requestId: String?): AssistantUsage { usageCalls++; return usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled) }
         fun finish(index: Int, district: String) {
             val (r, d) = calls[index]
             d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
@@ -35,7 +36,9 @@ class AssistantViewModelGuideTest {
         override suspend fun clear(uid: String) { clearCalls++; if (failClear) error("IO"); saved.clear() }
     }
     private class Reader : AssistantReader {
-        override suspend fun search(patch: AssistantPatch) = AssistantPresentation.create(patch.districtId ?: "search", sourceVersion = "020", complete = true)
+        override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = AssistantPresentation.create(patch.districtId ?: "search",
+            cards = if (patch.sort == "RATING") listOf(AssistantCard("Cơ sở mẫu", "Quận 12", AssistantAction(com.example.booking_app.core.assistant.AssistantActionKind.OPEN_VENUE,
+                venueId = if ("v1" in options.excludeVenueIds) "v2" else "v1"))) else emptyList(), sourceVersion = "020", complete = true)
         override suspend fun myBookings(period: String?) = AssistantPresentation.create("own bookings", sourceVersion = "060", complete = true)
         override suspend fun validateAction(action: AssistantAction) = true
     }
@@ -65,6 +68,39 @@ class AssistantViewModelGuideTest {
         assertEquals("search", vm.uiState.value.messages.last().text)
         vm.send("câu hỏi chưa được nhận diện"); runCurrent()
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+        assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `common recommendation works with AI off and never falls back to generic help`() = runTest {
+        val (vm, api, _) = setup(aiEnabled = false); runCurrent()
+        vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
+        assertEquals("search", vm.uiState.value.messages.last().text)
+        assertTrue(api.calls.isEmpty())
+    }
+    @Test fun `recommendation retains a search context for the next district question`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("Gợi ý giúp mình một sân cầu lông"); runCurrent()
+        assertTrue(api.calls.isEmpty())
+        vm.send("Ở Quận 12 nhé"); runCurrent()
+        assertEquals(AssistantIntent.SEARCH, api.calls.single().first.context.intent)
+        assertEquals("RATING", api.calls.single().first.context.sort)
+        api.finish(0, "q12"); runCurrent()
+    }
+    @Test fun `usage arriving after a local suggestion still updates quota without duplicate usage requests`() = runTest {
+        val usage = CompletableDeferred<AssistantUsage>()
+        val (vm, api, _) = setup(usagePending = usage); runCurrent()
+        vm.refreshUsage(); runCurrent()
+        vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
+        usage.complete(AssistantUsage(serviceAvailable = true, turnsUsed = 5)); runCurrent()
+        assertEquals(1, api.usageCalls)
+        assertTrue(vm.uiState.value.usageKnown)
+        assertEquals(15, vm.uiState.value.usage.remaining)
+    }
+    @Test fun `another suggestion excludes earlier venue cards in the same conversation without model calls`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
+        assertEquals("v1", vm.uiState.value.messages.last().cards.single().action?.venueId)
+        vm.send("Có chỗ khác không?"); runCurrent()
+        assertEquals("v2", vm.uiState.value.messages.last().cards.single().action?.venueId)
         assertTrue(api.calls.isEmpty())
     }
     @Test fun `unknown usage during startup cannot silently replace a question with offline FAQ`() = runTest {

@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.temporal.TemporalAdjusters
 import java.time.DayOfWeek
 import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -30,9 +31,7 @@ class DomainAssistantReader @Inject constructor(
     private val clock: AppClock,
     private val booking: BookingRepository,
 ) : AssistantReader {
-    private val navigation = NavigationAssistantReader()
-    override suspend fun search(patch: AssistantPatch): AssistantPresentation = withTimeout(5_000) {
-        if (patch == AssistantPatch()) return@withTimeout navigation.search(patch)
+    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
         if ((patch.priceMin != null || patch.priceMax != null) && patch.priceUnit != AssistantPriceUnit.HOUR) {
             return@withTimeout AssistantPresentation.create(
                 "Ngân sách tổng buổi cần được kiểm tra theo sân và khung giờ trên màn đặt sân. Bạn có thể mở Tìm sân để xem và chọn điều kiện.",
@@ -48,22 +47,27 @@ class DomainAssistantReader @Inject constructor(
         }
         val page = searches.search(CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
             priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
-            sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING)), null).first { it.complete }
-        val cards = page.venues.take(3).map { venue ->
+            sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true), null).first { it.complete }
+        val candidates = page.venues.filterNot { it.id in options.excludeVenueIds }
+        val cards = candidates.take(options.limit).map { venue ->
             val action = when {
                 patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
                 patch.venueQuery != null && window != null -> AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = venue.id,
                     date = date, startTime = patch.startTime, endTime = patch.endTime)
                 else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id, date = date, startTime = patch.startTime, endTime = patch.endTime)
             }
-            val price = (if (window != null) venue.windowPricePerHour else venue.minPricePerHour)?.let { " · Từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
-            AssistantCard(venue.name, (venue.districtName ?: "") + price +
+            val price = (if (window != null) venue.windowPricePerHour else venue.minPricePerHour)?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
+            val rating = if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0)
+                "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
+            AssistantCard(venue.name, (venue.districtName ?: "") + price + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
-                "\nGiá và chỗ trống được kiểm tra lại khi đặt.", action)
+                "\nChọn ngày/giờ để kiểm tra giá và chỗ trống.", action)
         }
         AssistantPresentation.create(
-            if (cards.isEmpty()) "Chưa tìm thấy cơ sở phù hợp trong phạm vi đã kiểm tra. Bạn có thể đổi điều kiện tại Tìm sân."
-            else "Tìm thấy ${page.venues.size} cơ sở trong phần đã kiểm tra. Dưới đây là ${cards.size} gợi ý; bạn tự xác nhận sân và giờ trước khi đặt.",
+            if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận hoặc mức giá."
+            else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
+                (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +
+                (if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),
             cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
             checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
     }

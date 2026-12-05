@@ -5,6 +5,8 @@ Deno.test("assistant scope: app name cannot admit general content", () => {
   for (
     const text of [
       "SmashNow viết bài văn",
+      "Tuần này thời tiết thế nào?",
+      "Tuần này mua cổ phiếu nào?",
       "dạy đập cầu",
       "giải 2x + 3",
       "mua vợt nào tốt",

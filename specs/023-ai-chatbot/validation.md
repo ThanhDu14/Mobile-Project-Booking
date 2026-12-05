@@ -113,3 +113,17 @@ Các task gốc chưa thực hiện (preselect đúng court/slot, TOTAL quote, c
 Kiểm tra trực tiếp toàn pipeline production bằng CHECK_FLOW (câu hỏi bản đồ cố định, định danh probe riêng): HTTP 200 / GROUNDED, diagnostic null; Gemini trả hướng dẫn kiểm tra mạng và thử tải lại, evidence `guide:MAP`. Không đọc hồ sơ/đơn thật và không nhận query/uid tùy ý qua API operator. Một lần test điện thoại trước đó trả SERVICE_UNAVAILABLE; không tái hiện trong kiểm tra server trực tiếp, nên chưa suy diễn nguyên nhân hoặc coi đây là đo độ ổn định/p95. HTTP lỗi từ provider đã được map về MODEL_UNAVAILABLE, không lặp generation.
 
 Lần kiểm tra cuối trên APK mới (sau bản sửa usageKnown và ẩn nhãn): điện thoại nhận đáp “Nếu bản đồ không tải, bạn hãy kiểm tra kết nối mạng của mình rồi thử lại nhé.”; bot DuBai hiển thị bình thường, số dòng “Nguồn: DuBai RAG” bằng 0, không có error ở response cuối. Có nút app-owned để mở Tìm sân; trước đó đã quan sát màn Tìm kiếm/bản đồ sau điều hướng. Token operator chẩn đoán được thu hồi lại sau CHECK_FLOW.
+
+## Checkpoint câu hỏi phổ biến và gợi ý sân — 2026-12-05
+
+Phản hồi người dùng: “Đề xuất 1 sân cho tôi đánh” chưa được trả lời phù hợp. Xem [bộ37 câu và hành vi mong đợi](../../docs/qa/dubai-common-questions.md).
+
+- Trước sửa: bộ37 routing +1 canonicalizer có13 pass/25 fail. Test native mới chưa có SearchHints/Options (compile đỏ), test usage sau local request fail.
+- Sau sửa: `deno test -A ai-search-parse` **101 pass/0 fail/4 ignore** (legacy022 opt-in); `testDebugUnitTest --tests '*Assistant*Test' --tests '*CourtSearch*Test' assembleDebug` thành công, **39 assistant +17 CourtSearch test pass**. Đây là test local/fake, không gọi model thật hàng loạt.
+- Đã deploy function và cài APK cập nhật, giữ phiên đăng nhập; không thay secrets/caps/Rules/index trong đợt này.
+- Điện thoại: câu đúng ví dụ trả **1 thẻ cơ sở thật**, có quận, giá tham khảo, điểm/số đánh giá và nút Xem cơ sở. Ảnh được xem tại máy cục bộ để kiểm tra bố cục, không đưa vào repo. Quota vẫn11/20 sau câu gợi ý.
+- Câu tiếp “Có chỗ khác không?” không báo lỗi, quota vẫn11/20; unit VM/reader xác nhận không lặp ID đã gợi ý trong hội thoại hiện tại.
+- Câu tiếp “Ở Quận12 nhé” được Gemini hiểu thành điều kiện lọc, trả thẻ cơ sở ở Quận12; quota còn10/20, không có lỗi UI. Chỉ đọc dữ liệu, không tạo booking/hold hoặc thực hiện giao dịch.
+- Thẻ gợi ý nói rõ giá tham khảo và cần chọn ngày/giờ để kiểm tra lịch. Không suy diễn người chơi đang ở gần cơ sở, không cam kết “phù hợp nhất/còn trống”. Không hiện lại nhãn nguồn RAG/feature.
+
+Chưa coi đây là đánh giá37 lượt hội thoại Gemini thực hoặc test đủ tất cả luồng của023. Các task court/slot preselection, TOTAL quote, cleanup và user study vẫn theo kế hoạch gốc.

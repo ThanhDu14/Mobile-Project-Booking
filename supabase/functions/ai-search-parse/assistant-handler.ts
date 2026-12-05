@@ -15,6 +15,7 @@ import {
 } from "../_shared/assistant-cache.ts";
 import {
   canonicalize,
+  defaultRecommendation,
   safeContext,
   scope,
 } from "../_shared/assistant-scope.ts";
@@ -281,6 +282,14 @@ export async function handleAssistant(
       }
       received = true;
       alive();
+      const generic = defaultRecommendation(request.text);
+      if (generic) {
+        outcome = "LOCAL_SEARCH";
+        return response({
+          ...await ledger.finishFixed(uid, id, generic),
+          usage: await ledger.usage(uid),
+        });
+      }
       const resultScope = scope(request.text, request.context);
       const topic = guideTopics.includes(String(request.context.guideTopic))
         ? String(request.context.guideTopic)

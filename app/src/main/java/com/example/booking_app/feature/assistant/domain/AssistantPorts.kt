@@ -12,7 +12,7 @@ interface AssistantHistory {
     suspend fun clear(uid: String)
 }
 interface AssistantReader {
-    suspend fun search(patch: AssistantPatch): AssistantPresentation
+    suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions = AssistantSearchOptions()): AssistantPresentation
     suspend fun myBookings(period: String?): AssistantPresentation
     suspend fun validateAction(action: AssistantAction): Boolean
 }

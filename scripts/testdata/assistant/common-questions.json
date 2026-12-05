@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "Q01",
+      "text": "Đề xuất 1 sân cho tôi đánh",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 1,
+      "context": {}
+    },
+    {
+      "id": "Q02",
+      "text": "Đề xuất một sân cho tôi đánh",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 1,
+      "context": {}
+    },
+    {
+      "id": "Q03",
+      "text": "Gợi ý giúp mình một sân cầu lông",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 1,
+      "context": {}
+    },
+    {
+      "id": "Q04",
+      "text": "Chọn cho tôi một sân",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 1,
+      "context": {}
+    },
+    {
+      "id": "Q05",
+      "text": "Có sân nào phù hợp không?",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q06",
+      "text": "Nên đánh ở sân nào?",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q07",
+      "text": "Gợi ý vài sân cho mình",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q08",
+      "text": "Có chỗ nào đánh cầu lông không?",
+      "scope": "TASK",
+      "localSuggestion": true,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q09",
+      "text": "Đề xuất một sân ở Quận 12",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 1,
+      "context": {}
+    },
+    {
+      "id": "Q10",
+      "text": "Gợi ý sân rẻ dưới 100k mỗi giờ",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q11",
+      "text": "Tư vấn sân có chỗ gửi xe",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q12",
+      "text": "Tìm chỗ chơi cầu lông tối mai",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q13",
+      "text": "Mình muốn đánh cầu ở Quận 10",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q14",
+      "text": "Sân nào gần đây?",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q15",
+      "text": "Đặt sân ngày 2026-12-06 từ 18h đến 20h",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q16",
+      "text": "Ở Quận 12 nhé",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {
+        "intent": "SEARCH",
+        "sort": "RATING"
+      }
+    },
+    {
+      "id": "Q17",
+      "text": "Cho mình sân khác",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {
+        "intent": "SEARCH",
+        "sort": "RATING"
+      }
+    },
+    {
+      "id": "Q18",
+      "text": "Có chỗ khác không?",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {
+        "intent": "SEARCH",
+        "sort": "RATING"
+      }
+    },
+    {
+      "id": "Q19",
+      "text": "Rẻ hơn được không?",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {
+        "intent": "SEARCH",
+        "sort": "RATING"
+      }
+    },
+    {
+      "id": "Q20",
+      "text": "Mai từ 18h đến 20h nhé",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {
+        "intent": "SEARCH",
+        "sort": "RATING"
+      }
+    },
+    {
+      "id": "Q21",
+      "text": "Tôi đã đặt những sân nào?",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q22",
+      "text": "Xem đơn của mình",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q23",
+      "text": "Lịch của tôi tuần này",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q24",
+      "text": "Sắp tới tôi có lịch nào không?",
+      "scope": "TASK",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q25",
+      "text": "Muốn đặt sân phải làm gì?",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q26",
+      "text": "Hướng dẫn mình đặt sân",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q27",
+      "text": "Lấy mã check-in ở đâu?",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q28",
+      "text": "Bản đồ không hiện sân thì làm sao?",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q29",
+      "text": "Hủy lịch đặt ở đâu?",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q30",
+      "text": "Dùng mã giảm giá như thế nào?",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q31",
+      "text": "Chuyển khoản rồi mà đơn chưa cập nhật",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q32",
+      "text": "Nhắn tin với chủ sân ở đâu?",
+      "scope": "GUIDE",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q33",
+      "text": "DuBai giải bài tập toán",
+      "scope": "OFF_TOPIC",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q34",
+      "text": "Gợi ý cho tôi một cây vợt",
+      "scope": "OFF_TOPIC",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q35",
+      "text": "Viết code app đặt sân",
+      "scope": "OFF_TOPIC",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q36",
+      "text": "Đề xuất món ăn cho tôi",
+      "scope": "OFF_TOPIC",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    },
+    {
+      "id": "Q37",
+      "text": "Hôm nay trời có mưa không?",
+      "scope": "OFF_TOPIC",
+      "localSuggestion": false,
+      "limit": 3,
+      "context": {}
+    }
+  ]
+}

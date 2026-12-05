@@ -36,6 +36,19 @@ class AssistantDomainReaderTest {
         assertEquals(AssistantActionKind.OPEN_VENUE, loaded.cards.first().action?.kind)
         assertNotNull(loaded.checkedAtMillis)
     }
+    @Test fun `recommend one real venue without filters and explain the basis without claiming availability`() = runTest {
+        every { search.search(any(), null) } returns flowOf(CourtSearchPage(listOf(
+            HomeVenue("v1", "Cơ sở đã gợi ý", "Quận 12", null, 80000, 4.9, 20),
+            HomeVenue("v2", "Cơ sở phù hợp", "Quận 12", null, 90000, 4.7, 8)
+        ), complete = true, capped = false))
+        val result = reader().search(AssistantPatch(), AssistantSearchOptions(limit = 1, excludeVenueIds = setOf("v1")))
+        assertEquals(1, result.cards.size)
+        assertEquals("v2", result.cards.single().action?.venueId)
+        assertTrue(result.cards.single().detail.contains("4,7"))
+        assertTrue(result.text.contains("khu vực"))
+        assertFalse(result.text.contains("còn trống"))
+        verify { search.search(match { it.boundedCandidates }, null) }
+    }
     @Test fun `booking summary only reports the loaded scope and foreign booking is never opened`() = runTest {
         coEvery { bookings.getPage(any(), null, 10) } returns BookingPage(emptyList(), "next")
         val result = reader().myBookings("THIS_WEEK")
