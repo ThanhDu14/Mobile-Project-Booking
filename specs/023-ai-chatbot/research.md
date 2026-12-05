@@ -69,3 +69,11 @@ Các điểm Deferred có quyết định kỹ thuật cụ thể, không thêm 
 **Rationale**: nav_player hiện có bookingRecurringConfigFragment chỉ nhận venueId, nên route này không cần hứa prefill ngoài contract. Epoch riêng không đổi khi người chơi chỉ sửa quận/giờ. Hai nguồn config cần kill switch rõ ràng. CourtSearchCriteria.withRoundedPrices làm tròn max lên nghìn, không phù hợp để đảm bảo ngân sách TOTAL sau chia thời lượng.
 
 **Alternatives**: Hoãn041 trái FR009 hiện có; chỉ hủy coroutine, cho một nguồn config tự bật, hoặc lấy quote150.000đ hợp lệ dưới tổng149.000đ đều bị loại. Đây là chỉnh tài liệu thiết kế theo yêu cầu người dùng, chưa đổi source thực thi.
+
+## R9 — Cache identity và history operation ordering
+
+**Decision**: Tách request identity khỏi semantic intent cache; tạo envelope mới khi cache hit UUID mới. Dùng operation gate Singleton riêng theo uid để tuần tự hóa storage/key/clear và các chuyển phiên bản được chấp nhận.
+
+**Rationale**: Revision tăng để chặn response cũ không được làm mọi câu hỏi lặp miss cache. Một response envelope cũ cũng không thể dùng cho request mới. Với history, kiểm tra tuple trước IO chưa đủ định nghĩa thứ tự clear/write; gate xác định rõ điểm commit và kết quả khi writer đang chạy.
+
+**Alternatives**: Dùng request digest chứa revision làm cache key, trả response nguyên bản, hoặc coi AtomicFile/cancel coroutine tự giải quyết toàn bộ thứ tự clear/write đều bị loại. Không cần thư viện mới; dùng coroutines Mutex/serial queue hiện có. Đây là thiết kế và test cases, không kết quả chạy ứng dụng.

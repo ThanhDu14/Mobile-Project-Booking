@@ -90,3 +90,11 @@ Người dùng cho phép sửa 4 điểm analyze và yêu cầu khoảng 4–5 c
 Đã thêm 2 task định kỳ, đánh lại số:81task,20[P], shared26/US1=11/US2=14/US3=10/US4=7/US5=13; tất cả chưa check. Rà cấu trúc/ID, đường dẫn/link, JSON examples, checklist21/21, whitespace và đối chiếu 4 phát hiện; ghi kết quả ở specs/023-ai-chatbot/analysis-review.md. Không phát hiện CRITICAL/HIGH còn mở trong tài liệu sau sửa, chưa kiểm chứng runtime.
 
 Chia tài liệu theo 5 nhóm commit: đặc tả và phạm vi; research/plan/data model; API/navigation contracts; tasks/quickstart; review/feature index/AI log. Chỉ stage paths liên quan023, giữ riêng docs/reports/presentation/. Không push, không thêm secrets, không sửa source/constitution, không chạy build/test app cho thay đổi tài liệu.
+
+## Xử lý A4/A5 sau analyze tiếp theo
+
+Người dùng yêu cầu xử lý hai lỗi MEDIUM mới. Đã chỉnh spec/plan/data-model/contracts/tasks/research/quickstart và báo cáo/checklist: tách payloadDigest dùng cho identity khỏi semanticCacheKey không chứa UUID/revision; cache hit vẫn qua guard và tạo envelope mới với metadata/usage hiện tại. Không tái dùng dữ liệu nghiệp vụ hoặc response cũ.
+
+Làm rõ history operation gate Singleton theo uid cho load/append/clear/key và accepted epoch/revision transition; clear pending/failure barrier, không re-enter Mutex hoặc lồng khóa hai tài khoản, không báo thành công trước khi xóa hoàn tất. Bổ sung ca ghi đang chạy/hai writer/hai repository/rollback/delete failure/retry/cancellation trong tasks hiện có. Không đổi task IDs, vẫn81task/20[P],33FR/11SC và5câu clarify.
+
+Chỉ sửa tài liệu thiết kế; kiểm tra cấu trúc/IDs/link/JSON/whitespace và độ phủ hai quyết định, chưa viết source hoặc chạy test ứng dụng/model. Các commit đã có giữ nguyên; không tạo commit mới hoặc push trong lần chỉnh này. Tài liệu thuyết trình vẫn giữ riêng.

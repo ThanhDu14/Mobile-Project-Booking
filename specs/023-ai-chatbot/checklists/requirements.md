@@ -55,3 +55,7 @@ Rà soát tài liệu hoàn tất; trạng thái spec vẫn là Draft để ngư
 ### Sau remediation analyze
 
 Đã bổ sung route041, tuple revision/currentRequestId, quy tắc config AND/min/fail-closed và TOTAL đúng court/window. Các yêu cầu đều có task/test tương ứng; xem [analysis-review.md](../analysis-review.md). Đây là rà soát thiết kế và độ phủ, không phải kết quả test ứng dụng.
+
+### Làm rõ cache và history A4/A5
+
+FR032 được đối chiếu với hai khóa identity/semantic và response envelope mới (T008/T012/T015/T017). FR017–018 có per-uid operation gate, clear barrier và kiểm thử ghi/xóa đồng thời (T062/T063/T066–069/T074). Checklist vẫn21/21 ở mức tài liệu; chưa có kết quả runtime.

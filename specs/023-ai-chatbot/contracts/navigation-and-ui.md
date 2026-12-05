@@ -68,3 +68,9 @@ Mọi effect/render/history phải khớp tuple uid/epoch/conversationId/context
 TOTAL cần window rõ và quote của đúng court còn trống, cộng các slot bằng pricing hiện hành trước voucher. Không áp ngân sách tổng vào filter per-hour020, không chia/ceil ngân sách để quyết định hợp lệ. Ví dụ149.000đ/2giờ loại quote150.000đ dù threshold/giờ bị làm tròn lên75.000đ. HOUR giữ quy tắc020. Nếu giá mới vượt TOTAL khi bấm thẻ, không tự chọn sẵn và không tự tăng ngân sách; báo để người chơi điều chỉnh rõ ràng. Thẻ phải ghi đơn vị và giá trước voucher, không đồng nhất tổng với tiền cọc.
 
 priceConstraint của action là snapshot typed `{unit:HOUR|TOTAL,minVnd?,maxVnd?}` do app lấy từ nhu cầu đã xác định, không từ URL/model ID. Action lịch sử giữ constraint này để revalidate đúng ngân sách khi bấm lại, không dùng nhầm budget của một nhu cầu khác đang mở. Bấm thẻ lịch sử có chủ ý bắt đầu revision/working context mới từ payload an toàn, revalidate dữ liệu rồi mới phát navigation effect gắn tuple hiện tại; không tự phát effect của tuple lúc thẻ được tạo.
+
+## 8. History operation gate và phản hồi từ cache
+
+ViewModel không tự ghép/xóa file. History repository và session coordinator dùng cùng per-uid operation gate Singleton; append/clear/load/key lifecycle và invalidation epoch/revision được tuyến tính hóa cùng file commit theo data-model §12. Khi đang xóa hiển thị trạng thái chờ, chặn submit/late effects; chỉ báo thành công sau file/sidecars/key đã xóa, writer cũ không thể ghi lại. Lỗi xóa giữ barrier và cho retry, không trình bày như đã xóa xong.
+
+Cache semantic chỉ tái dùng intent; envelope trả về phải gắn UUID/revision hiện tại để coordinator chấp nhận. Request cũ giữ tuple cũ vẫn bị bỏ. Tái dùng intent không bỏ qua query nguồn, action revalidation hoặc bảo vệ giá/slot/own data.

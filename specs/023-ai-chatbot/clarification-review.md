@@ -112,3 +112,7 @@ Checklist được cập nhật ở bước plan (không phải chỉnh nội du
 ## Sau remediation analyze
 
 Người dùng cho phép sửa bốn phát hiện và commit tài liệu. Đã giữ FR009 bằng action mở form041 venue-only, thêm revision/currentRequestId xuyên pipeline, thống nhất cấu hình và định nghĩa TOTAL. Không thêm hoặc sửa câu trả lời clarify; vẫn đúng5quyếtđịnh đãchốt. Tasks hiện81,20task[P]; chi tiết đối chiếu và giới hạn kiểm tra tại [analysis-review.md](analysis-review.md).
+
+## Sau xử lý A4/A5
+
+Đã làm rõ cache semantic độc lập UUID/revision, response envelope được gắn metadata hiện tại, và tuần tự hóa history/clear/key/invalidation bằng gate chung theo uid. Không đặt câu clarify mới hoặc đổi 5 lựa chọn đã chốt. Các ngưỡng kỹ thuật chưa xác nhận riêng vẫn là mặc định đề xuất; tasks giữ81/20[P]. Chi tiết tại [analysis-review.md](analysis-review.md).

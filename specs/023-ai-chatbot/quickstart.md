@@ -85,3 +85,9 @@ Bước này là kiểm tra tích hợp thủ công riêng, không thuộc các 
 - Cùng hội thoại: Q10 trả sau Q3 hoặc parserA trả sau chip đổi ngàyB, chỉ tuple hiện tại được render/persist/navigate. Test cả callback thành công/lỗi, Flow emit muộn, stale action và usage settlement request cũ.
 - Config: envfalse/doctrue, envtrue/docfalse, docmissing, capenv20/server10→10, modelmismatch→off; đổi version/kill sau count trước dispatch→0generation, hoàn reserve đúng CAS, không reset usage. ĐãDISPATCHED vẫn settle/worstcase, không giả vờ remote cancel.
 - TOTAL:149.000đ/2giờ loại quote150.000đ;148.000đ hoặc149.000đ đúng đơn vị được chấp nhận nếu đủslot; giá theo nhiều rule, tiền cọc/voucher, thiếuwindow, chọn courtđắt hơn và tănggiá vượtbudget khi bấm không được dùng quote sai hoặc tựtăngbudget.
+
+## 8. Cache và clear trong lúc ghi
+
+- Cùng canonical query/semantic context, UUID mới + revision tăng trong cùng conversation/day: count0/generate0, response echo metadata mới và không bị guard bỏ; business data vẫn refresh. Same UUID/khác revision409; đổi uid/conversation/day/context/knowledge/config/auth scope thì miss. Cache không tái dùng lỗi/UNCLEAR/OFF_TOPIC hoặc old response envelope.
+- Latch chặn writer giữa check và commit; yêu cầu clear, thử cả writer thắng gate trước và clear thắng trước. Khi clear báo xong: không history/key/sidecar cũ, queued old writer không tái tạo; new tuple mới được ghi cuộc trò chuyện mới.
+- Hai writer/hai repository cùng uid phải chia sẻ operation gate, không mất append; tài khoản khác độc lập. Ép lỗi write/rollback/delete/key và retry clear: không báo thành công giả, không mở lại writer cũ, không đụng quota/đơn.

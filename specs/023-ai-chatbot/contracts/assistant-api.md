@@ -95,3 +95,11 @@ Reserve và DISPATCHED transaction kiểm tra version/caps/enabled server hiện
 Request/response mang conversationId, contextRevision (số nguyên không âm) để app liên kết với UUID/epoch hiện tại; không dùng revision làm authority. Request ledger digest bao gồm conversationId/contextRevision, response phải echo đúng metadata này cho cả FIXED/PARSED/UNCLEAR/PENDING. Duplicate cùng UUID khác correlation là REQUEST_CONFLICT.
 
 IntentPatch bổ sung bookingMode SINGLE/RECURRING/UNKNOWN; RECURRING trả nhu cầu mở form041 và venueQuery đã canonicalize, không tạo lịch/slotId/action từ model. App tự resolve/check support và tạo action. PriceUnit TOTAL chỉ là ý định giới hạn tổng; model không tính giá, chia đơn vị hoặc suy luận cọc/voucher. Raw câu có ngày/giờ định kỳ không được diễn giải thành đã giữ hoặc đã prefill lịch.
+
+## 9. Cache hit không phải retransmit
+
+payloadDigest/requestId dùng cho identity chống gửi trùng, có conversationId/contextRevision của payload; semanticCacheKey là khóa riêng cho việc tái dùng ý định. Semantic key không chứa requestId/contextRevision/epoch hoặc bộ đếm trạng thái, nhưng bắt buộc có verified uid/conversation/day/auth scope/knowledge/canonicalizer/effective config và các trường ngữ cảnh làm thay đổi nghĩa.
+
+Cùng nội dung/ngữ cảnh với UUID mới và revision tăng phải có thể hit cache thành công: không count, không generate, nhưng vẫn kiểm tra auth/rate/lock và tạo ledger cho UUID mới. Response echo UUID/conversationId/revision hiện tại, usage/serverNow hiện tại; không trả nguyên envelope từ cache. Lỗi, UNCLEAR/OFF_TOPIC và dữ liệu nghiệp vụ không được tái dùng. Same UUID + revision khác vẫn409; same UUID/payload retransmit không tạo request mới hoặc dispatch lại. Đổi điều kiện/uid/conversation/ngày/kiến thức/config/quyền thì không dùng lại intent cache cũ.
+
+Kiểm thử adapter/UI phải chứng minh response cache của UUID mới không bị revision guard loại nhầm; đồng thời cache hit vẫn làm mới dữ liệu app, không biến quote/slot/đơn cũ thành hiện tại. Hợp đồng trường của ledger và khóa cụ thể ở data-model §11.
