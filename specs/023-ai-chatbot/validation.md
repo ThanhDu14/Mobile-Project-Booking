@@ -50,3 +50,24 @@ Fixture44case đã tách expectedIntents/expectedScopes/countMax/generationMax;2
 Regression mới: accountB đang chờ gate của writer accountA, phiên B phát cập nhật emailVerified liên tiếp. Trước sửa collectLatest hủy activation rồi bỏ qua key trùng, khiến B không gửi được; sau sửa distinct identity uid/role/usable-mode trước collector, test qua. Sau sửa chạy lại assembleDebug và toàn bộ24unit tests assistant thành công. Hilt/application session/deletion integration vẫn ở T069.
 
 LintDebug checkpoint thành công (0Error/960Warning), trong đó37UnusedResources của strings_assistant do UI chưa tích hợp. Lint checkpoint trước thay đổi distinct session cuối; thay đổi Kotlin logic cuối được kiểm tra bằng unit/build, chưa lặp toàn quality gateT077. Các cảnh báo không được tự che hoặc sửa lan sang feature khác.
+
+## Điện thoại — storage checkpoint (2026-12-05)
+
+Thiết bị Samsung Galaxy A54 (SM-A546E), Android14, user0. ADB đã nhận quyền. Người dùng yêu cầu gỡ bản SmashNow cũ và cài bản mới do khóa ký khác nhau; đã thực hiện, sau test khôi phục APK debug bình thường (label SmashNow, MainActivity launcher), gỡ test APK. Người dùng đăng nhập trực tiếp thành công và chuyển Người chơi; quan sát Trang chủ tải danh sách cơ sở. Không đưa tài khoản, thông tin đăng nhập hay screenshot chứa dữ liệu cá nhân vào repo.
+
+| Nhóm | Kết quả trên máy thật |
+|---|---|
+| AndroidKeyStore/AES-GCM | Pass: ciphertext không plaintext, nonce đổi, đọc được lại; ciphertext accountA không đọc được bằng accountB |
+| Lịch sử 50 tin/account | Pass:55tin qua nhiều conversation còn50, mask email/OTP, instance mới đọc được |
+| Corrupt/mất key | Pass: báo lỗi, không ghi đè giả thành lịch sử rỗng; clear rồi tạo lịch sử mới |
+| AtomicFile rollback | Pass: ghi dở/failWrite giữ ciphertext và message đã commit |
+| Clear giữa lúc ghi | Pass: writer đã commit file đang chờ + repository thứ hai clear + queued writer; response cũ bị loại, file/sidecars/key bị xóa |
+| Clear thất bại/retry | Pass: sidecar không xóa được giữ barrier/key, submit bị chặn; retry thành công mới mở ghi lại |
+| No-backup/gate | Pass: file nằm dưới noBackupFilesDir; leaf IO không giữ gate bị từ chối trước khi tạo file |
+| Tắt tiến trình rồi đọc lại | Pass: hai instrumentation invocation, PID khác nhau; instance/process mới giải mã được lịch sử, conversation mới; clear xóa key/file |
+
+Tổng **9 instrumentation tests pass**,0fail/0skip:7test trong AssistantHistoryFlowTest và2invocation restart. Gói test dùng Application thường và manifest loại FirebaseInitProvider/launcher; fake session không gọi login/backend/AI hoặc thao tác đơn đặt sân. Chỉ uid UUID fixture được ghi; sau test `no_backup/assistant` không còn file fixture. Build APK app+androidTest thành công; build default cuối thành công8giây và cài/mở được trên máy. Chỉ còn một launcher SmashNow.
+
+Lượt build ban đầu với toàn test `adminLocalAndroidTest` lỗi các reference UI admin/owner cũ (`addVenue`, `managePrices`...). Không sửa lan các test đó; flag storage chỉ loại phần extra admin khỏi build storage, mặc định build không đổi. Lượt build storage/primary sau đó thành công. Không diễn giải kết quả này là toàn bộ Android UI test của dự án đã pass.
+
+T073/T074 vẫn mở: chưa thực nghiệm cloud backup/device-transfer, xóa tài khoản qua UI thật, action cũ revalidate và full lifecycle/Hilt integration. Chatbot chưa có host/icon/dialog/readers/navigation, nên chưa test hỏi→đặt sân/report end-to-end trên máy; AI thật vẫn tắt. Checkpoint này thay trạng thái “chưa có thiết bị” ở các kết quả lịch sử bên trên, không đổi DoD của toàn feature.

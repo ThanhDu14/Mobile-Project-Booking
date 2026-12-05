@@ -91,3 +91,30 @@ Bước này là kiểm tra tích hợp thủ công riêng, không thuộc các 
 - Cùng canonical query/semantic context, UUID mới + revision tăng trong cùng conversation/day: count0/generate0, response echo metadata mới và không bị guard bỏ; business data vẫn refresh. Same UUID/khác revision409; đổi uid/conversation/day/context/knowledge/config/auth scope thì miss. Cache không tái dùng lỗi/UNCLEAR/OFF_TOPIC hoặc old response envelope.
 - Latch chặn writer giữa check và commit; yêu cầu clear, thử cả writer thắng gate trước và clear thắng trước. Khi clear báo xong: không history/key/sidecar cũ, queued old writer không tái tạo; new tuple mới được ghi cuộc trò chuyện mới.
 - Hai writer/hai repository cùng uid phải chia sẻ operation gate, không mất append; tài khoản khác độc lập. Ép lỗi write/rollback/delete/key và retry clear: không báo thành công giả, không mở lại writer cũ, không đụng quota/đơn.
+
+## 9. Kiểm thử lưu trữ trên điện thoại (không cần AI/backend)
+
+Dùng `AssistantHistoryFlowTest` và `AssistantHistoryRestartTest` với fake SessionManager, AndroidKeyStore/AtomicFile thật. Test chỉ tạo/xóa uid fixture ngẫu nhiên. Runner dùng Application thường, manifest test bỏ FirebaseInitProvider và launcher, nên không chạy observer đăng nhập/notification hoặc gọi backend. Mặc định các test này skip; phải truyền `assistantStorageChecks=true` và dùng build có flag dưới đây.
+
+```bash
+./gradlew assembleDebug assembleDebugAndroidTest \
+  -PassistantStorageDeviceTest=true \
+  -PadminTestRunner=com.example.booking_app.feature.assistant.AssistantStorageTestRunner
+```
+
+Có thể thêm `-PadminLocalAppId=true` để dùng package `.adminlocal` không có launcher khi cần giữ bản chính. Flag này không kéo test admin cũ vào bộ storage. Nếu chạy trên package chính, chỉ cập nhật đè khi cùng khóa ký; gỡ bản khác khóa sẽ mất dữ liệu local và chỉ thực hiện khi người dùng đã cho phép. Không tự gỡ app để xử lý lỗi cài đặt.
+
+Sau khi cài cả hai APK vào thiết bị đã chọn:
+
+```bash
+adb -s DEVICE_SERIAL shell am instrument --user 0 -w -r \
+  -e assistantStorageChecks true \
+  -e class com.example.booking_app.feature.assistant.AssistantHistoryFlowTest \
+  com.example.booking_app.assistantstorage.test/com.example.booking_app.feature.assistant.AssistantStorageTestRunner
+```
+
+Test process restart chạy hai invocation riêng cho `AssistantHistoryRestartTest#writeBeforeProcessExit` rồi `#readAfterProcessRestartAndClear`, cùng `-e assistantRunId RUN_UUID` và `-e assistantStorageChecks true`; force-stop target package giữa hai lần. Dùng run UUID mới mỗi đợt. Gói `.adminlocal` có cùng test APK ID, cần target package đúng build đang dùng. Ca read kiểm tra PID khác lần write, đọc được message cũ và xóa file/key fixture.
+
+Kết thúc: gỡ riêng `com.example.booking_app.assistantstorage.test`, gỡ package `.adminlocal` nếu chính đợt test vừa tạo. Build lại `./gradlew assembleDebug` không các flag test và cài bản bình thường khi đã thử bằng package chính. Kiểm tra label SmashNow, launcher MainActivity và đăng nhập/player mode. Không để APK storage không có launcher làm bản app cuối trên máy.
+
+Bộ này kiểm chứng storage, không thay test icon/chat/navigation/booking/report, Hilt session/deletion, backup/transfer hoặc model thật. Không check toàn T074 chỉ vì storage pass.

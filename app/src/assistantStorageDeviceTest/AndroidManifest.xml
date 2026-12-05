@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Explicit isolated test flag only: no launcher, production observers or default Firebase app. -->
+    <application android:name="android.app.Application" android:label="Assistant storage checks"
+        tools:replace="android:name,android:label">
+        <activity android:name="com.example.booking_app.MainActivity" tools:node="remove" />
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider" tools:node="remove" />
+    </application>
+</manifest>
