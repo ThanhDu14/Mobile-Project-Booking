@@ -28,7 +28,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val venueQuery: String? = null, val courtLabel: String? = null, val districtId: String? = null,
     val date: String? = null, val startTime: String? = null, val endTime: String? = null,
     val priceMin: Long? = null, val priceMax: Long? = null, val priceUnit: AssistantPriceUnit? = null,
-    val bookingMode: AssistantBookingMode? = null, val amenityIds: List<String>? = null, val sort: String? = null, val period: String? = null,
+    val bookingMode: AssistantBookingMode? = null, val amenityIds: List<String>? = null, val sort: String? = null, val period: String? = null, val guideTopic: String? = null,
 ) {
     companion object {
         fun of(intent: AssistantIntent, pending: String?, p: AssistantPatch) = AssistantContext(intent, pending,
@@ -53,6 +53,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val status: String = "UNCLEAR", val intent: AssistantIntent = AssistantIntent.UNCLEAR,
     val patch: AssistantPatch = AssistantPatch(), val missingField: String? = null,
     val guideTopic: String? = null, val templateId: String? = null,
+    val answerText: String? = null, val evidenceIds: List<String> = emptyList(),
     val usage: AssistantUsage = AssistantUsage(), val serverNow: String? = null,
 )
 data class AssistantCorrelation(val uid: String, val conversationId: String, val epoch: Long, val contextRevision: Long, val requestId: String) {

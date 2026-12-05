@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** App-owned templates and domain data only; the parser never provides display prose or actions. */
+/** App-owned actions/domain data and server-validated RAG prose. Model output never supplies navigation destinations. */
 class AssistantPresentation private constructor(
     val text: String, val cards: List<AssistantCard>, val actions: List<AssistantAction>,
     val checkedAtMillis: Long?, val sourceVersion: String, val complete: Boolean,

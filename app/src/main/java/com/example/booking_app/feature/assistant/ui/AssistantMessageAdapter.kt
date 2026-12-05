@@ -25,7 +25,8 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
         b.avatar.isVisible = !message.fromUser
         b.role.setText(if (message.fromUser) R.string.assistant_you else R.string.assistant_bot)
         b.bubble.setCardBackgroundColor(ContextCompat.getColor(context, if (message.fromUser) R.color.sn_court_container else R.color.sn_surface_raised))
-        b.text.text = message.text
+        b.text.text = if (message.fromUser) message.text else message.text.lineSequence()
+            .filterNot { it.startsWith("Nguồn: DuBai RAG") }.joinToString("\n").trimEnd()
         b.cards.removeAllViews(); b.actions.removeAllViews()
         var buttons = 0
         for (card in message.cards.take(5)) {

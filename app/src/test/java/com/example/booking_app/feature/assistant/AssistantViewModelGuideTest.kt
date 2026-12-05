@@ -66,6 +66,21 @@ class AssistantViewModelGuideTest {
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
         assertTrue(api.calls.isEmpty())
     }
+    @Test fun `natural app question displays grounded answer without internal source labels`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("Không biết lấy mã check-in khi tới sân ở đâu"); runCurrent()
+        val (request, deferred) = api.calls.single()
+        deferred.complete(AssistantReply(requestId = request.requestId, conversationId = request.conversationId,
+            contextRevision = request.contextRevision, status = "GROUNDED", intent = AssistantIntent.GUIDE,
+            guideTopic = "HELP", answerText = "Mở Lịch đặt để xem mã check-in.", evidenceIds = listOf("guide:HELP")))
+        runCurrent()
+        val message = vm.uiState.value.messages.last()
+        assertTrue(message.text.startsWith("Mở Lịch đặt để xem mã check-in."))
+        assertFalse(message.text.contains("Nguồn:"))
+        assertFalse(message.text.contains("feature"))
+        assertFalse(message.text.contains("RAG"))
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+    }
     @Test fun `a clear confirmation from previous account cannot delete current account history`() = runTest {
         val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.PLAYER, true))
         val (vm, _, history) = setup(states = states); runCurrent()

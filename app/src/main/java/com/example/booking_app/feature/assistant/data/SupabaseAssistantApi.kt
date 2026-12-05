@@ -44,9 +44,9 @@ class SupabaseAssistantApi @Inject constructor(private val transport: AssistantT
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
     private suspend fun call(body: JsonObject): AssistantReply {
         val raw = transport.exchange(body)
-        assistantErrorCode(raw)?.let { throw AssistantFailure(it) }
+        assistantErrorCode(raw)?.let { if (com.example.booking_app.BuildConfig.DEBUG) android.util.Log.w("DuBai", "server result: $it"); throw AssistantFailure(it) }
         return try { json.decodeFromString<AssistantReply>(raw) }
-        catch (_: Exception) { throw AssistantFailure("INVALID_MODEL_RESULT") }
+        catch (e: Exception) { if (com.example.booking_app.BuildConfig.DEBUG) android.util.Log.w("DuBai", "reply decoding: ${e.javaClass.simpleName}"); throw AssistantFailure("INVALID_MODEL_RESULT") }
     }
     override suspend fun parse(request: AssistantRequest): AssistantReply = withTimeout(15_000) {
         require(AssistantInput.valid(request.text) && request.recentTaskMessages.isEmpty())

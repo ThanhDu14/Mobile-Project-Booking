@@ -139,7 +139,7 @@ class AssistantViewModel @Inject constructor(
                 } else if (reply.missingField != null) {
                     AssistantPresentation.create(question(reply.missingField), sourceVersion = "023")
                 } else when (reply.intent) {
-                    AssistantIntent.GUIDE -> guides?.topic(reply.guideTopic ?: "HELP") ?: fallback()
+                    AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback()
                     AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> withinDeadline { reader.search(merged) }
                     AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> withinDeadline { reader.myBookings(merged.period) }
                     AssistantIntent.POLICY -> guides?.topic("CANCEL") ?: fallback()
@@ -147,12 +147,13 @@ class AssistantViewModel @Inject constructor(
                     AssistantIntent.UNCLEAR -> fallback()
                 }
                 if (!valid(current)) return@launch
-                operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, reply.missingField, merged) } }
+                operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, reply.missingField, merged).copy(guideTopic = reply.guideTopic) } }
                 accept(current, result)
             } catch (_: TimeoutCancellationException) {
                 operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(phase = AssistantPhase.FAILED, error = "Yêu cầu đã hết thời gian. Gửi lại có thể sử dụng một lượt AI mới.") } }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
+                if (com.example.booking_app.BuildConfig.DEBUG) android.util.Log.w("DuBai", "request failure: " + ((e as? AssistantFailure)?.code ?: e.javaClass.simpleName))
                 operations.ifCurrent(current) {
                     if (valid(current)) state.update { it.copy(phase = AssistantPhase.FAILED, error = errorText(e)) }
                 }
@@ -161,7 +162,7 @@ class AssistantViewModel @Inject constructor(
     }
     private suspend fun accept(c: AssistantCorrelation, result: AssistantPresentation) {
         if (!valid(c)) return
-        val source = if (result.checkedAtMillis == null) "" else "\nNguồn: ${result.sourceVersion} · ${AssistantDisplay.time(result.checkedAtMillis)}" + if (result.complete) "" else "\nDữ liệu chỉ bao phủ phần đã tải."
+        val source = if (result.checkedAtMillis == null) "" else "\nCập nhật: ${AssistantDisplay.time(result.checkedAtMillis)}" + if (result.complete) "" else "\nDữ liệu chỉ bao phủ phần đã tải."
         val message = AssistantMessage(conversationId = c.conversationId, fromUser = false,
             text = AssistantInput.truncate(result.text + source, 600), cards = result.cards, actions = result.actions)
         if (!history.append(c, message)) return
