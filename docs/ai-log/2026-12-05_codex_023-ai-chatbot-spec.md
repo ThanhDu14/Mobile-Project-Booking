@@ -126,3 +126,9 @@ Test đỏ trước module provider/handler; sau sửa42Deno tests qua,4 integra
 Thêm envelope version1, ownerUidHash, AES256-GCM với nonce ngẫu nhiên và account hash làm AAD; AndroidKeyStore riêng uid, không plaintext fallback. Disk ở noBackupFilesDir/assistant/{hash}/history.enc, AtomicFile ghi/rollback, đọc có giới hạn, clear xóa file/sidecar/key. Leaf IO bắt buộc đang giữ gate account chung; repository kiểm tra current uid/correlation và chặn writer cũ khi clear chờ/thất bại. Lịch sử tối đa50tin toàn tài khoản qua nhiều conversation, redact email/phone/OTP/credentials và giới hạn Unicode không cắt surrogate.
 
 14JUnit tests assistant qua (6contract/gate,4history,1crypto,3API). Test history có hai repository, writer đang chạy/queued writer/clear, corrupt data và failed-clear retry. Codec kiểm tra nonce khác nhau, sai account/key và dữ liệu hỏng. Android Keystore/AtomicFile/backup trên máy thật còn T062/T074, chưa coi fake IO thay bằng chứng thiết bị. Hai Gradle build chạy chồng đã gây lỗi generated artifact; đã dừng chạy chồng và chạy lại một build thành công. T065–T067 hoàn tất implementation; lifecycle/UI tích hợp còn riêng.
+
+## Implement — milestone 6: Android API adapter và hồi quy đầy đủ
+
+Adapter Supabase023 dùng typed DTO, giữ UUID qua auth refresh, lỗi bounded code, timeout15giây không tự gửi lại; PENDING chỉ poll ASSISTANT_USAGE tối đa3lần cách1giây, không gửi lại text. Reply phải khớp requestId/conversationId/revision kể cả semantic cache hit, usage không truyền uid. Ba unit tests API qua trong tổng14tests assistant; test đỏ trước khi có adapter. T017 hoàn tất.
+
+Full Firestore Rules regression qua trên demo-smashnow; Deno ai-search-parse với Auth/Firestore Emulator46tests qua,0fail/0ignore, gồm4integration022 cũ và additive router mới. T075 hoàn tất. Không gọi provider thật hoặc deploy/push. Nội dung hướng dẫn/presentation đang ở bước test đỏ và chưa ghép UI; không tuyên bố đã có chatbot hoạt động trong app.
