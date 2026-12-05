@@ -43,8 +43,8 @@ class EncryptedAssistantHistoryRepository @Inject constructor(
     override suspend fun clear(uid: String) = operations.clear(uid) { disk.delete(uid) }
 
     private fun sanitize(message: AssistantMessage) = message.copy(
-        text = AssistantInput.truncate(AssistantInput.redact(message.text), if (message.fromUser) 1000 else 600),
-        cards = message.cards.take(5).map { it.copy(title = AssistantInput.truncate(AssistantInput.redact(it.title), 120), detail = AssistantInput.truncate(AssistantInput.redact(it.detail), 600)) },
+        text = AssistantInput.truncate(if (message.fromUser) AssistantInput.redact(message.text) else AssistantInput.redactContacts(message.text), if (message.fromUser) 1000 else 600),
+        cards = message.cards.take(5).map { it.copy(title = AssistantInput.truncate(AssistantInput.redactContacts(it.title), 120), detail = AssistantInput.truncate(AssistantInput.redactContacts(it.detail), 600)) },
         actions = message.actions.take(3),
     )
 }

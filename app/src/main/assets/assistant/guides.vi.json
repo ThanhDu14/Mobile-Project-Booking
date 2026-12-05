@@ -1,0 +1,160 @@
+{
+  "version": "assistant-guide-1",
+  "updatedAt": "2026-12-05",
+  "guides": [
+    {
+      "topic": "BOOKING",
+      "text": "Mở Tìm sân, chọn cơ sở rồi bấm Đặt sân. Chọn ngày, sân và khoảng giờ còn trống, xem giá rồi tiếp tục xác nhận/thanh toán. Nút trong chat chỉ mở màn liên quan; bạn vẫn tự xác nhận đặt sân.",
+      "examples": [
+        "Cách đặt sân",
+        "Đặt sân như thế nào",
+        "Làm sao để đặt sân"
+      ],
+      "actions": [
+        "OPEN_SEARCH"
+      ],
+      "sources": [
+        "feature 020",
+        "feature 030",
+        "feature 040",
+        "feature 050"
+      ]
+    },
+    {
+      "topic": "QR",
+      "text": "Vào Lịch đặt, mở đơn của mình rồi chọn Mã check-in. Đưa mã cho chủ sân tại thời gian check-in hiển thị trong đơn. Không gửi mã QR hoặc mã check-in vào chat trợ lý. Mã check-in khác mã QR chuyển khoản.",
+      "examples": [
+        "Xem mã QR ở đâu",
+        "Cách check-in",
+        "Tôi tìm mã check-in ở đâu"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 060"
+      ]
+    },
+    {
+      "topic": "LOGIN",
+      "text": "Mở Tài khoản để đăng nhập bằng phương thức bạn đã đăng ký. Nếu quên mật khẩu, dùng chức năng khôi phục trên màn đăng nhập. Kiểm tra mạng và thông báo lỗi rồi thử lại. Không gửi mật khẩu, mã OTP hoặc thông tin đăng nhập cho trợ lý.",
+      "examples": [
+        "Tôi không đăng nhập được",
+        "Quên mật khẩu thì làm sao",
+        "Cách đăng nhập"
+      ],
+      "actions": [],
+      "sources": [
+        "feature 010",
+        "feature 011"
+      ]
+    },
+    {
+      "topic": "MAP",
+      "text": "Chuyển sang bản đồ ở màn tìm sân và chọn marker để xem cơ sở. Nếu bản đồ chưa tải, kiểm tra kết nối rồi thử lại. Quyền vị trí phục vụ chức năng gần nhất; không cần gửi vị trí cho trợ lý. Chưa thể kết luận nguyên nhân chỉ từ câu hỏi.",
+      "examples": [
+        "Bản đồ không tải",
+        "Xem sân trên bản đồ",
+        "Marker bản đồ dùng thế nào"
+      ],
+      "actions": [
+        "OPEN_SEARCH"
+      ],
+      "sources": [
+        "feature 020",
+        "feature 021"
+      ]
+    },
+    {
+      "topic": "PAYMENT",
+      "text": "Mở chi tiết đơn để xem số tiền và trạng thái mới nhất. Với chuyển khoản, dùng đúng số tiền và nội dung trên màn thanh toán. Nếu app hiển thị sandbox/mô phỏng, làm theo hướng dẫn thử nghiệm trên màn đó. Không chuyển lại tiền chỉ vì chat chưa có kết quả; kiểm tra đơn trước.",
+      "examples": [
+        "Tiền trong đơn chưa cập nhật",
+        "Thanh toán như thế nào",
+        "Chuyển khoản chưa xác nhận"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 050",
+        "feature 060"
+      ]
+    },
+    {
+      "topic": "CANCEL",
+      "text": "Mở chi tiết đơn, chọn Hủy đặt sân nếu chức năng còn khả dụng. Xem điều kiện, số tiền ước tính và lý do trước khi xác nhận. Quyền hủy và tiền hoàn phụ thuộc đơn, thời điểm và chính sách hiện tại; trợ lý không tự hủy hoặc cam kết số tiền hoàn.",
+      "examples": [
+        "Cách hủy đơn",
+        "Tôi muốn biết điều kiện hoàn tiền",
+        "Hủy sân ở đâu"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 060"
+      ]
+    },
+    {
+      "topic": "CHAT",
+      "text": "Mở chi tiết cơ sở để dùng chức năng liên hệ/nhắn tin với chủ sân. Chọn đúng cơ sở trước khi gửi. Trợ lý hỗ trợ cách dùng app và không thay bạn gửi tin hoặc xác nhận thỏa thuận với chủ sân.",
+      "examples": [
+        "Cách nhắn tin chủ sân",
+        "Liên hệ chủ sân ở đâu",
+        "Tôi muốn hỏi chủ sân"
+      ],
+      "actions": [
+        "OPEN_SEARCH"
+      ],
+      "sources": [
+        "feature 030",
+        "feature 091"
+      ]
+    },
+    {
+      "topic": "VOUCHER",
+      "text": "Ở bước thanh toán, mở mục mã giảm giá và chọn mã đủ điều kiện. Xem lại tổng tiền sau giảm trước khi xác nhận. Điều kiện mã, hạn dùng và lượt sử dụng được kiểm tra khi thanh toán; trợ lý không bảo đảm mã vẫn còn hiệu lực.",
+      "examples": [
+        "Dùng voucher thế nào",
+        "Nhập mã giảm giá ở đâu",
+        "Voucher không áp dụng được"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 050"
+      ]
+    },
+    {
+      "topic": "PROFILE",
+      "text": "Mở Tài khoản để xem và chỉnh thông tin cá nhân hoặc cài đặt tài khoản. Chủ sân dùng chế độ Người chơi để sử dụng trợ lý đặt sân. Trợ lý không thay đổi thông tin hay quyền tài khoản giúp bạn.",
+      "examples": [
+        "Cách sửa hồ sơ",
+        "Đổi thông tin tài khoản ở đâu",
+        "Chủ sân dùng trợ lý thế nào"
+      ],
+      "actions": [],
+      "sources": [
+        "feature 011"
+      ]
+    },
+    {
+      "topic": "HELP",
+      "text": "Trợ lý hỗ trợ cách dùng SmashNow, tìm sân, chuẩn bị đặt sân và xem lịch đặt của chính bạn. Chọn một chủ đề để bắt đầu. Đăng nhập để nhập câu hỏi và xem dữ liệu cá nhân. Bạn tự xác nhận các thao tác đặt sân, thanh toán và hủy đơn.",
+      "examples": [
+        "Xin chào",
+        "Trợ lý giúp được gì",
+        "Cách dùng trợ lý"
+      ],
+      "actions": [
+        "OPEN_SEARCH",
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 023"
+      ]
+    }
+  ]
+}

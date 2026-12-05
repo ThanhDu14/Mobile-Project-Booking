@@ -62,8 +62,9 @@ data class AssistantCorrelation(val uid: String, val conversationId: String, val
 object AssistantInput {
     fun truncate(value: String, limit: Int): String = value.substring(0, value.offsetByCodePoints(0, minOf(limit, value.codePointCount(0, value.length))))
     fun valid(value: String): Boolean = value.trim().let { it.isNotEmpty() && it.codePointCount(0, it.length) <= 1000 }
-    fun redact(value: String): String = truncate(value.replace(Regex("[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}"), "[email]")
+    fun redactContacts(value: String): String = value.replace(Regex("[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}"), "[email]")
         .replace(Regex("(?<![0-9])(?:\\+?84|0)(?:[ .()-]*[0-9]){8,10}(?![0-9])"), "[phone]")
+    fun redact(value: String): String = truncate(redactContacts(value)
         .replace(Regex("(?i)(otp|password|mật khẩu|token|api key|qr)\\s*[:=]?\\s*\\S+"), "[private]"), 1000)
 }
 @Serializable data class AssistantCard(val title: String, val detail: String, val action: AssistantAction? = null)

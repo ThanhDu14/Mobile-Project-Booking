@@ -132,3 +132,9 @@ Thêm envelope version1, ownerUidHash, AES256-GCM với nonce ngẫu nhiên và 
 Adapter Supabase023 dùng typed DTO, giữ UUID qua auth refresh, lỗi bounded code, timeout15giây không tự gửi lại; PENDING chỉ poll ASSISTANT_USAGE tối đa3lần cách1giây, không gửi lại text. Reply phải khớp requestId/conversationId/revision kể cả semantic cache hit, usage không truyền uid. Ba unit tests API qua trong tổng14tests assistant; test đỏ trước khi có adapter. T017 hoàn tất.
 
 Full Firestore Rules regression qua trên demo-smashnow; Deno ai-search-parse với Auth/Firestore Emulator46tests qua,0fail/0ignore, gồm4integration022 cũ và additive router mới. T075 hoàn tất. Không gọi provider thật hoặc deploy/push. Nội dung hướng dẫn/presentation đang ở bước test đỏ và chưa ghép UI; không tuyên bố đã có chatbot hoạt động trong app.
+
+## Implement — milestone 7: hướng dẫn cố định và presentation
+
+Thêm guide version assistant-guide-1, updatedAt2026-12-05,10chủ đề/30câu đã duyệt, đối chiếu route/resource010/011/020/021/030/040/050/060/091. Nội dung thanh toán theo màn hiện hành (có sandbox nếu màn chỉ rõ), không dùng FAQ ví cũ; QR check-in khác QR chuyển khoản; không cam kết nguyên nhân lỗi, hiệu lực voucher hay tiền hoàn. Parser không cung cấp prose/actions; renderer tạo text≤600codepoints,≤5cards,≤3actions, nguồn/completeness và formatLongVND/giờVN.
+
+17unit tests assistant qua sau bước đỏ missing classes. Thêm regression xác nhận hướng dẫn QR/mật khẩu không bị cơ chế mask user-input làm mất nghĩa: template assistant được app kiểm soát chỉ mask contact; user text vẫn mask credentials/OTP/QR, business/QR token không đưa vào template. Dữ liệu và mã nguồn guide không có secret. T018/T022/T023 hoàn tất; VM/icon/dialog chưa tích hợp, nên các taskUS1 còn mở. Full Rules trước đó35files/369tests qua, Deno46tests với emulator qua.
