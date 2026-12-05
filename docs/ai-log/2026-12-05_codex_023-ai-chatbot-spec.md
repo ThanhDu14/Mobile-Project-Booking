@@ -104,3 +104,9 @@ Chỉ sửa tài liệu thiết kế; kiểm tra cấu trúc/IDs/link/JSON/white
 Đã commit tài liệu A4/A5 ở7a707b43, bắt đầu implement theo skill; checklist21/21. Người dùng cho phép làm trước phần chưa cần điện thoại; ADB hiện không có thiết bị, phần test máy thật chờ sau. Không đánh dấu release gate/DoD đã đạt.
 
 Tạo fixture44ca mô tả, cấu hình mẫu không secret, request/parse validators, scope/canonicalization allowlist và config env/server/capability AND/min caps/fail-closed. Không nối endpoint022 ở milestone này. Deno test đỏ vì thiếu module trước khi code; sau implementation7test scope/config qua, gồm Unicode/code-point, từ chối transcript/uid/ID giả, lạc đề/mixed/follow-up và config sai kiểu. Không gọi provider thật. Hoàn tất T002/T005/T006/T010; các phần còn lại vẫn chưa check.
+
+## Implement — milestone 2: ledger, ngân sách và semantic cache
+
+17Deno tests scope/config/budget/request/cache qua bằng fake Firestore, gồm tranh chấp optimistic hai thiết bị/tài khoản, cap user/global,5generation và10message/phút, hoàn reservation trước dispatch, usage không rõ sau dispatch tính một lần, ngàyVN, fence reclaim/config change và khóa off-topic generated/fixed đúng một lần. Cache identity khác semantic key, lookup đúng uid/conversation/day/context/config và chỉ trả value intent, không response cũ. Model chưa được gọi.
+
+Bổ sung index equality cho cache ledger; các helper reserve/count/dispatch/settle độc lập đường022, provider call nằm ngoài callback transaction. Hoàn tất T007/T008/T011/T012 ở mức module và test tương ứng; endpoint/auth integration/rules/local services còn ở task sau. Kotlin contract test cũng đã đi từ đỏ (chưa có class) sang xanh, phần models/ports được lưu ở milestone tiếp theo.

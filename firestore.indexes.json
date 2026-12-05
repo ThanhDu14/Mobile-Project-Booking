@@ -4,36 +4,72 @@
       "collectionGroup": "bookings",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "createdAt", "order": "ASCENDING" },
-        { "fieldPath": "paidAmount", "order": "ASCENDING" },
-        { "fieldPath": "refundAmount", "order": "ASCENDING" }
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "paidAmount",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "refundAmount",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "vouchers",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
-        { "fieldPath": "isActive", "order": "ASCENDING" },
-        { "fieldPath": "publishedAt", "order": "ASCENDING" },
-        { "fieldPath": "validFrom", "order": "ASCENDING" },
-        { "fieldPath": "validTo", "order": "ASCENDING" }
+        {
+          "fieldPath": "isActive",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publishedAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "validFrom",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "validTo",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "notificationFanouts",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "family", "order": "ASCENDING" },
-        { "fieldPath": "cleanupAfter", "order": "ASCENDING" }
+        {
+          "fieldPath": "family",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cleanupAfter",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "notificationFanouts",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "family", "order": "ASCENDING" },
-        { "fieldPath": "state", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "ASCENDING" }
+        {
+          "fieldPath": "family",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "state",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
@@ -976,6 +1012,20 @@
         },
         {
           "fieldPath": "__name__",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "assistantRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "semanticCacheKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cacheableSuccess",
           "order": "ASCENDING"
         }
       ]
