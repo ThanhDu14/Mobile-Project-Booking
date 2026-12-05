@@ -81,3 +81,9 @@ T073/T074 vẫn mở: chưa thực nghiệm cloud backup/device-transfer, xóa t
 Build debug và27unit tests assistant qua; lintDebug thành công7m14s. Test mới gồm serviceoff vẫn dùng FAQ/native shortcut, không gọi parser khi unavailable; navigation không bịa business data; xác nhận clear từ account cũ không xóa account mới. Test failed-clear dùng queryQ3 thay câu shortcut tìm sân vì shortcut nay không cần model.
 
 Đã cập nhật đè APK, giữ đăng nhập trên GalaxyA54 Android14. Owner mode không có DuBai; người dùng chuyển Player thì dock xuất hiện. Đã trực tiếp thử: mở chat/mascot đúng; FAQ Cách đặt sân và nút mở Search; nhập lich dat có user/bot bubble, nút mở MyBookings; đóng/mở lại giữ hội thoại; popup clear→Hủy giữ nội dung; New conversation chào DuBai và giữ history; Back trả màn dưới/dock; landscape→portrait giữ hội thoại, controls hiển thị; IME không che composer/send; không hiện error trong các ca này. Đã trả rotation vềlock0 ban đầu. Không hủy/đặt/thanh toán đơn, không đăng xuất hoặc xóa chat thật. Model vẫn tắt, input ngoài FAQ/shortcut phản hồi hướng dẫn cố định; không tuyên bố LLM hay end-to-end đặt sân đã xong. T030/T074/T077–T079 chưa check toàn phần.
+
+## Floating circle và RAG groundwork
+
+User yêu cầu bỏ dải chữnhật cheảnh. Đã đổi reserved dock thành transparent overlaywrap-content, icontròn56dp; chạm1mởrộngnhãn, chạm2mởchat. Builddebug thànhcông, cậpnhậtđè giữlogin. Đã nhìn screenshot A54 thấy nội dung ảnh phía sau tiếp tục tớiBottomNav, chỉnúttròn phủ vùng nhỏ; UI dump collapsedbounds158×158px, expandedlabel=true/chatclosed, secondtapchat=true. Không cófullwidthblackstrip. Chỉ thử nhanhcác ca UI này, không mở rộngvòngtest.
+
+Gemini đãđược người dùngchọn. `assistant-knowledge` mới cótestretrieval1pass, chưawireprovider/LLManswerrender; modelthật chưa chạy, khôngdeploy. Chi tiết thayđổi contract và phầncònthiếu ở rag-amendment.md.

@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var unreadChatsReader: UnreadChatsReader
     @Inject lateinit var assistantHost: AssistantHost
-    private val assistantDestinationListener = NavController.OnDestinationChangedListener { _, _, _ -> updateAssistantDock() }
+    private val assistantDestinationListener = NavController.OnDestinationChangedListener { _, _, _ -> setAssistantExpanded(false); updateAssistantDock() }
     private val assistantModalListener = object : FragmentManager.FragmentLifecycleCallbacks() {
         override fun onFragmentStarted(fm: FragmentManager, f: Fragment) { if (f is DialogFragment) updateAssistantDock() }
         override fun onFragmentDetached(fm: FragmentManager, f: Fragment) { if (f is DialogFragment) updateAssistantDock() }
@@ -156,7 +156,12 @@ class MainActivity : AppCompatActivity() {
         }
         setUpBottomNav()
         supportFragmentManager.registerFragmentLifecycleCallbacks(assistantModalListener, true)
-        binding.assistantOpen.setOnClickListener { assistantHost.show(supportFragmentManager) }
+        binding.assistantOpen.setOnClickListener {
+            if (binding.assistantLabel.isVisible) {
+                setAssistantExpanded(false)
+                assistantHost.show(supportFragmentManager)
+            } else setAssistantExpanded(true)
+        }
         navController.addOnDestinationChangedListener(assistantDestinationListener)
         updateAssistantDock()
     }
@@ -178,6 +183,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setAssistantExpanded(expanded: Boolean) {
+        binding.assistantLabel.isVisible = expanded
+        binding.assistantOpen.contentDescription = getString(if (expanded) R.string.assistant_open else R.string.assistant_expand)
+    }
+
     private fun updateAssistantDock() {
         val destination = navController.currentDestination
         val player = destination?.hierarchy?.any { it.id == R.id.nav_player } == true
@@ -186,7 +196,7 @@ class MainActivity : AppCompatActivity() {
             fragment.isAdded && ((fragment is DialogFragment && fragment.dialog?.isShowing == true) || hasModal(fragment.childFragmentManager))
         }
         binding.assistantDock.isVisible = visible && !hasModal(supportFragmentManager)
-        if (!visible) assistantHost.close(supportFragmentManager)
+        if (!visible) { setAssistantExpanded(false); assistantHost.close(supportFragmentManager) }
     }
 
     override fun onDestroy() {

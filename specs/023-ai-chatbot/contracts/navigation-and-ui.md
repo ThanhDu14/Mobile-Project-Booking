@@ -2,7 +2,7 @@
 
 ## 1. Host và hội thoại
 
-MainActivity giữ host qua `core/assistant/AssistantHost` và navigator interface, nhận visibility theo NavDestination/mode. Icon nằm trong vùng layout dành riêng, 48dp, không che bản đồ/lưới/nút chính; nội dung màn được giảm đúng vùng nếu icon hiện. Không dùng SYSTEM_ALERT_WINDOW hoặc thêm permission.
+MainActivity giữ host qua `core/assistant/AssistantHost` và navigator interface, nhận visibility theo NavDestination/mode. Theo yêu cầu UI mới2026-12-05, icon nổi56dp trong container trong suốt wrap-content; không có dải nền toàn chiều ngang. Chạm lần đầu mở nhãn DuBai/caption, lần hai mở chat. Thay thế reserved dock cũ. Không dùng SYSTEM_ALERT_WINDOW hoặc thêm permission.
 
 Hiện tại trang chủ, tìm/list/map, chi tiết sân, lịch đặt, tài khoản ở chế độ người chơi. Ẩn tại auth/OTP/QR, confirm payment/cancel, màn assistant và mọi màn quản lý. Dialog assistant dạng full-height DialogFragment/XML trên NavHost giúp giữ view state phía dưới; hệ thống back đóng dialog trước. Navigator đóng dialog rồi mở destination trong graph người chơi, không dùng action ID chỉ tồn tại trong court-detail.
 

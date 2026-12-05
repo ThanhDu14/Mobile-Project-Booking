@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_title">DuBai</string>
+    <string name="assistant_expand">DuBai: xem hỗ trợ</string>
     <string name="assistant_open">Trò chuyện với DuBai</string>
     <string name="assistant_close">Đóng DuBai</string>
     <string name="assistant_hint">Hỏi về cách dùng app, tìm sân hoặc lịch đặt</string>
