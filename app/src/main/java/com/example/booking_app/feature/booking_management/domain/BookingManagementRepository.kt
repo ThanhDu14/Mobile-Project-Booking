@@ -10,6 +10,8 @@ interface BookingManagementRepository {
      */
     fun observeTabInvalidations(tab: BookingTab): Flow<Unit>
     fun observeBooking(bookingId: String): Flow<BookingDetail?>
+    /** Revalidate a saved assistant action against server data rather than an offline snapshot. */
+    suspend fun getBookingFromServer(bookingId: String): BookingDetail? = throw UnsupportedOperationException("Server booking read unavailable")
     fun observeGroup(recurringGroupId: String): Flow<RecurringBookingGroup?>
     /** A non-authoritative estimate, never an input to cancellation. */
     suspend fun estimateQuote(bookingId: String): RefundPolicyQuote

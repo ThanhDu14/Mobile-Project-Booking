@@ -261,6 +261,15 @@ class FirestoreBookingManagementRepository @Inject constructor(
         }
     }
 
+    override suspend fun getBookingFromServer(bookingId: String): BookingDetail? {
+        require(bookingId.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+        val uid = requireNotNull(session.currentUid())
+        val doc = firestore.collection("bookings").document(bookingId).get(Source.SERVER).await()
+        check(session.currentUid() == uid && isAuthoritativeSnapshot(doc.metadata.isFromCache, doc.metadata.hasPendingWrites()))
+        if (!doc.exists()) return null
+        return BookingManagementMapper.map(doc.id, requireNotNull(doc.data), uid).takeIf { it.userId == uid }
+    }
+
     override fun observeGroup(recurringGroupId: String): Flow<RecurringBookingGroup?> =
         throw UnsupportedOperationException("Recurring group reads require a complete, owner-verified group contract")
 

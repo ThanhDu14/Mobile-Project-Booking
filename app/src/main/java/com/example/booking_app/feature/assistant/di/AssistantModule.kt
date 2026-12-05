@@ -18,7 +18,7 @@ abstract class AssistantModule {
     @Binds abstract fun history(impl: EncryptedAssistantHistoryRepository): AssistantHistory
     @Binds abstract fun disk(impl: AtomicAssistantHistoryDisk): AssistantHistoryDisk
     @Binds abstract fun guides(impl: AssetAssistantGuideRepository): AssistantGuideProvider
-    @Binds abstract fun reader(impl: NavigationAssistantReader): AssistantReader
+    @Binds abstract fun reader(impl: DomainAssistantReader): AssistantReader
     @Binds abstract fun host(impl: DefaultAssistantHost): AssistantHost
     @Binds abstract fun navigator(impl: DefaultAssistantNavigator): AssistantNavigator
 }
