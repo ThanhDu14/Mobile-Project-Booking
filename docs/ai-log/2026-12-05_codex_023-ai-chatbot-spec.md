@@ -1,0 +1,92 @@
+# Log AI: Đặc tả trợ lý AI xuyên suốt app
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-05 |
+| Người thực hiện | Nhóm dự án với Codex |
+| Nhánh | feature/023-ai-chatbot |
+| Công cụ | OpenAI Codex |
+| Mục đích | Áp dụng Spec Kit để viết đặc tả feature 023 trước khi triển khai |
+
+## Yêu cầu đã dùng
+
+Người dùng muốn một AI Chatbot mới, mở bằng icon xuyên suốt app, giải thích cách dùng, hỗ trợ người chơi đặt sân và báo cáo đã đặt sân nào; yêu cầu viết specs trước.
+
+## Nội dung đã tạo
+
+- `specs/023-ai-chatbot/spec.md`: 5 user story, ngoại lệ, 33 yêu cầu chức năng, thực thể, 11 tiêu chí thành công và giả định phạm vi sau bổ sung nút hành động và rà soát phạm vi/token.
+- `specs/023-ai-chatbot/checklists/requirements.md`: kiểm tra chất lượng và ghi chênh lệch với giới hạn AI của constitution.
+- Thiết lập feature hiện tại cho các bước Spec Kit tiếp theo; giữ tên nhánh và mã 023 người dùng đã chọn.
+
+## Quyết định và giới hạn
+
+- Phân biệt chatbot nhiều lượt 023 với tìm kiếm AI 022 và chat người dùng 091.
+- Chỉ hỗ trợ chuẩn bị và chuyển sang luồng đặt/hủy/thanh toán hiện có; không tự thực hiện giao dịch.
+- Tra dữ liệu của tài khoản hiện tại; tổng hợp cần rõ khoảng ngày, trạng thái, tính đầy đủ và không cộng trùng lịch định kỳ.
+- Hạn mức, lưu hội thoại trong phiên và khoảng tra cứu mặc định là đề xuất, được ghi rõ để người dùng rà soát.
+- Không thay đổi constitution tại bước này; ghi việc cần cập nhật ràng buộc AI trước triển khai.
+
+## Kiểm chứng
+
+Đọc skill `speckit-specify`, resolve mẫu spec bằng script trong repo, đối chiếu constitution, hợp đồng tìm kiếm AI, đặt sân, thanh toán, lịch đặt và điều hướng hiện có. Rà soát từng yêu cầu với các kịch bản nghiệm thu và kiểm tra tài liệu không có placeholder. Chỉ thay đổi tài liệu và cấu hình chọn feature của Spec Kit; chưa triển khai, build, test ứng dụng hay xác nhận đạt các mục tiêu nghiệm thu.
+
+## Bổ sung: nút mở thẳng trang đặt sân
+
+Người dùng muốn trợ lý xử lý yêu cầu cơ sở/sân con/ngày/giờ rồi trả nút trong chat để mở trực tiếp trang đặt. Đối chiếu code cho thấy lưới đã nhận cơ sở/ngày/giờ và cuộn tới giờ, chưa nhận sân con hoặc chọn trước toàn khoảng. Bổ sung US2.9–12, FR-023–025, SC-009 và `feasibility.md`, gồm hợp đồng hành động, kiểm tra đối tượng thật, chọn trước một lần, kiểm tra lại slot/giá và giữ luồng giao dịch hiện có. Chưa sửa mã thực thi.
+
+## Rà soát speckit-clarify: chỉ hỏi về app, hạn chế token
+
+- Người dùng yêu cầu dùng `speckit-clarify` và chỉ cho câu hỏi liên quan app để tránh tốn token. Đọc skill trong repo và chạy prerequisite một lần, kiểm tra không có extension hook.
+- Không hỏi thêm vì phạm vi đã được người dùng chỉ rõ; ghi chỉ dẫn trực tiếp trong Clarifications, không tạo câu hỏi/câu trả lời giả. Các mức số bổ sung được đánh dấu đề xuất, không coi là đã được xác nhận riêng.
+- Làm rõ câu ngoài phạm vi, câu trộn ý định, phản hồi cố định không cần AI, câu bổ sung theo ngữ cảnh, chống giả chỉ dẫn và khóa lạc đề/gửi dồn. Không cam kết mọi câu lạc đề đều được nhận diện với 0 token.
+- Bổ sung giới hạn một lời gọi/câu, đầu vào/đầu ra/ngữ cảnh/token mỗi ngày, dùng lại ý định trong phiên, kiểm tra lại dữ liệu nghiệp vụ và số liệu không chứa nội dung riêng tư. Mặc định khách chỉ dùng hướng dẫn có sẵn, muốn gửi tự do cần đăng nhập.
+- Ghi kết quả rà soát theo nhóm Spec Kit và 44 tình huống tại `specs/023-ai-chatbot/clarification-review.md`. Checklist được đánh giá lại, giữ nguyên 20/20 mục; chênh lệch constitution và thiết kế ngân sách toàn dịch vụ chuyển sang plan.
+- Chỉ kiểm tra tính nhất quán tài liệu, ID yêu cầu, liên kết và định dạng. Chưa thêm bộ lọc chạy thật, chưa gọi nhà cung cấp, chưa test ứng dụng hoặc đo mức token thực tế.
+
+## Clarify tiếp tục — quyết định lưu lịch sử
+
+Người dùng chọn A: lưu lịch sử trên thiết bị theo tài khoản, có nút xóa. Đã thay quy định chỉ lưu trong phiên tại US5/FR-017, bổ sung thực thể lịch sử cục bộ và nghiệm thu: mở lại app, tách tài khoản, xóa lịch sử, phản hồi chờ, xóa tài khoản, không sao lưu đám mây. Giới hạn 50 tin mỗi tài khoản là mặc định đề xuất; giới hạn 6 tin gửi AI không thay đổi. Không tạo cơ chế lưu thật tại bước đặc tả. Checklist được rà soát lại, giữ nguyên 20/20 mục.
+
+## Clarify câu 2 — xử lý lạc đề lặp lại
+
+Người dùng chọn A: sau 3 câu lạc đề liên tiếp trong vòng 5 phút, khóa gửi tự do trong 5 phút; vẫn dùng được hướng dẫn và nút chức năng. Ghi đáp án vào Clarifications, làm rõ US5.5 khóa ngay sau kết quả câu thứ ba, không đợi câu thứ tư; chức năng khác không gỡ khóa sớm. Cập nhật Assumptions để không còn coi quyết định này là mặc định chưa xác nhận. Rà soát checklist giữ 20/20; chưa sửa mã thực thi.
+
+## Clarify câu 3 — phạm vi vai trò hiện tại
+
+Người dùng chọn A và nhấn mạnh “hiện tại”: chỉ chế độ người chơi; chủ sân/admin chuyển về chế độ người chơi thì dùng được. Đã ghi vào Clarifications, FR-001 và Assumptions; chặn dữ liệu quản lý và phản hồi cũ khi chuyển chế độ. Không diễn giải đây là giới hạn vĩnh viễn; mở rộng vai trò cần đặc tả sau. Rà soát checklist giữ 20/20; chưa sửa mã thực thi.
+
+## Clarify câu 4 — số lượt AI mỗi ngày
+
+Người dùng chọn A: tối đa 20 lượt AI/người/ngày, làm mới 00:00 giờ Việt Nam; không tính hướng dẫn cố định và nút chức năng. Ghi vào Clarifications, bỏ 20 lượt/ngày khỏi danh sách mặc định chưa xác nhận, giữ FR-019/030 nhất quán. Trần token là đề xuất riêng, không suy diễn việc chọn A thành xác nhận mọi ngưỡng kỹ thuật. Rà soát checklist giữ 20/20; chưa sửa mã thực thi.
+
+## Clarify câu 5 — khách chưa đăng nhập
+
+Người dùng chọn A: khách xem hướng dẫn bằng nút chọn có sẵn, đăng nhập để chat tự do hoặc dùng AI. Ghi vào Clarifications/Assumptions, đối chiếu US1.2, FR-006/031 và ca 42. Khách không gọi nhà cung cấp AI, không tra lịch cá nhân. Hoàn tất 5/5 câu clarify; checklist 20/20, không thay checkbox hoặc nội dung checklist. Báo cáo nêu rõ ghi chú cũ của checklist về lưu trong phiên/20 lượt chưa xác nhận đã được thay thế bởi spec sau clarify. Kiểm tra ID, liên kết, số câu hỏi và định dạng tài liệu; chưa build/test app hoặc đo token thực tế. Bước sau là speckit-plan, xử lý constitution và các cấu hình kỹ thuật còn là đề xuất.
+
+## speckit-plan — thiết kế Phase 0/1
+
+Người dùng yêu cầu speckit-plan. Đọc skill, chạy setup-plan, đọc constitution và source; dùng research agent theo yêu cầu rõ trong skill để rà provider/budget và review thiết kế. Kiểm tra tài liệu Google/Android chính thức, không đọc secrets hoặc gọi model thật.
+
+Đã tạo plan.md, research.md, data-model.md, contracts/assistant-api.md, contracts/navigation-and-ui.md và quickstart.md. Giữ parser JSON trong ai-search-parse, dùng domain repositories Kotlin đọc dữ liệu và dựng phản hồi theo mẫu, vì vậy không sửa constitution/không tạo endpoint LLM mới. Bổ sung feature link vào docs/features/02-court-search/README.md.
+
+Làm rõ spec: một generation/câu, có tối đa một count-only preflight; bước đếm không sinh nội dung/trừ lượtAI, vẫn có rate/deadline. Không gửi nguyên transcript; chỉ typed state/canonical task fields an toàn. Không suy diễn các thay đổi kỹ thuật này thành câu trả lời clarify mới.
+
+Review phát hiện và đã sửa: quyết định xung đột selection trước apply/consume, không tin regex có thể loại mọi PII, fence chặn worker tới muộn sau reclaim ngân sách, và tính OFF_TOPIC từ model đúng một lần vào streak. Scope private/history/defaults giữ các quyết định đã chốt.
+
+Kiểm tra tài liệu: ID/5 câu clarify, cấu trúc mẫu, liên kết nội bộ, không placeholder và whitespace; checklist hiện21/21 sau bổ sung coverageFR026–033 và sửa ghi chú cũ. Không build/test ứng dụng vì không sửa mã thực thi, không deploy/commit/push. Chưa tạo tasks.md; bước sau speckit-tasks.
+
+## speckit-tasks — phân rã công việc triển khai
+
+Người dùng yêu cầu speckit-tasks. Đọc skill/mẫu, chạy setup-tasks, đối chiếu spec, plan, data model, research, contracts, quickstart và constitution; không có extension hook. Tạo tasks.md gồm 79 task trong 8 phase, tất cả chưa check: Setup 3, Foundation 16, US1 11, US2 12, US3 10, US4 7, US5 13 và Polish 7. Có 19 task đánh dấu [P] với điều kiện prerequisite đã xong và file khác nhau.
+
+Mỗi story có mục tiêu và kiểm thử độc lập, paths dự kiến, test trước implementation, dependency graph, parallel examples và MVP strategy. Bao phủ history riêng tư, user/global budget race và fencing, generated OFF_TOPIC đếm đúng một lần, chọn trước toàn khoảng và hỏi xung đột trước apply, query own uid, capped reports, policy read-only và hồi quy 022. Capability model là release gate, không đánh dấu xong nếu thiếu cấu hình hoặc chưa đạt. Không tạo agent, chạy build, gọi AI, triển khai code hoặc deploy ở bước này.
+
+Kiểm tra số task, ID liên tục, checkbox, story label, path, mapping FR/SC, linked artifacts và whitespace. Cập nhật spec/plan/feature index ghi đã có tasks nhưng feature chưa triển khai. Bước tiếp theo đề xuất speckit-analyze để rà tính nhất quán trước implementation.
+
+## Remediation analyze và chuẩn bị commit Spec Kit
+
+Người dùng cho phép sửa 4 điểm analyze và yêu cầu khoảng 4–5 commit. Đã sửa tài liệu: route041 venue-only fail-closed, revision/currentRequestId xuyên pipeline, env/server/capability AND và min caps, TOTAL theo quote đúng court/window trước voucher. Thêm priceConstraint vào action để thẻ lịch sử kiểm tra lại đúng ngân sách, explicit click mở revision mới. Không thay đổi 5 câu trả lời clarify.
+
+Đã thêm 2 task định kỳ, đánh lại số:81task,20[P], shared26/US1=11/US2=14/US3=10/US4=7/US5=13; tất cả chưa check. Rà cấu trúc/ID, đường dẫn/link, JSON examples, checklist21/21, whitespace và đối chiếu 4 phát hiện; ghi kết quả ở specs/023-ai-chatbot/analysis-review.md. Không phát hiện CRITICAL/HIGH còn mở trong tài liệu sau sửa, chưa kiểm chứng runtime.
+
+Chia tài liệu theo 5 nhóm commit: đặc tả và phạm vi; research/plan/data model; API/navigation contracts; tasks/quickstart; review/feature index/AI log. Chỉ stage paths liên quan023, giữ riêng docs/reports/presentation/. Không push, không thêm secrets, không sửa source/constitution, không chạy build/test app cho thay đổi tài liệu.
