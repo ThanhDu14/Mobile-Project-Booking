@@ -1,3 +1,4 @@
+import { handleAssistantAdmin, type AdminDeps } from "./assistant-admin.ts";
 import { handleAssistant, type AssistantDeps } from "./assistant-handler.ts";
 import { HttpError, requireUser, toErrorResponse } from "../_shared/auth.ts";
 import * as firestore from "../_shared/firestore.ts";
@@ -24,6 +25,7 @@ import { type LlmProvider, ProviderError, providersFromEnv } from "./llm.ts";
 
 export interface AiSearchDeps {
   assistant?: AssistantDeps;
+  assistantAdmin?: AdminDeps;
   db: Pick<typeof firestore, "get" | "query" | "runTransaction" | "commit">;
   authenticate(req: Request): Promise<{ uid: string; displayName?: string }>;
   providers: LlmProvider[];
@@ -392,6 +394,7 @@ export async function handleAiSearch(
   try {
     const body = object(await req.json().catch(() => null));
     if (body.warmup === true) return new Response(null, { status: 204 });
+    if (body.action === "ASSISTANT_ADMIN") return await handleAssistantAdmin(req, body, deps.assistantAdmin);
     if (body.action === "ASSISTANT_PARSE" || body.action === "ASSISTANT_USAGE") return await handleAssistant(req, body, deps.assistant);
     const user = await deps.authenticate(req);
     action = typeof body.action === "string" ? body.action : "PARSE";
