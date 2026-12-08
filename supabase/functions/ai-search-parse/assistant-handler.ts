@@ -331,13 +331,15 @@ export async function handleAssistant(
         : canonicalize(request.text, context, cat.venues);
       if (!canonical.trim()) {
         outcome = "UNCLEAR";
-        return response(
-          await ledger.finishFixed(uid, id, {
+        // Without usage the client decodes serviceAvailable=false and stops calling AI for the session.
+        return response({
+          ...await ledger.finishFixed(uid, id, {
             intent: "UNCLEAR",
             patch: {},
             missingField: "task",
           }),
-        );
+          usage: await ledger.usage(uid),
+        });
       }
       const cfg = await effectiveConfig(
         deps.env,

@@ -232,3 +232,15 @@ Deno.test("assistant handler: unfiltered suggestions need no provider even when 
   }
   assertEquals(h.calls(), { count: 0, generate: 0 });
 });
+Deno.test("assistant handler: empty follow-up still reports usage so client keeps AI available", async () => {
+  const h = setup();
+  const res = await h.send({
+    ...message(),
+    text: "ok nhé",
+    context: { intent: "SEARCH", pendingField: "date" },
+  });
+  const body = await res.json();
+  assertEquals(body.missingField, "task");
+  assertEquals(body.usage?.serviceAvailable, true);
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
