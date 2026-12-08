@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/assistantRoot" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/sn_surface" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+        <ImageView android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/dubai_avatar" android:contentDescription="@null" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="10dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_title" android:textColor="@color/sn_ink" android:textSize="22sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_tagline" android:textColor="@color/sn_ink_muted" android:textSize="12sp" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/options" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_more_vert_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_options" />
+        <ImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_close" />
+    </LinearLayout>
+    <TextView android:id="@+id/usage" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@color/sn_surface_sunken" android:textColor="@color/sn_ink_muted" android:textSize="12sp" android:accessibilityLiveRegion="polite" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/messages" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:padding="12dp" android:contentDescription="@string/assistant_title" />
+        <androidx.core.widget.NestedScrollView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:padding="24dp">
+                <ImageView android:layout_width="132dp" android:layout_height="132dp" android:src="@drawable/dubai_avatar" android:contentDescription="@null" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/assistant_empty" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/sn_ink" android:gravity="center" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/assistant_welcome" android:textSize="15sp" android:textColor="@color/sn_ink_muted" android:gravity="center" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="20dp" android:text="@string/assistant_search" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/bookings" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/assistant_bookings" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/loadingRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:visibility="gone">
+        <com.google.android.material.progressindicator.CircularProgressIndicator android:layout_width="24dp" android:layout_height="24dp" app:indicatorSize="20dp" app:trackThickness="2dp" android:indeterminate="true" />
+        <TextView android:id="@+id/loadingText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
+    </LinearLayout>
+    <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
+        <com.google.android.material.chip.ChipGroup android:id="@+id/topics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" app:singleLine="true" app:chipSpacingHorizontal="8dp">
+            <com.google.android.material.chip.Chip android:id="@+id/guideBooking" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_booking" android:checkable="false" app:ensureMinTouchTargetSize="true" />
+            <com.google.android.material.chip.Chip android:id="@+id/guideQr" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_qr" android:checkable="false" app:ensureMinTouchTargetSize="true" />
+            <com.google.android.material.chip.Chip android:id="@+id/guidePayment" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_payment" android:checkable="false" app:ensureMinTouchTargetSize="true" />
+            <com.google.android.material.chip.Chip android:id="@+id/guideMap" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_map" android:checkable="false" app:ensureMinTouchTargetSize="true" />
+            <com.google.android.material.chip.Chip android:id="@+id/guideCancel" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_cancel" android:checkable="false" app:ensureMinTouchTargetSize="true" />
+            <com.google.android.material.chip.Chip android:id="@+id/guideHelp" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_help" android:checkable="false" app:ensureMinTouchTargetSize="true" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+    <LinearLayout android:id="@+id/guestRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/assistant_guest" android:textSize="13sp" android:textColor="@color/sn_ink_muted" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/login" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/assistant_login" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/composer" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:gravity="bottom" android:background="@color/sn_surface_raised">
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="@string/assistant_input_hint" app:boxCornerRadiusTopStart="24dp" app:boxCornerRadiusTopEnd="24dp" app:boxCornerRadiusBottomStart="24dp" app:boxCornerRadiusBottomEnd="24dp">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:maxLines="3" android:inputType="textCapSentences|textMultiLine" android:imeOptions="actionSend" android:saveEnabled="false" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/send" android:layout_width="52dp" android:layout_height="52dp" android:minWidth="48dp" android:layout_marginStart="8dp" android:layout_marginBottom="4dp" android:insetTop="0dp" android:insetBottom="0dp" app:cornerRadius="26dp" app:icon="@drawable/ic_send_24" app:iconPadding="0dp" app:iconGravity="textStart" android:paddingStart="14dp" android:paddingEnd="14dp" android:contentDescription="@string/assistant_send" />
+    </LinearLayout>
+</LinearLayout>

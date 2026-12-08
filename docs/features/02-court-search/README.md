@@ -44,3 +44,9 @@ Lưu ở [`screenshots/`](screenshots/) và đặt tên theo dạng `02_court-se
 - [ ] Đã được review và merge vào `develop`
 - [ ] Có kịch bản kiểm thử và ảnh/video minh chứng
 - [ ] Có log AI (nếu dùng AI) trong [`docs/ai-log/`](../../ai-log/)
+
+## Feature 023 — Trợ lý AI xuyên suốt app (đang thiết kế)
+
+Nhánh `feature/023-ai-chatbot`: [spec](../../../specs/023-ai-chatbot/spec.md), [plan](../../../specs/023-ai-chatbot/plan.md), [hợp đồng điều hướng](../../../specs/023-ai-chatbot/contracts/navigation-and-ui.md). Hội thoại hướng dẫn, tìm/chuẩn bị đặt sân và tra lịch cá nhân; tách khỏi ô tìm AI022 và chat091. Đã hoàn tất clarify, thiết kế và [danh sách tasks](../../../specs/023-ai-chatbot/tasks.md), **chưa triển khai**.
+
+Đã xử lý 4 phát hiện analyze trong tài liệu; xem [báo cáo rà soát](../../../specs/023-ai-chatbot/analysis-review.md). Tasks hiện có 81 task, tất cả chưa triển khai; không coi độ phủ tài liệu là kết quả kiểm thử.

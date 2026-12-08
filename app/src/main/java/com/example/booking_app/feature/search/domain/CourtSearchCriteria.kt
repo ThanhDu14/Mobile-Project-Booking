@@ -18,6 +18,8 @@ data class CourtSearchCriteria(
     val amenityIds: Set<String> = emptySet(),
     val window: BookingSearchWindow? = null,
     val sort: CourtSearchSort = CourtSearchSort.RATING,
+    /** Assistant suggestions use the filtered-search candidate cap even without user filters. */
+    val boundedCandidates: Boolean = false,
 ) {
     fun hasFilters(): Boolean = keyword.trim().length >= 2 || districtId != null || priceMin != null ||
         priceMax != null || amenityIds.isNotEmpty() || window != null

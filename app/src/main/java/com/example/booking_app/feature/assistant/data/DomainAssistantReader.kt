@@ -1,0 +1,130 @@
+package com.example.booking_app.feature.assistant.data
+
+import com.example.booking_app.core.assistant.*
+import com.example.booking_app.core.schedule.BookingSearchWindow
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.core.util.AppClock
+import com.example.booking_app.feature.assistant.domain.*
+import com.example.booking_app.feature.booking_management.domain.*
+import com.example.booking_app.feature.booking.domain.repository.BookingRepository
+import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
+import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
+import com.example.booking_app.feature.search.domain.*
+import java.time.Instant
+import java.time.temporal.TemporalAdjusters
+import java.time.DayOfWeek
+import java.time.ZoneId
+import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+
+/** Read-only business evidence stays on device. No booking/private records are sent to Gemini. */
+class DomainAssistantReader @Inject constructor(
+    private val searches: CourtSearchRepository,
+    private val bookings: BookingManagementRepository,
+    private val venues: VenueDetailRepository,
+    private val session: SessionManager,
+    private val clock: AppClock,
+    private val booking: BookingRepository,
+) : AssistantReader {
+    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
+        if ((patch.priceMin != null || patch.priceMax != null) && patch.priceUnit != AssistantPriceUnit.HOUR) {
+            return@withTimeout AssistantPresentation.create(
+                "Ngân sách tổng buổi cần được kiểm tra theo sân và khung giờ trên màn đặt sân. Bạn có thể mở Tìm sân để xem và chọn điều kiện.",
+                actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
+        }
+        if (patch.sort == "NEAREST") return@withTimeout AssistantPresentation.create(
+            "Mở Tìm sân và chọn Gần nhất để app xin quyền vị trí. DuBai không lấy vị trí của bạn qua chat.",
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "021")
+        val date = patch.date?.replace("-", "")
+        val window = BookingSearchWindow.parse(date, patch.startTime, patch.endTime)
+        if ((patch.date != null || patch.startTime != null || patch.endTime != null) && window == null) {
+            return@withTimeout AssistantPresentation.create("Bạn hãy cho biết ngày và giờ bắt đầu/kết thúc đầy đủ để tìm đúng khung giờ.", sourceVersion = "020")
+        }
+        val page = searches.search(CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
+            priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
+            sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true), null).first { it.complete }
+        val candidates = page.venues.filterNot { it.id in options.excludeVenueIds }
+        val cards = candidates.take(options.limit).map { venue ->
+            val action = when {
+                patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
+                patch.venueQuery != null && window != null -> AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = venue.id,
+                    date = date, startTime = patch.startTime, endTime = patch.endTime)
+                else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id, date = date, startTime = patch.startTime, endTime = patch.endTime)
+            }
+            val price = (if (window != null) venue.windowPricePerHour else venue.minPricePerHour)?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
+            val rating = if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0)
+                "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
+            AssistantCard(venue.name, (venue.districtName ?: "") + price + rating +
+                (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
+                "\nChọn ngày/giờ để kiểm tra giá và chỗ trống.", action)
+        }
+        AssistantPresentation.create(
+            if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận hoặc mức giá."
+            else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
+                (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +
+                (if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),
+            cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
+            checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
+    }
+    override suspend fun myBookings(period: String?): AssistantPresentation = withTimeout(5_000) {
+        val uid = session.currentUid() ?: throw AssistantFailure("UNAUTHENTICATED")
+        val pages = coroutineScope { BookingTab.entries.map { tab -> async { bookings.getPage(tab, null, 10) } }.awaitAll() }
+        check(session.currentUid() == uid)
+        val now = clock.now()
+        val today = Instant.ofEpochMilli(now).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
+        val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val loaded = pages.flatMap { it.bookings }.filter { it.userId == uid }.distinctBy { it.bookingId }.filter { booking ->
+            val day = Instant.ofEpochMilli(booking.startAtMillis).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
+            when (period) {
+                "THIS_WEEK" -> day >= week && day < week.plusDays(7)
+                "UPCOMING" -> booking.startAtMillis >= now && booking.status in setOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED)
+                else -> true
+            }
+        }.sortedByDescending { it.startAtMillis }
+        val complete = pages.all { it.nextCursor == null }
+        val cards = loaded.take(3).map { booking -> AssistantCard(
+            booking.venueSnapshot.name,
+            "${AssistantDisplay.time(booking.startAtMillis)} · ${status(booking.status)}\nTổng tiền đơn: ${AssistantDisplay.money(booking.finance.total)}",
+            AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = booking.bookingId)) }
+        AssistantPresentation.create(
+            if (loaded.isEmpty()) "Không có đơn phù hợp trong phần đã tải. Mở Lịch đặt để xem đầy đủ các nhóm trạng thái."
+            else "Có ${loaded.size} đơn phù hợp trong phần đã tải${if (complete) "." else "; chưa bao phủ toàn bộ lịch sử."} Dưới đây là ${cards.size} đơn. Trạng thái có thể thay đổi sau khi tải.",
+            cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)) else emptyList(),
+            checkedAtMillis = now, sourceVersion = "Lịch đặt 060", complete = complete)
+    }
+    override suspend fun validateAction(action: AssistantAction): Boolean = withTimeout(5_000) {
+        when (action.kind) {
+            AssistantActionKind.OPEN_SEARCH, AssistantActionKind.OPEN_MY_BOOKINGS -> true
+            AssistantActionKind.OPEN_VENUE, AssistantActionKind.OPEN_BOOKING_GRID, AssistantActionKind.OPEN_RECURRING_BOOKING -> {
+                val id = action.venueId?.takeIf { validId(it) } ?: return@withTimeout false
+                if (venues.fetchStatusFromServer(id) != VenueAvailability.ACTIVE) return@withTimeout false
+                if (action.kind == AssistantActionKind.OPEN_RECURRING_BOOKING)
+                    return@withTimeout booking.getVenueInfo(id, forceRefresh = true).getOrNull()?.acceptsRecurring == true
+                if (action.kind == AssistantActionKind.OPEN_BOOKING_GRID && action.date != null) {
+                    val window = BookingSearchWindow.parse(action.date, action.startTime, action.endTime) ?: return@withTimeout false
+                    if (!window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(ZoneId.of("Asia/Ho_Chi_Minh")))) return@withTimeout false
+                }
+                true
+            }
+            AssistantActionKind.OPEN_BOOKING_DETAIL -> {
+                val uid = session.currentUid() ?: return@withTimeout false
+                val id = action.bookingId?.takeIf { validId(it) } ?: return@withTimeout false
+                val booking = bookings.getBookingFromServer(id)
+                session.currentUid() == uid && booking?.userId == uid
+            }
+            else -> false
+        }
+    }
+    private fun validId(value: String) = value.matches(Regex("[A-Za-z0-9_-]{1,128}"))
+    private fun status(value: RefundPolicy.Status) = when (value) {
+        RefundPolicy.Status.HOLD -> "Đang giữ chỗ"; RefundPolicy.Status.PENDING -> "Chờ xác nhận"
+        RefundPolicy.Status.CONFIRMED -> "Đã xác nhận"; RefundPolicy.Status.COMPLETED -> "Hoàn thành"
+        RefundPolicy.Status.CANCELLED -> "Đã hủy"; RefundPolicy.Status.REJECTED -> "Bị từ chối"
+        RefundPolicy.Status.EXPIRED -> "Hết hạn"; RefundPolicy.Status.NO_SHOW -> "Không đến sân"
+    }
+}

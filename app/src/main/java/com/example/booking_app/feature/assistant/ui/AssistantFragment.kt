@@ -1,0 +1,147 @@
+package com.example.booking_app.feature.assistant.ui
+
+import android.app.Dialog
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.Toast
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
+import androidx.navigation.fragment.NavHostFragment
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.booking_app.R
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
+import com.example.booking_app.core.assistant.AssistantNavigator
+import com.example.booking_app.core.session.AuthNavigator
+import com.example.booking_app.databinding.FragmentAssistantBinding
+import com.example.booking_app.feature.assistant.domain.AssistantInput
+import com.example.booking_app.feature.assistant.domain.AssistantPhase
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+
+@AndroidEntryPoint
+class AssistantFragment : DialogFragment() {
+    private var binding: FragmentAssistantBinding? = null
+    private val vm: AssistantViewModel by activityViewModels()
+    @Inject lateinit var navigator: AssistantNavigator
+    @Inject lateinit var authNavigator: AuthNavigator
+    private var lastMessageId: String? = null
+    private var clearConfirmation: androidx.appcompat.app.AlertDialog? = null
+    private var renderedSession = -1L
+    override fun onCreateDialog(savedInstanceState: Bundle?) = Dialog(requireContext(), R.style.Theme_Bookingapp).apply {
+        window?.let { WindowCompat.setDecorFitsSystemWindows(it, false) }
+    }
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        FragmentAssistantBinding.inflate(inflater, container, false).also { binding = it }.root
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.apply { setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+    }
+    private fun controller() = (requireActivity().supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val b = requireNotNull(binding)
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+        val adapter = AssistantMessageAdapter(vm::open)
+        b.messages.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
+        b.messages.adapter = adapter
+        b.close.setOnClickListener { dismiss() }
+        b.options.setOnClickListener {
+            PopupMenu(requireContext(), b.options).apply {
+                inflate(R.menu.menu_assistant)
+                setOnMenuItemClickListener { item ->
+                    when (item.itemId) {
+                        R.id.assistantNewConversation -> vm.newConversation()
+                        R.id.assistantClearHistory -> {
+                            val session = vm.uiState.value.sessionGeneration
+                            clearConfirmation = MaterialAlertDialogBuilder(requireContext())
+                                .setTitle(R.string.assistant_clear).setMessage(R.string.assistant_clear_question)
+                                .setNegativeButton(R.string.assistant_cancel, null)
+                                .setPositiveButton(R.string.assistant_clear_confirm) { _, _ -> vm.clearHistory(session) }.show()
+                        }
+                    }
+                    true
+                }; show()
+            }
+        }
+        b.search.setOnClickListener { vm.open(AssistantAction(AssistantActionKind.OPEN_SEARCH)) }
+        b.bookings.setOnClickListener { vm.open(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)) }
+        b.login.setOnClickListener { val nav = controller(); dismiss(); authNavigator.openLogin(nav) }
+        b.retryClear.setOnClickListener { vm.clearHistory() }
+        mapOf(b.guideBooking to "BOOKING", b.guideQr to "QR", b.guidePayment to "PAYMENT", b.guideMap to "MAP", b.guideCancel to "CANCEL", b.guideHelp to "HELP")
+            .forEach { (chip, topic) -> chip.setOnClickListener { vm.guide(topic) } }
+        fun send() {
+            val text = b.input.text?.toString().orEmpty()
+            vm.send(text)
+            if (AssistantInput.valid(text)) b.input.text?.clear()
+        }
+        b.send.setOnClickListener { send() }
+        b.input.setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    vm.uiState.collect { state ->
+                        if (state.initialized && !state.available) { dismissAllowingStateLoss(); return@collect }
+                        if (state.sessionGeneration != renderedSession) {
+                            clearConfirmation?.dismiss(); clearConfirmation = null
+                            b.input.text?.clear(); renderedSession = state.sessionGeneration
+                        }
+                        b.empty.isVisible = state.messages.isEmpty()
+                        val newest = state.messages.lastOrNull()?.id
+                        val scroll = newest != lastMessageId
+                        lastMessageId = newest
+                        adapter.submitList(state.messages) { if (scroll && adapter.itemCount > 0) b.messages.scrollToPosition(adapter.itemCount - 1) }
+                        b.usage.text = if (state.usage.serviceAvailable) getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit) else getString(R.string.assistant_unavailable)
+                        b.loadingRow.isVisible = state.clearing || state.phase == AssistantPhase.SUBMITTING || state.phase == AssistantPhase.READING
+                        b.loadingText.setText(if (state.phase == AssistantPhase.READING) R.string.assistant_reading else R.string.assistant_loading)
+                        b.error.isVisible = state.error != null; b.error.text = state.error
+                        b.retryClear.isVisible = state.clearFailed
+                        b.guestRow.isVisible = state.guest; b.composer.isVisible = !state.guest
+                        val unlocked = (state.usage.lockedUntil ?: 0) <= System.currentTimeMillis()
+                        b.input.isEnabled = !state.guest && !state.clearing && !state.clearFailed && !state.historyFailed && unlocked
+                        b.send.isEnabled = b.input.isEnabled
+                        for (i in 0 until b.topics.childCount) b.topics.getChildAt(i).isEnabled = state.guidesReady && !state.clearing
+                        b.options.isEnabled = !state.clearing
+                    }
+                }
+                launch {
+                    vm.effects.collect { effect ->
+                        viewLifecycleOwner.lifecycle.withResumed {
+                            if (vm.accepts(effect)) {
+                                val nav = controller(); dismiss()
+                                runCatching { navigator.open(nav, effect.action) }.onFailure { Toast.makeText(requireContext().applicationContext, R.string.assistant_navigation_error, Toast.LENGTH_SHORT).show() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        vm.refreshUsage()
+        ViewCompat.requestApplyInsets(b.root)
+    }
+    override fun onDestroyView() {
+        clearConfirmation?.dismiss(); clearConfirmation = null
+        binding?.messages?.adapter = null
+        binding = null; super.onDestroyView()
+    }
+    companion object { const val TAG = "dubai-assistant" }
+}

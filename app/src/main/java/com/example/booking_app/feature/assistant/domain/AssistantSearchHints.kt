@@ -1,0 +1,26 @@
+package com.example.booking_app.feature.assistant.domain
+
+import java.text.Normalizer
+import java.util.Locale
+
+/** Presentation hints stay on-device; venue IDs are never included in the model context. */
+data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<String> = emptySet()) {
+    init { require(limit in 1..3 && excludeVenueIds.size <= 150) }
+}
+object AssistantSearchHints {
+    private fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
+    private val generic = setOf("de xuat 1 san cho toi danh", "de xuat mot san cho toi danh",
+        "goi y giup minh mot san cau long", "chon cho toi mot san", "co san nao phu hop khong",
+        "nen danh o san nao", "goi y vai san cho minh", "co cho nao danh cau long khong")
+    fun isGenericSuggestion(text: String) = normalize(text) in generic
+    fun isOtherSuggestion(text: String) = normalize(text) in setOf("cho minh san khac", "co cho khac khong", "co san khac khong", "san khac", "goi y san khac")
+    fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
+    fun options(text: String, previousVenueIds: Set<String> = emptySet()): AssistantSearchOptions {
+        val n = normalize(text)
+        val count = Regex("\\b(1|mot|2|hai|3|ba) (?:san|co so|cho)\\b").find(n)?.groupValues?.get(1)
+        val limit = when (count) { "1", "mot" -> 1; "2", "hai" -> 2; else -> 3 }
+        val other = Regex("\\b(?:san|co so|cho) khac\\b").containsMatchIn(n)
+        return AssistantSearchOptions(limit, if (other) previousVenueIds.take(150).toSet() else emptySet())
+    }
+}

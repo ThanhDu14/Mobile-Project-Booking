@@ -1,0 +1,473 @@
+import { HttpError, requireUser } from "../_shared/auth.ts";
+import * as fs from "../_shared/firestore.ts";
+import {
+  type AssistantDb,
+  AssistantLedger,
+} from "../_shared/assistant-budget.ts";
+import {
+  assistantEnvironment,
+  effectiveConfig,
+} from "../_shared/assistant-config.ts";
+import {
+  lookupIntent,
+  requestIdentity,
+  semanticKey,
+} from "../_shared/assistant-cache.ts";
+import {
+  canonicalize,
+  defaultRecommendation,
+  safeContext,
+  scope,
+} from "../_shared/assistant-scope.ts";
+import {
+  AssistantError,
+  type Config,
+  type Doc,
+  guideTopics,
+  object,
+  type Parsed,
+  uuid,
+  validateParsed,
+  validateRequest,
+} from "../_shared/assistant-models.ts";
+import { assistantMetric } from "../_shared/assistant-observability.ts";
+import {
+  AssistantProvider,
+  buildPayload,
+  type Generation,
+} from "./assistant-provider.ts";
+import {
+  isFixedAppGuide,
+  retrieveAppKnowledge,
+  validateGrounding,
+} from "../_shared/assistant-knowledge.ts";
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") {
+    Object.freeze(value);
+    for (const nested of Object.values(value)) deepFreeze(nested);
+  }
+  return value;
+}
+export interface AssistantDeps {
+  db: AssistantDb;
+  authenticate(req: Request): Promise<{ uid: string; authScope: string }>;
+  env: Record<string, string | undefined>;
+  secret: string;
+  now(): Date;
+  provider?(
+    cfg: Config,
+  ): {
+    count(payload: Doc): Promise<number>;
+    generate(payload: Doc, counted: number): Promise<Generation>;
+  };
+  metric?(
+    outcome: string,
+    duration: number,
+    counts: { count: number; generate: number },
+  ): void;
+}
+function defaults(): AssistantDeps {
+  return {
+    db: fs,
+    env: assistantEnvironment(),
+    secret: Deno.env.get("AI_CHAT_DIGEST_SECRET") ?? "",
+    now: () => new Date(),
+    authenticate: async (request) => {
+      const user = await requireUser(request);
+      return {
+        uid: user.uid,
+        authScope: `${user.appRole}:${user.profile?.accountStatus ?? "ACTIVE"}`,
+      };
+    },
+    provider: (cfg) =>
+      new AssistantProvider(cfg, Deno.env.get("GEMINI_API_KEY") ?? ""),
+    metric: assistantMetric,
+  };
+}
+const codes = new Set([
+  "INVALID_INPUT",
+  "UNAUTHENTICATED",
+  "ACCOUNT_LOCKED",
+  "ACCOUNT_DELETING",
+  "NOT_INITIALIZED",
+  "REQUEST_CONFLICT",
+  "OFF_TOPIC_LOCKED",
+  "RATE_LIMITED",
+  "DAILY_TURN_LIMIT",
+  "TOKEN_BUDGET_LIMIT",
+  "REQUEST_LEDGER_LIMIT",
+  "MODEL_UNAVAILABLE",
+  "SERVICE_BUDGET_LIMIT",
+  "MODEL_TIMEOUT",
+  "INVALID_MODEL_RESULT",
+  "MODEL_CAPABILITY_CHANGED",
+  "SERVICE_UNAVAILABLE",
+]);
+function status(code: string): number {
+  if (code === "INVALID_INPUT") return 400;
+  if (code === "UNAUTHENTICATED") return 401;
+  if (
+    ["ACCOUNT_LOCKED", "ACCOUNT_DELETING", "NOT_INITIALIZED"].includes(code)
+  ) return 403;
+  if (code === "REQUEST_CONFLICT") return 409;
+  if (
+    [
+      "OFF_TOPIC_LOCKED",
+      "RATE_LIMITED",
+      "DAILY_TURN_LIMIT",
+      "TOKEN_BUDGET_LIMIT",
+      "REQUEST_LEDGER_LIMIT",
+    ].includes(code)
+  ) return 429;
+  if (code === "MODEL_TIMEOUT") return 504;
+  if (code === "INVALID_MODEL_RESULT") return 502;
+  return 503;
+}
+function response(body: Doc): Response {
+  const err = body.error as Doc | undefined;
+  return new Response(JSON.stringify(body), {
+    status: err ? status(String(err.code)) : 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+function safeError(error: unknown): string {
+  const code = error instanceof AssistantError || error instanceof HttpError
+    ? error.code
+    : "SERVICE_UNAVAILABLE";
+  if (/^MODEL_HTTP_[0-9]{3}$/.test(code)) return "MODEL_UNAVAILABLE";
+  return codes.has(code) ? code : "SERVICE_UNAVAILABLE";
+}
+const catalogCache = new WeakMap<
+  AssistantDb,
+  {
+    expires: number;
+    venues: string[];
+    districts: { id: string; name: string }[];
+    amenities: { id: string; name: string }[];
+  }
+>();
+async function catalog(deps: Pick<AssistantDeps, "db" | "now">) {
+  const cached = catalogCache.get(deps.db);
+  if (cached && cached.expires > deps.now().getTime()) return cached;
+  const [venues, districts, amenities] = await Promise.all([
+    deps.db.query(
+      "venues",
+      [{ field: "status", op: "EQUAL", value: "ACTIVE" }],
+      { limit: 150, select: ["name"] },
+    ),
+    deps.db.query("districts", [], { limit: 64, select: ["name"] }),
+    deps.db.query("amenities", [], { limit: 64, select: ["name"] }),
+  ]);
+  const safeName = (v: unknown): v is string =>
+    typeof v === "string" && v.length <= 100 &&
+    /^[\p{L}\p{N} .()/-]+$/u.test(v) && !/\d{7,}/.test(v);
+  const named = (rows: fs.QueryDocument[]) =>
+    rows.filter((d) =>
+      /^[a-z0-9_-]{1,48}$/i.test(d.id) && safeName(d.data.name)
+    ).map((d) => ({ id: d.id, name: String(d.data.name) }));
+  const result = {
+    expires: deps.now().getTime() + 30000,
+    venues: [...new Set(venues.map((v) => v.data.name).filter(safeName))],
+    districts: named(districts),
+    amenities: named(amenities),
+  };
+  catalogCache.set(deps.db, result);
+  return result;
+}
+async function pollGate(deps: AssistantDeps, uid: string) {
+  await deps.db.runTransaction(async (tx) => {
+    const path = `users/${uid}/assistantControl/current`;
+    const c = await tx.get(path);
+    const second = Math.floor(deps.now().getTime() / 1000);
+    if (c?.pollSecond === second) throw new AssistantError("RATE_LIMITED", 429);
+    tx.write(
+      c
+        ? fs.updateWrite(path, { pollSecond: second })
+        : fs.createWrite(path, { pollSecond: second }),
+    );
+  });
+}
+async function disableModel(deps: AssistantDeps) {
+  await deps.db.runTransaction(async (tx) => {
+    const doc = await tx.get("assistantRuntime/config");
+    if (doc) {
+      tx.write(fs.updateWrite("assistantRuntime/config", { enabled: false }));
+    }
+  });
+}
+export async function handleAssistant(
+  req: Request,
+  input: unknown,
+  dependencies?: AssistantDeps,
+): Promise<Response> {
+  const deps = dependencies ?? defaults();
+  const started = performance.now();
+  const calls = { count: 0, generate: 0 };
+  let outcome = "INTERNAL",
+    uid = "",
+    id = "",
+    received = false,
+    generationUsage: number | null = null,
+    timedOut = false;
+  const ledger = new AssistantLedger(deps.db, deps.env, deps.now);
+  const alive = () => {
+    if (timedOut || performance.now() - started >= 13000) {
+      throw new AssistantError("MODEL_TIMEOUT", 504);
+    }
+  };
+  const work = async (): Promise<Response> => {
+    try {
+      if (req.method !== "POST") throw new AssistantError("INVALID_INPUT");
+      const user = await deps.authenticate(req);
+      uid = user.uid;
+      alive();
+      const raw = object(input);
+      if (new TextEncoder().encode(JSON.stringify(raw)).length > 16384) {
+        throw new AssistantError("INVALID_INPUT");
+      }
+      if (raw.action === "ASSISTANT_USAGE") {
+        if (
+          Object.keys(raw).some((k) => !["action", "requestId"].includes(k)) ||
+          (raw.requestId != null &&
+            (typeof raw.requestId !== "string" || !uuid.test(raw.requestId)))
+        ) throw new AssistantError("INVALID_INPUT");
+        await pollGate(deps, uid);
+        let result: Doc = {};
+        if (raw.requestId) {
+          const old = await deps.db.get(
+            `users/${uid}/assistantRequests/${raw.requestId}`,
+          );
+          if (old) {
+            result = (old.response ??
+              {
+                status: "PENDING",
+                requestId: old.requestId,
+                conversationId: old.conversationId,
+                contextRevision: old.contextRevision,
+              }) as Doc;
+          }
+        }
+        outcome = "USAGE";
+        return response({
+          ...result,
+          usage: await ledger.usage(uid),
+          serverNow: deps.now().toISOString(),
+        });
+      }
+      const request = validateRequest(raw);
+      id = request.requestId;
+      if (deps.secret.length < 32) {
+        throw new AssistantError("MODEL_UNAVAILABLE", 503);
+      }
+      const incoming = await ledger.receive(
+        uid,
+        request,
+        await requestIdentity(request, deps.secret),
+      );
+      if (!incoming.fresh) {
+        outcome = "DUPLICATE";
+        return response({
+          ...(incoming.request.response ??
+            {
+              status: "PENDING",
+              requestId: id,
+              conversationId: request.conversationId,
+              contextRevision: request.contextRevision,
+            }) as Doc,
+          usage: await ledger.usage(uid),
+        });
+      }
+      received = true;
+      alive();
+      const generic = defaultRecommendation(request.text);
+      if (generic) {
+        outcome = "LOCAL_SEARCH";
+        return response({
+          ...await ledger.finishFixed(uid, id, generic),
+          usage: await ledger.usage(uid),
+        });
+      }
+      const resultScope = scope(request.text, request.context);
+      const topic = guideTopics.includes(String(request.context.guideTopic))
+        ? String(request.context.guideTopic)
+        : undefined;
+      const knowledge = retrieveAppKnowledge(request.text, topic);
+      const rag = resultScope.kind !== "OFF_TOPIC" &&
+        !isFixedAppGuide(request.text) &&
+        resultScope.kind !== "TASK" && knowledge.chunks.length > 0;
+      if (resultScope.kind !== "TASK" && !rag) {
+        const parsed: Parsed = {
+          intent: resultScope.kind === "GUIDE"
+            ? "GUIDE"
+            : resultScope.kind === "OFF_TOPIC"
+            ? "OFF_TOPIC"
+            : "UNCLEAR",
+          patch: {},
+          guideTopic: resultScope.topic ?? null,
+        };
+        outcome = parsed.intent;
+        return response({
+          ...await ledger.finishFixed(uid, id, parsed),
+          usage: await ledger.usage(uid),
+        });
+      }
+      const cat = rag
+        ? { venues: [], districts: [], amenities: [] }
+        : await catalog(deps);
+      alive();
+      let context: Doc;
+      try {
+        context = rag
+          ? { intent: "GUIDE", ...(topic ? { guideTopic: topic } : {}) }
+          : safeContext(request.context, cat.venues);
+      } catch {
+        throw new AssistantError("INVALID_INPUT");
+      }
+      const canonical = rag
+        ? `app_question=${knowledge.safeQuestion}`
+        : canonicalize(request.text, context, cat.venues);
+      if (!canonical.trim()) {
+        outcome = "UNCLEAR";
+        // Without usage the client decodes serviceAvailable=false and stops calling AI for the session.
+        return response({
+          ...await ledger.finishFixed(uid, id, {
+            intent: "UNCLEAR",
+            patch: {},
+            missingField: "task",
+          }),
+          usage: await ledger.usage(uid),
+        });
+      }
+      const cfg = await effectiveConfig(
+        deps.env,
+        await deps.db.get("assistantRuntime/config"),
+      );
+      const key = await semanticKey(
+        uid,
+        request,
+        canonical,
+        context,
+        cfg,
+        user.authScope,
+        deps.now(),
+        deps.secret,
+      );
+      const cached = await lookupIntent(
+        deps.db,
+        uid,
+        key,
+        cat.venues,
+        rag ? knowledge.chunks : [],
+      );
+      alive();
+      if (cached) {
+        outcome = "CACHE_HIT";
+        return response({
+          ...await ledger.finishFixed(uid, id, cached, key),
+          usage: await ledger.usage(uid),
+        });
+      }
+      if (!cfg.enabled) throw new AssistantError("MODEL_UNAVAILABLE", 503);
+      const reserved = await ledger.reserve(uid, id);
+      alive();
+      const providerConfig = reserved.config as Config;
+      const provider = deps.provider
+        ? deps.provider(providerConfig)
+        : new AssistantProvider(providerConfig, "");
+      const payload = buildPayload(
+        canonical,
+        context,
+        providerConfig,
+        cat.venues,
+        cat.districts,
+        cat.amenities,
+        deps.now(),
+        rag ? knowledge.chunks : [],
+      );
+      // Freeze the serialized payload so count/generate cannot observe different contents.
+      const frozen: Doc = deepFreeze(JSON.parse(JSON.stringify(payload)));
+      await ledger.markCounting(uid, id, Number(reserved.fence));
+      alive();
+      calls.count++;
+      const counted = await provider.count(frozen);
+      alive();
+      await ledger.counted(uid, id, counted, Number(reserved.fence));
+      alive();
+      await ledger.dispatch(uid, id, Number(reserved.fence));
+      calls.generate++;
+      const generated = await provider.generate(frozen, counted);
+      generationUsage = generated.usage;
+      const parsed = validateGrounding(
+        validateParsed(generated.output, cat.venues),
+        rag ? knowledge.chunks : [],
+      );
+      if (
+        parsed.patch.districtId &&
+        !cat.districts.some((d) => d.id === parsed.patch.districtId)
+      ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
+      if (
+        parsed.patch.amenityIds?.some((a) =>
+          !cat.amenities.some((d) => d.id === a)
+        )
+      ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
+      outcome = parsed.intent;
+      return response({
+        ...await ledger.settle(uid, id, parsed, generated.usage, key),
+        usage: await ledger.usage(uid),
+      });
+    } catch (error) {
+      const code = safeError(error);
+      outcome = code;
+      if (code === "MODEL_CAPABILITY_CHANGED") {
+        await disableModel(deps).catch(() => undefined);
+      }
+      const failure = received
+        ? await ledger.fail(uid, id, code, generationUsage).catch(() => null)
+        : null;
+      return response(
+        failure ??
+          {
+            error: {
+              code,
+              message:
+                "Trợ lý chưa thể xử lý. Bạn vẫn có thể dùng chức năng trong app.",
+            },
+          },
+      );
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = work();
+  try {
+    return await Promise.race([
+      pending,
+      new Promise<Response>((resolve) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          outcome = "MODEL_TIMEOUT";
+          resolve(
+            response({
+              error: {
+                code: "MODEL_TIMEOUT",
+                message:
+                  "Yêu cầu đã hết thời gian. Bạn có thể thử lại hoặc dùng chức năng trong app.",
+              },
+            }),
+          );
+        }, 14000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    deps.metric?.(outcome, performance.now() - started, calls);
+    if (timedOut) {
+      const runtime = (globalThis as unknown as {
+        EdgeRuntime?: { waitUntil(p: Promise<unknown>): void };
+      }).EdgeRuntime;
+      runtime?.waitUntil(pending);
+    }
+  }
+}

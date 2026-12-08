@@ -1,0 +1,246 @@
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { type AssistantDeps, handleAssistant } from "./assistant-handler.ts";
+import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";
+import { AssistantError } from "../_shared/assistant-models.ts";
+import { HttpError } from "../_shared/auth.ts";
+function setup() {
+  const { fake, db } = fixtureDb();
+  let count = 0, generate = 0;
+  fake.seed("districts/q10", { name: "Quận 10" });
+  fake.seed("venues/v1", { name: "Cơ sở A", status: "ACTIVE" });
+  const deps: AssistantDeps = {
+    db,
+    env: fixtureEnv,
+    secret: "fixture-secret-32-bytes-never-production-key",
+    now: () => new Date("2026-12-05T03:00:00Z"),
+    authenticate: async () => ({ uid: "a", authScope: "PLAYER" }),
+    provider: () => ({
+      count: async () => {
+        count++;
+        return 100;
+      },
+      generate: async () => {
+        generate++;
+        return {
+          output: { intent: "SEARCH", patch: { districtId: "q10" } },
+          usage: 120,
+          finishReason: "STOP",
+        };
+      },
+    }),
+  };
+  const send = (body: unknown) =>
+    handleAssistant(
+      new Request("http://local/assistant", { method: "POST" }),
+      body,
+      deps,
+    );
+  return { fake, deps, send, calls: () => ({ count, generate }) };
+}
+Deno.test("assistant handler: fixed guide/offtopic paths call no provider", async () => {
+  const h = setup();
+  const a = await h.send({ ...message(), text: "Cách đăng nhập" });
+  assertEquals(a.status, 200);
+  assertEquals((await a.json()).guideTopic, "LOGIN");
+  const b = await h.send({ ...message(), text: "SmashNow viết bài văn" });
+  assertEquals((await b.json()).intent, "OFF_TOPIC");
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
+Deno.test("assistant handler: semantic cache hit is rebound to new correlation", async () => {
+  const h = setup();
+  const a = message();
+  const b = { ...a, requestId: crypto.randomUUID(), contextRevision: 2 };
+  const first = await h.send(a);
+  assertEquals(first.status, 200);
+  await first.json();
+  const second = await h.send(b);
+  const result = await second.json();
+  assertEquals(result.requestId, b.requestId);
+  assertEquals(result.contextRevision, 2);
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+  const retry = await h.send(b);
+  await retry.body?.cancel();
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+  const conflict = await h.send({ ...b, contextRevision: 3 });
+  assertEquals(conflict.status, 409);
+  await conflict.body?.cancel();
+});
+Deno.test("assistant handler: unauthenticated and transcript requests cannot call model", async () => {
+  const h = setup();
+  h.deps.authenticate = async () => {
+    throw new HttpError(401, "UNAUTHENTICATED", "no");
+  };
+  const a = await h.send(message());
+  assertEquals(a.status, 401);
+  await a.body?.cancel();
+  const b = setup();
+  const x = await b.send({
+    ...message(),
+    recentTaskMessages: ["private transcript"],
+  });
+  assertEquals(x.status, 400);
+  await x.body?.cancel();
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+  assertEquals(b.calls(), { count: 0, generate: 0 });
+});
+Deno.test("assistant handler: count failure refunds reservation and performs no fallback", async () => {
+  const h = setup();
+  h.deps.provider = () => ({
+    count: async () => {
+      throw new Error("fixture-key must never be returned");
+    },
+    generate: async () => {
+      throw new Error("must not run");
+    },
+  });
+  const result = await h.send(message());
+  const text = await result.text();
+  assert(result.status >= 500);
+  assert(!text.includes("fixture-key"));
+  assertEquals(
+    h.fake.read("users/a/assistantUsage/20261205")?.reservedTokens,
+    0,
+  );
+  assertEquals(
+    h.fake.read("users/a/assistantUsage/20261205")?.usedTurns ?? 0,
+    0,
+  );
+});
+Deno.test("assistant handler: usage enforces uid ownership and does not generate", async () => {
+  const h = setup();
+  const r = await h.send({ action: "ASSISTANT_USAGE" });
+  assertEquals(r.status, 200);
+  await r.body?.cancel();
+  const bad = await h.send({ action: "ASSISTANT_USAGE", uid: "b" });
+  assertEquals(bad.status, 400);
+  await bad.body?.cancel();
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
+Deno.test("assistant handler: frozen payload and config kill between count and dispatch prevents generation", async () => {
+  const h = setup();
+  let generation = 0;
+  h.deps.provider = () => ({
+    count: async (payload) => {
+      assert(Object.isFrozen(payload));
+      assert(Object.isFrozen(payload.contents));
+      const config = h.fake.read("assistantRuntime/config")!;
+      h.fake.seed("assistantRuntime/config", { ...config, enabled: false });
+      return 100;
+    },
+    generate: async () => {
+      generation++;
+      throw new Error("must not dispatch");
+    },
+  });
+  const result = await h.send(message());
+  assertEquals(result.status, 503);
+  await result.body?.cancel();
+  assertEquals(generation, 0);
+  const usage = h.fake.read("users/a/assistantUsage/20261205")!;
+  assertEquals(usage.usedTurns ?? 0, 0);
+  assertEquals(usage.reservedTokens, 0);
+});
+Deno.test("assistant handler: parser output cannot inject prose business IDs or district IDs", async () => {
+  for (
+    const patch of [{ bookingId: "private-order" }, { districtId: "unknown" }]
+  ) {
+    const h = setup();
+    h.deps.provider = () => ({
+      count: async () => 100,
+      generate: async () => ({
+        output: { intent: "SEARCH", patch },
+        usage: 120,
+        finishReason: "STOP",
+      }),
+    });
+    const result = await h.send(message());
+    assertEquals(result.status, 502);
+    const text = await result.text();
+    assert(!text.includes("private-order"));
+    assertEquals(h.fake.read("users/a/assistantUsage/20261205")?.usedTurns, 1);
+    assertEquals(
+      h.fake.read("users/a/assistantUsage/20261205")?.settledTokens,
+      120,
+    );
+  }
+});
+Deno.test("assistant handler: additive router never enters legacy providers for assistant action", async () => {
+  const { handleAiSearch } = await import("./handler.ts");
+  const h = setup();
+  const body = { ...message(), text: "Cách đặt sân" };
+  const result = await handleAiSearch(
+    new Request("http://local/ai-search-parse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    {
+      assistant: h.deps,
+      authenticate: async () => {
+        throw new Error("legacy authentication must not run");
+      },
+      db: {
+        ...h.deps.db,
+        commit: async () => {
+          throw new Error("legacy write");
+        },
+      },
+      providers: [],
+      now: h.deps.now,
+    },
+  );
+  assertEquals(result.status, 200);
+  assertEquals((await result.json()).guideTopic, "BOOKING");
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
+
+Deno.test("assistant handler: provider HTTP failures stay bounded and preserve model-unavailable semantics", async () => {
+  const h = setup();
+  h.deps.provider = () => ({
+    count: async () => {
+      throw new AssistantError("MODEL_HTTP_429", 503);
+    },
+    generate: async () => {
+      throw Error("must not generate");
+    },
+  });
+  const response = await h.send(message());
+  assertEquals(response.status, 503);
+  assertEquals((await response.json()).error.code, "MODEL_UNAVAILABLE");
+  assertEquals(
+    h.fake.read("users/a/assistantUsage/20261205")?.usedTurns ?? 0,
+    0,
+  );
+});
+Deno.test("assistant handler: unfiltered suggestions need no provider even when AI is unavailable", async () => {
+  const h = setup();
+  const config = h.fake.read("assistantRuntime/config")!;
+  h.fake.seed("assistantRuntime/config", { ...config, enabled: false });
+  for (
+    const text of [
+      "Đề xuất 1 sân cho tôi đánh",
+      "Có sân nào phù hợp không?",
+      "Nên đánh ở sân nào?",
+    ]
+  ) {
+    const response = await h.send({ ...message(), text });
+    assertEquals(response.status, 200);
+    const body = await response.json();
+    assertEquals(body.intent, "SEARCH");
+    assertEquals(body.patch.sort, "RATING");
+    assertEquals(body.missingField ?? null, null);
+  }
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
+Deno.test("assistant handler: empty follow-up still reports usage so client keeps AI available", async () => {
+  const h = setup();
+  const res = await h.send({
+    ...message(),
+    text: "ok nhé",
+    context: { intent: "SEARCH", pendingField: "date" },
+  });
+  const body = await res.json();
+  assertEquals(body.missingField, "task");
+  assertEquals(body.usage?.serviceAvailable, true);
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
