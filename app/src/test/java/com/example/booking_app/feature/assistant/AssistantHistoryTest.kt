@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.assistant
 
+import com.example.booking_app.core.assistant.AssistantMode
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.feature.assistant.data.AssistantHistoryDisk
 import com.example.booking_app.feature.assistant.data.EncryptedAssistantHistoryRepository
@@ -18,9 +19,10 @@ class AssistantHistoryTest {
         var failDelete = false
         var entered: CompletableDeferred<Unit>? = null
         var release: CompletableDeferred<Unit>? = null
-        override suspend fun read(uid: String) = values[uid]
-        override suspend fun write(uid: String, text: String) { entered?.complete(Unit); release?.await(); values[uid] = text }
-        override suspend fun delete(uid: String) { if (failDelete) error("disk failure"); values.remove(uid) }
+        private fun key(uid: String, mode: AssistantMode) = if (mode == AssistantMode.PLAYER) uid else "$uid/${mode.name}"
+        override suspend fun read(uid: String, mode: AssistantMode) = values[key(uid, mode)]
+        override suspend fun write(uid: String, text: String, mode: AssistantMode) { entered?.complete(Unit); release?.await(); values[key(uid, mode)] = text }
+        override suspend fun delete(uid: String, mode: AssistantMode) { if (failDelete) error("disk failure"); values.remove(key(uid, mode)) }
     }
     @Test fun `history bounded across conversations redacted and inaccessible across accounts`() = runTest {
         var uid: String? = "a"
@@ -66,5 +68,25 @@ class AssistantHistoryTest {
         assertTrue(gate.ifCurrent(current) { runCatching { gate.newRequest("a") }.isFailure } == true)
         assertTrue(gate.ifCurrent(current) { runCatching { gate.activate("b") }.isFailure } == true)
         assertTrue(gate.isCurrent(current))
+    }
+
+    @Test fun `switching mode for the same uid fences old writes and clears only that mode`() = runTest {
+        val session = mockk<SessionManager>(); every { session.currentUid() } returns "a"
+        val gate = AssistantHistoryOperationCoordinator()
+        val repo = EncryptedAssistantHistoryRepository(Disk(), gate, session)
+        gate.activate("a")
+        val player = gate.newRequest("a")
+        val playerMessage = AssistantMessage(conversationId = player.conversationId, fromUser = false, text = "Player history")
+        assertTrue(repo.append(player, playerMessage))
+        gate.activate("a", AssistantMode.OWNER)
+        assertFalse(repo.append(player, playerMessage))
+        assertTrue(repo.load("a", AssistantMode.OWNER).isEmpty())
+        assertTrue(repo.load("a").isEmpty())
+        val owner = gate.newRequest("a")
+        assertTrue(repo.append(owner, AssistantMessage(conversationId = owner.conversationId, fromUser = false, text = "Owner history")))
+        assertEquals("Owner history", repo.load("a", AssistantMode.OWNER).single().text)
+        repo.clear("a", AssistantMode.OWNER)
+        gate.activate("a")
+        assertEquals("Player history", repo.load("a").single().text)
     }
 }

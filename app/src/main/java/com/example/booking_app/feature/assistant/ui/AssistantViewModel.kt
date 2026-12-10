@@ -5,15 +5,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.booking_app.core.assistant.AssistantAction
 import com.example.booking_app.core.assistant.AssistantActionKind
+import com.example.booking_app.core.assistant.AssistantMode
+import com.example.booking_app.core.assistant.AssistantScope
+import com.example.booking_app.core.assistant.AssistantVisibilityPolicy
 import com.example.booking_app.core.session.*
 import com.example.booking_app.feature.assistant.domain.*
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 /** Shared by the activity: dismissing the dialog does not restart a request or discard context. */
@@ -21,8 +26,16 @@ data class AssistantUiState(
     val initialized: Boolean = false, val usageKnown: Boolean = false, val sessionGeneration: Long = 0, val guidesReady: Boolean = false, val available: Boolean = false, val guest: Boolean = true, val phase: AssistantPhase = AssistantPhase.IDLE,
     val messages: List<AssistantMessage> = emptyList(), val usage: AssistantUsage = AssistantUsage(),
     val error: String? = null, val clearing: Boolean = false, val clearFailed: Boolean = false, val historyFailed: Boolean = false,
+    val mode: AssistantMode = AssistantMode.PLAYER,
+    val venueChoices: List<AssistantVenueChoice> = emptyList(),
+    val accessDenied: Boolean = false,
 )
-data class AssistantNavigation(val action: AssistantAction, val correlation: AssistantCorrelation?, val guestEpoch: Long)
+data class AssistantNavigation(
+    val action: AssistantAction,
+    val correlation: AssistantCorrelation?,
+    val guestEpoch: Long,
+    val dialogGeneration: Long,
+)
 
 @HiltViewModel
 class AssistantViewModel @Inject constructor(
@@ -31,8 +44,9 @@ class AssistantViewModel @Inject constructor(
     private val reader: AssistantReader,
     private val guideProvider: AssistantGuideProvider,
     private val session: SessionManager,
-    modes: AppModeController,
+    private val modes: AppModeController,
     private val operations: AssistantHistoryOperationCoordinator,
+    private val operationsPresentation: AssistantOperationsPresentation,
 ) : ViewModel() {
     private val state = MutableStateFlow(AssistantUiState())
     val uiState: StateFlow<AssistantUiState> = state.asStateFlow()
@@ -43,8 +57,15 @@ class AssistantViewModel @Inject constructor(
     private var guides: GuideAssistantUseCase? = null
     private var context = AssistantContext()
     private var patch = AssistantPatch()
-    private var uid: String? = null
+    private val graph = MutableStateFlow<AssistantMode?>(null)
+    private val deniedScope = MutableStateFlow<AssistantScope?>(null)
+    private var scope: AssistantScope? = null
+    private val uid: String? get() = scope?.uid
+    private var lastAccount: String? = null
+    private var managementRequest: Job? = null
+    private var venuePrompt: Pair<AssistantCorrelation, String>? = null
     private var guestEpoch = 0L
+    private var dialogGeneration = 0L
     private var guestConversation = java.util.UUID.randomUUID().toString()
 
     init {
@@ -54,29 +75,44 @@ class AssistantViewModel @Inject constructor(
             catch (_: Exception) { state.update { it.copy(error = "Chưa tải được hướng dẫn.") } }
         }
         viewModelScope.launch {
-            combine(session.sessionState, modes.mode) { s, mode -> s to mode }
-                .distinctUntilChangedBy { (s, mode) ->
-                    val usable = mode == AppMode.PLAYER && (s is SessionState.SignedIn || s is SessionState.SignedOut)
-                    Triple((s as? SessionState.SignedIn)?.uid?.takeIf { usable }, (s as? SessionState.SignedIn)?.appRole, usable)
-                }.collectLatest { (s, mode) ->
-                val available = mode == AppMode.PLAYER && (s is SessionState.SignedIn || s is SessionState.SignedOut)
-                val nextUid = (s as? SessionState.SignedIn)?.uid?.takeIf { available }
-                val oldUid = uid
+            combine(session.sessionState, modes.mode, graph, deniedScope) { s, mode, currentGraph, denied ->
+                val candidate = AssistantVisibilityPolicy.scope(s, mode, currentGraph)
+                Triple(candidate to (candidate != null && candidate == denied), (s as? SessionState.SignedIn)?.uid, (s as? SessionState.SignedOut)?.reason)
+            }.distinctUntilChanged().collectLatest { (access, account, signOutReason) ->
+                val (candidate, accessDenied) = access
+                val next = candidate.takeUnless { accessDenied }
+                val nextUid = next?.uid
+                val oldUid = lastAccount
+                if (account != null || session.sessionState.value is SessionState.SignedOut) lastAccount = account
+                val denied = deniedScope.value
+                val signedIn = session.sessionState.value as? SessionState.SignedIn
+                if (denied != null && (signedIn?.uid != denied.uid || signedIn?.managementAuthorized != true)) deniedScope.value = null
                 usageJob?.cancel(); usageJob = null; usageVersion++
+                managementRequest?.cancel()
+                venuePrompt = null
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()
-                uid = nextUid
-                state.value = AssistantUiState(initialized = true, sessionGeneration = guestEpoch, available = available, guest = nextUid == null, guidesReady = guides != null)
-                if (s is SessionState.SignedOut && s.reason == SignOutReason.ACCOUNT_DELETED && oldUid != null) {
-                    try { history.clear(oldUid) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { state.update { it.copy(error = "Chưa xóa được lịch sử trên thiết bị.", clearFailed = true) } }
+                scope = next
+                val currentMode = candidate?.mode ?: AssistantMode.PLAYER
+                state.value = AssistantUiState(
+                    initialized = true, sessionGeneration = guestEpoch, available = next != null,
+                    guest = candidate?.uid == null, guidesReady = guides != null, mode = currentMode,
+                    accessDenied = accessDenied,
+                    phase = if (accessDenied) AssistantPhase.FAILED else AssistantPhase.IDLE,
+                    error = if (accessDenied) operationsPresentation.error(currentMode, "ASSISTANT_FORBIDDEN") else null,
+                )
+                if (signOutReason == SignOutReason.ACCOUNT_DELETED && oldUid != null) {
+                    withContext(NonCancellable) {
+                        val failed = AssistantMode.entries.map { mode -> runCatching { history.clear(oldUid, mode) } }
+                            .any { it.isFailure }
+                        if (failed) state.update { it.copy(error = "Chưa xóa được lịch sử trên thiết bị.") }
+                    }
                 }
-                operations.activate(nextUid)
+                operations.activate(nextUid, currentMode)
                 if (nextUid != null) {
                     val current = operations.current(nextUid)
                     try {
-                        val messages = history.load(nextUid)
+                        val messages = history.load(nextUid, currentMode)
                         if (current != null && valid(current)) state.update { it.copy(messages = messages) }
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { if (current != null && valid(current)) state.update { it.copy(historyFailed = true, error = "Không đọc được lịch sử. Hãy xóa lịch sử để tiếp tục.") } }
@@ -85,11 +121,21 @@ class AssistantViewModel @Inject constructor(
             }
         }
     }
-    private fun valid(c: AssistantCorrelation) = uid == c.uid && session.currentUid() == c.uid && operations.isCurrent(c) &&
-        state.value.available && !state.value.clearing && !state.value.clearFailed
+    fun setGraph(mode: AssistantMode?) { graph.value = mode }
+    fun canShow() = scope != null && scope == liveScope() && state.value.available
+
+    private fun liveScope() = AssistantVisibilityPolicy.scope(session.sessionState.value, modes.mode.value, graph.value)
+        ?.takeUnless { it == deniedScope.value }
+
+    private fun valid(c: AssistantCorrelation): Boolean {
+        val requested = AssistantScope(c.uid, c.mode)
+        return scope == requested && liveScope() == requested && operations.isCurrent(c) &&
+            state.value.available && !state.value.clearing && !state.value.clearFailed
+    }
 
     fun refreshUsage() {
-        val account = uid ?: return
+        val currentScope = scope?.takeIf { it.mode == AssistantMode.PLAYER && it == liveScope() } ?: return
+        val account = currentScope.uid ?: return
         if (usageJob?.isActive == true) return
         val generation = state.value.sessionGeneration
         val version = ++usageVersion
@@ -97,7 +143,7 @@ class AssistantViewModel @Inject constructor(
             try {
                 val usage = api.usage()
                 // Quota belongs to the account, not a conversation revision. A newer parse result wins.
-                if (uid == account && session.currentUid() == account && state.value.available &&
+                if (scope == currentScope && liveScope() == currentScope && state.value.available &&
                     state.value.sessionGeneration == generation && version == usageVersion)
                     state.update { it.copy(usage = usage, usageKnown = true) }
             }
@@ -106,9 +152,14 @@ class AssistantViewModel @Inject constructor(
         }
     }
     fun send(text: String) {
-        val account = uid ?: return
+        val currentScope = scope?.takeIf { it == liveScope() } ?: return
+        val account = currentScope.uid ?: return
         if (!state.value.available || state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
         if (!AssistantInput.valid(text)) { state.update { it.copy(error = "Nhập từ 1 đến 1.000 ký tự.") }; return }
+        if (currentScope.mode != AssistantMode.PLAYER) {
+            sendOperations(currentScope, text.trim())
+            return
+        }
         if ((state.value.usage.lockedUntil ?: 0) > System.currentTimeMillis()) {
             state.update { it.copy(error = "Ô nhập đang tạm khóa. Bạn vẫn dùng được các nút hướng dẫn.") }; return
         }
@@ -123,7 +174,7 @@ class AssistantViewModel @Inject constructor(
             val base = patch
             val requestContext = context
             try {
-                if (!valid(current)) return@launch
+                if (current.mode != currentScope.mode || !valid(current)) return@launch
                 val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))
                 if (!history.append(current, user)) return@launch
                 operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null) } }
@@ -187,18 +238,90 @@ class AssistantViewModel @Inject constructor(
             }
         }
     }
-    private suspend fun accept(c: AssistantCorrelation, result: AssistantPresentation) {
+    private fun sendOperations(requestScope: AssistantScope, text: String, venueId: String? = null) {
+        val account = requestScope.uid ?: return
+        managementRequest?.cancel()
+        managementRequest = viewModelScope.launch {
+            if (requestScope != liveScope()) return@launch
+            val current = runCatching { operations.newRequest(account) }.getOrNull() ?: return@launch
+            if (current.mode != requestScope.mode || !valid(current)) return@launch
+            venuePrompt = null
+            val question = if (venueId == null) AssistantMessage(
+                conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text),
+            ) else null
+            state.update {
+                val messages = if (question != null) (it.messages + question).takeLast(50) else it.messages
+                it.copy(messages = messages, phase = AssistantPhase.SUBMITTING, error = null, venueChoices = emptyList())
+            }
+            try {
+                val request = AssistantOperationsRequest(
+                    current.mode, text, current.requestId, current.conversationId, current.contextRevision, venueId,
+                )
+                withTimeout(15_000) {
+                    val reply = api.lookup(request)
+                    if (!valid(current) || !reply.matches(request)) return@withTimeout
+                    val result = reply.operations
+                    state.update { it.copy(phase = AssistantPhase.READING) }
+                    val presentation = operationsPresentation.answer(current.mode, result)
+                    if (!valid(current)) return@withTimeout
+                    // Recheck venue authority after the source read and before displaying the summary.
+                    if (result.venue != null) {
+                        val target = requireNotNull(presentation.actions.firstOrNull())
+                        if (!api.authorize(target)) throw AssistantFailure("ASSISTANT_VENUE_UNAVAILABLE")
+                    }
+                    if (!valid(current)) return@withTimeout
+                    val choosingVenue = result.status == AssistantOperationsStatus.SELECT_VENUE && current.mode == AssistantMode.OWNER
+                    if (choosingVenue) {
+                        venuePrompt = current to text
+                        state.update { it.copy(venueChoices = result.choices.distinctBy { venue -> venue.id }) }
+                    }
+                    // Keep free text and operational snapshots in the current session only.
+                    val keepGuide = result.status in setOf(AssistantOperationsStatus.GUIDE, AssistantOperationsStatus.UNCLEAR)
+                    accept(current, presentation, persist = keepGuide)
+                }
+            } catch (e: TimeoutCancellationException) {
+                if (valid(current)) state.update {
+                    it.copy(phase = AssistantPhase.FAILED, error = operationsPresentation.error(current.mode, null))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                managementError(current, e)
+            }
+        }
+    }
+
+    fun chooseVenue(venueId: String, generation: Long) {
+        val (request, text) = venuePrompt ?: return
+        val requestScope = scope ?: return
+        if (state.value.sessionGeneration == generation && valid(request) && state.value.venueChoices.any { it.id == venueId }) {
+            sendOperations(requestScope, text, venueId)
+        }
+    }
+
+    private fun managementError(c: AssistantCorrelation, error: Exception) {
+        if (!valid(c)) return
+        val code = (error as? AssistantFailure)?.code
+        if (code in setOf("ASSISTANT_FORBIDDEN", "ACCOUNT_LOCKED", "ACCOUNT_DELETING")) {
+            deniedScope.value = AssistantScope(c.uid, c.mode)
+            return
+        }
+        state.update { it.copy(phase = AssistantPhase.FAILED, error = operationsPresentation.error(c.mode, code)) }
+    }
+
+    private suspend fun accept(c: AssistantCorrelation, result: AssistantPresentation, persist: Boolean = true) {
         if (!valid(c)) return
         val source = if (result.checkedAtMillis == null) "" else "\nCập nhật: ${AssistantDisplay.time(result.checkedAtMillis)}" + if (result.complete) "" else "\nDữ liệu chỉ bao phủ phần đã tải."
         val message = AssistantMessage(conversationId = c.conversationId, fromUser = false,
             text = AssistantInput.truncate(result.text + source, 600), cards = result.cards, actions = result.actions)
-        if (!history.append(c, message)) return
+        if (persist && !history.append(c, message)) return
         operations.ifCurrent(c) { if (valid(c)) state.update { it.copy(messages = (it.messages + message).takeLast(50), phase = AssistantPhase.READY, error = null) } }
     }
     fun guide(topic: String) {
         val result = guides?.topic(topic) ?: return
-        if (!state.value.available) return
+        val currentScope = scope?.takeIf { it == liveScope() && it.mode == AssistantMode.PLAYER } ?: return
         viewModelScope.launch {
+            if (currentScope != scope || currentScope != liveScope()) return@launch
             val account = uid
             if (account == null || state.value.clearing || state.value.clearFailed || state.value.historyFailed) {
                 val message = AssistantMessage(conversationId = guestConversation, fromUser = false, text = result.text, actions = result.actions)
@@ -210,51 +333,103 @@ class AssistantViewModel @Inject constructor(
             }
         }
     }
+
+    fun managementGuide(target: AssistantActionKind? = null, checkIn: Boolean = false) {
+        val currentScope = scope?.takeIf { it.mode != AssistantMode.PLAYER && it == liveScope() } ?: return
+        val account = currentScope.uid ?: return
+        if (target != null && target.mode != currentScope.mode) return
+        viewModelScope.launch {
+            if (currentScope != scope || currentScope != liveScope()) return@launch
+            val c = runCatching { operations.newRequest(account) }.getOrNull() ?: return@launch
+            if (c.mode != currentScope.mode || !valid(c)) return@launch
+            venuePrompt = null
+            state.update { it.copy(venueChoices = emptyList()) }
+            val guide = operationsPresentation.guide(c.mode, target, checkIn)
+            try { accept(c, guide, persist = !state.value.historyFailed) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { managementError(c, e) }
+        }
+    }
+
     fun newConversation() {
         if (state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
+        val currentScope = scope ?: return
         viewModelScope.launch {
-            val fresh = uid?.let { operations.newConversation(it) }
+            if (currentScope != liveScope()) return@launch
+            val fresh = currentScope.uid?.let { runCatching { operations.newConversation(it) }.getOrNull() }
             guestEpoch++; guestConversation = java.util.UUID.randomUUID().toString()
-            patch = AssistantPatch(); context = AssistantContext()
-            state.update { it.copy(phase = AssistantPhase.IDLE, error = null) }
-            if (fresh != null) guides?.topic("HELP")?.let { accept(fresh, it) }
+            patch = AssistantPatch(); context = AssistantContext(); venuePrompt = null
+            state.update { it.copy(phase = AssistantPhase.IDLE, error = null, venueChoices = emptyList()) }
+            if (fresh != null && valid(fresh)) {
+                if (fresh.mode == AssistantMode.PLAYER) guides?.topic("HELP")?.let { accept(fresh, it) }
+                else accept(fresh, operationsPresentation.guide(fresh.mode))
+            }
         }
     }
     fun clearHistory(expectedSessionGeneration: Long? = null) {
         if (!state.value.available || state.value.clearing || (expectedSessionGeneration != null && expectedSessionGeneration != state.value.sessionGeneration)) return
-        val account = uid
+        val currentScope = scope?.takeIf { it == liveScope() } ?: return
+        val account = currentScope.uid
+        val generation = state.value.sessionGeneration
         state.update { it.copy(clearing = true, error = null) }
         viewModelScope.launch {
             try {
-                if (account != null) { history.clear(account); operations.newConversation(account) }
-                if (uid != account) return@launch
-                guestEpoch++; patch = AssistantPatch(); context = AssistantContext()
-                state.update { it.copy(messages = emptyList(), clearing = false, clearFailed = false, historyFailed = false, phase = AssistantPhase.IDLE) }
+                if (account != null) history.clear(account, currentScope.mode)
+                if (scope != currentScope || liveScope() != currentScope || state.value.sessionGeneration != generation) return@launch
+                guestEpoch++; patch = AssistantPatch(); context = AssistantContext(); venuePrompt = null
+                state.update { it.copy(messages = emptyList(), clearing = false, clearFailed = false, historyFailed = false, phase = AssistantPhase.IDLE, venueChoices = emptyList()) }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { if (uid == account) state.update { it.copy(clearing = false, clearFailed = true, error = "Chưa xóa được lịch sử. Hãy thử xóa lại.") } }
+            catch (_: Exception) { if (scope == currentScope && liveScope() == currentScope && state.value.sessionGeneration == generation) state.update { it.copy(clearing = false, clearFailed = true, error = "Chưa xóa được lịch sử. Hãy thử xóa lại.") } }
         }
     }
     fun open(action: AssistantAction) {
+        val currentScope = scope?.takeIf { it == liveScope() && it.mode == action.kind.mode } ?: return
         if (action.kind == AssistantActionKind.OPEN_GUIDE) { guide(action.guideTopic ?: "HELP"); return }
         if (!state.value.available || state.value.clearing) return
+        val dialog = dialogGeneration
         viewModelScope.launch {
-            val account = uid
+            if (currentScope != liveScope() || dialog != dialogGeneration) return@launch
+            val account = currentScope.uid
             if (account == null) {
                 if (action.kind in setOf(AssistantActionKind.OPEN_SEARCH, AssistantActionKind.OPEN_MY_BOOKINGS))
-                    navigation.send(AssistantNavigation(action, null, guestEpoch))
+                    navigation.send(AssistantNavigation(action, null, guestEpoch, dialog))
                 return@launch
             }
             val c = runCatching { operations.newRequest(account) }.getOrNull() ?: return@launch
+            if (c.mode != currentScope.mode || !valid(c) || dialog != dialogGeneration) return@launch
+            venuePrompt = null
+            state.update { it.copy(venueChoices = emptyList()) }
             try {
-                if (reader.validateAction(action) && valid(c)) operations.ifCurrent(c) {
-                    if (valid(c)) navigation.trySend(AssistantNavigation(action, c, guestEpoch))
-                } else if (valid(c)) state.update { it.copy(error = "Dữ liệu đã thay đổi hoặc bạn không có quyền mở mục này.") }
+                val authorized = if (c.mode == AssistantMode.PLAYER) reader.validateAction(action) else api.authorize(action)
+                if (authorized && valid(c)) operations.ifCurrent(c) {
+                    if (valid(c)) {
+                        state.update { it.copy(phase = AssistantPhase.READY, error = null) }
+                        if (dialog == dialogGeneration) navigation.trySend(AssistantNavigation(action, c, guestEpoch, dialog))
+                    }
+                } else if (valid(c)) state.update {
+                    it.copy(phase = AssistantPhase.FAILED, error = "Dữ liệu đã thay đổi hoặc bạn không có quyền mở mục này.")
+                }
+            } catch (e: TimeoutCancellationException) {
+                if (c.mode != AssistantMode.PLAYER) managementError(c, e)
+                else if (valid(c)) state.update { it.copy(error = "Chưa kiểm tra được dữ liệu. Hãy thử lại.") }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { if (valid(c)) state.update { it.copy(error = "Chưa kiểm tra được dữ liệu. Hãy thử lại.") } }
+            catch (e: Exception) {
+                if (c.mode != AssistantMode.PLAYER) managementError(c, e)
+                else if (valid(c)) state.update { it.copy(error = "Chưa kiểm tra được dữ liệu. Hãy thử lại.") }
+            }
         }
     }
-    fun accepts(effect: AssistantNavigation) = if (effect.correlation != null) valid(effect.correlation)
-        else uid == null && effect.guestEpoch == guestEpoch && state.value.available
+    fun dismissed() { dialogGeneration++ }
+
+    fun accepts(effect: AssistantNavigation) = effect.dialogGeneration == dialogGeneration &&
+        if (effect.correlation != null) valid(effect.correlation)
+        else scope == AssistantScope(null, AssistantMode.PLAYER) && scope == liveScope() &&
+            effect.guestEpoch == guestEpoch && state.value.available
+
+    fun navigationFailed(effect: AssistantNavigation, message: String) {
+        if (accepts(effect)) state.update { it.copy(phase = AssistantPhase.FAILED, error = message) }
+    }
+
     private fun fallback() = AssistantPresentation.create("Bạn muốn tìm sân, xem lịch đặt hay xem hướng dẫn sử dụng?", actions = listOf(
         AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "023")
     private fun question(field: String) = when (field) {

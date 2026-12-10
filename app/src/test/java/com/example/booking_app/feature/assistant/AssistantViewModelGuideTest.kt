@@ -3,27 +3,48 @@ package com.example.booking_app.feature.assistant
 import com.example.booking_app.core.testing.MainDispatcherRule
 import com.example.booking_app.core.session.*
 import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
+import com.example.booking_app.core.assistant.AssistantMode
 import com.example.booking_app.feature.assistant.domain.*
+import com.example.booking_app.feature.assistant.ui.AssistantOperationsPresentation
 import com.example.booking_app.feature.assistant.ui.AssistantViewModel
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
     private class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
+        val lookups = mutableListOf<Pair<AssistantOperationsRequest, CompletableDeferred<AssistantOperationsReply>>>()
+        val authorizations = mutableListOf<AssistantAction>()
+        var authorizationResponse: CompletableDeferred<Boolean>? = null
+        var authorizationError: AssistantFailure? = null
         var usageCalls = 0
         override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
         override suspend fun usage(requestId: String?): AssistantUsage { usageCalls++; return usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled) }
+        override suspend fun lookup(request: AssistantOperationsRequest): AssistantOperationsReply = withContext(NonCancellable) {
+            CompletableDeferred<AssistantOperationsReply>().also { lookups += request to it }.await()
+        }
+        override suspend fun authorize(action: AssistantAction): Boolean {
+            authorizations += action
+            authorizationError?.let { throw it }
+            return authorizationResponse?.await() ?: true
+        }
         fun finish(index: Int, district: String) {
             val (r, d) = calls[index]
             d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
@@ -31,9 +52,9 @@ class AssistantViewModelGuideTest {
     }
     private class History : AssistantHistory {
         val saved = mutableListOf<AssistantMessage>(); var failClear = false; var clearCalls = 0
-        override suspend fun load(uid: String) = saved.toList()
+        override suspend fun load(uid: String, mode: AssistantMode) = saved.toList()
         override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean { saved += message; return true }
-        override suspend fun clear(uid: String) { clearCalls++; if (failClear) error("IO"); saved.clear() }
+        override suspend fun clear(uid: String, mode: AssistantMode) { clearCalls++; if (failClear) error("IO"); saved.clear() }
     }
     private class Reader : AssistantReader {
         override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = AssistantPresentation.create(patch.districtId ?: "search",
@@ -47,10 +68,12 @@ class AssistantViewModelGuideTest {
         gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
         aiEnabled: Boolean = true,
         usagePending: CompletableDeferred<AssistantUsage>? = null,
+        modes: MutableStateFlow<AppMode> = MutableStateFlow(AppMode.PLAYER),
+        graph: AssistantMode = AssistantMode.PLAYER,
     ): Triple<AssistantViewModel, Api, History> {
         val session = mockk<SessionManager>(); every { session.sessionState } returns states
         every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
-        val mode = mockk<AppModeController>(); every { mode.mode } returns MutableStateFlow(AppMode.PLAYER)
+        val mode = mockk<AppModeController>(); every { mode.mode } returns modes
         val guides = object : AssistantGuideCatalog {
             override val version = "test"
             override fun get(topic: String) = if (topic == "HELP") AssistantGuide(topic, "Hướng dẫn", listOf("xin chào"), emptyList(), listOf("023")) else null
@@ -58,7 +81,13 @@ class AssistantViewModelGuideTest {
         }
         val provider = AssistantGuideProvider { guides }
         val api = Api(aiEnabled, usagePending); val history = History()
-        return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, gate), api, history)
+        val presentation = mockk<AssistantOperationsPresentation>()
+        coEvery { presentation.answer(any(), any()) } returns AssistantPresentation.create("Management result", sourceVersion = "test")
+        every { presentation.guide(any(), any(), any()) } returns AssistantPresentation.create("Fixed management guide", sourceVersion = "test")
+        every { presentation.error(any(), any()) } answers { secondArg<String?>() ?: "error" }
+        val vm = AssistantViewModel(api, history, Reader(), provider, session, mode, gate, presentation)
+        vm.setGraph(graph)
+        return Triple(vm, api, history)
     }
     @Test fun `DuBai fixed guide and local navigation work without model calls when service is off`() = runTest {
         val (vm, api, _) = setup(aiEnabled = false); runCurrent()
@@ -182,5 +211,81 @@ class AssistantViewModelGuideTest {
         assertFalse(vm.uiState.value.clearFailed)
         vm.send("tìm sân q3"); runCurrent(); assertEquals(1, api.calls.size)
         api.finish(0, "q3"); runCurrent()
+    }
+
+    @Test fun `late Owner result after same account switches to Player is never shown or saved`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.OWNER, true, managementAuthorized = true))
+        val modes = MutableStateFlow(AppMode.OWNER)
+        val (vm, api, history) = setup(states = states, modes = modes, graph = AssistantMode.OWNER)
+        runCurrent()
+        vm.send("Đơn chờ check-in"); runCurrent()
+        val (request, result) = api.lookups.single()
+        modes.value = AppMode.PLAYER
+        vm.setGraph(AssistantMode.PLAYER)
+        runCurrent()
+        result.complete(AssistantOperationsReply(request.requestId, request.conversationId, request.contextRevision,
+            AssistantOperationsResult(AssistantOperationsStatus.SUMMARY)))
+        runCurrent()
+        assertEquals(AssistantMode.PLAYER, vm.uiState.value.mode)
+        assertTrue(vm.uiState.value.messages.isEmpty())
+        assertTrue(history.saved.isEmpty())
+        assertTrue(api.authorizations.isEmpty())
+    }
+
+    @Test fun `revoked Admin scope drops a pending response and Player cannot open Admin actions`() = runTest {
+        val admin = SessionState.SignedIn("a", AppRole.ADMIN, true, managementAuthorized = true)
+        val states = MutableStateFlow<SessionState>(admin)
+        val (vm, api, history) = setup(states = states, graph = AssistantMode.ADMIN)
+        runCurrent()
+        vm.send("Báo cáo đang mở"); runCurrent()
+        val (request, result) = api.lookups.single()
+        states.value = admin.copy(managementAuthorized = false)
+        runCurrent()
+        result.complete(AssistantOperationsReply(request.requestId, request.conversationId, request.contextRevision,
+            AssistantOperationsResult(AssistantOperationsStatus.SUMMARY)))
+        runCurrent()
+        assertFalse(vm.canShow())
+        assertTrue(history.saved.isEmpty())
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, true)
+        vm.setGraph(AssistantMode.PLAYER); runCurrent()
+        vm.open(AssistantAction(AssistantActionKind.OPEN_ADMIN_REPORTS)); runCurrent()
+        assertTrue(api.authorizations.isEmpty())
+    }
+
+    @Test fun `fixed management guide and reauthorized shortcut remain available on model error`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.ADMIN, true, managementAuthorized = true))
+        val (vm, api, history) = setup(states = states, graph = AssistantMode.ADMIN)
+        runCurrent()
+        vm.send("Báo cáo đang mở"); runCurrent()
+        assertEquals("Báo cáo đang mở", api.lookups.single().first.text)
+        assertEquals("Báo cáo đang mở", vm.uiState.value.messages.single { it.fromUser }.text)
+        assertTrue(history.saved.isEmpty())
+        api.lookups.single().second.completeExceptionally(AssistantFailure("MODEL_UNAVAILABLE")); runCurrent()
+        assertEquals("MODEL_UNAVAILABLE", vm.uiState.value.error)
+        vm.managementGuide(AssistantActionKind.OPEN_ADMIN_REPORTS); runCurrent()
+        assertEquals("Fixed management guide", vm.uiState.value.messages.last().text)
+        val shortcut = AssistantAction(AssistantActionKind.OPEN_ADMIN_REPORTS)
+        val approval = CompletableDeferred<Boolean>()
+        api.authorizationResponse = approval
+        vm.open(shortcut); runCurrent()
+        assertEquals(shortcut, api.authorizations.single())
+        approval.complete(true); runCurrent()
+        assertTrue(vm.accepts(vm.effects.first()))
+    }
+
+    @Test fun `backend navigation denial clears management messages and leaves an error in chat`() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.ADMIN, true, managementAuthorized = true))
+        val (vm, api, _) = setup(states = states, graph = AssistantMode.ADMIN)
+        runCurrent()
+        vm.managementGuide(AssistantActionKind.OPEN_ADMIN_REPORTS); runCurrent()
+        assertTrue(vm.uiState.value.messages.isNotEmpty())
+        api.authorizationError = AssistantFailure("ASSISTANT_FORBIDDEN")
+        vm.open(AssistantAction(AssistantActionKind.OPEN_ADMIN_REPORTS)); runCurrent()
+        assertTrue(vm.uiState.value.accessDenied)
+        assertEquals("ASSISTANT_FORBIDDEN", vm.uiState.value.error)
+        assertTrue(vm.uiState.value.messages.isEmpty())
+        assertFalse(vm.canShow())
+        vm.open(AssistantAction(AssistantActionKind.OPEN_ADMIN_TOOLS)); runCurrent()
+        assertEquals(1, api.authorizations.size)
     }
 }
