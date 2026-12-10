@@ -54,6 +54,7 @@ export async function semanticKey(
   );
   return digest({
     uid,
+    mode: "PLAYER",
     conversationId: request.conversationId,
     day: vietnamDay(now),
     authScope,
