@@ -82,6 +82,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 76  | 2026-12-04 | Bổ sung nội dung xem trước cho thông báo Android và kiểm tra trên AVD                                                                                                                                             | 10             |
 | 77  | 2026-12-04 | Kiểm chứng bản xem trước DIRECT trên vivo khi khóa và mở khóa bảo mật                                                                                                                                             | 10             |
 | 78  | 2026-12-04 | Sửa lỗi tải Trung tâm thông báo do ngày ISO cũ, cài APK mới trên vivo và AVD                                                                                                                                      | 10             |
+| 79  | 2026-12-10 | Sửa lỗi chọn ngày và điều hướng ở Người chơi, Chủ sân, Quản trị viên. Kiểm thử hồi quy trên vivo                                                                                                                   | 01, 09, 10, 11, 12 |
 
 ---
 
@@ -6975,5 +6976,53 @@ chưa deploy thì deploy
 
 - `assembleDebug`, `testDebugUnitTest` và `lintDebug` đạt. Có 1.818 ca JVM đạt, trong đó có 62 ca thông báo, và 2 ca bỏ qua. Lint ghi 0 lỗi và 921 cảnh báo. Firestore Emulator trả đủ ba trang 30/30/5 theo đúng thứ tự. Hai ca UI kiểm tra tải lại sau lỗi và phân trang đều đạt.
 - Lúc `03:34:52Z`, vivo mở Trung tâm thông báo từ phiên OWNER và hiện các mục đã lưu. Lúc `03:34:55Z`, nút **Xem thêm** tải xong trang kế tiếp. Cả hai lượt đều không hiện lỗi. AVD vẫn mở được màn Tài khoản từ phiên PLAYER sau khi cài.
+
+---
+
+## Mục 79: Sửa lỗi chọn ngày và điều hướng theo vai trò
+
+| Thông tin                | Nội dung                                                                   |
+| ------------------------ | -------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-10                                                                 |
+| Người thực hiện          | Minh Nhựt                                                                 |
+| Nhóm tính năng liên quan | 01 (tài khoản), 09 (chat), 10 (thông báo), 11 (quản lý sân), 12 (quản trị) |
+| Công cụ AI               | Codex (GPT-6)                                                              |
+| Mục đích                 | Sửa lỗi chọn ngày, mở Tài khoản và chuyển tab trên Android                 |
+| Nhánh Git                | `fix-feat/100-notification`                                                |
+
+### Prompt đã dùng
+
+```text
+Sửa ba lỗi UI và điều hướng đã tái hiện trong chế độ Quản lý sân của SmashNow.
+
+1. Trong OwnerCalendarFragment.chooseDate(), dùng LinearLayout.LayoutParams hoặc inflate ô nhập ngày từ XML. Giữ nhập tay dd/MM/yyyy và chọn bằng lịch. Ngày hợp lệ cập nhật Lịch sân, ngày sai hiện lỗi, bấm Hủy giữ ngày đang chọn.
+2. Nối avatar từ ownerChatListFragment vào Tài khoản bằng route hợp lệ cho chế độ OWNER. Back phải về đúng danh sách Tin nhắn và giữ bộ lọc đang dùng. Kiểm tra lại thao tác mở hội thoại và deep link tin nhắn.
+3. Khi mở Tài khoản từ Đơn đặt, Lịch sân hoặc Tin nhắn, làm sáng đúng tab nguồn. Bấm lại tab đó hoặc Back phải về đúng màn đã mở Tài khoản và giữ trạng thái của màn đó.
+
+Thêm kiểm thử hồi quy qua thao tác bấm trên NavHost thật. Chạy assembleDebug, thử lại ba luồng trên thiết bị và kiểm tra avatar ở chế độ Người chơi và khách.
+
+fix ở cả player, owner, admin
+```
+
+### Tóm tắt phản hồi của AI
+
+- Trên vivo, bấm Chọn ngày trong Lịch sân làm app thoát ra màn hình chính Android vì `TextInputLayout` nhận sai kiểu `LayoutParams`. Bấm avatar ở Tin nhắn khách hàng cũng làm app thoát vì `nav_chat` không tìm được `action_global_account`.
+- Tài khoản mở từ Đơn đặt hoặc Lịch sân làm sáng nhầm tab Hôm nay. Tôi lấy tab theo màn đã mở Tài khoản và dùng lại màn đó khi người dùng bấm Back hoặc bấm lại tab.
+- Khi thử chế độ Người chơi, tôi gặp thêm lỗi từ Thông báo sang Tìm kiếm. Navigation không tìm được màn Tìm kiếm khi app đang ở graph thông báo. Tôi sửa phần chuyển tab dùng chung để mở đích từ graph của vai trò đang dùng.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                                | Quyết định                                                                                                       | Lý do                                                                                                       |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `OwnerCalendarFragment.kt`                                          | Gắn ô nhập ngày bằng `LinearLayout.LayoutParams` và dùng lại bộ chọn ngày hiện có.                               | Ngày hợp lệ cập nhật lịch, ngày sai hiện lỗi. Bấm Hủy giữ ngày đang chọn.                                   |
+| `AccountEntryNavigator.kt`                                          | Thêm deep link nội bộ vào graph Tài khoản của chế độ đang dùng khi màn nguồn thiếu action.                       | Avatar trong Tin nhắn khách hàng mở được Tài khoản trên cùng back stack.                                    |
+| `MainActivity.kt`                                                   | Giữ tab nguồn khi mở Tài khoản. Khi chọn tab khác từ Thông báo, đóng inbox trước rồi mở màn trong graph phù hợp. | Back và bấm lại tab đưa về màn cũ. Các tab Người chơi, Chủ sân và Quản trị viên dùng chung cách điều hướng. |
+| `AccountEntryNavigatorTest.kt` và `AdminLocalRoleNavigationTest.kt` | Cập nhật unit test và bổ sung sáu ca bấm qua `NavHost` thật.                                                     | Kiểm tra cả đích mở và trạng thái khi quay lại, gồm bộ lọc Tin nhắn và từ khóa tìm kiếm.                    |
+
+### Cách kiểm chứng
+
+- `assembleDebug` thành công và `AccountEntryNavigatorTest` đạt 4/4. Tôi cài đè APK debug trên vivo V2247, giữ phiên đăng nhập rồi thử lại Chọn ngày, avatar ở ba tab chủ sân và thao tác từ Thông báo sang Tìm kiếm.
+- `AdminLocalRoleNavigationTest` đạt 6/6 trên vivo với Firebase Emulator. Các ca kiểm tra nhập ngày, chọn bằng lịch và Hủy, giữ trạng thái khi Back hoặc bấm lại tab, mở hội thoại và deep link tin nhắn. Tôi cũng thử avatar ở chế độ Người chơi và khách, cùng đường từ Thông báo sang Công cụ và bộ chọn ngày voucher của Admin. [Bộ kiểm thử](../../app/src/adminLocalAndroidTest/java/com/example/booking_app/feature/admin/AdminLocalRoleNavigationTest.kt)
+- Tôi dùng cấu hình `adminFeature120Only` cho lượt chạy trên thiết bị vì một số test OWNER cũ còn tham chiếu các ID giao diện đã đổi, như `addVenue` và `managePrices`.
 
 ---
