@@ -172,6 +172,7 @@ class AssistantFragment : DialogFragment() {
 
     private fun renderShortcuts(b: FragmentAssistantBinding, mode: AssistantMode, playerChips: List<View>) {
         val player = mode == AssistantMode.PLAYER
+        b.assistantShortcutsScroll.retainMomentum = player
         b.search.isVisible = player
         b.bookings.isVisible = player
         b.tagline.setText(when (mode) {

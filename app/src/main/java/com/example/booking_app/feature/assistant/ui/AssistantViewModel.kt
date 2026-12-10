@@ -398,7 +398,10 @@ class AssistantViewModel @Inject constructor(
             val c = runCatching { operations.newRequest(account) }.getOrNull() ?: return@launch
             if (c.mode != currentScope.mode || !valid(c) || dialog != dialogGeneration) return@launch
             venuePrompt = null
-            state.update { it.copy(venueChoices = emptyList()) }
+            state.update {
+                if (c.mode == AssistantMode.PLAYER) it.copy(venueChoices = emptyList())
+                else it.copy(venueChoices = emptyList(), phase = AssistantPhase.READING, error = null)
+            }
             try {
                 val authorized = if (c.mode == AssistantMode.PLAYER) reader.validateAction(action) else api.authorize(action)
                 if (authorized && valid(c)) operations.ifCurrent(c) {

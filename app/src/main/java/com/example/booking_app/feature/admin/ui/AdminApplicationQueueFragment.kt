@@ -32,7 +32,10 @@ class AdminApplicationQueueFragment : Fragment(R.layout.fragment_admin_applicati
         _binding = FragmentAdminApplicationQueueBinding.bind(view)
         binding.header.tabTitle.setText(R.string.admin_queue_title)
         MainTabHeader.bindWithoutAccount(binding.header)
-        binding.chipGroupStatus.check(when (viewModel.queueStatus) {
+        val filter = findNavController().getBackStackEntry(R.id.adminApplicationQueueFragment).savedStateHandle
+        val status = filter.get<String>("queueStatus") ?: arguments?.getString("initialApplicationStatus") ?: viewModel.queueStatus
+        filter["queueStatus"] = status
+        binding.chipGroupStatus.check(when (status) {
             "APPROVED" -> R.id.chipApproved
             "REJECTED" -> R.id.chipRejected
             else -> R.id.chipPending
@@ -52,18 +55,20 @@ class AdminApplicationQueueFragment : Fragment(R.layout.fragment_admin_applicati
                 if (dy > 0 && !rv.canScrollVertically(1)) viewModel.loadMore()
             }
         })
-        viewModel.loadQueue()
+        if (viewModel.queueStatus == status) viewModel.loadQueue() else viewModel.selectStatus(status)
 
         binding.buttonRetry.setOnClickListener {
             viewModel.loadQueue(refresh = true)
         }
 
         binding.chipGroupStatus.setOnCheckedStateChangeListener { _, checkedIds ->
-            viewModel.selectStatus(when (checkedIds.firstOrNull()) {
+            val selected = when (checkedIds.firstOrNull()) {
                 R.id.chipApproved -> "APPROVED"
                 R.id.chipRejected -> "REJECTED"
                 else -> "PENDING"
-            })
+            }
+            filter["queueStatus"] = selected
+            viewModel.selectStatus(selected)
         }
 
         viewLifecycleOwner.lifecycleScope.launch {

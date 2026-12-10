@@ -23,6 +23,7 @@
         android:id="@+id/adminApplicationQueueFragment"
         android:name="com.example.booking_app.feature.admin.ui.AdminApplicationQueueFragment"
         android:label="@string/admin_queue_title">
+        <argument android:name="initialApplicationStatus" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <action
             android:id="@+id/action_queue_to_detail"
             app:destination="@id/adminApplicationDetailFragment" />
@@ -37,6 +38,7 @@
         android:id="@+id/adminReportQueueFragment"
         android:name="com.example.booking_app.feature.admin.ui.AdminReportQueueFragment"
         android:label="@string/admin_report_queue_title">
+        <argument android:name="showOpenReports" app:argType="boolean" android:defaultValue="false" />
         <action
             android:id="@+id/action_report_queue_to_detail"
             app:destination="@id/adminReportDetailFragment" />

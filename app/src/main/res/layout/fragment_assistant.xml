@@ -33,7 +33,7 @@
     <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/chooseVenue" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_choose_venue" android:visibility="gone" />
-    <HorizontalScrollView
+    <com.example.booking_app.feature.assistant.ui.AssistantShortcutScrollView
         android:id="@+id/assistantShortcutsScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -47,7 +47,7 @@
             <com.google.android.material.chip.Chip android:id="@+id/guideCancel" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_cancel" android:checkable="false" app:ensureMinTouchTargetSize="true" />
             <com.google.android.material.chip.Chip android:id="@+id/guideHelp" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_help" android:checkable="false" app:ensureMinTouchTargetSize="true" />
         </com.google.android.material.chip.ChipGroup>
-    </HorizontalScrollView>
+    </com.example.booking_app.feature.assistant.ui.AssistantShortcutScrollView>
     <LinearLayout android:id="@+id/guestRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:visibility="gone">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/assistant_guest" android:textSize="13sp" android:textColor="@color/sn_ink_muted" />
         <com.google.android.material.button.MaterialButton android:id="@+id/login" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/assistant_login" />

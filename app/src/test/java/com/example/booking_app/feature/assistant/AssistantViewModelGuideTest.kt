@@ -269,6 +269,7 @@ class AssistantViewModelGuideTest {
         api.authorizationResponse = approval
         vm.open(shortcut); runCurrent()
         assertEquals(shortcut, api.authorizations.single())
+        assertEquals(AssistantPhase.READING, vm.uiState.value.phase)
         approval.complete(true); runCurrent()
         assertTrue(vm.accepts(vm.effects.first()))
     }

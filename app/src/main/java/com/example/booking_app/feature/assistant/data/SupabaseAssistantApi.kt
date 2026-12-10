@@ -75,7 +75,7 @@ class SupabaseAssistantApi @Inject constructor(private val transport: AssistantT
         if (!reply.matches(request)) throw AssistantFailure("REQUEST_CONFLICT")
         reply
     }
-    override suspend fun authorize(action: AssistantAction): Boolean = withTimeout(5_000) {
+    override suspend fun authorize(action: AssistantAction): Boolean = withTimeout(10_000) {
         require(action.kind.mode != AssistantMode.PLAYER)
         call<JsonObject>(buildJsonObject {
             put("action", "ASSISTANT_OPEN")

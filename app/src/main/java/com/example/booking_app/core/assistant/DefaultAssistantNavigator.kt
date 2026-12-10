@@ -40,8 +40,13 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
             AssistantActionKind.OPEN_ADMIN_TOOLS -> R.id.adminToolsDashboardFragment
             AssistantActionKind.OPEN_GUIDE -> error("ASSISTANT_ACTION_NOT_SUPPORTED")
         }
+        val queueShortcut = target == R.id.adminApplicationQueueFragment || target == R.id.adminReportQueueFragment
+        when (target) {
+            R.id.adminApplicationQueueFragment -> args.putString("initialApplicationStatus", "PENDING")
+            R.id.adminReportQueueFragment -> args.putBoolean("showOpenReports", true)
+        }
         val source = controller.currentBackStackEntry
-        if (action.kind.mode != AssistantMode.PLAYER && source?.destination?.id == target) return
+        if (!queueShortcut && action.kind.mode != AssistantMode.PLAYER && source?.destination?.id == target) return
         when {
             target == R.id.ownerChatListFragment -> {
                 val request = NavDeepLinkRequest.Builder.fromUri(Uri.parse("smashnow://chat/owner")).build()
@@ -63,9 +68,9 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
                 if (action.kind.mode == AssistantMode.OWNER) {
                     action.venueId?.let { args.putString("venueId", id(it)) }
                 }
-                controller.navigate(target, args, navOptions { launchSingleTop = true })
+                controller.navigate(target, args, navOptions { launchSingleTop = !queueShortcut })
             }
         }
-        check(controller.currentDestination?.id == target)
+        check(controller.currentDestination?.id == target && (!queueShortcut || controller.currentBackStackEntry !== source))
     }
 }
