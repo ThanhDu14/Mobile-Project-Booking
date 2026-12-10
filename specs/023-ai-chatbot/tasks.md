@@ -241,3 +241,11 @@ Không thay số/đánh dấu xong các task gốc chỉ vì có pipeline RAG.
 
 - [X] R009 Sửa recommendation/đơn/hướng dẫn/follow-up routing; giữ số quận, ngày ISO, giờ/court trong canonical task; hướng dẫn model không bắt đủ lịch khi chỉ xin gợi ý; câu gợi ý rõ không cần model. Thêm options số lượng và loại cơ sở đã gợi ý tại thiết bị; reader trả thẻ thật/giá tham khảo/đánh giá, cap150 candidates, không bịa lịch trống. Quota cập nhật theo phiên tài khoản, không rơi mất vì local request đổi revision và không poll chồng.
 - [X] R010 Kiểm thử bộ37 câu hỏi routing/canonicalization + unit reader/VM/search regression; build/cài và test câu ví dụ/câu tiếp theo trên điện thoại, cập nhật báo cáo và AI log. Không dùng kết quả routing fake để tuyên bố đã đánh giá model thật cho cả37 câu.
+
+## Phạm vi Quản lý sân và Quản trị (M001–M005)
+
+- [X] M001 Mở DuBai theo phiên và graph Player/Owner/Admin. Hỗ trợ kéo icon, giữ vị trí và điều hướng qua NavHost của vai trò.
+- [X] M002 Tích hợp nguồn tra cứu Owner và Admin trong `ai-search-parse`, kiểm tra Firebase JWT và quyền hiện tại, chỉ trả tổng hợp và đích đã định nghĩa.
+- [X] M003 Tách lịch sử theo tài khoản và mode. Bỏ phản hồi và điều hướng cũ khi ngữ cảnh hoặc quyền đổi. Kiểm tra lại quyền khi bấm nút.
+- [X] M004 Chạy kiểm thử Owner/Admin trên NavHost thật, quyền khác cơ sở và đổi mode, hồi quy Player/khách và `assembleDebug`.
+- [X] M005 Kiểm thử trên điện thoại với tài khoản từng vai trò và ghi kết quả trong `validation.md`.

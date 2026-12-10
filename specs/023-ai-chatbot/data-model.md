@@ -4,7 +4,7 @@ Thiết kế dự kiến, chưa tạo collection hoặc migration. Tất cả ng
 
 ## 1. AssistantSession — chỉ trong bộ nhớ
 
-- `uid: String?`, `mode: PLAYER`, `conversationId: UUID`, `epoch: Long`.
+- `uid: String?`, `mode: PLAYER | OWNER | ADMIN`, `conversationId: UUID`, `epoch: Long`.
 - `context`: intent hiện hành, trường đang hỏi, bộ lọc typed, selected venue/court/booking refs đã kiểm tra ở domain.
 - `currentRequestId: UUID?`, `contextRevision: Long` tăng đơn điệu trong epoch; `phase: IDLE|SUBMITTING|READING|READY|FAILED` và phiên bản phản hồi đang áp dụng. Mỗi send mới, đổi chip/điều kiện, chọn đối tượng khác hoặc sửa tác vụ làm tăng contextRevision; chỉ retry truyền tải cùng yêu cầu bất biến giữ requestId/revision.
 - Không gửi transcript sang model. Chỉ typed task state và câu hiện tại đã canonicalize theo allowlist; giới hạn tối đa6 đơn vị ngữ cảnh trong spec là trần, bản đầu dùng0 tin nguyên văn. Nội dung chưa chắc an toàn bị bỏ và hỏi lại qua chips, không trông chờ regex nhận ra mọi tên người.
@@ -12,12 +12,12 @@ Thiết kế dự kiến, chưa tạo collection hoặc migration. Tất cả ng
 
 ## 2. AssistantHistory — chỉ trên thiết bị
 
-File `noBackupFilesDir/assistant/{sha256(uid)}/history.enc`, AES-GCM nonce mới mỗi lần ghi, khóa AndroidKeyStore riêng uid hash, AtomicFile/IO dispatcher. Hash uid không phải quyền truy cập: current authenticated uid phải khớp trước load/save. Không lưu credential/QR/OTP, nội dung người dùng được redaction trước persist.
+File trong `noBackupFilesDir/assistant/` và khóa AndroidKeyStore được định danh theo tài khoản và chế độ. Player đọc lại file cũ theo hash uid. Owner và Admin dùng tên file và khóa riêng. Đọc/ghi cần khớp phiên đang hoạt động, dùng AES-GCM, AtomicFile và IO dispatcher.
 
-- Envelope: `schemaVersion`, `ownerUidHash`, ciphertext + nonce. Payload: tối đa 50 message toàn bộ các conversation trên tài khoản, không 50 cho mỗi conversation.
+- Envelope gồm `schemaVersion`, hash định danh, ciphertext và nonce. Payload giữ tối đa 50 tin trên mọi hội thoại của một cặp tài khoản và chế độ. Owner/Admin lưu hướng dẫn đã lọc, giữ câu nhập, lựa chọn cơ sở và kết quả tổng hợp ra khỏi lịch sử trên đĩa.
 - Message: UUID, conversationId, role USER/ASSISTANT, sanitizedText, createdAt, templateId/version, sourceVersion/checkedAt, bounded cards/actions, delivery state đã chốt.
 - Thẻ có refs tối thiểu và số liệu tham khảo, không token thanh toán/QR/contact/profile. Không persist trạng thái RUNNING hoặc task có thể tự phát lại.
-- “Mới” tạo conversationId, không xóa history. “Xóa lịch sử” xác nhận rồi tăng epoch, xóa file/key/context tài khoản hiện tại. Tài khoản khác không bị xóa; quota/hold/đơn không thay đổi.
+- “Mới” tạo conversationId. “Xóa lịch sử” xác nhận rồi tăng epoch, xóa file, khóa và ngữ cảnh của chế độ đang chọn. Xóa tài khoản dọn cả ba định danh.
 - Logout giữ file mã hóa nhưng không truy cập; xóa tài khoản thành công xóa file/key. Gỡ app xóa sandbox. Loại khỏi backup/cloud/device-transfer; test khôi phục không xuất hiện lại dữ liệu đã xóa.
 - Corrupt/key invalid: không rơi về plaintext; thông báo và cho xóa. Migration version không hỗ trợ: bỏ khả năng khôi phục, không crash/ghi đè tài khoản khác.
 
@@ -86,7 +86,7 @@ Booking action có priceConstraint typed HOUR/TOTAL cùng minVnd/maxVnd nguyên,
 ## 11. Hai khóa độc lập: request identity và semantic cache
 
 - **payloadDigest**: HMAC của request body đã kiểm tra, gồm action, conversationId, contextRevision, canonical text/context và phiên bản chuẩn hóa. Kết hợp verified uid + requestId để phát hiện cùng UUID nhưng khác payload/correlation. Không dùng khóa này để tra câu hỏi lặp của UUID mới. Model/config dùng cho request đã nhận được chụp riêng trong ledger; retransmit cùng UUID phải so payload với snapshot của request gốc, không đổi identity chỉ vì cấu hình server vừa thay.
-- **semanticCacheKey**: HMAC do server tạo từ verified uid, conversationId, server dayKey, verified auth-scope fingerprint, knowledgeVersion, canonicalizerVersion, effectiveConfigVersion, canonical task text và semantic context đã chuẩn hóa ổn định. semantic context chỉ gồm intent/pendingField/task selectors hợp lệ có ảnh hưởng tới cách hiểu; không chứa UUID, contextRevision, epoch, timestamps vận chuyển, phase/loading, số lượt/token hoặc nội dung đơn. Thay đổi điều kiện/ngày/quyền/nguồn kiến thức/config làm cache miss; chỉ tăng revision hoặc đổi UUID thì không.
+- **semanticCacheKey**: HMAC do server tạo cho Player từ verified uid, chế độ, conversationId, server dayKey, verified auth-scope fingerprint, knowledgeVersion, canonicalizerVersion, effectiveConfigVersion, canonical task text và semantic context đã chuẩn hóa. Kết quả Owner/Admin được lấy từ nguồn nghiệp vụ theo từng lượt tra cứu.
 - Cache value chỉ là intent/patch/missingField/guideTopic đã validate của kết quả thành công. Không cache toàn response envelope, usage, correlation cũ, lỗi, UNCLEAR/OFF_TOPIC, dữ liệu lịch/giá/đơn hoặc quyền đọc nghiệp vụ. ledger terminal thành công có semanticCacheKey/cacheableSuccess; truy vấn trong assistantRequests của đúng uid, key chính xác, limit1. Bổ sung index cần thiết trong implementation; không scan toàn lịch sử để tìm cache.
 - Yêu cầu UUID mới vẫn qua auth/input/rate/lock và ledger trước lookup. Cache hit ghi ledger FIXED_DONE với outcomeCode=INTENT_CACHE_HIT, không reserve AI turn/token, count=0/generate=0. Renderer server tạo envelope mới theo UUID/conversationId/contextRevision/configVersion của yêu cầu hiện tại, usage/serverNow đọc mới; chỉ tái dùng intent value. Không sao chép response của UUID cũ.
 - Duplicate cùng UUID/cùng payload trả response/state của chính UUID gốc và không dispatch lại; cùng UUID/khác revision vẫn REQUEST_CONFLICT. Không đánh đồng retry vận chuyển với câu hỏi mới có cùng ý nghĩa. Cache hit hợp lệ áp dụng kết quả in-scope một lần cho request mới; không gỡ khóa đã có, không né rate và không tái dùng ngoài conversation/ngày đã định.

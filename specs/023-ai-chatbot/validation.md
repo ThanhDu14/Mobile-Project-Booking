@@ -127,3 +127,61 @@ Phản hồi người dùng: “Đề xuất 1 sân cho tôi đánh” chưa đ�
 - Thẻ gợi ý nói rõ giá tham khảo và cần chọn ngày/giờ để kiểm tra lịch. Không suy diễn người chơi đang ở gần cơ sở, không cam kết “phù hợp nhất/còn trống”. Không hiện lại nhãn nguồn RAG/feature.
 
 Chưa coi đây là đánh giá37 lượt hội thoại Gemini thực hoặc test đủ tất cả luồng của023. Các task court/slot preselection, TOTAL quote, cleanup và user study vẫn theo kế hoạch gốc.
+
+## DuBai cho Quản lý sân và Quản trị · 2026-12-10
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `assembleDebug`, `testDebugUnitTest` và `lintDebug` | APK debug thường build thành công. JVM đạt 1.862 ca, bỏ qua 2, 0 lỗi. Lint ghi 0 lỗi và 937 cảnh báo. |
+| `deno test -A ai-search-parse owner-statistics-source _shared/auth.test.ts` trong Auth/Firestore Emulator | 135 ca đạt. Gồm xác minh JWT, hồi quy parser Player/022, quyền Owner/Admin, tổng hợp dữ liệu thiếu và giới hạn tốc độ gửi. |
+| Owner trên vivo V2247 | Kéo icon mà chat không mở. Chạm mở chat. Đóng hoặc Back giữ mục NavHost nguồn, ngày, chế độ tuần và bộ lọc Đơn đặt. Kiểm tra lượt từ Lịch sân qua Tin nhắn rồi Đơn đặt trên graph chat dùng chung. |
+| Tra cứu Owner trên vivo V2247 | Cơ sở ngoài quyền trả 404 với thông báo chung. Bộ chọn chỉ hiện cơ sở của Owner đang đăng nhập. Kết quả có 1 đơn chờ check-in và không chứa dữ liệu khách hay mã QR của fixture. Thống kê đọc được số tiền đã thanh toán và báo thiếu dữ liệu khung giờ. |
+| Admin trên vivo V2247 | Kéo và chạm icon đúng hành vi. Đếm đúng 1 hồ sơ `PENDING` và 1 báo cáo `OPEN` của fixture. Mở hàng đợi Báo cáo và màn Quản lý cơ sở. Back giữ đúng mục Hồ sơ và bộ lọc đã chọn. |
+| Player, khách và chuyển chế độ | Owner chuyển sang Player rồi mở đúng chat Player, không thấy kết quả Owner. Player bị chặn khi gọi navigator đích Admin. Khách xem được hướng dẫn và giữ từ khóa tìm kiếm khi Back. |
+| Phản hồi muộn và lỗi model | JVM kiểm tra phản hồi Owner về sau khi chuyển sang Player, phản hồi Admin về sau khi mất quyền và cách ly lịch sử khi cùng UID đổi chế độ. Với lỗi giả lập `MODEL_UNAVAILABLE`, hướng dẫn cố định và nút mở màn sau kiểm tra quyền vẫn dùng được. |
+
+Chạy 11 ca `AdminLocalRoleNavigationTest` qua NavHost thật trên vivo V2247 với tài khoản Firebase Emulator và Edge Function cục bộ. Năm ca DuBai và năm ca hồi quy cũ đạt trong lượt chạy chung. Ca hồi quy Owner còn lại gặp HTTP 500 khi dọn fixture Firestore và đạt khi chạy lại riêng. Máy dùng APK `.adminlocal` cho kiểm thử, tách khỏi bản cài chính.
+
+### Hàng gợi ý cuộn ngang cho Owner và Admin
+
+- `assembleDebug` và 44 ca JVM của DuBai đạt.
+- Năm ca NavHost đầu cuối về DuBai đạt trên vivo V2247 với Firebase Emulator. Kiểm tra các nút nằm cùng một hàng, vuốt ngang tới Thống kê của Owner và Quản lý cơ sở của Admin. Nút Công cụ mở đúng màn. Back giữ mục nguồn và ca Player, khách đạt.
+
+### Kiểm tra lối tắt và phát hành production
+
+Đối chiếu với mã nguồn production của SmashNow trước khi phát hành. `ai-search-parse` v35 chưa có `ASSISTANT_OPEN` và `ASSISTANT_OPERATIONS`. `owner-statistics-source` ở v11.
+
+Lượt kiểm tra Deno đạt 135/135 sau khi Auth và Firestore Emulator báo sẵn sàng. Bộ kiểm tra gồm xác minh Firebase JWT, từ chối truy cập cơ sở khác và hồi quy Player. Lượt đầu khởi động test trước khi Auth Emulator lắng nghe, dẫn đến bốn lỗi kết nối.
+
+`testDebugUnitTest assembleDebug` thành công với APK debug thường. JVM đạt 1.863 ca, bỏ qua 2 ca, 0 lỗi. Ca backend từ chối mở đích kiểm tra dữ liệu quản lý biến mất, lỗi còn trong chat và lần bấm sau giữ trạng thái từ chối.
+
+**NavHost thật trên vivo V2247 với Firebase Emulator**
+
+| Luồng | Kết quả |
+| --- | --- |
+| Chủ sân | Mở được cả 5 đích. Back giữ tuần và ngày của Lịch sân, mục Tin nhắn và bộ lọc Đơn đặt. |
+| Tra cứu Chủ sân | Hai nút gửi đúng câu. Cơ sở ngoài quyền bị từ chối. Cơ sở đã chọn có 1 đơn chờ check-in, 1 khung đã đặt và 1 khung đã khóa. Thống kê có 200.000 đ đã thanh toán và báo thiếu căn cứ tính lấp đầy. |
+| Admin | Mở được cả 5 đích. Lối tắt vào Chờ duyệt và Đang mở với bộ lọc riêng. Back giữ trạng thái Đã duyệt hoặc Đã xử lý ở màn nguồn. Hai nút hỏi trả 1 hồ sơ `PENDING` và 2 báo cáo `OPEN`, khớp fixture. |
+| Vuốt và lỗi mở màn | Đến nút cuối của mỗi hàng bằng thao tác vuốt rồi chạm một lần. Thử bỏ đích Công cụ khỏi graph kiểm thử. DuBai hiện lỗi trong chat và giữ nguyên mục nguồn. |
+| Player và khách | Owner đổi sang Player không thấy kết quả Owner. Player không vào được đích Admin. Khách dùng hướng dẫn và Back giữ từ khóa tìm kiếm. |
+
+Sáu ca đạt qua hai lượt. Năm ca đạt trong lượt chung. Ca tra cứu Chủ sân đạt khi chạy lại với đơn còn hiệu lực và slot có mã sân để nguồn Thống kê đọc được.
+
+**Supabase production của SmashNow**
+
+| Function | Trước | Sau |
+| --- | ---: | ---: |
+| `ai-search-parse` | 35 | 36 |
+| `owner-statistics-source` | 11 | 12 |
+
+Cả hai phiên bản mới ở trạng thái `ACTIVE`. Mã nguồn tải lại khớp với nhánh. `ai-search-parse` nhận hai action quản lý. Gọi `ASSISTANT_OPEN` thiếu Firebase JWT trả 401.
+
+Lượt mở Đơn đặt đầu tiên trên vivo hiện lỗi trong chat. Edge ghi HTTP 200 với 3.137 ms xử lý, trong khi APK cũ chờ tối đa 5 giây kể cả mạng và lấy token. Lượt tiếp theo đã mở được màn. Bản debug cập nhật chờ tối đa 10 giây, xóa lỗi cũ khi bấm lại và hiện trạng thái đang kiểm tra quyền.
+
+Bản cuối đã chạy lại `assembleDebug` và đạt 45/45 ca JVM DuBai. APK là `com.example.booking_app` 1.0 (version code 1), SHA-256 `e557065a156acea2af65070d67ca276a9941aa7374165a17b95e121d3034d648`. Cài cập nhật trên vivo V2247 và trỏ production.
+
+| Vai trò trên APK production | Kết quả |
+| --- | --- |
+| Chủ sân | Mở đủ Đơn đặt, Lịch sân, Tin nhắn, Cơ sở của tôi và Thống kê. Back giữ tab, kỳ lịch hoặc bộ lọc Đơn đặt ở màn nguồn. Vuốt tới Thống kê và nút cuối Cách check-in đều nhận lần chạm đầu. Hai câu hỏi mở bộ chọn cơ sở và trả 0 đơn chờ check-in cùng 0 khung giờ đã đặt cho cơ sở đã chọn tại thời điểm thử. |
+| Admin | Mở đủ Hồ sơ chờ duyệt, Báo cáo đang mở, Quản lý người dùng, Quản lý cơ sở và Công cụ. Công cụ và nút cuối Cách xử lý hồ sơ đều nhận lần chạm đầu sau khi vuốt. Back giữ mục Đã duyệt hoặc Đã xử lý của màn nguồn. Hai câu hỏi trả 0 hồ sơ chờ duyệt và 0 báo cáo đang mở, khớp cả hai bộ đếm trên Tổng quan Admin lúc thử. |
+| Player | Chuyển từ phiên Chủ sân sang chế độ Người chơi. DuBai hiện đúng chế độ và bỏ kết quả quản lý. Nút hướng dẫn đặt sân trả lời được. Câu mở Tìm sân đưa ra nút đi tới màn Tìm sân, rồi Back về Trang chủ. |
