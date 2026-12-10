@@ -83,6 +83,9 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 77  | 2026-12-04 | Kiểm chứng bản xem trước DIRECT trên vivo khi khóa và mở khóa bảo mật                                                                                                                                             | 10             |
 | 78  | 2026-12-04 | Sửa lỗi tải Trung tâm thông báo do ngày ISO cũ, cài APK mới trên vivo và AVD                                                                                                                                      | 10             |
 | 79  | 2026-12-10 | Sửa lỗi chọn ngày và điều hướng ở Người chơi, Chủ sân, Quản trị viên. Kiểm thử hồi quy trên vivo                                                                                                                   | 01, 09, 10, 11, 12 |
+| 80  | 2026-12-10 | Mở DuBai cho Owner và Admin, thêm tra cứu theo quyền và kiểm thử thao tác kéo, chạm, Back trên vivo                                                                                                                   | 02, 11, 12    |
+| 81  | 2026-12-10 | Đưa các nút DuBai của Owner và Admin vào hàng cuộn ngang như Player, kiểm thử trên vivo                                                                                                                               | 02, 11, 12    |
+| 82  | 2026-12-10 | Sửa lượt chạm sau khi vuốt lối tắt DuBai và kiểm thử các đích Owner, Admin trên vivo                                                                                                                                 | 02, 11, 12    |
 
 ---
 
@@ -7024,5 +7027,149 @@ fix ở cả player, owner, admin
 - `assembleDebug` thành công và `AccountEntryNavigatorTest` đạt 4/4. Tôi cài đè APK debug trên vivo V2247, giữ phiên đăng nhập rồi thử lại Chọn ngày, avatar ở ba tab chủ sân và thao tác từ Thông báo sang Tìm kiếm.
 - `AdminLocalRoleNavigationTest` đạt 6/6 trên vivo với Firebase Emulator. Các ca kiểm tra nhập ngày, chọn bằng lịch và Hủy, giữ trạng thái khi Back hoặc bấm lại tab, mở hội thoại và deep link tin nhắn. Tôi cũng thử avatar ở chế độ Người chơi và khách, cùng đường từ Thông báo sang Công cụ và bộ chọn ngày voucher của Admin. [Bộ kiểm thử](../../app/src/adminLocalAndroidTest/java/com/example/booking_app/feature/admin/AdminLocalRoleNavigationTest.kt)
 - Tôi dùng cấu hình `adminFeature120Only` cho lượt chạy trên thiết bị vì một số test OWNER cũ còn tham chiếu các ID giao diện đã đổi, như `addVenue` và `managePrices`.
+
+---
+
+## Mục 80: Mở DuBai cho Quản lý sân và Quản trị
+
+| Thông tin                | Nội dung                                                            |
+| ------------------------ | ------------------------------------------------------------------- |
+| Ngày                     | 2026-12-10                                                          |
+| Người thực hiện          | Minh Nhựt                                                          |
+| Nhóm tính năng liên quan | 02 (023 DuBai), 11 (quản lý sân), 12 (quản trị)                      |
+| Công cụ AI               | Codex (GPT-6)                                                       |
+| Mục đích                 | Mở rộng DuBai theo quyền và kiểm tra luồng trên thiết bị             |
+| Nhánh Git                | `chatbot-owner-admin`                                               |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement Mở rộng DuBai trong SmashNow cho chế độ Quản lý sân (Owner) và Quản trị (Admin). Dùng lại giao diện chat, gợi ý nhanh và luồng xử lý của Player. Đợt này DuBai hỗ trợ hướng dẫn, tra cứu và mở màn hình theo quyền hiện có. Người dùng thực hiện các thay đổi tại màn nghiệp vụ và xác nhận theo quy trình của màn đó.
+
+- Owner đã được duyệt có thể hỏi về lịch sân, đơn đặt, check-in và thống kê của cơ sở mình quản lý. Thêm nút mở Đơn đặt, Lịch sân, Tin nhắn, Cơ sở của tôi và Thống kê. Ví dụ "Hôm nay cơ sở A có bao nhiêu đơn chờ check-in?" Nếu câu hỏi chưa rõ cơ sở nào, cho người dùng chọn trong danh sách họ có quyền quản lý.
+- Admin có thể xem số hồ sơ chủ sân chờ duyệt và số báo cáo đang mở, rồi bấm để vào hàng đợi tương ứng. Thêm hướng dẫn và nút mở các màn Quản lý người dùng, Quản lý cơ sở và Công cụ. Các quyết định như duyệt hồ sơ, khóa tài khoản hay xử lý báo cáo thực hiện ở màn Admin hiện có.
+
+Bắt đầu từ AssistantVisibilityPolicy, AssistantViewModel, DefaultAssistantNavigator và function ai-search-parse. Xác định ngữ cảnh từ phiên đăng nhập và graph đang mở. Admin dùng nav_admin, còn Owner chuyển sang chế độ Người chơi thì DuBai phục vụ theo ngữ cảnh Player.
+
+Backend xác minh Firebase JWT, trạng thái tài khoản và quyền trên từng dữ liệu trước khi đọc. Tham số chế độ từ client chỉ dùng để chọn luồng. Lấy số liệu từ repository hiện có, báo rõ khi dữ liệu chưa đủ để tổng hợp. Chỉ gửi ngữ cảnh đã lọc sang Gemini. Giữ hồ sơ, nội dung tin nhắn, dữ liệu khách và mã QR trong màn nghiệp vụ. Kiểm tra lại quyền khi người dùng bấm nút mở màn. Tách lịch sử và cache theo tài khoản và chế độ, đồng thời bỏ phản hồi đến muộn sau khi đổi tài khoản, đổi chế độ hoặc mất quyền.
+
+Cho kéo biểu tượng DuBai trong vùng hiển thị và giữ vị trí khi chuyển màn. Chạm mở chat, kéo chỉ di chuyển biểu tượng. Dùng route hợp lệ trong graph của từng vai trò. Đóng chat hoặc Back từ màn vừa mở phải về đúng màn nguồn, giữ tab, ngày và bộ lọc đang dùng. Khi Gemini trả MODEL_UNAVAILABLE, các gợi ý cố định và nút mở màn vẫn dùng được.
+
+Thêm kiểm thử bấm, kéo và Back trên NavHost thật cho Owner và Admin. Kiểm tra Owner A bị từ chối khi hỏi dữ liệu của Owner B, Player không mở được thao tác Admin, và phản hồi cũ không xuất hiện sau khi đổi chế độ. Chạy hồi quy Player và khách, chạy assembleDebug rồi thử trên thiết bị với tài khoản từng vai trò. Cập nhật phạm vi quyền trong spec 023 và ghi rõ kết quả kiểm thử.
+
+chatbot cho owner với admin á
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi dùng lại màn chat và gợi ý nhanh của DuBai. Owner đã duyệt tra được lịch sân, đơn đặt, check-in và thống kê của cơ sở mình quản lý. Khi câu hỏi thiếu tên cơ sở, DuBai hiện bộ chọn. Admin xem được số hồ sơ chờ duyệt và số báo cáo đang mở, rồi vào màn tương ứng để xử lý.
+- `ai-search-parse` đối chiếu JWT với hồ sơ đang hoạt động và phạm vi dữ liệu trước khi đọc. Luồng quản lý trả số liệu tổng hợp và dùng hướng dẫn cố định. Gemini tiếp tục nhận ngữ cảnh đã lọc từ Player.
+- Tôi giữ lịch sử theo tài khoản và chế độ. Kết quả tra cứu quản lý chỉ nằm trong phiên đang dùng. Khi Owner chuyển sang Người chơi hoặc quyền bị thu hồi, DuBai bỏ phản hồi còn chờ và tải ngữ cảnh của phiên mới.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                        | Quyết định                                                                                    | Lý do                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `AssistantVisibilityPolicy.kt` và `AssistantViewModel.kt` | Đọc phiên cùng graph đang mở. Tách lịch sử và kiểm tra phiên trước khi nhận phản hồi.          | Một tài khoản Owner có thể dùng cả hai chế độ trong cùng lượt mở app.   |
+| `DefaultAssistantNavigator.kt` và vị trí icon               | Kiểm tra quyền mỗi lần bấm và mở màn trên ngăn xếp hiện tại. Tách cử chỉ kéo khỏi thao tác chạm. | Back giữ nguồn và bộ lọc. Icon vẫn chạm được khi thông báo đổi mode hiện. |
+| `ai-search-parse` và `owner-statistics-source`              | Dùng nguồn nghiệp vụ để tổng hợp theo kỳ và đọc số đếm trạng thái của hai hàng đợi Admin.       | Hồ sơ, tin nhắn, mã QR và thông tin khách chỉ mở ở màn có thẩm quyền.    |
+| `AdminLocalRoleNavigationTest.kt` và spec 023                | Thêm ca kiểm thử theo vai trò. Ghi phạm vi quyền và kết quả vào spec.                           | Kiểm tra trực tiếp ngăn xếp, dữ liệu và quyền trên vivo.                |
+
+### Cách kiểm chứng
+
+- `assembleDebug` thành công và Lint ghi 0 lỗi, 937 cảnh báo. JVM đạt 1.862 ca và bỏ qua 2 ca. Deno đạt 135 ca, gồm xác minh JWT, quyền truy cập, hồi quy Player và xử lý dữ liệu thiếu. JVM cũng kiểm tra phản hồi đến sau khi đổi chế độ hoặc mất quyền, cùng các nút vẫn dùng được khi gặp `MODEL_UNAVAILABLE`.
+- Tôi chạy 11 ca NavHost trên vivo V2247 với tài khoản Firebase Emulator, gồm 5 ca DuBai mới. Owner A bị từ chối khi hỏi cơ sở của Owner B. Owner và Admin kéo icon, mở màn và Back về đúng tab, ngày hoặc bộ lọc. Player bị chặn đích Admin. Khách đóng hướng dẫn và quay về đúng từ khóa tìm kiếm.
+- Một ca hồi quy Owner gặp HTTP 500 lúc dọn fixture Firestore trong lượt chạy chung. Ca đó đạt khi chạy lại riêng. [Kết quả kiểm thử spec 023](../../specs/023-ai-chatbot/validation.md#dubai-cho-quản-lý-sân-và-quản-trị--2026-12-10)
+
+---
+
+## Mục 81: Đưa lối tắt DuBai vào một hàng cuộn ngang
+
+| Thông tin                | Nội dung                                                     |
+| ------------------------ | ------------------------------------------------------------ |
+| Ngày                     | 2026-12-10                                                   |
+| Người thực hiện          | Minh Nhựt                                                   |
+| Nhóm tính năng liên quan | 02 (023 DuBai), 11 (quản lý sân), 12 (quản trị)               |
+| Công cụ AI               | Codex (GPT-6)                                                |
+| Mục đích                 | Dùng chung thanh gợi ý của Player cho Owner và Admin          |
+| Nhánh Git                | `chatbot-owner-admin`                                        |
+
+### Prompt đã dùng
+
+```text
+fix ui của chatbot owner, admin tôi muốn các phần công cụ, quản lý cơ sở ,... là kéo qua chứ không để tùm lum vậy
+
+giống player á
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi đưa các nút mở màn và gợi ý nhanh của Owner, Admin vào cùng thanh của Player ngay trên ô nhập. Người dùng vuốt ngang để tới Thống kê, Quản lý cơ sở hoặc Công cụ. Cuộc trò chuyện có thêm chỗ vì thanh chỉ chiếm một hàng.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                | Quyết định                                                                   | Lý do                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `fragment_assistant.xml`            | Dùng một `ChipGroup` một dòng trong `HorizontalScrollView`.                  | Các nút dài làm hàng cuộn theo chiều ngang.                  |
+| `AssistantFragment.kt`             | Gắn nút và gợi ý theo chế độ vào thanh dùng chung, cùng chiều cao với Player. | Bố cục và vùng chạm nhất quán giữa các chế độ.                |
+| `AdminLocalRoleNavigationTest.kt`  | Đo bố cục một hàng, vuốt, đợi thanh dừng rồi bấm mở màn.                       | Kiểm tra được thao tác cuộn và đích mở trên NavHost thật.    |
+
+### Cách kiểm chứng
+
+- `assembleDebug` thành công. Cả 44 ca JVM của DuBai đạt.
+- Năm ca NavHost trên vivo V2247 với Firebase Emulator đều đạt. Owner vuốt tới Thống kê. Admin vuốt tới Quản lý cơ sở và Công cụ. Các ca còn lại kiểm tra đổi sang Player và luồng khách. [Kết quả kiểm thử spec 023](../../specs/023-ai-chatbot/validation.md#hàng-gợi-ý-cuộn-ngang-cho-owner-và-admin)
+
+---
+
+## Mục 82: Sửa thao tác bấm lối tắt DuBai của Chủ sân và Admin
+
+| Thông tin                | Nội dung                                                        |
+| ------------------------ | --------------------------------------------------------------- |
+| Ngày                     | 2026-12-10                                                      |
+| Người thực hiện          | Minh Nhựt                                                      |
+| Nhóm tính năng liên quan | 02 (023 DuBai), 11 (quản lý sân), 12 (quản trị)                  |
+| Công cụ AI               | Codex (GPT-6)                                                   |
+| Mục đích                 | Kiểm tra lối tắt và dữ liệu tra cứu trên APK trỏ production      |
+| Nhánh Git                | `chatbot-owner-admin`                                           |
+
+### Prompt đã dùng
+
+```text
+Kiểm tra và sửa các nút trên hàng cuộn ngang ngay trên ô nhập DuBai cho Chủ sân và Admin.
+
+  - Chủ sân bấm được Đơn đặt, Lịch sân, Tin nhắn, Cơ sở của tôi và Thống kê. Các nút hỏi nhanh về lịch sân hoặc đơn chờ check-in phải gửi đúng câu hỏi và trả dữ liệu trong phạm vi
+  cơ sở được quản lý.
+  - Admin bấm được Hồ sơ chờ duyệt, Báo cáo đang mở, Quản lý người dùng, Quản lý cơ sở và Công cụ. Các nút hỏi số lượng phải trả đúng số liệu từ hàng đợi tương ứng.
+
+  Kiểm tra luồng từ AssistantFragment.renderShortcuts() qua ASSISTANT_OPEN đến DefaultAssistantNavigator. Vuốt tới nút cuối rồi chạm để xác nhận thao tác cuộn không làm mất lần
+  bấm. Mỗi nút mở đúng màn sau khi xác minh quyền. Back về đúng màn nguồn và giữ tab, ngày hoặc bộ lọc đang dùng. Nếu mở thất bại, hiển thị lỗi ngay trong chat.
+
+  Chạy assembleDebug và thử bằng thao tác vuốt, bấm, Back trên NavHost thật. Nếu production chưa có hai action ASSISTANT_OPEN và ASSISTANT_OPERATIONS, deploy ai-search-parse lên
+  Supabase production của SmashNow sau khi test đạt. Deploy kèm owner-statistics-source nếu phát hành phần sửa Thống kê của nhánh này.
+
+  Sau deploy, cài APK debug thường trỏ vào production và thử lại bằng tài khoản Chủ sân và Admin. Kiểm tra cả nút mở màn lẫn nút tra cứu, chạy hồi quy Player và ghi lại phiên bản
+  function cùng kết quả trên thiết bị.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi đặt hàng gợi ý của Chủ sân và Admin dừng khi nhấc tay. Lần chạm ngay sau khi vuốt thực hiện nút đang thấy. DuBai hiển thị câu hỏi nhanh vừa gửi và giữ câu đó khi người dùng chọn cơ sở.
+- DuBai đợi kết quả xác minh quyền và điều hướng rồi mới đóng chat. Khi mở màn thất bại, lỗi hiện trong chat. Hai lối tắt hàng đợi của Admin mở thẳng mục Chờ duyệt hoặc Đang mở. Back trả về bộ lọc đã dùng ở màn nguồn.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                             | Quyết định                                                                                             | Lý do                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Hàng gợi ý trong `AssistantFragment.kt`           | Dừng cuộn khi nhấc tay ở hai chế độ quản lý. Hiện lỗi trong chat nếu đích mở thất bại.                    | Chạm ngay sau khi vuốt vẫn chạy nút và người dùng có thể đọc lỗi tại chỗ.      |
+| `AssistantViewModel.kt`                           | Hiện câu hỏi đã lọc trong hội thoại đang dùng. Xóa nội dung đang hiện nếu backend từ chối quyền.        | Giữ đúng ngữ cảnh tra cứu và bỏ kết quả của phiên đã mất quyền.                |
+| `DefaultAssistantNavigator.kt` và hai hàng đợi    | Mở đúng trạng thái Chờ duyệt hoặc Đang mở với bộ lọc gắn vào từng mục NavHost.                          | Cùng một hàng đợi có thể là màn nguồn, nên Back cần trả về bộ lọc trước đó.    |
+| `AdminLocalRoleNavigationTest.kt`                  | Vuốt và chạm các nút, kiểm tra từng đích và đối chiếu số liệu của fixture.                               | Kiểm tra được cả lần chạm đầu tiên và đường Back trên điện thoại.              |
+
+### Cách kiểm chứng
+
+- Tôi tải mã nguồn function đang chạy trên Supabase SmashNow. `ai-search-parse` v35 thiếu `ASSISTANT_OPEN` và `ASSISTANT_OPERATIONS`. `owner-statistics-source` đang ở v11.
+- Deno đạt 135 ca, JVM đạt 1.863 ca và bỏ qua 2 ca. Sáu ca NavHost trên vivo V2247 đạt qua hai lượt. Tôi chạy lại ca tra cứu Chủ sân sau khi sửa fixture đơn hết giờ và slot thiếu mã sân.
+- Tôi phát hành `ai-search-parse` v36 và `owner-statistics-source` v12 lên production rồi cài đè APK debug thường trên vivo. Lượt mở Đơn đặt đầu tiên báo lỗi trong chat dù Edge ghi HTTP 200. Tôi tăng thời gian chờ phía APK lên 10 giây và cho hiện trạng thái đang kiểm tra khi người dùng bấm lại. [Kết quả kiểm thử spec 023](../../specs/023-ai-chatbot/validation.md#kiểm-tra-lối-tắt-và-phát-hành-production)
+- Bản APK cuối đạt 45 ca JVM DuBai. Trên vivo, cả Chủ sân và Admin đều mở được năm màn từ chat và Back giữ trạng thái nguồn. Hai số đếm Admin khớp Tổng quan, đều là 0 tại thời điểm thử. Hai câu hỏi của Chủ sân dùng được bộ chọn cơ sở. Tôi chuyển sang Player, thử hướng dẫn đặt sân và mở Tìm sân rồi Back về Trang chủ.
 
 ---
