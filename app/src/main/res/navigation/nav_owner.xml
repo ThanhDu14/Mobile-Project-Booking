@@ -6,6 +6,7 @@
 
     <fragment
         android:id="@+id/ownerVenueListFragment"
+        app:route="owner/venues"
         android:name="com.example.booking_app.feature.owner.ui.OwnerVenueListFragment"
         android:label="@string/owner_venues_title">
         <!-- Mục "Cơ sở của tôi" trên trang Tài khoản (spec 011, OwnerLink.VENUES) mở bằng deep link này. -->
@@ -39,12 +40,17 @@
     <fragment
         android:id="@+id/ownerCalendarFragment"
         android:name="com.example.booking_app.feature.owner.ui.calendar.OwnerCalendarFragment"
-        android:label="@string/owner_calendar_title" />
+        android:label="@string/owner_calendar_title"
+        app:route="owner/calendar?venueId={venueId}">
+        <argument android:name="venueId" android:defaultValue="@null" app:argType="string" app:nullable="true" />
+    </fragment>
 
     <fragment
         android:id="@+id/ownerBookingsFragment"
         android:name="com.example.booking_app.feature.owner.ui.bookings.OwnerBookingsFragment"
-        android:label="@string/owner_bookings_title">
+        android:label="@string/owner_bookings_title"
+        app:route="owner/bookings?venueId={venueId}">
+        <argument android:name="venueId" android:defaultValue="@null" app:argType="string" app:nullable="true" />
         <action android:id="@+id/action_ownerBookings_to_checkin" app:destination="@id/ownerBookingCheckInFragment" />
     </fragment>
 
@@ -70,7 +76,10 @@
         <argument android:name="venueId" app:argType="string" />
     </fragment>
 
-    <fragment android:id="@+id/ownerStatisticsFragment" android:name="com.example.booking_app.feature.owner.ui.statistics.OwnerStatisticsFragment" android:label="@string/owner_statistics_title" />
+    <fragment android:id="@+id/ownerStatisticsFragment" android:name="com.example.booking_app.feature.owner.ui.statistics.OwnerStatisticsFragment"
+        android:label="@string/owner_statistics_title" app:route="owner/statistics?venueId={venueId}">
+        <argument android:name="venueId" android:defaultValue="@null" app:argType="string" app:nullable="true" />
+    </fragment>
 
     <!-- Tab Hôm nay của OwnerNav, entry point của Feature 112. -->
     <fragment

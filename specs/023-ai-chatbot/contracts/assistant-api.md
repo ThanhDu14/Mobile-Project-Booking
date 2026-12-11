@@ -111,3 +111,9 @@ Theo [amendment](../rag-amendment.md), response hợp lệ có thể có status 
 `AssistantContext.guideTopic` tùy chọn giúp câu follow-up ngắn giữ topic; không gửi raw transcript. GUIDE RAG không gửi context nghiệp vụ/danh mục sang model. FAQ chính xác, lạc đề rõ hoặc không có nguồn vẫn không gọi model.
 
 Operator action `ASSISTANT_ADMIN` có STATUS/CHECK_ENABLE/DISABLE/CHECK_FLOW và token server riêng; không thuộc API mà người chơi được phép gọi. Không dùng Firebase JWT hoặc anon key để bật model. Không có endpoint LLM mới và nhánh 022 không đổi.
+
+## Tra cứu và mở màn trong Quản lý sân, Quản trị
+
+- `ASSISTANT_OPERATIONS` nhận `mode` (`OWNER` hoặc `ADMIN`), `text`, bộ `requestId/conversationId/contextRevision` và `venueId` tùy chọn khi chọn cơ sở Owner. Phản hồi lặp lại bộ mã và trả `operations` gồm trạng thái, đích được phép, kỳ tra cứu, số liệu tổng hợp hoặc danh sách lựa chọn. Admin chỉ nhận số đếm của hai hàng đợi.
+- `ASSISTANT_OPEN` nhận `mode`, `target` theo enum và `venueId` tùy chọn cho Owner. Mỗi lượt bấm đọc lại quyền trước khi trả `allowed: true`. Claim, hồ sơ hiện tại và quyền sở hữu được đối chiếu trong Edge Function. Response quyền sai vai trò là `ASSISTANT_FORBIDDEN`. Cơ sở không tồn tại hoặc ngoài quyền dùng cùng mã `ASSISTANT_VENUE_UNAVAILABLE`.
+- Cả hai luồng dùng `Cache-Control: no-store`. Các lượt tổng hợp đọc nguồn nghiệp vụ mới; dữ liệu Owner/Admin không đi qua Gemini hay cache ý định Player. Thống kê Owner dùng lại repository và nguồn `owner-statistics-source` với kiểm tra quyền tại nguồn.

@@ -33,23 +33,14 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
             val child = ItemAssistantCardBinding.inflate(LayoutInflater.from(context), b.cards, false)
             child.title.text = card.title; child.detail.text = card.detail
             child.action.isVisible = card.action != null && buttons < 3
-            if (child.action.isVisible) { val action = card.action!!; buttons++; child.action.setText(label(action.kind)); child.action.setOnClickListener { onAction(action) } }
+            if (child.action.isVisible) { val action = card.action!!; buttons++; child.action.setText(assistantActionLabel(action.kind)); child.action.setOnClickListener { onAction(action) } }
             b.cards.addView(child.root)
         }
         for (action in message.actions.take((3 - buttons).coerceAtLeast(0))) {
             val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-            button.setText(label(action.kind)); button.setOnClickListener { onAction(action) }
+            button.setText(assistantActionLabel(action.kind)); button.setOnClickListener { onAction(action) }
             b.actions.addView(button, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-    }
-    private fun label(kind: AssistantActionKind) = when (kind) {
-        AssistantActionKind.OPEN_SEARCH -> R.string.assistant_search
-        AssistantActionKind.OPEN_MY_BOOKINGS -> R.string.assistant_bookings
-        AssistantActionKind.OPEN_VENUE -> R.string.assistant_view_venue
-        AssistantActionKind.OPEN_BOOKING_GRID -> R.string.assistant_booking_grid
-        AssistantActionKind.OPEN_RECURRING_BOOKING -> R.string.assistant_recurring
-        AssistantActionKind.OPEN_BOOKING_DETAIL -> R.string.assistant_detail
-        AssistantActionKind.OPEN_GUIDE -> R.string.assistant_guide
     }
     companion object {
         private val DIFF = object : DiffUtil.ItemCallback<AssistantMessage>() {
@@ -57,4 +48,24 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
             override fun areContentsTheSame(oldItem: AssistantMessage, newItem: AssistantMessage) = oldItem == newItem
         }
     }
+}
+
+internal fun assistantActionLabel(kind: AssistantActionKind) = when (kind) {
+        AssistantActionKind.OPEN_SEARCH -> R.string.assistant_search
+        AssistantActionKind.OPEN_MY_BOOKINGS -> R.string.assistant_bookings
+        AssistantActionKind.OPEN_VENUE -> R.string.assistant_view_venue
+        AssistantActionKind.OPEN_BOOKING_GRID -> R.string.assistant_booking_grid
+        AssistantActionKind.OPEN_RECURRING_BOOKING -> R.string.assistant_recurring
+        AssistantActionKind.OPEN_BOOKING_DETAIL -> R.string.assistant_detail
+        AssistantActionKind.OPEN_GUIDE -> R.string.assistant_guide
+        AssistantActionKind.OPEN_OWNER_BOOKINGS -> R.string.assistant_owner_bookings
+        AssistantActionKind.OPEN_OWNER_CALENDAR -> R.string.owner_calendar_title
+        AssistantActionKind.OPEN_OWNER_MESSAGES -> R.string.assistant_owner_messages
+        AssistantActionKind.OPEN_OWNER_VENUES -> R.string.assistant_owner_venues
+        AssistantActionKind.OPEN_OWNER_STATISTICS -> R.string.owner_statistics_title
+        AssistantActionKind.OPEN_ADMIN_APPLICATIONS -> R.string.assistant_admin_applications
+        AssistantActionKind.OPEN_ADMIN_REPORTS -> R.string.assistant_admin_reports
+        AssistantActionKind.OPEN_ADMIN_USERS -> R.string.assistant_admin_users
+        AssistantActionKind.OPEN_ADMIN_VENUES -> R.string.admin_venue_management_title
+        AssistantActionKind.OPEN_ADMIN_TOOLS -> R.string.admin_tools_dashboard_title
 }

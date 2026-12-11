@@ -16,7 +16,12 @@ sealed interface SessionState {
 
     data class InitFailed(val error: AppError) : SessionState
 
-    data class SignedIn(val uid: String, val appRole: AppRole, val emailVerified: Boolean) : SessionState
+    data class SignedIn(
+        val uid: String,
+        val appRole: AppRole,
+        val emailVerified: Boolean,
+        val managementAuthorized: Boolean = false,
+    ) : SessionState
 }
 
 enum class SignOutReason {

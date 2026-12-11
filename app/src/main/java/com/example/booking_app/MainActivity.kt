@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +25,7 @@ import androidx.navigation.NavDeepLinkRequest
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.navOptions
 import com.example.booking_app.core.assistant.AssistantHost
+import com.example.booking_app.core.assistant.AssistantDockPosition
 import com.example.booking_app.core.assistant.AssistantVisibilityPolicy
 import com.example.booking_app.core.chat.UnreadChatsReader
 import com.example.booking_app.core.session.AppRole
@@ -34,12 +36,15 @@ import com.example.booking_app.core.session.SessionState
 import com.example.booking_app.core.session.rootGraphFor
 import com.example.booking_app.core.ui.motion.ScreenMotion
 import com.example.booking_app.databinding.ActivityMainBinding
+import com.example.booking_app.feature.assistant.ui.AssistantViewModel
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -52,6 +57,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
+    private val assistant: AssistantViewModel by viewModels()
+    private lateinit var assistantPosition: AssistantDockPosition
     private val adminAppsViewModel: com.example.booking_app.feature.admin.ui.AdminApplicationsViewModel by viewModels()
     private val adminReportsViewModel: com.example.booking_app.feature.admin.ui.AdminReportsViewModel by viewModels()
 
@@ -61,7 +68,10 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var unreadChatsReader: UnreadChatsReader
     @Inject lateinit var assistantHost: AssistantHost
-    private val assistantDestinationListener = NavController.OnDestinationChangedListener { _, _, _ -> setAssistantExpanded(false); updateAssistantDock() }
+    private val assistantDestinationListener = NavController.OnDestinationChangedListener { controller, _, _ ->
+        assistant.setGraph(AssistantVisibilityPolicy.activeGraph(controller))
+        updateAssistantDock()
+    }
     private val assistantModalListener = object : FragmentManager.FragmentLifecycleCallbacks() {
         override fun onFragmentStarted(fm: FragmentManager, f: Fragment) { if (f is DialogFragment) updateAssistantDock() }
         override fun onFragmentDetached(fm: FragmentManager, f: Fragment) { if (f is DialogFragment) updateAssistantDock() }
@@ -87,6 +97,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        assistantPosition = AssistantDockPosition(binding.assistantArea, binding.assistantDock, binding.assistantOpen, savedInstanceState)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -157,12 +168,14 @@ class MainActivity : AppCompatActivity() {
         setUpBottomNav()
         supportFragmentManager.registerFragmentLifecycleCallbacks(assistantModalListener, true)
         binding.assistantOpen.setOnClickListener {
-            if (binding.assistantLabel.isVisible) {
-                setAssistantExpanded(false)
-                assistantHost.show(supportFragmentManager)
-            } else setAssistantExpanded(true)
+            if (binding.assistantDock.isVisible && assistant.canShow()) assistantHost.show(supportFragmentManager)
         }
         navController.addOnDestinationChangedListener(assistantDestinationListener)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                assistant.uiState.map { it.sessionGeneration }.distinctUntilChanged().collect { updateAssistantDock() }
+            }
+        }
         updateAssistantDock()
     }
 
@@ -183,20 +196,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setAssistantExpanded(expanded: Boolean) {
-        binding.assistantLabel.isVisible = expanded
-        binding.assistantOpen.contentDescription = getString(if (expanded) R.string.assistant_open else R.string.assistant_expand)
-    }
-
     private fun updateAssistantDock() {
         val destination = navController.currentDestination
-        val player = destination?.hierarchy?.any { it.id == R.id.nav_player } == true
-        val visible = AssistantVisibilityPolicy.visible(player, viewModel.mode.value, destination?.id ?: 0)
+        val graph = AssistantVisibilityPolicy.activeGraph(navController)
+        val visible = assistant.canShow() && AssistantVisibilityPolicy.visible(graph, destination?.id ?: 0)
         fun hasModal(manager: FragmentManager): Boolean = manager.fragments.any { fragment ->
             fragment.isAdded && ((fragment is DialogFragment && fragment.dialog?.isShowing == true) || hasModal(fragment.childFragmentManager))
         }
         binding.assistantDock.isVisible = visible && !hasModal(supportFragmentManager)
-        if (!visible) { setAssistantExpanded(false); assistantHost.close(supportFragmentManager) }
+        val state = assistant.uiState.value
+        val showingAccessError = state.accessDenied && state.mode == graph && AssistantVisibilityPolicy.visible(graph, destination?.id ?: 0)
+        if (!visible && !showingAccessError) assistantHost.close(supportFragmentManager)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        assistantPosition.save(outState)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -568,7 +583,14 @@ class MainActivity : AppCompatActivity() {
         // Màn hình và thanh dưới đổi hẳn: báo cho người dùng biết vì sao.
         val message = if (viewModel.lastRootGraph == R.id.nav_owner) R.string.nav_mode_switched_owner
         else R.string.nav_mode_switched_player
-        Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).setAnchorView(binding.bottomNavContainer).show()
+        val notice = Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).setAnchorView(binding.bottomNavContainer)
+        notice.view.doOnLayout { assistantPosition.avoidBottomOverlay(it.height) }
+        notice.addCallback(object : Snackbar.Callback() {
+            override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                assistantPosition.avoidBottomOverlay(0)
+            }
+        })
+        notice.show()
     }
 
     private companion object {

@@ -2,9 +2,9 @@
 
 ## 1. Host và hội thoại
 
-MainActivity giữ host qua `core/assistant/AssistantHost` và navigator interface, nhận visibility theo NavDestination/mode. Theo yêu cầu UI mới2026-12-05, icon nổi56dp trong container trong suốt wrap-content; không có dải nền toàn chiều ngang. Chạm lần đầu mở nhãn DuBai/caption, lần hai mở chat. Thay thế reserved dock cũ. Không dùng SYSTEM_ALERT_WINDOW hoặc thêm permission.
+MainActivity giữ host qua `core/assistant/AssistantHost` và navigator interface, nhận visibility theo NavDestination/mode. Icon DuBai rộng 56dp trong container trong suốt, thay cho dải nền toàn chiều ngang của dock cũ. Không dùng SYSTEM_ALERT_WINDOW hoặc thêm permission.
 
-Hiện tại trang chủ, tìm/list/map, chi tiết sân, lịch đặt, tài khoản ở chế độ người chơi. Ẩn tại auth/OTP/QR, confirm payment/cancel, màn assistant và mọi màn quản lý. Dialog assistant dạng full-height DialogFragment/XML trên NavHost giúp giữ view state phía dưới; hệ thống back đóng dialog trước. Navigator đóng dialog rồi mở destination trong graph người chơi, không dùng action ID chỉ tồn tại trong court-detail.
+DuBai hiện tại các màn Player đã định nghĩa, màn chính của Owner đã duyệt và màn chính trong `nav_admin`. Ẩn tại auth/OTP/QR, xác nhận giao dịch, chi tiết hồ sơ và báo cáo, nội dung hội thoại khách hàng và khi dialog đang mở. Chạm icon để mở dialog toàn màn, kéo để di chuyển icon trong vùng nội dung. Dialog nằm trên NavHost; hệ thống Back đóng dialog trước. Nút DuBai kiểm tra lại quyền rồi đưa màn đích lên ngăn xếp để Back trả về cùng mục nguồn.
 
 `AssistantViewModel` thuộc lifecycle phù hợp host hội thoại, StateFlow và Channel effect; không Firebase SDK. Session epoch tăng khi logout/mode change/clear; close/open giữ working context, logout xóa context nhưng giữ encrypted history. Guest chỉ chips/FAQ, không ô gửi tự do.
 
@@ -74,3 +74,20 @@ priceConstraint của action là snapshot typed `{unit:HOUR|TOTAL,minVnd?,maxVnd
 ViewModel không tự ghép/xóa file. History repository và session coordinator dùng cùng per-uid operation gate Singleton; append/clear/load/key lifecycle và invalidation epoch/revision được tuyến tính hóa cùng file commit theo data-model §12. Khi đang xóa hiển thị trạng thái chờ, chặn submit/late effects; chỉ báo thành công sau file/sidecars/key đã xóa, writer cũ không thể ghi lại. Lỗi xóa giữ barrier và cho retry, không trình bày như đã xóa xong.
 
 Cache semantic chỉ tái dùng intent; envelope trả về phải gắn UUID/revision hiện tại để coordinator chấp nhận. Request cũ giữ tuple cũ vẫn bị bỏ. Tái dùng intent không bỏ qua query nguồn, action revalidation hoặc bảo vệ giá/slot/own data.
+
+## Đích Quản lý sân và Quản trị
+
+| Chế độ | Đích mở |
+|---|---|
+| Owner | Đơn đặt, Lịch sân, Tin nhắn, Cơ sở của tôi, Thống kê |
+| Admin | Hồ sơ chờ duyệt, Báo cáo đang mở, Quản lý người dùng, Quản lý cơ sở, Công cụ |
+
+Tin nhắn Owner dùng route hiện hữu trong graph chat dùng chung. Các đích Owner còn lại dùng `nav_owner`. Chế độ và tài khoản tham gia kiểm tra trạng thái lịch sử, lựa chọn cơ sở và phản hồi, kể cả khi quãng chờ mạng kéo dài qua lúc chuyển graph.
+
+Các nút mở màn và gợi ý nhanh của Owner và Admin nằm chung một hàng cuộn ngang ngay trên ô nhập, dùng cùng thanh gợi ý với Player.
+
+Ở chế độ Owner và Admin, hàng dừng khi nhấc tay để lần chạm tiếp theo đến đúng nút. Nút tra cứu đưa câu hỏi vào hội thoại đang dùng. Khi tra cứu cần cơ sở, bộ chọn tiếp tục câu hỏi đó với cơ sở được chọn.
+
+Nút mở màn chỉ đóng chat sau khi `ASSISTANT_OPEN` cho phép và NavHost chuyển đến đích. Lỗi mở màn xuất hiện trong chat. Khi backend từ chối quyền quản lý của phiên, DuBai xóa dữ liệu đang hiển thị và giữ thông báo quyền trong hộp thoại hiện tại.
+
+Lối tắt hàng đợi của Admin mở mục Chờ duyệt hoặc Đang mở trên một mục NavHost mới. Mỗi mục giữ bộ lọc trạng thái riêng để Back phục hồi màn nguồn, kể cả khi hai mục cùng thuộc một hàng đợi.

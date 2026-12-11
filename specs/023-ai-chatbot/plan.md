@@ -105,7 +105,7 @@ Ngưỡng kỹ thuật là cấu hình khởi điểm, không giả làm quyết
 
 ## Phase 1 — Architecture and flow
 
-1. **Host**: Activity có vùng icon riêng dưới vùng nội dung, không overlay nút map/booking. Policy destination + mode/session ẩn tại auth/OTP/QR/confirm/chatbot và quản lý. Giữ back stack, listeners và lựa chọn màn dưới.
+1. **Host**: Activity giữ icon kéo được trong vùng nội dung. Policy kết hợp phiên, quyền hiện tại và graph Player/Owner/Admin, ẩn tại auth/OTP/QR, giao dịch và chi tiết nhạy cảm. Dialog và route giữ ngăn xếp cùng trạng thái màn nguồn.
 2. **Guest**: Chủ đề hướng dẫn trong resources/assets, không network AI; gửi tự do cần đăng nhập. Không endpoint AI anonymous hoặc tin installationId để cấp AI.
 3. **Send**: UUID requestId, conversationId và epoch. Mọi tin tự do được server auth, kiểm tra rate/lock, canonicalize theo allowlist và phân loại chắc chắn; không gửi transcript hoặc phần chưa chắc an toàn sang provider. FAQ/off-topic/chip trả enum/mã mẫu không gọi provider. Client không thể bypass bằng cờ skipAI/mode.
 4. **AI parse**: Khi cần, server cấp ngân sách transaction, count exact payload một lần, generation một lần, validate JSON; lỗi trả mã cố định. Quy tắc quyền/phạm vi không phụ thuộc model. Không văn bản ngoài JSON schema; GUIDE RAG có thể dùng answerText đã kiểm tra nguồn theo amendment.

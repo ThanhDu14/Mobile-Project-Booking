@@ -23,8 +23,8 @@ private data class StatisticsRequest(val venueId: String, val startDate: String,
 @Serializable
 private data class StatisticsBookingWire(
     val bookingId: String, val status: String, val paymentStatus: String? = null,
-    val paymentMethod: String? = null, val total: Long = 0, val depositAmount: Long = 0,
-    val refundAmount: Long = 0, val startAt: String, val endAt: String,
+    val paymentMethod: String? = null, val total: Long? = null, val depositAmount: Long? = null,
+    val refundAmount: Long? = null, val startAt: String, val endAt: String,
     val date: String? = null, val startTime: String? = null, val endTime: String? = null,
 )
 @Serializable
@@ -88,11 +88,21 @@ class FirestoreOwnerStatisticsRepository @Inject constructor(
             }).distinctBy { it.slotId }
             val revenue = OwnerStatisticsCalculator.calculateRevenue(bookings.map { booking ->
                 StatisticsBookingRecord(booking.bookingId, booking.status, booking.paymentStatus,
-                    booking.paymentMethod, booking.total, booking.depositAmount, booking.refundAmount)
+                    booking.paymentMethod, booking.total ?: 0L, booking.depositAmount ?: 0L, booking.refundAmount ?: 0L)
             })
+            val hasRevenue = bookings.all { booking ->
+                when (booking.paymentStatus) {
+                    "PAID" -> booking.total?.let { it >= 0 } == true
+                    "DEPOSITED" -> booking.paymentMethod == "AT_VENUE" || booking.depositAmount?.let { it >= 0 } == true
+                    "REFUNDED" -> booking.refundAmount?.let { it >= 0 } == true
+                    "UNPAID", "PENDING" -> true
+                    else -> booking.status in setOf("HOLD", "PENDING", "REJECTED", "CANCELLED", "EXPIRED")
+                }
+            }
             emit(if (bookings.isEmpty() && snapshot.slots.isEmpty()) null else OwnerStatisticsResult(
                 revenue, OwnerStatisticsCalculator.calculateOccupancy(records),
-                OwnerStatisticsCalculator.calculatePeakHours(records, zone), Instant.parse(snapshot.computedAt), end > Instant.now()))
+                OwnerStatisticsCalculator.calculatePeakHours(records, zone), Instant.parse(snapshot.computedAt), end > Instant.now(),
+                hasCompleteRevenue = hasRevenue, hasOccupancyBasis = records.any { it.status != "BLOCKED" }))
             delay(30_000)
         }
     }

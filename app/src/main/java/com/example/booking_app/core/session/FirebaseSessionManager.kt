@@ -147,7 +147,9 @@ class FirebaseSessionManager @Inject constructor(
         val appRole = AppRole.fromClaim(claims[CLAIM_APP_ROLE] as? String)
         _sessionState.value = if (appRole != null) {
             val emailVerified = claims[CLAIM_EMAIL_VERIFIED] as? Boolean ?: user.isEmailVerified
-            SessionState.SignedIn(user.uid, appRole, emailVerified)
+            val previous = _sessionState.value as? SessionState.SignedIn
+            val authorized = previous?.uid == user.uid && previous.appRole == appRole && previous.managementAuthorized
+            SessionState.SignedIn(user.uid, appRole, emailVerified, authorized)
         } else {
             val pending = prefs.pendingSignup()
             if (pending?.uid == user.uid) {
@@ -165,7 +167,10 @@ class FirebaseSessionManager @Inject constructor(
             signOutWithoutHooks(SignOutReason.SESSION_REVOKED)
             return
         }
-        if (profile == null) return
+        if (profile == null) {
+            if (state.managementAuthorized) _sessionState.value = state.copy(managementAuthorized = false)
+            return
+        }
         if (profile.accountStatus == STATUS_LOCKED || (state.appRole == AppRole.ADMIN && profile.accountStatus != "ACTIVE")) {
             signOutWithoutHooks(SignOutReason.LOCKED)
             return
@@ -175,6 +180,10 @@ class FirebaseSessionManager @Inject constructor(
             signOutWithoutHooks(SignOutReason.SESSION_REVOKED)
             return
         }
+        val authorized = profile.accountStatus == "ACTIVE" && profile.deletionRequestedAt == null &&
+            documentRole == state.appRole &&
+            (state.appRole == AppRole.ADMIN || state.appRole == AppRole.OWNER && profile.ownerStatus == "APPROVED")
+        if (state.managementAuthorized != authorized) _sessionState.value = state.copy(managementAuthorized = authorized)
         if (documentRole != null && documentRole != state.appRole) {
             // D ghi claim trước rồi mới ghi document (R6), nên làm mới token là thấy vai trò mới.
             val user = currentUser ?: return

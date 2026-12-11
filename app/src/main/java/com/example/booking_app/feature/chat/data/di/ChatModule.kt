@@ -2,9 +2,8 @@ package com.example.booking_app.feature.chat.data.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.datastore.preferences.preferencesDataStore
 import com.example.booking_app.core.chat.UnreadChatsReader
 import com.example.booking_app.core.media.SignedUrlBatch
 import com.example.booking_app.core.media.SignedUrlCache
@@ -36,6 +35,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Qualifier
 import javax.inject.Singleton
+
+private val Context.chatOutboxStore by preferencesDataStore(name = "chat_outbox")
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -94,7 +95,7 @@ abstract class ChatModule {
         @Singleton
         @ChatOutboxDataStore
         fun provideChatOutboxDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-            PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("chat_outbox") }
+            context.chatOutboxStore
 
         @Provides
         @Singleton

@@ -1,6 +1,7 @@
 package com.example.booking_app.feature.assistant.domain
 
 import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantMode
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -56,7 +57,10 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val answerText: String? = null, val evidenceIds: List<String> = emptyList(),
     val usage: AssistantUsage = AssistantUsage(), val serverNow: String? = null,
 )
-data class AssistantCorrelation(val uid: String, val conversationId: String, val epoch: Long, val contextRevision: Long, val requestId: String) {
+data class AssistantCorrelation(
+    val uid: String, val conversationId: String, val epoch: Long, val contextRevision: Long, val requestId: String,
+    val mode: AssistantMode = AssistantMode.PLAYER,
+) {
     fun matches(other: AssistantCorrelation?) = this == other
     fun accepts(reply: AssistantReply) = requestId == reply.requestId && conversationId == reply.conversationId && contextRevision == reply.contextRevision
 }

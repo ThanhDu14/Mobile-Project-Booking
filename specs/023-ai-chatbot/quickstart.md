@@ -48,7 +48,7 @@ Dừng local theo hướng dẫn repo sau kiểm thử. Không deploy functions/
 4. Cho một slot bị chiếm hoặc court khóa trước bấm nút → không chọn một phần/đổi ngầm; thông báo và chọn lại. Thay giá → hiện giá mới, chưa xác nhận booking.
 5. Hỏi lịch tuần này/đã đặt30ngày/tổng tiền → so với060, tách trạng thái/payment, không cộng trùng recurring; partial scan không có tổng giả. Hỏi đơnB từA không xác nhận tồn tại.
 6. Đóng hẳn app, login lạiA → thấy history; logoutB không thấyA. Clear history lúc response đang chờ → không tái xuất hiện; quota vẫn giữ. Xóa tài khoản/gỡ app/no-backup không phục hồi history.
-7. Chuyển sang mode owner/admin → icon/dialog tắt, response pending không xuất hiện. Chuyển player dùng own data, không quản lý cơ sở.
+7. Chuyển Owner giữa Quản lý sân và Người chơi. Dialog cũ đóng, phản hồi còn chờ bị bỏ và lịch sử tương ứng được tải. Với Admin, kiểm tra icon ở `nav_admin` và các nút mở đúng hàng đợi.
 
 ## 4. Scope/token/race — đo bằng spy, không gọi thật
 

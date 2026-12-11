@@ -18,9 +18,14 @@
 - Mặc định đề xuất để thực hiện yêu cầu trên: chặn câu rõ ràng lạc đề trước lời gọi AI, trả lời cố định cho hướng dẫn đã nhận diện; câu chưa rõ tối đa một lời gọi AI có giới hạn. Các ngưỡng ngân sách chưa được chốt riêng được liệt kê tại Assumptions; những quyết định đã xác nhận được ghi ở các câu Q/A bên dưới.
 - Q: Bạn muốn lịch sử trò chuyện với trợ lý được giữ trong bao lâu? → A: Lưu trên thiết bị theo từng tài khoản, có nút xóa lịch sử (phương án A).
 - Q: Sau 3 câu liên tiếp ngoài phạm vi app, bạn muốn trợ lý xử lý thế nào? → A: Khóa gửi câu tự do 5 phút; vẫn dùng được hướng dẫn và nút chức năng (phương án A). Ngưỡng đếm là 3 câu lạc đề liên tiếp trong vòng 5 phút theo US5.5.
-- Q: Ở phiên bản đầu, chatbot sẽ phục vụ những vai trò nào trong app? → A: Hiện tại chỉ chế độ người chơi; chủ sân/admin chuyển về chế độ người chơi thì dùng được (phương án A). Phạm vi vai trò khác có thể được xem xét ở phiên bản sau, chưa thuộc bản hiện tại.
+- Q: Ở phiên bản đầu, chatbot sẽ phục vụ những vai trò nào trong app? → A: MVP phục vụ chế độ Người chơi. Phạm vi hiện hành được mở rộng theo quyết định ngày 2026-12-10 bên dưới.
 - Q: Trong bản đầu, mỗi người chơi nên được tối đa bao nhiêu lượt xử lý AI mỗi ngày? → A: 20 lượt/người/ngày, làm mới lúc 00:00 giờ Việt Nam (phương án A); hướng dẫn cố định và nút chức năng không tính lượt. Đây là trần số lượt, không phải cam kết sử dụng hết 20 lượt khi trần token hoặc ngân sách dịch vụ đã chạm trước.
 - Q: Khi chưa đăng nhập, người dùng được sử dụng trợ lý đến mức nào? → A: Khách xem hướng dẫn qua nút chọn có sẵn, không gọi AI; đăng nhập để chat tự do, tìm sân bằng AI hoặc xem lịch cá nhân (phương án A).
+
+### Session 2026-12-10
+
+- Mở DuBai trong Quản lý sân cho Owner đã được duyệt và trong `nav_admin` cho Admin có quyền hiện hành. Owner ở graph Người chơi dùng luồng Player. Khách tiếp tục dùng các hướng dẫn cố định.
+- Quyền tra cứu và mở màn lấy từ phiên đăng nhập, graph hiện hành, trạng thái tài khoản và quyền dữ liệu. Owner và Admin xác nhận các thay đổi tại màn nghiệp vụ hiện có.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -136,10 +141,18 @@ Người chơi đóng trợ lý hoặc đóng hẳn app rồi đăng nhập lạ
 9. **Given** người chơi chọn “Cuộc trò chuyện mới”, **When** tiếp tục, **Then** đặt lại ngữ cảnh làm việc, giữ lịch sử cũ để xem lại trong giới hạn lưu trữ. Khi chọn “Xóa lịch sử” và xác nhận, **Then** xóa toàn bộ tin nhắn/ngữ cảnh đã lưu của tài khoản hiện tại trên thiết bị, bỏ phản hồi đang chờ; không xóa đơn hoặc làm mới hạn mức/khóa.
 10. **Given** đã xóa tài khoản hoặc gỡ app, **When** mở lại trợ lý sau đó, **Then** không khôi phục lịch sử đã xóa; tính năng không sao lưu hoặc đồng bộ lịch sử qua đám mây, kể cả cơ chế sao lưu ứng dụng tự động.
 
+### User Story 6 - Tra cứu trong Quản lý sân và Quản trị
+
+1. **Owner đã được duyệt** hỏi về lịch sân, đơn đặt, check-in hoặc thống kê của cơ sở mình quản lý. DuBai hiển thị số liệu tổng hợp theo kỳ và nút mở Đơn đặt, Lịch sân, Tin nhắn, Cơ sở của tôi hoặc Thống kê. Nếu tên cơ sở chưa rõ hoặc trùng, người dùng chọn từ danh sách cơ sở trong quyền hiện tại.
+2. **Admin** tra số hồ sơ chủ sân chờ duyệt (`PENDING`) và báo cáo đang mở (`OPEN`), mở từng hàng đợi và xem hướng dẫn sử dụng Quản lý người dùng, Quản lý cơ sở và Công cụ. Duyệt hồ sơ, xử lý báo cáo và khóa/mở khóa tài khoản vẫn theo luồng xác nhận của các màn Admin.
+3. **Giới hạn tổng hợp**. Owner có thể hỏi một ngày, tuần này, tuần trước hoặc khoảng ngày tối đa 30 ngày theo giờ Việt Nam. DuBai ghi kỳ và thời điểm tra cứu. Số chờ check-in đếm đơn đã xác nhận chưa check-in, chưa hoàn tiền và chưa hết giờ. Lịch sân tóm tắt khung đã đặt và khung đã khóa. Thống kê sử dụng số liệu của màn Thống kê. Thiếu trường, nguồn lỗi hoặc vượt phạm vi đọc thì thông báo thiếu dữ liệu và dẫn tới màn gốc.
+4. **Trợ lý nổi**. Chạm icon mở chat. Kéo icon di chuyển trong vùng nội dung và giữ vị trí khi đổi màn. Đóng chat hoặc bấm Back từ màn mở qua DuBai quay về đúng mục trên ngăn xếp, giữ lựa chọn, ngày và bộ lọc của màn nguồn.
+5. **Kiểm thử quyền**. Câu hỏi hoặc mã cơ sở ngoài quyền không trả dữ liệu hay xác nhận cơ sở tồn tại. Player không mở được đích Admin. Đổi tài khoản, chuyển mode hoặc mất quyền làm mất hiệu lực phản hồi, bộ chọn và điều hướng còn chờ. Khi Gemini trả `MODEL_UNAVAILABLE`, các hướng dẫn cố định và nút mở màn vẫn có thể dùng.
+
 ### Edge Cases
 
 - Icon không che nút đặt/thanh toán, bản đồ, ô nhập hay bàn phím; không xuất hiện chồng trong chính màn hình trợ lý. Ở màn hình đăng nhập, nhập OTP, quét QR và bước xác nhận thanh toán/hủy, tạm ẩn icon để hoàn tất thao tác rồi mở lại từ màn hình trước/sau.
-- Chủ sân/admin ở chế độ quản lý không có icon trong bản đầu; khi chuyển về chế độ người chơi, chỉ được tra dữ liệu đặt sân của chính tài khoản.
+- Graph và chế độ phải khớp quyền phiên. Icon tạm ẩn ở các màn xác nhận, quét QR, chi tiết hồ sơ/báo cáo và hội thoại khách hàng.
 - Câu “mai”, “cuối tuần”, “sân đó”, “rẻ hơn” dựa trên thời điểm gửi và ngữ cảnh hiện tại; khi có nhiều cách hiểu phải hỏi lại. Qua nửa đêm phải tính lại ngày tương đối và không dùng slot quá hạn.
 - Phản hồi tới sau khi đã đổi tài khoản, tạo hội thoại mới hoặc sửa điều kiện không được ghi vào hội thoại mới hay thay thế kết quả mới hơn.
 - Thẻ kết quả cũ, sân ẩn/khóa/xóa, đơn đã đổi trạng thái và quyền vừa bị thu hồi phải được kiểm tra lại khi mở hành động.
@@ -152,9 +165,7 @@ Người chơi đóng trợ lý hoặc đóng hẳn app rồi đăng nhập lạ
 
 ### Functional Requirements
 
-- **FR-001**: Trợ lý MUST có icon và nhãn truy cập nhất quán trên các màn hình người chơi đã liệt kê ở US1; vùng chạm tối thiểu 48dp, có mô tả cho trình đọc màn hình, dùng được ở sáng/tối và khi tăng cỡ chữ.
-
-Trong phiên bản hiện tại, trợ lý MUST chỉ phục vụ chế độ người chơi. Chủ sân/admin khi chuyển về chế độ người chơi chỉ được dùng hướng dẫn và truy vấn cá nhân như người chơi; không được lấy dữ liệu quản lý cơ sở hoặc quản trị qua chatbot. Chuyển sang chế độ quản lý MUST đóng trợ lý và hủy ngữ cảnh/yêu cầu đang xử lý; phản hồi cũ không được xuất hiện ở chế độ quản lý. Lịch sử cá nhân vẫn tuân thủ FR-017, không tự gửi lại câu hỏi khi chuyển về chế độ người chơi.
+- **FR-001**: Trợ lý MUST có icon và nhãn truy cập nhất quán trên các màn chính của Người chơi, Quản lý sân đã duyệt và Quản trị theo US1/US6. Vùng chạm tối thiểu 48dp, có mô tả cho trình đọc màn hình và phân biệt kéo với chạm. Owner đang ở chế độ Người chơi chỉ dùng phạm vi Player.
 - **FR-002**: Trợ lý MUST tuân thủ các ngoại lệ hiển thị trong Edge Cases, không che thao tác chính và trả lại màn hình gốc cùng trạng thái còn hợp lệ khi đóng.
 - **FR-003**: Hội thoại MUST phân biệt tin người dùng, phản hồi trợ lý, đang xử lý và lỗi; có gợi ý bắt đầu, gửi lại khi lỗi và tạo hội thoại mới.
 - **FR-004**: Trợ lý MUST hiểu các nhu cầu hướng dẫn, tìm sân, tra lịch đặt, tổng hợp đơn và hỏi chính sách bằng tiếng Việt; hỗ trợ câu không dấu và tham chiếu nhiều lượt theo US2/US3, hỏi lại khi chưa rõ.
@@ -168,9 +179,9 @@ Trong phiên bản hiện tại, trợ lý MUST chỉ phục vụ chế độ ng
 - **FR-012**: Mỗi câu trả lời về đơn MUST kèm thời điểm tra cứu và nút mở dữ liệu gốc; hỏi lại hoặc làm mới MUST đọc trạng thái hiện tại, không coi nội dung hội thoại cũ là nguồn xác nhận đơn.
 - **FR-013**: Câu hỏi hủy/hoàn tiền MUST dùng chính sách và ước tính hiện hành của 050/060, phân biệt ước tính với kết quả đã xác nhận; nút hành động chỉ dẫn tới luồng có thẩm quyền thực hiện.
 - **FR-014**: Trợ lý MUST NOT tự giữ slot, tạo/sửa/hủy đơn, áp voucher, thanh toán, hoàn tiền, check-in hoặc gửi tin cho người khác; câu mệnh lệnh trong hội thoại không thay thế thao tác xác nhận tại chức năng gốc.
-- **FR-015**: Mọi truy vấn và hành động MUST kiểm tra quyền theo tài khoản hiện tại, không tin mã tài khoản/đơn do câu hỏi cung cấp; yêu cầu vượt quyền không được tiết lộ dữ liệu hoặc sự tồn tại của đơn người khác.
+- **FR-015**: Mọi truy vấn và hành động MUST kiểm tra quyền theo tài khoản hiện tại. Edge Function xác minh Firebase JWT, hồ sơ tài khoản hiện hành và trạng thái hoạt động trước khi đọc dữ liệu nghiệp vụ. Owner cần `APPROVED` và quyền sở hữu trên từng `venueId`. Admin cần claim và hồ sơ Admin đang hoạt động. Tham số mode của client chọn luồng. Nút điều hướng quản lý kiểm tra lại quyền và chỉ mở đích đã định nghĩa trong graph của vai trò.
 - **FR-016**: Thông tin gửi cho dịch vụ AI bên ngoài MUST loại email, điện thoại và không kèm tên người dùng, thông tin đăng nhập, mã QR, nội dung chat riêng hoặc hồ sơ tài khoản. Chi tiết đơn gắn danh tính được trình bày từ nguồn nghiệp vụ, không gửi nguyên đơn/hội thoại có dữ liệu riêng tư sang dịch vụ AI.
-- **FR-017**: Lịch sử hội thoại MUST được lưu riêng theo tài khoản trong vùng dữ liệu riêng của app trên thiết bị, tối đa 50 tin gần nhất mỗi tài khoản, bỏ tin cũ hơn kèm thông báo; không đồng bộ hoặc sao lưu lên đám mây. Có nút “Xóa lịch sử” kèm xác nhận theo US5.9. Đăng xuất/đổi tài khoản MUST xóa ngữ cảnh đang hoạt động và chặn truy cập lịch sử tài khoản cũ; đăng nhập lại đúng tài khoản mới được xem lại. Xóa tài khoản thành công MUST xóa lịch sử cục bộ tương ứng. Thao tác ghi, đọc và xóa lịch sử cùng tài khoản MUST được thực hiện tuần tự cùng thay đổi phiên bản liên quan; chỉ báo xóa thành công sau khi hoàn tất xóa. Thao tác ghi cũ đang chạy hoặc đang chờ không được làm lịch sử đã xóa xuất hiện lại. Không lưu mật khẩu/OTP/token đăng nhập/mã QR vào lịch sử; không ghi toàn văn/dữ liệu đơn vào nhật ký vận hành. Giới hạn ngữ cảnh gửi AI độc lập với lịch sử lưu, theo FR-029.
+- **FR-017**: Lịch sử hội thoại MUST được mã hóa và lưu riêng theo tài khoản và chế độ trong vùng dữ liệu riêng của app, tối đa 50 tin gần nhất mỗi chế độ, không đồng bộ hoặc sao lưu lên đám mây. Owner/Admin lưu hướng dẫn có sẵn và chỉ giữ kết quả tra cứu trong phiên hiện tại. Có nút “Xóa lịch sử” theo US5.9. Đăng xuất, đổi tài khoản, đổi mode hoặc mất quyền MUST xóa ngữ cảnh đang hoạt động. Xóa tài khoản thành công MUST xóa lịch sử cục bộ của mọi chế độ tương ứng. Các thao tác đọc, ghi, xóa trên cùng tài khoản được tuần tự hóa cùng thay đổi phiên. Không lưu mật khẩu/OTP/token đăng nhập/mã QR hoặc ghi dữ liệu đơn vào nhật ký vận hành.
 - **FR-018**: Hệ thống MUST không hiển thị phản hồi của phiên/tài khoản/yêu cầu đã lỗi thời; bấm gửi liên tiếp khi đang xử lý một câu không được tạo nhiều câu trả lời trùng hay trừ lượt nhiều lần cho cùng yêu cầu. Mỗi thay đổi nhu cầu có phiên bản tăng dần; phản hồi/truy vấn/thẻ đến từ yêu cầu hoặc phiên bản cũ không được ghi đè UI, ngữ cảnh hoặc lịch sử của nhu cầu mới. Hủy chờ trên app không tự hoàn lượt/token đã dispatch ở server.
 - **FR-019**: Bản đầu MUST giới hạn 20 lượt xử lý AI/người chơi/ngày, làm mới lúc 00:00 giờ Việt Nam, tối đa 5 lượt/phút; hiển thị lượt còn lại và thời điểm dùng lại. Yêu cầu sai đầu vào, hướng dẫn cố định và thao tác mở màn hình không tính lượt; một yêu cầu đã được chốt dispatch sinh kết quả AI tính một lượt kể cả dịch vụ lỗi; request chỉ đếm token chưa dispatch sinh không tính lượt AI. Thử lại là lượt mới và phải được báo trước khi gửi.
 - **FR-020**: Hạn mức 023 MUST độc lập với 022; người dùng được thông báo đây là hai tính năng riêng. Câu chỉ tra dữ liệu có cấu trúc hoặc bấm bộ lọc/chip đã xác định không tiêu tốn lượt AI nếu không cần xử lý AI.
@@ -192,11 +203,12 @@ Nếu đang có lựa chọn hoặc hold khác chưa hoàn tất, app MUST cho n
 Chỉ kết quả xác định ngoài phạm vi mới tăng chuỗi lạc đề; câu chưa rõ, lỗi mạng/nhà cung cấp, đầu vào sai và yêu cầu chưa đủ quyền không tự động tính là lạc đề. Câu hợp lệ làm mới chuỗi; qua 5 phút không đạt ngưỡng thì chuỗi cũ hết hiệu lực. Hết khóa bắt đầu chuỗi mới, không tự gọi lại câu đã chặn.
 - **FR-032**: Yêu cầu lặp MUST không gọi AI khi câu đã chuẩn hóa, ý định/ngữ cảnh, ngày tham chiếu, quyền và phiên bản kiến thức không đổi và có kết quả hợp lệ trong phiên. Chỉ dùng lại phần hiểu ý định/hướng dẫn; không dùng lại dữ liệu giá, slot hoặc trạng thái đơn như dữ liệu hiện tại. Không dùng chung câu trả lời cá nhân giữa tài khoản, không dùng lại lỗi hay kết quả quyền cũ. Việc nhận diện câu hỏi lặp dựa trên nội dung/ngữ cảnh có ý nghĩa, không phụ thuộc mã hoặc số thứ tự lần gửi mới; kết quả dùng lại phải gắn đúng mã yêu cầu và phiên bản hiện tại để không bị coi là phản hồi cũ.
 - **FR-033**: Hệ thống MUST có số liệu không chứa nội dung riêng tư về số yêu cầu theo nhóm trong phạm vi/ngoài phạm vi/chưa rõ, số lần sinh AI và request chỉ đếm token riêng biệt, lượt/token đã dùng, nguyên nhân chặn và thời gian xử lý. Đo được số lời gọi bằng 0 cho từng nhánh cố định; nhật ký chỉ giữ mã loại kết quả và số lượng, không giữ toàn văn prompt/hội thoại hoặc dữ liệu đơn.
+- **FR-034**: Owner/Admin MUST sử dụng câu trả lời cố định và số liệu tổng hợp từ nguồn nghiệp vụ. Hồ sơ, báo cáo chi tiết, nội dung tin nhắn, dữ liệu khách và mã QR ở lại màn nghiệp vụ. Các lượt quản lý không gửi nội dung sang Gemini. Gemini ở luồng Player chỉ nhận ngữ cảnh đã lọc. Cache ý định Player có khóa tài khoản và chế độ, kết quả tổng hợp quản lý được đọc mới theo từng lượt.
 
 ### Key Entities
 
 - **Phiên trợ lý**: Ngữ cảnh đang hoạt động của khách hoặc tài khoản hiện tại, gồm điều kiện đang trao đổi, sân/đơn đã chọn và yêu cầu đang chờ. Đặt lại khi đăng xuất, đổi tài khoản, tạo cuộc trò chuyện mới hoặc xóa lịch sử; không đồng nhất với lịch sử đã lưu.
-- **Lịch sử cục bộ**: Tối đa 50 tin mỗi tài khoản trên thiết bị, gồm nội dung và thẻ/hành động để xem lại; có tài khoản sở hữu, thời điểm và mốc cuộc trò chuyện. Chỉ truy cập khi đúng tài khoản đăng nhập; không tự phát lại yêu cầu/hành động khi khôi phục.
+- **Lịch sử cục bộ**: Tối đa 50 tin mỗi cặp tài khoản và chế độ trên thiết bị, có thời điểm và mốc cuộc trò chuyện. Truy cập khi đúng phiên và chế độ đã xác minh. Thẻ lưu trữ chỉ tạo điều hướng sau khi người dùng bấm và app kiểm tra lại quyền.
 - **Tin nhắn**: Người gửi, nội dung, thời điểm, trạng thái xử lý/lỗi, các thẻ và hành động kèm theo; phản hồi về dữ liệu có thời điểm tra cứu và nguồn mở lại.
 - **Yêu cầu hỗ trợ**: Ý định, các điều kiện đã xác định, thông tin còn thiếu và phạm vi dữ liệu được phép tra cứu.
 - **Mục hướng dẫn**: Chủ đề, nội dung đã xác minh, nguồn, ngày cập nhật và chức năng liên quan.
@@ -230,7 +242,7 @@ Kiểm thử lưu lịch sử MUST bao gồm đóng hẳn app/mở lại cùng t
 - Người dùng đã chốt khóa gửi tự do 5 phút khi đủ 3 câu lạc đề liên tiếp trong vòng 5 phút. Nút hướng dẫn/chức năng không gỡ khóa, không tự gọi AI; mọi hành động vẫn kiểm tra quyền và ngân sách như bình thường.
 - Quy tắc “chỉ liên quan app” áp dụng cho mọi lượt trong phiên, không chỉ câu đầu tiên. Đây không phải hạn chế bằng lời nhắc đơn thuần: trước và sau xử lý phải kiểm tra phạm vi, quyền và ngân sách. Một số câu khó phân loại vẫn có thể tiêu tốn tối đa một lời gọi có giới hạn; không hứa loại bỏ hoàn toàn token lạc đề.
 - Người dùng đã chốt lưu lịch sử trên thiết bị theo tài khoản và có nút xóa. Lưu lịch sử không làm tăng giới hạn ngữ cảnh gửi AI; lịch sử cũ chỉ để tham khảo, dữ liệu nghiệp vụ phải được kiểm tra lại. Không đồng bộ giữa thiết bị.
-- Người dùng đã chốt bản hiện tại chỉ phục vụ chế độ người chơi, kể cả tài khoản chủ sân/admin khi chuyển về chế độ này. Mở rộng sang trợ lý quản lý cơ sở hoặc quản trị cần đặc tả phạm vi và quyền mới, không tự đưa vào triển khai 023 hiện tại.
+- Phạm vi Owner/Admin theo US6 bao gồm hướng dẫn, tra cứu và mở màn theo quyền sẵn có. Các thao tác cập nhật và quyết định nghiệp vụ thuộc màn chuyên trách.
 - Người dùng đã chốt khách chưa đăng nhập vẫn thấy trợ lý để đọc hướng dẫn qua nút chọn, không được gửi câu tự do hoặc gọi AI; các thao tác này yêu cầu đăng nhập theo FR-006. Không có hạn mức AI riêng cho khách trong bản đầu.
 - Đây là feature mới 023, có hội thoại nhiều lượt; không thay thế ô tìm AI 022 hoặc chat người dùng/chủ sân/nhóm 091. Quy tắc một lần hỏi lại của 022 không áp dụng cho hội thoại 023.
 - “Sử dụng xuyên suốt” nghĩa là truy cập nhất quán trên các màn hình người chơi, có các ngoại lệ được liệt kê; không phải chatbot có quyền thao tác mọi chức năng hay chạy nền theo dõi người dùng.

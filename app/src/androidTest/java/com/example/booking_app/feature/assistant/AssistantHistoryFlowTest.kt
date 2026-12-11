@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.assistant
 
+import com.example.booking_app.core.assistant.AssistantMode
+
 import android.content.Context
 import android.os.Process
 import android.util.AtomicFile
@@ -127,11 +129,11 @@ class AssistantHistoryFlowTest {
     @Test fun clearDuringRealWriteRejectsOldWriterAndRemovesSidecarsAndKey() = runBlocking { withTimeout(30_000) {
         val uid = session.uid!!; val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
         val waitingDisk = object : AssistantHistoryDisk {
-            override suspend fun read(uid: String) = disk.read(uid)
-            override suspend fun write(uid: String, text: String) {
-                disk.write(uid, text); entered.complete(Unit); release.await()
+            override suspend fun read(uid: String, mode: AssistantMode) = disk.read(uid, mode)
+            override suspend fun write(uid: String, text: String, mode: AssistantMode) {
+                disk.write(uid, text, mode); entered.complete(Unit); release.await()
             }
-            override suspend fun delete(uid: String) = disk.delete(uid)
+            override suspend fun delete(uid: String, mode: AssistantMode) = disk.delete(uid, mode)
         }
         val writerRepo = EncryptedAssistantHistoryRepository(waitingDisk, gate, session)
         val c = gate.newRequest(uid)

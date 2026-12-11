@@ -34,7 +34,10 @@ class AdminReportQueueFragment : Fragment(R.layout.fragment_admin_report_queue) 
         _binding = FragmentAdminReportQueueBinding.bind(view)
         binding.header.tabTitle.setText(R.string.admin_report_queue_title)
         MainTabHeader.bindWithoutAccount(binding.header)
-        binding.toggleGroupStatus.check(if (viewModel.closedTab) R.id.buttonTabClosed else R.id.buttonTabOpen)
+        val filter = findNavController().getBackStackEntry(R.id.adminReportQueueFragment).savedStateHandle
+        val closed = filter.get<Boolean>("closedTab") ?: (arguments?.getBoolean("showOpenReports") != true && viewModel.closedTab)
+        filter["closedTab"] = closed
+        binding.toggleGroupStatus.check(if (closed) R.id.buttonTabClosed else R.id.buttonTabOpen)
 
         adapter = AdminReportAdapter { report ->
             viewModel.selectReport(report)
@@ -50,7 +53,7 @@ class AdminReportQueueFragment : Fragment(R.layout.fragment_admin_report_queue) 
                 if (dy > 0 && !rv.canScrollVertically(1)) viewModel.loadMore()
             }
         })
-        viewModel.loadReports()
+        if (viewModel.closedTab == closed) viewModel.loadReports() else viewModel.selectStatus(closed)
 
         binding.buttonRetry.setOnClickListener {
             viewModel.loadReports(refresh = true)
@@ -58,7 +61,9 @@ class AdminReportQueueFragment : Fragment(R.layout.fragment_admin_report_queue) 
 
         binding.toggleGroupStatus.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (isChecked) {
-                viewModel.selectStatus(checkedId == R.id.buttonTabClosed)
+                val selected = checkedId == R.id.buttonTabClosed
+                filter["closedTab"] = selected
+                viewModel.selectStatus(selected)
             }
         }
 

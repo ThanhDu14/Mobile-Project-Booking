@@ -27,6 +27,8 @@ data class OwnerStatisticsResult(
     val peakHours: List<OwnerPeakHour>,
     val computedAt: Instant,
     val isPartialPeriod: Boolean,
+    val hasCompleteRevenue: Boolean = true,
+    val hasOccupancyBasis: Boolean = true,
 )
 
 interface OwnerStatisticsRepository {
