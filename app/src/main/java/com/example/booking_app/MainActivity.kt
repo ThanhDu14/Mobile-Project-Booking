@@ -233,25 +233,28 @@ class MainActivity : AppCompatActivity() {
         // Root đã chừa chỗ cho thanh hệ thống; không để BottomNav cộng thêm lần nữa.
         ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { _, insets -> insets }
         binding.bottomNav.setOnItemSelectedListener { item ->
+            if (navController.currentDestination?.id == R.id.notificationFragment) {
+                navController.popBackStack()
+            }
             when (item.itemId) {
                 R.id.tab_home -> {
                     navController.popBackStack(R.id.homeFragment, false, true)
                     true
                 }
                 R.id.tab_search -> {
-                    openCourtSearch()
+                    openPlayerTab(R.id.courtSearchFragment, saveState = true, restoreState = true)
                     true
                 }
                 R.id.tab_bookings -> {
-                    openMyBookings()
+                    openPlayerTab(R.id.myBookingsFragment, saveState = true)
                     true
                 }
                 R.id.tab_drop_in -> {
-                    openDropIn()
+                    openPlayerTab(R.id.nav_dropin, saveState = true)
                     true
                 }
                 R.id.tab_community -> {
-                    openCommunity()
+                    openPlayerTab(R.id.nav_community)
                     true
                 }
                 R.id.tab_owner_today -> {
@@ -259,7 +262,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 R.id.tab_owner_venues -> {
-                    openOwnerVenues()
+                    openOwnerTab(R.id.ownerVenueListFragment)
                     true
                 }
                 R.id.tab_owner_messages -> {
@@ -279,47 +282,19 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 R.id.tab_admin_applications -> {
-                    navController.navigate(
-                        R.id.adminApplicationQueueFragment,
-                        null,
-                        navOptions {
-                            launchSingleTop = true
-                            popUpTo(R.id.adminHomeFragment)
-                        },
-                    )
+                    openAdminTab(R.id.adminApplicationQueueFragment)
                     true
                 }
                 R.id.tab_admin_reports -> {
-                    navController.navigate(
-                        R.id.adminReportQueueFragment,
-                        null,
-                        navOptions {
-                            launchSingleTop = true
-                            popUpTo(R.id.adminHomeFragment)
-                        },
-                    )
+                    openAdminTab(R.id.adminReportQueueFragment)
                     true
                 }
                 R.id.tab_admin_users -> {
-                    navController.navigate(
-                        R.id.adminUserManagementFragment,
-                        null,
-                        navOptions {
-                            launchSingleTop = true
-                            popUpTo(R.id.adminHomeFragment)
-                        },
-                    )
+                    openAdminTab(R.id.adminUserManagementFragment)
                     true
                 }
                 R.id.tab_admin_tools -> {
-                    navController.navigate(
-                        R.id.adminToolsDashboardFragment,
-                        null,
-                        navOptions {
-                            launchSingleTop = true
-                            popUpTo(R.id.adminHomeFragment)
-                        },
-                    )
+                    openAdminTab(R.id.adminToolsDashboardFragment)
                     true
                 }
                 else -> {
@@ -330,82 +305,43 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        // Bấm lại tab đang chọn: không tạo lại màn hình. Đang ở trang Tài khoản (mở từ avatar của tab đó) thì về màn
-        // gốc của tab (spec 011 FR-029).
-        binding.bottomNav.setOnItemReselectedListener { item ->
-            if (navController.currentDestination?.id != R.id.accountFragment) return@setOnItemReselectedListener
-            when (item.itemId) {
-                R.id.tab_home -> navController.popBackStack(R.id.homeFragment, false)
-                R.id.tab_search -> navController.popBackStack(R.id.courtSearchFragment, false)
-                R.id.tab_bookings -> openMyBookings()
-                R.id.tab_drop_in -> openDropIn()
-                R.id.tab_community -> openCommunity()
-                R.id.tab_owner_today -> navController.popBackStack(R.id.ownerHomePlaceholderFragment, false)
-                R.id.tab_owner_venues -> openOwnerVenues()
-                R.id.tab_owner_messages -> openOwnerMessages()
+        // Cùng hành vi với Back khi Tài khoản hoặc Thông báo được mở trên tab hiện tại.
+        binding.bottomNav.setOnItemReselectedListener {
+            when (navController.currentDestination?.id) {
+                R.id.accountFragment, R.id.notificationFragment -> navController.popBackStack()
             }
         }
         navController.addOnDestinationChangedListener { _, destination, _ -> updateBottomNav(destination) }
     }
 
-    private fun openMyBookings() {
+    private fun openPlayerTab(@IdRes destinationId: Int, saveState: Boolean = false, restoreState: Boolean = false) =
+        openRoleTab(R.id.nav_player, R.id.homeFragment, destinationId, saveState, restoreState)
+
+    private fun openOwnerTab(@IdRes destinationId: Int) =
+        openRoleTab(R.id.nav_owner, R.id.ownerHomePlaceholderFragment, destinationId)
+
+    private fun openAdminTab(@IdRes destinationId: Int) =
+        openRoleTab(R.id.nav_admin, R.id.adminHomeFragment, destinationId)
+
+    private fun openRoleTab(
+        @IdRes roleGraph: Int,
+        @IdRes home: Int,
+        @IdRes destination: Int,
+        saveState: Boolean = false,
+        restoreState: Boolean = false,
+    ) {
+        // ID-based navigation starts in the current graph. Shared screens can sit above
+        // the role's home on the back stack, but outside the role's graph.
+        if (navController.currentDestination?.hierarchy?.any { it.id == roleGraph } != true) {
+            navController.popBackStack(home, false, saveState)
+        }
         navController.navigate(
-            R.id.myBookingsFragment,
+            destination,
             null,
             navOptions {
                 launchSingleTop = true
-                popUpTo(R.id.homeFragment) { saveState = true }
-            },
-        )
-    }
-
-    private fun openCourtSearch() {
-        navController.navigate(R.id.courtSearchFragment, null, navOptions {
-            launchSingleTop = true
-            restoreState = true
-            popUpTo(R.id.homeFragment) { saveState = true }
-        })
-    }
-
-    /** Tab Vãng lai (spec 080 T015): danh sách buổi, màn gốc `dropInListFragment` của graph `nav_dropin`. */
-    private fun openDropIn() {
-        navController.navigate(
-            R.id.nav_dropin,
-            null,
-            navOptions {
-                launchSingleTop = true
-                popUpTo(R.id.homeFragment) { saveState = true }
-            },
-        )
-    }
-
-    /** Tab Cộng đồng (spec 090 T019): màn gốc `communityHomeFragment` của graph `nav_community`. */
-    private fun openCommunity() {
-        navController.navigate(
-            R.id.nav_community,
-            null,
-            navOptions {
-                launchSingleTop = true
-                popUpTo(R.id.homeFragment)
-            },
-        )
-    }
-
-    private fun openOwnerVenues() = openOwnerTab(R.id.ownerVenueListFragment)
-
-    /**
-     * Mở màn gốc một tab chủ sân. Tab Tin nhắn nằm ở `nav_chat`, ngang hàng với `nav_owner`, nên từ đó NavController
-     * không tìm thấy id màn trong `nav_owner` và crash: về màn Hôm nay trước rồi mới điều hướng.
-     */
-    private fun openOwnerTab(@IdRes destinationId: Int) {
-        val inOwnerGraph = navController.currentDestination?.hierarchy?.any { it.id == R.id.nav_owner } == true
-        if (!inOwnerGraph) navController.popBackStack(R.id.ownerHomePlaceholderFragment, false)
-        navController.navigate(
-            destinationId,
-            null,
-            navOptions {
-                launchSingleTop = true
-                popUpTo(R.id.ownerHomePlaceholderFragment)
+                this.restoreState = restoreState
+                popUpTo(home) { this.saveState = saveState }
             },
         )
     }
@@ -424,8 +360,10 @@ class MainActivity : AppCompatActivity() {
         // Graph gốc quyết định menu; khách (lastRootGraph = null) dùng graph người chơi.
         val ownerMode = viewModel.lastRootGraph == R.id.nav_owner
         val adminMode = viewModel.lastRootGraph == R.id.nav_admin
+        val account = destination.id == R.id.accountFragment
+        val tabDestination = if (account) navController.previousBackStackEntry?.destination?.id else destination.id
         val tab = when {
-            adminMode -> when (destination.id) {
+            adminMode -> when (tabDestination) {
                 R.id.adminHomeFragment -> R.id.tab_admin_home
                 R.id.adminApplicationQueueFragment -> R.id.tab_admin_applications
                 R.id.adminReportQueueFragment -> R.id.tab_admin_reports
@@ -433,36 +371,21 @@ class MainActivity : AppCompatActivity() {
                 R.id.adminToolsDashboardFragment -> R.id.tab_admin_tools
                 else -> null
             }
-            ownerMode -> when (destination.id) {
+            ownerMode -> when (tabDestination) {
                 R.id.ownerHomePlaceholderFragment -> R.id.tab_owner_today
                 R.id.ownerCalendarFragment -> R.id.tab_owner_schedule
                 R.id.ownerBookingsFragment -> R.id.tab_owner_bookings
                 R.id.ownerVenueListFragment -> R.id.tab_owner_venues
                 R.id.ownerChatListFragment -> R.id.tab_owner_messages
-                // Không có tab Tài khoản: giữ sáng tab đã mở trang này (avatar ở Hôm nay → Hôm nay).
-                R.id.accountFragment ->
-                    when (navController.previousBackStackEntry?.destination?.id) {
-                        R.id.ownerVenueListFragment -> R.id.tab_owner_venues
-                        R.id.ownerChatListFragment -> R.id.tab_owner_messages
-                        else -> R.id.tab_owner_today
-                    }
-                else -> null
+                else -> if (account) R.id.tab_owner_today else null
             }
-            else -> when (destination.id) {
+            else -> when (tabDestination) {
                 R.id.homeFragment -> R.id.tab_home
                 R.id.courtSearchFragment -> R.id.tab_search
                 R.id.myBookingsFragment -> R.id.tab_bookings
                 R.id.dropInListFragment -> R.id.tab_drop_in
                 R.id.communityHomeFragment -> R.id.tab_community
-                // Giữ sáng tab đã mở trang Tài khoản.
-                R.id.accountFragment -> when (navController.previousBackStackEntry?.destination?.id) {
-                    R.id.courtSearchFragment -> R.id.tab_search
-                    R.id.myBookingsFragment -> R.id.tab_bookings
-                    R.id.dropInListFragment -> R.id.tab_drop_in
-                    R.id.communityHomeFragment -> R.id.tab_community
-                    else -> R.id.tab_home
-                }
-                else -> null
+                else -> if (account) R.id.tab_home else null
             }
         }
         val currentRootId = when {

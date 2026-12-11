@@ -1,6 +1,7 @@
 package com.example.booking_app.core.session
 
 import android.net.Uri
+import androidx.navigation.NavAction
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavGraph
@@ -15,7 +16,7 @@ class AccountEntryNavigatorTest {
 
     private val session = FakeSessionManager(SessionState.SignedOut(null))
     private val authNavigator = mockk<AuthNavigator>(relaxed = true)
-    private val navigator = DefaultAccountEntryNavigator(session, authNavigator)
+    private val navigator = DefaultAccountEntryNavigator(session, authNavigator, mockk())
     private val navController = mockk<NavController>(relaxed = true)
 
     private fun at(destinationId: Int, parentId: Int = R.id.nav_player) {
@@ -23,6 +24,7 @@ class AccountEntryNavigatorTest {
         val destination = mockk<NavDestination> {
             every { id } returns destinationId
             every { parent } returns graph
+            every { getAction(R.id.action_global_account) } returns mockk<NavAction>()
         }
         every { navController.currentDestination } returns destination
     }

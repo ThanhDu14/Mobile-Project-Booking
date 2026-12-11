@@ -87,7 +87,10 @@ class OwnerCalendarFragment : Fragment(R.layout.fragment_owner_calendar) {
         val input = TextInputLayout(requireContext()).apply {
             setHint(R.string.form_choose_date)
             setPadding(dp(24), dp(8), dp(24), dp(4))
-            addView(field, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(field, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
         }
         bindDateInput(field)
         val dialog = MaterialAlertDialogBuilder(requireContext())
