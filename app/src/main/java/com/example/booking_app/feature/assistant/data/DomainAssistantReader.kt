@@ -166,8 +166,10 @@ class DomainAssistantReader @Inject constructor(
                             action.matchedVenueName.isNullOrBlank() || action.quotedHourly == null) return@withTimeout false
                         val query = CourtSearchCriteria(keyword = action.matchedVenueName, requestedCourt = action.matchedCourtName,
                             boundedCandidates = true, window = window)
-                        val fresh = searches.search(query, null).first { it.complete }.venues.singleOrNull { it.id == id }
-                        if (fresh == null || fresh.window != window || fresh.matchedCourtId != action.courtId ||
+                        val results = searches.search(query, null).first { it.complete }.venues
+                        val duplicateName = results.count { normalizedSearchText(it.name) == normalizedSearchText(action.matchedVenueName) } > 1
+                        val fresh = results.singleOrNull { it.id == id }
+                        if (duplicateName || fresh == null || fresh.window != window || fresh.matchedCourtId != action.courtId ||
                             fresh.windowPricePerHour == null || session.currentUid() != uid) return@withTimeout false
                     }
                 }

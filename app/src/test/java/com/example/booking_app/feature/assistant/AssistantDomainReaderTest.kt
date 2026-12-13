@@ -122,4 +122,16 @@ class AssistantDomainReaderTest {
             assertEquals(op, expected.map { "v$it" }, result.cards.map { it.action?.venueId })
         }
     }
+
+    @Test fun `zero bound, invalid range and reader errors are never disguised as empty`() = runTest {
+        every { search.search(any(), null) } returns flowOf(CourtSearchPage(emptyList(), complete = true, capped = false))
+        val zero = AssistantLocalSearch.parse("Tìm sân dưới 0k/h")!!
+        assertTrue(zero.emptyRange)
+        val overflow = AssistantLocalSearch.parse("Sân trên 1000000000đ/h")!!
+        assertTrue(overflow.emptyRange)
+        every { search.search(any(), null) } throws IllegalStateException("network down")
+        assertTrue(runCatching { reader().search(AssistantPatch(districtId = "q12")) }.isFailure)
+        coEvery { bookings.getPage(any(), any(), 10) } throws IllegalStateException("offline")
+        assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
+    }
 }

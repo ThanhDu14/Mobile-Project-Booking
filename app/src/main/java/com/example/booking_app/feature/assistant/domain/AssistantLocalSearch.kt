@@ -15,10 +15,30 @@ data class AssistantLocalSearch(
                 """(?: (duoi|toi da|tren|tu) (\d+)\s*(k|nghin|ngan|d|dong)?(?: (?:mot |moi )?(gio|h))?)?(?: khong)?"""
         )
 
+        private val range = Regex(
+            """(?:(?:(?:tim|kiem|co|goi y) )?san(?: cau long)?(?: (?:o |tai )?(?:quan|q)\s*([1-9]|1[0-2]))? )?""" +
+                """tu (\d+) *(k|nghin|ngan|dong|d) (?:den|toi) (\d+) *(k|nghin|ngan|dong|d)(?: (?:mot |moi )?(gio|h))?"""
+        )
+
+        private fun amount(digits: String, scale: String): Long? {
+            val factor = if (scale in setOf("k", "nghin", "ngan")) 1000L else 1L
+            return digits.toLongOrNull()?.takeIf { it <= 1_000_000_000L / factor }?.times(factor)
+        }
+
         fun parse(text: String): AssistantLocalSearch? {
             // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
             if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
             val normalized = AssistantSearchHints.normalize(text)
+                .replace(Regex("""\bkhong (?:qua|vuot qua)\b"""), "toi da")
+                .replace(Regex("""\bgia (?=tu |duoi |tren |toi da )"""), "")
+            range.matchEntire(normalized)?.let {
+                val (district, low, lowScale, high, highScale, unit) = it.destructured
+                val area = district.ifEmpty { null }
+                val min = amount(low, lowScale)
+                val max = amount(high, highScale)
+                if (min == null || max == null || min > max) return AssistantLocalSearch(area, emptyRange = true)
+                return AssistantLocalSearch(area, min, max, askUnit = unit.isEmpty())
+            }
             val match = query.matchEntire(normalized)
                 ?: query.matchEntire("san $normalized")?.takeIf { it.groupValues[2].isNotEmpty() && it.groupValues[1].isEmpty() }
                 ?: return null
@@ -26,10 +46,7 @@ data class AssistantLocalSearch(
             val area = district.ifEmpty { null }
             if (digits.isEmpty()) return area?.let { AssistantLocalSearch(it) }
             if (op == "tu" && scale.isEmpty() && digits.length <= 2 && unit.isNotEmpty()) return null
-            val factor = if (scale in setOf("k", "nghin", "ngan")) 1000L else 1L
-            val raw = digits.toLongOrNull()
-            if (raw == null || raw > 1_000_000_000L / factor) return AssistantLocalSearch(area, emptyRange = true)
-            val price = raw * factor
+            val price = amount(digits, scale) ?: return AssistantLocalSearch(area, emptyRange = true)
             if (price == 0L && op == "duoi" || price == 1_000_000_000L && op == "tren") {
                 return AssistantLocalSearch(area, emptyRange = true)
             }

@@ -43,3 +43,52 @@ class AssistantWindowV2Test {
         assertNull(AssistantWindowQuery.parse("Sân 1 cơ sở A ngày 20/12/2026 từ 18h đến 18h30 còn trống không?"))
     }
 }
+
+class AssistantPriceRangeTest {
+    @Test fun keepBothBoundsAndAskWhenUnitsAreMissing() {
+        val exact = requireNotNull(AssistantLocalSearch.parse("Tìm sân Q12 từ 80k đến 120k/giờ"))
+        assertEquals("12",exact.district)
+        assertEquals(80000L,exact.min)
+        assertEquals(120000L,exact.max)
+        assertFalse(exact.askUnit)
+        assertTrue(requireNotNull(AssistantLocalSearch.parse("Từ 80k tới 120k")).askUnit)
+        assertTrue(requireNotNull(AssistantLocalSearch.parse("Từ 150k đến 120k/giờ")).emptyRange)
+        assertNull(AssistantLocalSearch.parse("Tìm sân từ 18h đến 20h"))
+        assertNull(AssistantLocalSearch.parse("Tìm sân từ 80k đến 120k/giờ có gửi xe"))
+        assertNull(AssistantLocalSearch.parse("Tìm sân từ 80k đến 120k/giờ rồi viết code"))
+        assertEquals(100000L, AssistantLocalSearch.parse("Sân không quá 100k/giờ")?.max)
+        assertEquals(99999L, AssistantLocalSearch.parse("Tìm sân giá dưới 100k/h")?.max)
+    }
+}
+
+class AssistantClarificationTest {
+    @Test fun explicitMalformedDatesAndTimesNeedCorrection() {
+        val query = "Sân 1 cơ sở A ngày 20/12/2026 từ 18h đến 19h còn trống không?"
+        assertNull(AssistantWindowQuery.clarification(query))
+        assertTrue(requireNotNull(AssistantWindowQuery.clarification(query.replace("20/12", "31/02"))).contains("Ngày"))
+        assertTrue(requireNotNull(AssistantWindowQuery.clarification(query.replace("18h", "6h"))).contains("sáng"))
+        assertTrue(requireNotNull(AssistantWindowQuery.clarification(query.replace("19h", "18h30"))).contains("60 phút"))
+    }
+}
+
+class AssistantCommonPlayerPhrasesTest {
+    @Test fun naturalNearOtherAndPersonalSchedulePhrasesRouteLocally() {
+        assertTrue(AssistantSearchHints.nearest("Có sân nào gần tôi không?"))
+        assertTrue(AssistantSearchHints.nearest("Sân nào gần đây?"))
+        assertFalse(AssistantSearchHints.nearest("Sân quận 10 có gần sân khác không?"))
+        assertTrue(AssistantSearchHints.isOtherSuggestion("Còn sân nào khác không?"))
+        assertTrue(AssistantSearchHints.isOtherSuggestion("Còn chỗ khác không?"))
+        assertFalse(AssistantSearchHints.isOtherSuggestion("Cũng tiêu chí đó nhưng đổi chỗ khác giúp mình"))
+        assertEquals(
+            com.example.booking_app.core.assistant.AssistantActionKind.OPEN_MY_BOOKINGS,
+            AssistantLocalCommands.action("Tôi đã đặt sân nào?"),
+        )
+        assertEquals(
+            com.example.booking_app.core.assistant.AssistantActionKind.OPEN_MY_BOOKINGS,
+            AssistantLocalCommands.action("Tôi đã đặt bao nhiêu sân?"),
+        )
+        assertEquals("TODAY", AssistantFollowUp.bookingPeriod("Tối nay tôi có lịch không?"))
+        assertEquals("UPCOMING", AssistantFollowUp.bookingPeriod("Lịch gần nhất của tôi là gì?"))
+        assertEquals("RECENT", AssistantFollowUp.bookingPeriod("Xem lại đơn đặt sân gần nhất"))
+    }
+}

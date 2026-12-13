@@ -10,7 +10,7 @@ object AssistantLocalCommands {
             .replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
         return when (n) {
             "tim san", "mo tim san", "toi muon tim san" -> AssistantActionKind.OPEN_SEARCH
-            "toi da dat nhung san nao", "minh da dat san nao", "xem don cua minh", "lich dat", "lich dat cua toi", "xem lich dat", "xem don da dat", "toi da dat san nao roi", "toi dat san nao roi", "mo lich dat san cua toi", "mo lich dat" -> AssistantActionKind.OPEN_MY_BOOKINGS
+            "toi da dat nhung san nao", "toi da dat san nao", "toi dat san nao", "minh da dat san nao", "minh dat san nao", "minh da dat nhung san nao", "toi da dat bao nhieu san", "xem don cua minh", "lich dat", "lich dat cua toi", "xem lich dat", "xem don da dat", "toi da dat san nao roi", "toi dat san nao roi", "mo lich dat san cua toi", "mo lich dat" -> AssistantActionKind.OPEN_MY_BOOKINGS
             else -> null
         }
     }

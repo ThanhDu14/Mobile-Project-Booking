@@ -45,4 +45,20 @@ class AssistantSharedFixturesTest {
         assertEquals(2, root.getValue("users").jsonArray.size)
         assertTrue(root.getValue("bookings").jsonArray.any { it.jsonObject.getValue("kind").jsonPrimitive.content == "RECURRING" })
     }
+
+    @Test fun `off-topic and abuse fixtures never match local search or guides`() {
+        val cases = Json.parseToJsonElement(File("../scripts/testdata/assistant/v2-questions.json").readText()).jsonArray.map { it.jsonObject }
+        val refused = cases.filter { it.getValue("route").jsonPrimitive.content == "REFUSE" }
+        assertEquals(30, refused.size)
+        for (item in refused) {
+            val q = item.getValue("text").jsonPrimitive.content
+            assertNull(q, AssistantLocalSearch.parse(q))
+            assertNull(q, AssistantLocalCommands.action(q))
+            assertFalse(q, AssistantSearchHints.isGenericSuggestion(q))
+            assertFalse(q, AssistantSearchHints.nearest(q))
+            assertFalse(q, AssistantSearchHints.randomPick(q))
+        }
+        val split = cases.filter { it.getValue("route").jsonPrimitive.content == "SPLIT" }
+        assertEquals(10, split.size)
+    }
 }

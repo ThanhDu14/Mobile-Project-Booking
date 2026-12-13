@@ -4,19 +4,21 @@ package com.example.booking_app.feature.assistant.domain
 object AssistantFollowUp {
     private val change = Regex("""(?:doi sang|chuyen sang|doi qua|chuyen qua) (?:quan |huyen )?([a-z0-9 ]+)""")
     private val namedPrice = Regex("""(.+) ((?:duoi|tren|tu|toi da) \d+.*)""")
-    private val amount = Regex("""(?:duoi|tren|tu|toi da) \d+.*""")
-    private val day = Regex("""(hom nay|ngay mai|mai|tuan nay) (?:(?:toi|minh) )?(?:co lich(?: danh cau| dat san)?(?: khong)?|da dat san nao(?: roi)?|dat san nao|co don nao)""")
+    private val amount = Regex("""(?:gia )?(?:duoi|tren|tu|toi da|khong qua|khong vuot qua) \d+.*""")
+    private val day = Regex("""(hom nay|hnay|bua nay|toi nay|sang nay|chieu nay|ngay mai|mai|tuan nay) (?:(?:toi|minh|tui) )?(?:co keo nao (?:khong|hong)|co lich(?: danh cau| dat san)?(?: khong)?|da dat san nao(?: roi)?|dat san nao|co don nao)""")
 
     fun bookingPeriod(text: String): String? {
         val n = AssistantSearchHints.normalize(text)
         return when (n) {
             "lich sap toi", "lich sap toi cua minh", "lich sap toi cua toi", "xem lich sap toi",
-            "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi" -> "UPCOMING"
+            "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi",
+            "lich gan nhat cua toi", "lich gan nhat cua toi la gi", "lich dat gan nhat" -> "UPCOMING"
+            "xem lai don dat san gan nhat", "don dat san gan nhat", "don gan nhat cua toi" -> "RECENT"
             "hnay minh co lich ko", "lich hom nay", "lich dat hom nay", "lich cua toi hom nay" -> "TODAY"
             "lich ngay mai", "lich dat ngay mai" -> "TOMORROW"
-            "lich cua toi tuan nay", "lich tuan nay", "lich dat tuan nay", "xem lich tuan nay" -> "THIS_WEEK"
+            "check lich dat san tuan nay cua minh", "lich cua toi tuan nay", "lich tuan nay", "lich dat tuan nay", "xem lich tuan nay" -> "THIS_WEEK"
             else -> when (day.matchEntire(n)?.groupValues?.get(1)) {
-                "hom nay" -> "TODAY"
+                "hom nay", "hnay", "bua nay", "toi nay", "sang nay", "chieu nay" -> "TODAY"
                 "mai", "ngay mai" -> "TOMORROW"
                 "tuan nay" -> "THIS_WEEK"
                 else -> null

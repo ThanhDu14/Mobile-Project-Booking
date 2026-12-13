@@ -22,7 +22,7 @@ object AssistantSearchHints {
         val n = normalize(text)
         return searchStart.containsMatchIn(n) && numberedDistrict.containsMatchIn(n) && !continuation.containsMatchIn(n)
     }
-    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y) )?san(?: cau long)? (?:gan day|gan toi|gan minh|gan nhat|quanh day)""")
+    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:san|cho)(?: cau long)?(?: nao)? (?:gan day|gan toi|gan minh|gan nhat|quanh day)(?: khong)?""")
     private val random = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:danh cau|tim|kiem|chon|goi y|de xuat) )?(?:cho (?:toi|minh) )?(?:(?:mot|1) )?san(?: cau long)? (?:ngau nhien|bat ky|random)""")
     private val district = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:tim|kiem|chon|goi y|de xuat) (?:mot |1 )?san(?: cau long)? (?:o |tai )?(?:quan |huyen )?([a-z]+(?: [a-z]+){0,3})""")
     fun nearest(text: String) = near.matches(normalize(text))
@@ -30,7 +30,8 @@ object AssistantSearchHints {
     fun districtCandidate(text: String) = district.matchEntire(normalize(text))?.groupValues?.get(1)
     private val simplePick = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:goi y|de xuat|chon|kiem|tim|recommend|chot)(?: (?:giup|ho|cho))?(?: (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui)(?: danh)?)?""")
     fun isGenericSuggestion(text: String) = normalize(text).let { it in generic || simplePick.matches(it) }
-    fun isOtherSuggestion(text: String) = normalize(text) in setOf("cho minh san khac", "co cho khac khong", "co san khac khong", "san khac", "goi y san khac")
+    private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong)?""")
+    fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
     fun options(text: String, previousVenueIds: Set<String> = emptySet()): AssistantSearchOptions {
         val n = normalize(text)

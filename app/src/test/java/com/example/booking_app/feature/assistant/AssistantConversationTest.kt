@@ -89,4 +89,14 @@ class AssistantConversationTest {
         }
         assertEquals(emptyList<String>(), failures)
     }
+
+    @Test fun `crossing midnight keeps explicit prior date while new tomorrow follows current day`() {
+        val beforeMidnight = AssistantPatch(districtId = "q12", date = "2026-12-13", startTime = "1900", endTime = "2100")
+        val kept = requireNotNull(AssistantFollowUp.verifiedMerge(beforeMidnight, AssistantPatch(districtId = "tb"), "Đổi sang Tân Bình", null))
+        assertEquals("2026-12-13", kept.date)
+        assertEquals("tb", kept.districtId)
+        val afterMidnight = requireNotNull(AssistantFollowUp.verifiedMerge(beforeMidnight, AssistantPatch(date = "2026-12-15"), "Đổi sang ngày mai", null))
+        assertEquals("2026-12-15", afterMidnight.date)
+        assertEquals("1900", afterMidnight.startTime)
+    }
 }

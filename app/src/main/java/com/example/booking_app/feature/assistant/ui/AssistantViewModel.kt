@@ -192,6 +192,10 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result)
                 return
             }
+            AssistantWindowQuery.clarification(text)?.let { prompt ->
+                accept(current, AssistantPresentation.create(prompt, sourceVersion = "040"))
+                return
+            }
             val period = AssistantFollowUp.bookingPeriod(text)
             if (period != null) {
                 val result = reader.myBookings(period)
@@ -307,12 +311,12 @@ class AssistantViewModel @Inject constructor(
             } else if (reply.missingField != null) {
                 AssistantPresentation.create(question(reply.missingField), sourceVersion = "023")
             } else when (reply.intent) {
-                AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback()
+                AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback(text)
                 AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> reader.search(merged, searchOptions)
                 AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> reader.myBookings(merged.period)
-                AssistantIntent.POLICY -> guides?.topic("CANCEL") ?: fallback()
+                AssistantIntent.POLICY -> guides?.topic("CANCEL") ?: fallback(text)
                 AssistantIntent.OFF_TOPIC -> AssistantPresentation.create("Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?", sourceVersion = "023")
-                AssistantIntent.UNCLEAR -> fallback()
+                AssistantIntent.UNCLEAR -> fallback(text)
             }
             if (!valid(current)) return
             operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, reply.missingField, merged).copy(guideTopic = reply.guideTopic) } }
@@ -328,7 +332,8 @@ class AssistantViewModel @Inject constructor(
             val failure = e as? AssistantFailure
             supportId = failure?.supportId ?: supportId
             if (!reading) source = failure?.source ?: source
-            if (awaitingProvider && (failure?.reason in setOf("BUSY", "UNAVAILABLE", "TIMEOUT") ||
+            failure?.retryAfterSeconds?.let { retryUntil = System.nanoTime() + it * 1_000_000_000L }
+            if (awaitingProvider && (failure?.reason in setOf("BUSY", "UNAVAILABLE", "TIMEOUT", "SERVICE_LIMIT", "PERSONAL_LIMIT") ||
                     e is com.example.booking_app.core.network.AppError.Network)) {
                 val guide = guides?.offline(text)
                 if (guide != null) {
@@ -347,8 +352,6 @@ class AssistantViewModel @Inject constructor(
                 failure?.code == "MODEL_TIMEOUT" -> R.string.assistant_timeout_v2
                 else -> null
             }
-            val seconds = failure?.retryAfterSeconds
-            if (seconds != null) retryUntil = System.nanoTime() + seconds * 1_000_000_000L
             val wait = (retryUntil - System.nanoTime()).coerceAtLeast(0L)
             state.update { it.copy(phase = AssistantPhase.FAILED, notice = notice,
                 retryText = if (failure?.reason in setOf("SERVICE_LIMIT", "PERSONAL_LIMIT", "AUTH_REQUIRED") || failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT", "OFF_TOPIC_LOCKED",
@@ -448,8 +451,21 @@ class AssistantViewModel @Inject constructor(
     }
     fun accepts(effect: AssistantNavigation) = if (effect.correlation != null) valid(effect.correlation)
         else uid == null && effect.guestEpoch == guestEpoch && state.value.available
-    private fun fallback() = AssistantPresentation.create("Bạn muốn tìm sân, xem lịch đặt hay xem hướng dẫn sử dụng?", actions = listOf(
-        AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "023")
+    private fun fallback(text: String = ""): AssistantPresentation {
+        val n = AssistantSearchHints.normalize(text)
+        val prompt = when {
+            Regex("""\b(?:lam sao|cach|the nao|o dau|vi sao|tai sao)\b""").containsMatchIn(n) ->
+                "Nội dung hướng dẫn này chưa có thông tin xác minh trong tài liệu hiện tại. Bạn có thể mở Tìm sân hoặc Lịch đặt để kiểm tra trực tiếp."
+            Regex("""\b(?:ket thuc|truoc \d|gio)\b""").containsMatchIn(n) ->
+                "Bạn muốn tìm sân ở khu vực nào, từ mấy giờ đến mấy giờ?"
+            else -> "Bạn muốn tìm sân, xem lịch đặt hay xem hướng dẫn sử dụng?"
+        }
+        return AssistantPresentation.create(
+            prompt,
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)),
+            sourceVersion = "023",
+        )
+    }
     private fun question(field: String) = when (field) {
         "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Hãy ghi rõ sáng hoặc tối."
         "priceUnit" -> "Ngân sách bạn nói là cho mỗi giờ hay tổng cả buổi?"; "venue" -> "Bạn muốn chọn cơ sở nào?"

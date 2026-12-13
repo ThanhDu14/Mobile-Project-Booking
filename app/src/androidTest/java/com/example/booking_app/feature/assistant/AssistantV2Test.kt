@@ -3,6 +3,7 @@ package com.example.booking_app.feature.assistant
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
 import com.example.booking_app.core.session.*
 import com.example.booking_app.feature.assistant.data.JsonAssistantGuideCatalog
 import com.example.booking_app.feature.assistant.domain.*
@@ -20,6 +21,68 @@ class AssistantV2Test {
     @Test fun directQuestionsSurviveAnOutage() = runBlocking {
         org.junit.Assume.assumeTrue(isolatedFixtureContext().packageName == "com.example.booking_app.adminlocal")
         exercise(null)
+    }
+
+    @Test fun switchingAccountPreventsCrossUserBookingsAndWritesNothing() = runBlocking {
+        val context = isolatedFixtureContext()
+        org.junit.Assume.assumeTrue(context.packageName == "com.example.booking_app.adminlocal")
+        val catalog = JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json").bufferedReader().use { it.readText() })
+        val session = AssistantFixtureSession("player-a")
+        session.sessionState.value = SessionState.SignedIn("player-a", AppRole.PLAYER, true)
+        val mode = object : AppModeController {
+            override val mode = MutableStateFlow(AppMode.PLAYER)
+            override fun modeFor(state: SessionState) = AppMode.PLAYER
+            override suspend fun switchTo(target: AppMode) = error("No mode changes")
+        }
+        val api = object : AssistantApi {
+            override suspend fun parse(request: AssistantRequest) = error("No AI call expected")
+            override suspend fun usage(requestId: String?) = AssistantUsage(serviceAvailable = false)
+        }
+        val history = object : AssistantHistory {
+            private val store = mutableMapOf<String, MutableList<AssistantMessage>>()
+            override suspend fun load(uid: String) = store[uid]?.toList().orEmpty()
+            override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean {
+                if (session.currentUid() != correlation.uid) return false
+                store.getOrPut(correlation.uid) { mutableListOf() }.add(message)
+                return true
+            }
+            override suspend fun clear(uid: String) { store.remove(uid) }
+        }
+        var writeCalls = 0
+        val reader = object : AssistantReader {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = error("Unexpected")
+            override suspend fun myBookings(period: String?): AssistantPresentation {
+                val owner = session.currentUid() ?: error("No user")
+                return AssistantPresentation.create("bookings-$owner", sourceVersion = "060", complete = true)
+            }
+            override suspend fun validateAction(action: AssistantAction): Boolean {
+                if (action.kind == AssistantActionKind.OPEN_BOOKING_DETAIL) {
+                    return action.bookingId == "booking-${session.currentUid()}"
+                }
+                writeCalls++
+                return false
+            }
+        }
+        val vm = AssistantViewModel(api, history, reader, AssistantGuideProvider { catalog }, session, mode, AssistantHistoryOperationCoordinator())
+        try {
+            withTimeout(10_000L) {
+                vm.uiState.first { it.guidesReady && it.usageKnown && !it.guest }
+                withContext(Dispatchers.Main) { vm.send("Tôi đặt sân nào rồi?") }
+                val first = vm.uiState.first { it.messages.size >= 2 }
+                assertTrue(first.messages.last().text.startsWith("bookings-player-a"))
+                session.sessionState.value = SessionState.SignedIn("player-b", AppRole.PLAYER, true)
+                val switched = vm.uiState.first { it.messages.isEmpty() && it.usageKnown }
+                assertTrue(switched.messages.isEmpty())
+                withContext(Dispatchers.Main) { vm.send("Tôi đặt sân nào rồi?") }
+                val second = vm.uiState.first { it.messages.size >= 2 }
+                assertTrue(second.messages.last().text.startsWith("bookings-player-b"))
+                assertFalse(second.messages.any { it.text.contains("player-a") })
+                assertFalse(reader.validateAction(AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = "booking-player-a")))
+                assertEquals(0, writeCalls)
+            }
+        } finally {
+            vm.viewModelScope.cancel()
+        }
     }
 
     @Test fun localProvider() = runBlocking {

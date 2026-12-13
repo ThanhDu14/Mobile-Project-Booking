@@ -10,6 +10,18 @@ object AssistantWindowQuery {
         RegexOption.IGNORE_CASE,
     )
 
+    /** An invalid explicit date or ambiguous hour must never turn into a different booking. */
+    fun clarification(text: String): String? {
+        val values = pattern.matchEntire(text.trim().replace(Regex("""\s+"""), " "))?.groupValues ?: return null
+        if (runCatching { LocalDate.of(values[5].toInt(), values[4].toInt(), values[3].toInt()) }.isFailure) {
+            return "Ngày bạn nhập không hợp lệ. Bạn kiểm tra lại ngày, tháng và năm nhé."
+        }
+        if (listOf(6, 9).any { values[it].toInt() in 1..11 && values[it + 2].isEmpty() }) {
+            return "Bạn muốn chơi buổi sáng hay buổi tối? Bạn có thể ghi rõ 6h sáng hoặc 18h."
+        }
+        return if (parse(text) == null) "Hãy chọn giờ kết thúc sau giờ bắt đầu ít nhất 60 phút, theo từng khung 30 phút." else null
+    }
+
     fun parse(text: String): AssistantPatch? {
         val values = pattern.matchEntire(text.trim().replace(Regex("""\s+"""), " "))?.groupValues ?: return null
         val day = runCatching { LocalDate.of(values[5].toInt(), values[4].toInt(), values[3].toInt()) }.getOrNull() ?: return null
