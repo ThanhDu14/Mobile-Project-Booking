@@ -64,6 +64,51 @@ class AssistantViewModelGuideTest {
         val api = Api(aiEnabled, usagePending); val history = History()
         return Triple(AssistantViewModel(api, history, reader, provider, session, mode, gate), api, history)
     }
+    @Test fun `price refinement and unit answer keep district without model calls`() = runTest {
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun namedDistrictId(name: String) = if (name == "tan binh") "tb" else null
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                return Reader().search(patch, options)
+            }
+        }
+        val (vm, api, _) = setup(reader = reader, aiEnabled = false); runCurrent()
+        fun ask(q: String) { vm.send(q); runCurrent() }
+        ask("Tìm sân quận 12")
+        ask("Dưới 100k/giờ")
+        assertEquals("q12", seen.last().districtId)
+        assertEquals(99999L, seen.last().priceMax)
+        ask("Đổi sang Tân Bình")
+        assertEquals("tb", seen.last().districtId)
+        assertEquals(99999L, seen.last().priceMax)
+        ask("Tối đa 80k")
+        assertEquals(3, seen.size)
+        ask("Theo giờ")
+        assertEquals(80000L, seen.last().priceMax)
+        assertEquals("tb", seen.last().districtId)
+        ask("Tìm sân Tân Bình dưới 90k/giờ")
+        assertEquals(89999L, seen.last().priceMax)
+        assertEquals("tb", seen.last().districtId)
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun `common personal schedule questions use only signed-in reader`() = runTest {
+        val periods = mutableListOf<String?>()
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun myBookings(period: String?): AssistantPresentation {
+                periods += period
+                return Reader().myBookings(period)
+            }
+        }
+        val (vm, api, _) = setup(reader = reader, aiEnabled = false); runCurrent()
+        for (q in listOf("Tuần này tôi đã đặt sân nào?", "Lịch sắp tới của mình", "Hôm nay tôi có lịch đánh cầu không?", "Ngày mai tôi có lịch không?")) {
+            vm.send(q); runCurrent()
+        }
+        assertEquals(listOf("THIS_WEEK", "UPCOMING", "TODAY", "TOMORROW"), periods)
+        assertTrue(api.calls.isEmpty())
+    }
+
     @Test fun `DuBai fixed guide and local navigation work without model calls when service is off`() = runTest {
         val (vm, api, _) = setup(aiEnabled = false); runCurrent()
         vm.send("xin chào"); runCurrent()

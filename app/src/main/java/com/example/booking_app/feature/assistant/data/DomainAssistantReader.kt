@@ -100,19 +100,31 @@ class DomainAssistantReader @Inject constructor(
         val loaded = pages.flatMap { it.bookings }.filter { it.userId == uid }.distinctBy { it.bookingId }.filter { booking ->
             val day = Instant.ofEpochMilli(booking.startAtMillis).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
             when (period) {
+                "TODAY" -> day == today
+                "TOMORROW" -> day == today.plusDays(1)
                 "THIS_WEEK" -> day >= week && day < week.plusDays(7)
                 "UPCOMING" -> booking.startAtMillis >= now && booking.status in setOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED)
                 else -> true
             }
-        }.sortedByDescending { it.startAtMillis }
+        }.let { rows ->
+            if (period in setOf("UPCOMING", "TODAY", "TOMORROW")) rows.sortedBy { it.startAtMillis }
+            else rows.sortedByDescending { it.startAtMillis }
+        }
+        val scope = when (period) {
+            "TODAY" -> "hôm nay"
+            "TOMORROW" -> "ngày mai"
+            "THIS_WEEK" -> "tuần này"
+            "UPCOMING" -> "sắp tới"
+            else -> "phù hợp"
+        }
         val complete = pages.all { it.nextCursor == null }
         val cards = loaded.take(3).map { booking -> AssistantCard(
             booking.venueSnapshot.name,
             "${AssistantDisplay.time(booking.startAtMillis)} · ${status(booking.status)}\nTổng tiền đơn: ${AssistantDisplay.money(booking.finance.total)}",
             AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = booking.bookingId)) }
         AssistantPresentation.create(
-            if (loaded.isEmpty()) "Không có đơn phù hợp trong phần đã tải. Mở Lịch đặt để xem đầy đủ các nhóm trạng thái."
-            else "Có ${loaded.size} đơn phù hợp trong phần đã tải${if (complete) "." else "; chưa bao phủ toàn bộ lịch sử."} Dưới đây là ${cards.size} đơn. Trạng thái có thể thay đổi sau khi tải.",
+            if (loaded.isEmpty()) "Không có đơn $scope trong phần đã tải. Mở Lịch đặt để xem đầy đủ các nhóm trạng thái."
+            else "Có ${loaded.size} đơn $scope trong phần đã tải${if (complete) "." else "; chưa bao phủ toàn bộ lịch sử."} Dưới đây là ${cards.size} đơn. Trạng thái có thể thay đổi sau khi tải.",
             cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)) else emptyList(),
             checkedAtMillis = now, sourceVersion = "Lịch đặt 060", complete = complete)
     }

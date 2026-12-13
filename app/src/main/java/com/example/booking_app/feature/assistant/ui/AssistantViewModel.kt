@@ -192,32 +192,33 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result)
                 return
             }
-            val filters = AssistantLocalSearch.parse(text)
+            val period = AssistantFollowUp.bookingPeriod(text)
+            if (period != null) {
+                val result = reader.myBookings(period)
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        patch = AssistantPatch()
+                        context = AssistantContext(intent = AssistantIntent.MY_BOOKINGS)
+                    }
+                }
+                accept(current, result)
+                return
+            }
+            val filters = AssistantFollowUp.filters(text, requestContext, base, reader)
             if (filters != null) {
-                if (filters.emptyRange) {
+                if (filters.invalidPrice) {
                     accept(current, AssistantPresentation.create("Không có giá phù hợp với khoảng này. Bạn thử mức giá khác nhé.",
                         actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020"))
                     return
                 }
-                if (filters.askUnit) {
-                    accept(current, AssistantPresentation.create(question("priceUnit"), sourceVersion = "023"))
-                    return
-                }
-                val district = filters.district?.let { reader.activeDistrictId(it) }
-                if (filters.district != null && district == null) {
-                    accept(current, fallback())
-                    return
-                }
-                val criteria = AssistantPatch(
-                    districtId = district, priceMin = filters.min, priceMax = filters.max,
-                    priceUnit = if (filters.min != null || filters.max != null) AssistantPriceUnit.HOUR else null,
-                    sort = "RATING",
-                )
-                val result = reader.search(criteria, searchOptions)
+                val criteria = filters.patch
+                val pending = if (filters.needsUnit) "priceUnit" else null
+                val result = if (pending != null) AssistantPresentation.create(question(pending), sourceVersion = "023")
+                    else reader.search(criteria, searchOptions)
                 operations.ifCurrent(current) {
                     if (valid(current)) {
                         patch = criteria
-                        context = AssistantContext.of(AssistantIntent.SEARCH, null, criteria)
+                        context = AssistantContext.of(AssistantIntent.SEARCH, pending, criteria)
                     }
                 }
                 accept(current, result)
@@ -310,7 +311,8 @@ class AssistantViewModel @Inject constructor(
             displayed = "ERROR"
             val notice = when {
                 e is com.example.booking_app.core.network.AppError.Network -> R.string.assistant_network_v2
-                failure?.reason == "AUTH_REQUIRED" -> R.string.assistant_auth_v2
+                failure?.reason == "PERSONAL_LIMIT" || failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT") -> R.string.assistant_personal_limit
+                failure?.reason == "AUTH_REQUIRED" || failure?.code == "UNAUTHENTICATED" -> R.string.assistant_auth_v2
                 failure?.reason == "SERVICE_LIMIT" || failure?.code == "SERVICE_BUDGET_LIMIT" -> R.string.assistant_service_limit
                 failure?.reason == "BUSY" -> R.string.assistant_busy_v2
                 failure?.code == "MODEL_TIMEOUT" -> R.string.assistant_timeout_v2
@@ -320,7 +322,7 @@ class AssistantViewModel @Inject constructor(
             if (seconds != null) retryUntil = System.nanoTime() + seconds * 1_000_000_000L
             val wait = (retryUntil - System.nanoTime()).coerceAtLeast(0L)
             state.update { it.copy(phase = AssistantPhase.FAILED, notice = notice,
-                retryText = if (failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT", "OFF_TOPIC_LOCKED",
+                retryText = if (failure?.reason in setOf("SERVICE_LIMIT", "PERSONAL_LIMIT", "AUTH_REQUIRED") || failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT", "OFF_TOPIC_LOCKED",
                     "ACCOUNT_LOCKED", "ACCOUNT_DELETING", "UNAUTHENTICATED", "SERVICE_BUDGET_LIMIT")) null else text,
                 retryEnabled = wait == 0L, error = if (notice == null) errorText(e) else null) }
             if (wait > 0) viewModelScope.launch {

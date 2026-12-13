@@ -58,10 +58,13 @@ class AssistantV2Test {
             override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage) = true
             override suspend fun clear(uid: String) = Unit
         }
+        var offline = false
         val reader = object : AssistantReader {
             override suspend fun activeDistrictId(number: String) = if (number == "12") "q12" else null
-            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) =
-                AssistantPresentation.create("${patch.districtId ?: "all"}-${options.limit}", sourceVersion = "020", complete = true)
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                if (offline) throw com.example.booking_app.core.network.AppError.Network
+                return AssistantPresentation.create("${patch.districtId ?: "all"}-${options.limit}", sourceVersion = "020", complete = true)
+            }
             override suspend fun myBookings(period: String?) = error("Unexpected read")
             override suspend fun validateAction(action: AssistantAction) = false
         }
@@ -103,6 +106,20 @@ class AssistantV2Test {
                     val answer = vm.uiState.first { it.messages.size >= size + 2 }.messages.last()
                     assertEquals(expected, answer.text)
                 }
+                val generation = vm.uiState.value.sessionGeneration
+                val query = "Tìm sân ở Quận 12"
+                offline = true
+                withContext(Dispatchers.Main) { vm.send(query) }
+                val failed = vm.uiState.first { it.retryText == query }
+                assertEquals(com.example.booking_app.R.string.assistant_network_v2, failed.notice)
+                assertTrue(failed.retryEnabled)
+                offline = false
+                withContext(Dispatchers.Main) { vm.send(query) }
+                val recovered = vm.uiState.first { it.phase == AssistantPhase.READY && it.messages.size >= failed.messages.size + 2 }
+                assertEquals(generation, recovered.sessionGeneration)
+                assertNull(recovered.notice)
+                assertNull(recovered.retryText)
+                assertEquals("q12-3", recovered.messages.last().text)
                 assertEquals(0, calls)
             }
         } finally {

@@ -24,6 +24,28 @@ class AssistantDomainReaderTest {
     private val session = mockk<SessionManager> { every { currentUid() } returns "a" }
     private val clock = mockk<AppClock> { every { now() } returns 1_796_440_000_000L }
     private fun reader() = DomainAssistantReader(search, bookings, venues, session, clock, mockk(), mockk())
+    @Test fun `hourly operator results match 020 before limiting cards`() = runTest {
+        val prices = listOf(99999L, 100000L, 100001L, null)
+        val rows = mapOf("dưới" to listOf("v0"), "tối đa" to listOf("v0", "v1"),
+            "trên" to listOf("v2"), "từ" to listOf("v1", "v2"))
+        every { search.search(any(), null) } answers {
+            val criteria = firstArg<CourtSearchCriteria>()
+            val available = prices.mapIndexedNotNull { index, price ->
+                if (criteria.acceptsPrice(price)) HomeVenue("v$index", "Cơ sở $index", "Quận 1", null, price!!, 4.0, 1) else null
+            }
+            flowOf(CourtSearchPage(available, complete = true, capped = false))
+        }
+        for ((operator, ids) in rows) {
+            val parsed = requireNotNull(AssistantLocalSearch.parse("Sân $operator 100k/giờ"))
+            val result = reader().search(AssistantPatch(priceMin = parsed.min, priceMax = parsed.max, priceUnit = AssistantPriceUnit.HOUR))
+            assertEquals(operator, ids, result.cards.map { it.action?.venueId })
+        }
+        val incomplete = reader().search(AssistantPatch(date = "2026-12-20", startTime = "1800"))
+        assertTrue(incomplete.cards.isEmpty())
+        assertTrue(incomplete.text.contains("giờ"))
+        verify(exactly = 4) { search.search(any(), null) }
+    }
+
     @Test fun `nearest hands location to native search only on click`() = runTest {
         val result = reader().search(AssistantPatch(sort = "NEAREST"))
         assertEquals(AssistantActionKind.OPEN_SEARCH, result.actions.single().kind)
