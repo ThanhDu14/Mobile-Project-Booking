@@ -23,7 +23,7 @@ class AssistantDomainReaderTest {
     private val venues = mockk<VenueDetailRepository>()
     private val session = mockk<SessionManager> { every { currentUid() } returns "a" }
     private val clock = mockk<AppClock> { every { now() } returns 1_796_440_000_000L }
-    private fun reader() = DomainAssistantReader(search, bookings, venues, session, clock, mockk())
+    private fun reader() = DomainAssistantReader(search, bookings, venues, session, clock, mockk(), mockk())
     @Test fun `public results are bounded and total budget is never treated as hourly price`() = runTest {
         val result = reader().search(AssistantPatch(priceMax = 100000, priceUnit = AssistantPriceUnit.TOTAL))
         assertTrue(result.cards.isEmpty()); assertTrue(result.text.contains("tổng"))

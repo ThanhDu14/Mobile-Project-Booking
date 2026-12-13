@@ -1,6 +1,7 @@
 package com.example.booking_app.feature.assistant.ui
 
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.example.booking_app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.booking_app.core.assistant.AssistantAction
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 data class AssistantUiState(
     val initialized: Boolean = false, val usageKnown: Boolean = false, val sessionGeneration: Long = 0, val guidesReady: Boolean = false, val available: Boolean = false, val guest: Boolean = true, val phase: AssistantPhase = AssistantPhase.IDLE,
     val messages: List<AssistantMessage> = emptyList(), val usage: AssistantUsage = AssistantUsage(),
+    val retryText: String? = null, val retryEnabled: Boolean = true, val notice: Int? = null,
     val error: String? = null, val clearing: Boolean = false, val clearFailed: Boolean = false, val historyFailed: Boolean = false,
 )
 data class AssistantNavigation(val action: AssistantAction, val correlation: AssistantCorrelation?, val guestEpoch: Long)
@@ -63,6 +65,7 @@ class AssistantViewModel @Inject constructor(
                 val nextUid = (s as? SessionState.SignedIn)?.uid?.takeIf { available }
                 val oldUid = uid
                 usageJob?.cancel(); usageJob = null; usageVersion++
+                retryUntil = 0L; lastSubmitted = null
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
@@ -105,6 +108,9 @@ class AssistantViewModel @Inject constructor(
             catch (_: Exception) { /* Guide buttons remain available when usage cannot be refreshed. */ }
         }
     }
+    private var retryUntil = 0L
+    private var lastSubmitted: String? = null
+
     fun send(text: String) {
         val account = uid ?: return
         if (!state.value.available || state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
@@ -112,9 +118,15 @@ class AssistantViewModel @Inject constructor(
         if ((state.value.usage.lockedUntil ?: 0) > System.currentTimeMillis()) {
             state.update { it.copy(error = "Ô nhập đang tạm khóa. Bạn vẫn dùng được các nút hướng dẫn.") }; return
         }
+        if (lastSubmitted == text && state.value.phase in setOf(AssistantPhase.SUBMITTING, AssistantPhase.READING)) return
+        val deadline = System.nanoTime() + 9_000_000_000L
+        lastSubmitted = text
         viewModelScope.launch {
             val current = runCatching { operations.newRequest(account) }.getOrNull() ?: return@launch
-            val deadline = System.nanoTime() + 15_000_000_000L
+            val localId = java.util.UUID.randomUUID().toString()
+            var supportId: String? = null
+            var source = "DIRECT"
+            var displayed = "DIRECT"
             suspend fun <T> withinDeadline(block: suspend () -> T): T {
                 val remaining = (deadline - System.nanoTime()) / 1_000_000
                 if (remaining <= 0) throw AssistantFailure("MODEL_TIMEOUT")
@@ -126,7 +138,7 @@ class AssistantViewModel @Inject constructor(
                 if (!valid(current)) return@launch
                 val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))
                 if (!history.append(current, user)) return@launch
-                operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null) } }
+                operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null, retryText = null, notice = null) } }
                 val previousVenueIds = state.value.messages.asSequence().filter { !it.fromUser && it.conversationId == current.conversationId }
                     .flatMap { it.cards.asSequence() }.mapNotNull { it.action?.venueId }.take(150).toSet()
                 val searchOptions = AssistantSearchHints.options(text, previousVenueIds)
@@ -140,6 +152,44 @@ class AssistantViewModel @Inject constructor(
                     val result = withinDeadline { reader.search(base, searchOptions) }
                     accept(current, result); return@launch
                 }
+                val windowQuery = AssistantWindowQuery.parse(text)
+                if (windowQuery != null) {
+                    val result = withinDeadline { reader.search(windowQuery, searchOptions) }
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            patch = windowQuery
+                            context = AssistantContext.of(AssistantIntent.SEARCH, null, windowQuery)
+                        }
+                    }
+                    accept(current, result)
+                    return@launch
+                }
+                val filters = AssistantLocalSearch.parse(text)
+                if (filters != null) {
+                    if (filters.askUnit) {
+                        accept(current, AssistantPresentation.create(question("priceUnit"), sourceVersion = "023"))
+                        return@launch
+                    }
+                    val district = filters.district?.let { withinDeadline { reader.activeDistrictId(it) } }
+                    if (filters.district != null && district == null) {
+                        accept(current, fallback())
+                        return@launch
+                    }
+                    val criteria = AssistantPatch(
+                        districtId = district, priceMin = filters.min, priceMax = filters.max,
+                        priceUnit = if (filters.min != null || filters.max != null) AssistantPriceUnit.HOUR else null,
+                        sort = "RATING",
+                    )
+                    val result = withinDeadline { reader.search(criteria, searchOptions) }
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            patch = criteria
+                            context = AssistantContext.of(AssistantIntent.SEARCH, null, criteria)
+                        }
+                    }
+                    accept(current, result)
+                    return@launch
+                }
                 val fixed = guides?.forText(text.trim())
                 if (fixed != null) { accept(current, fixed); return@launch }
                 val local = AssistantLocalCommands.action(text)
@@ -150,15 +200,27 @@ class AssistantViewModel @Inject constructor(
                     operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = if (local == AssistantActionKind.OPEN_SEARCH) AssistantContext(intent = AssistantIntent.SEARCH) else AssistantContext() } }
                     accept(current, result); return@launch
                 }
+                if (System.nanoTime() < retryUntil) throw AssistantFailure("RATE_LIMITED", "BUSY")
                 if (state.value.usageKnown && !state.value.usage.serviceAvailable) {
+                    displayed = "FALLBACK"
+                    refreshUsage()
                     accept(current, AssistantPresentation.create(
                         "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
                         actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-1"))
                     return@launch
                 }
+                source = "UNVERIFIED"
                 val reply = withinDeadline { api.parse(AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
                     contextRevision = current.contextRevision, text = text.trim(), context = requestContext)) }
                 if (!valid(current) || !current.accepts(reply)) return@launch
+                supportId = reply.supportId
+                source = reply.source ?: "UNVERIFIED"
+                displayed = when (source) {
+                    "GENERATED" -> "MODEL"
+                    "CACHE", "REPLAY" -> "CACHED"
+                    "FIXED" -> "DIRECT"
+                    else -> "UNVERIFIED"
+                }
                 operations.ifCurrent(current) { if (valid(current)) { usageVersion++; state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } } }
                 val merged = base.merge(reply.patch)
                 val result = if (reply.status == "PENDING") {
@@ -177,12 +239,38 @@ class AssistantViewModel @Inject constructor(
                 operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, reply.missingField, merged).copy(guideTopic = reply.guideTopic) } }
                 accept(current, result)
             } catch (_: TimeoutCancellationException) {
-                operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(phase = AssistantPhase.FAILED, error = "Yêu cầu đã hết thời gian. Gửi lại có thể sử dụng một lượt AI mới.") } }
+                displayed = "ERROR"
+                if (valid(current)) state.update { it.copy(phase = AssistantPhase.FAILED, retryText = text,
+                    retryEnabled = true, notice = R.string.assistant_timeout_v2) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (com.example.booking_app.BuildConfig.DEBUG) android.util.Log.w("DuBai", "request failure: " + ((e as? AssistantFailure)?.code ?: e.javaClass.simpleName))
-                operations.ifCurrent(current) {
-                    if (valid(current)) state.update { it.copy(phase = AssistantPhase.FAILED, error = errorText(e)) }
+                if (!valid(current)) return@launch
+                val failure = e as? AssistantFailure
+                supportId = failure?.supportId ?: supportId
+                displayed = "ERROR"
+                val notice = when {
+                    e is com.example.booking_app.core.network.AppError.Network -> R.string.assistant_network_v2
+                    failure?.reason == "AUTH_REQUIRED" -> R.string.assistant_auth_v2
+                    failure?.reason == "SERVICE_LIMIT" || failure?.code == "SERVICE_BUDGET_LIMIT" -> R.string.assistant_service_limit
+                    failure?.reason == "BUSY" -> R.string.assistant_busy_v2
+                    failure?.code == "MODEL_TIMEOUT" -> R.string.assistant_timeout_v2
+                    else -> null
+                }
+                val seconds = failure?.retryAfterSeconds
+                if (seconds != null) retryUntil = System.nanoTime() + seconds * 1_000_000_000L
+                val wait = (retryUntil - System.nanoTime()).coerceAtLeast(0L)
+                state.update { it.copy(phase = AssistantPhase.FAILED, notice = notice,
+                    retryText = if (failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT", "OFF_TOPIC_LOCKED",
+                        "ACCOUNT_LOCKED", "ACCOUNT_DELETING", "UNAUTHENTICATED", "SERVICE_BUDGET_LIMIT")) null else text,
+                    retryEnabled = wait == 0L, error = if (notice == null) errorText(e) else null) }
+                if (wait > 0) viewModelScope.launch {
+                    kotlinx.coroutines.delay(wait / 1_000_000L + 1)
+                    if (valid(current)) state.update { it.copy(retryEnabled = true) }
+                }
+            } finally {
+                if (valid(current)) lastSubmitted = null
+                if (com.example.booking_app.BuildConfig.DEBUG && valid(current)) {
+                    android.util.Log.d("DuBai", "local=$localId support=$supportId source=$source display=$displayed")
                 }
             }
         }
@@ -193,7 +281,7 @@ class AssistantViewModel @Inject constructor(
         val message = AssistantMessage(conversationId = c.conversationId, fromUser = false,
             text = AssistantInput.truncate(result.text + source, 600), cards = result.cards, actions = result.actions)
         if (!history.append(c, message)) return
-        operations.ifCurrent(c) { if (valid(c)) state.update { it.copy(messages = (it.messages + message).takeLast(50), phase = AssistantPhase.READY, error = null) } }
+        operations.ifCurrent(c) { if (valid(c)) state.update { it.copy(messages = (it.messages + message).takeLast(50), phase = AssistantPhase.READY, error = null, notice = null, retryText = null) } }
     }
     fun guide(topic: String) {
         val result = guides?.topic(topic) ?: return
@@ -216,14 +304,14 @@ class AssistantViewModel @Inject constructor(
             val fresh = uid?.let { operations.newConversation(it) }
             guestEpoch++; guestConversation = java.util.UUID.randomUUID().toString()
             patch = AssistantPatch(); context = AssistantContext()
-            state.update { it.copy(phase = AssistantPhase.IDLE, error = null) }
+            state.update { it.copy(phase = AssistantPhase.IDLE, error = null, notice = null, retryText = null) }
             if (fresh != null) guides?.topic("HELP")?.let { accept(fresh, it) }
         }
     }
     fun clearHistory(expectedSessionGeneration: Long? = null) {
         if (!state.value.available || state.value.clearing || (expectedSessionGeneration != null && expectedSessionGeneration != state.value.sessionGeneration)) return
         val account = uid
-        state.update { it.copy(clearing = true, error = null) }
+        state.update { it.copy(clearing = true, error = null, notice = null, retryText = null) }
         viewModelScope.launch {
             try {
                 if (account != null) { history.clear(account); operations.newConversation(account) }

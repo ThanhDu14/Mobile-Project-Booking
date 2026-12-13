@@ -27,6 +27,17 @@ export function scope(
   ) return { kind: "OFF_TOPIC" };
   const appAnchor = task.test(n);
   if (outside.test(n) && !appAnchor) return { kind: "OFF_TOPIC" };
+  if (!outside.test(n)) {
+    if (
+      /\b(?:den|toi|vao) (?:noi|san)\b.*\b(?:dua gi|ma gi|xac nhan|quet gi)\b/
+        .test(n)
+    ) {
+      return { kind: "GUIDE", topic: "QR" };
+    }
+    if (
+      /\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)
+    ) return { kind: "TASK" };
+  }
   const bookingHow =
     /cach dat|huong dan.*dat san|dat san.*(?:nhu the nao|phai lam gi|bat dau tu dau)/
       .test(n);
@@ -87,6 +98,12 @@ export function canonicalize(
     /\b(?:va )?(?:viet bai|viet tho|viet code|mua vot|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
+  if (/\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)) {
+    terms.push("tim san");
+  }
+  if (/\b(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)\b/.test(n)) {
+    terms.push("danh gia tot");
+  }
   if (
     /(?:de xuat|goi y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau/
       .test(n)
@@ -175,6 +192,7 @@ export function safeContext(raw: Doc, venueNames: string[]): Doc {
 // Reviewed unfiltered requests need no LLM. Conditions and unknown wording still go through bounded parsing.
 export function defaultRecommendation(text: string): Parsed | null {
   const n = normalize(text).replace(/[?!.,]+$/g, "").trim();
+  const basic = n.replace(/ (?:di|nha|nhe|voi)$/, "");
   const phrases = [
     "de xuat 1 san cho toi danh",
     "de xuat mot san cho toi danh",
@@ -185,7 +203,7 @@ export function defaultRecommendation(text: string): Parsed | null {
     "goi y vai san cho minh",
     "co cho nao danh cau long khong",
   ];
-  return phrases.includes(n)
+  return phrases.includes(basic)
     ? { intent: "SEARCH", patch: { sort: "RATING" } }
     : null;
 }

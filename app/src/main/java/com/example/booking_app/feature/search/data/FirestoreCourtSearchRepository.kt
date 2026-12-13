@@ -19,6 +19,7 @@ import com.example.booking_app.feature.search.domain.OccupiedSlot
 import com.example.booking_app.feature.search.domain.VenueOrder
 import com.example.booking_app.feature.search.domain.hasContinuousCourt
 import com.example.booking_app.feature.search.domain.matchesVenueName
+import com.example.booking_app.feature.search.domain.normalizedSearchText
 import com.example.booking_app.feature.search.domain.model.HomeVenue
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
@@ -118,7 +119,15 @@ class FirestoreCourtSearchRepository @Inject constructor(
         val total = SlotPricing.priceForWindow(prices, window.date, window.start, window.end) ?: return@coroutineScope null
         val perHour = SlotPricing.perHour(total, window.start, window.end)
         if (!criteria.acceptsPrice(perHour)) return@coroutineScope null
-        val courtIds = courts.await().documents.mapTo(mutableSetOf()) { it.id }
+        val active = courts.await().documents
+        val label = criteria.requestedCourt
+        val courtIds = if (label == null) active.mapTo(mutableSetOf()) { it.id } else {
+            val target = normalizedSearchText(label)
+            val court = active.singleOrNull {
+                normalizedSearchText(it.getString("name").orEmpty()) == target
+            } ?: return@coroutineScope null
+            setOf(court.id)
+        }
         val occupied = slots.await().documents.mapNotNull { doc ->
             val courtId = doc.getString("courtId") ?: return@mapNotNull null
             val start = TimeOfDay.parse(doc.getString("startTime")) ?: return@mapNotNull null

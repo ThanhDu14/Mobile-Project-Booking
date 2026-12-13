@@ -95,6 +95,17 @@ class AssistantFragment : DialogFragment() {
             if (AssistantInput.valid(text)) b.input.text?.clear()
         }
         b.send.setOnClickListener { send() }
+        b.retryQuestion.setOnClickListener {
+            val pending = vm.uiState.value
+            val question = pending.retryText ?: return@setOnClickListener
+            MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.assistant_retry_cost)
+                .setNegativeButton(R.string.assistant_cancel, null)
+                .setPositiveButton(R.string.assistant_retry_question) { _, _ ->
+                    val latest = vm.uiState.value
+                    if (latest.sessionGeneration == pending.sessionGeneration && latest.retryEnabled && latest.retryText == question) vm.send(question)
+                }.show()
+        }
         b.input.setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -113,7 +124,10 @@ class AssistantFragment : DialogFragment() {
                         b.usage.text = if (state.usage.serviceAvailable) getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit) else getString(R.string.assistant_unavailable)
                         b.loadingRow.isVisible = state.clearing || state.phase == AssistantPhase.SUBMITTING || state.phase == AssistantPhase.READING
                         b.loadingText.setText(if (state.phase == AssistantPhase.READING) R.string.assistant_reading else R.string.assistant_loading)
-                        b.error.isVisible = state.error != null; b.error.text = state.error
+                        b.error.isVisible = state.error != null || state.notice != null
+                        b.error.text = state.notice?.let { getString(it) } ?: state.error
+                        b.retryQuestion.isVisible = state.retryText != null && !state.guest
+                        b.retryQuestion.isEnabled = state.retryEnabled
                         b.retryClear.isVisible = state.clearFailed
                         b.guestRow.isVisible = state.guest; b.composer.isVisible = !state.guest
                         val unlocked = (state.usage.lockedUntil ?: 0) <= System.currentTimeMillis()

@@ -31,6 +31,7 @@
         <TextView android:id="@+id/loadingText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
     </LinearLayout>
     <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/retryQuestion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_question" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
     <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
         <com.google.android.material.chip.ChipGroup android:id="@+id/topics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" app:singleLine="true" app:chipSpacingHorizontal="8dp">

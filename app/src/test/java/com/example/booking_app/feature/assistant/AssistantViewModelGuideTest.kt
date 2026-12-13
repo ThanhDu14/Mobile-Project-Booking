@@ -36,6 +36,7 @@ class AssistantViewModelGuideTest {
         override suspend fun clear(uid: String) { clearCalls++; if (failClear) error("IO"); saved.clear() }
     }
     private class Reader : AssistantReader {
+        override suspend fun activeDistrictId(number: String) = "q$number"
         override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = AssistantPresentation.create(patch.districtId ?: "search",
             cards = if (patch.sort == "RATING") listOf(AssistantCard("Cơ sở mẫu", "Quận 12", AssistantAction(com.example.booking_app.core.assistant.AssistantActionKind.OPEN_VENUE,
                 venueId = if ("v1" in options.excludeVenueIds) "v2" else "v1"))) else emptyList(), sourceVersion = "020", complete = true)
@@ -70,6 +71,17 @@ class AssistantViewModelGuideTest {
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
         assertTrue(api.calls.isEmpty())
     }
+    @Test fun `three reported queries work without any model generation`() = runTest {
+        val (vm, api, _) = setup(aiEnabled = false); runCurrent()
+        for (text in listOf("Đề xuất 1 sân cho tôi đánh", "Đề xuất 1 sân cho tôi đánh đi", "Tìm sân ở Quận 12")) {
+            vm.send(text); runCurrent()
+            assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+            assertEquals(1, vm.uiState.value.messages.last().cards.size)
+        }
+        assertEquals("q12", vm.uiState.value.messages.last().text)
+        assertTrue(api.calls.isEmpty())
+    }
+
     @Test fun `common recommendation works with AI off and never falls back to generic help`() = runTest {
         val (vm, api, _) = setup(aiEnabled = false); runCurrent()
         vm.send("Đề xuất 1 sân cho tôi đánh"); runCurrent()
@@ -143,8 +155,8 @@ class AssistantViewModelGuideTest {
     }
     @Test fun `new revision accepts latest result and discards older response before reading or persisting`() = runTest {
         val (vm, api, history) = setup(); runCurrent()
-        vm.send("tìm sân q10"); runCurrent()
-        vm.send("tìm sân q3"); runCurrent()
+        vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
+        vm.send("tìm sân q3 có chỗ giữ xe"); runCurrent()
         assertEquals(2, api.calls.size)
         api.finish(1, "q3"); runCurrent()
         api.finish(0, "q10"); runCurrent()
@@ -154,8 +166,8 @@ class AssistantViewModelGuideTest {
     }
     @Test fun `timeout ends waiting without automatically resending the question`() = runTest {
         val (vm, api, _) = setup(); runCurrent()
-        vm.send("tìm sân q10"); runCurrent()
-        advanceTimeBy(15_001); runCurrent()
+        vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
+        advanceTimeBy(10_000); runCurrent()
         assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
         assertEquals(1, api.calls.size)
     }
@@ -169,18 +181,18 @@ class AssistantViewModelGuideTest {
         states.value = SessionState.SignedIn("b", AppRole.PLAYER, false); runCurrent()
         states.value = SessionState.SignedIn("b", AppRole.PLAYER, true); runCurrent()
         release.complete(Unit); runCurrent()
-        vm.send("tìm sân q3"); runCurrent()
+        vm.send("tìm sân q3 có chỗ giữ xe"); runCurrent()
         assertEquals(1, api.calls.size)
         api.finish(0, "q3"); runCurrent()
     }
     @Test fun `failed clear blocks submit until an explicit successful retry`() = runTest {
         val (vm, api, history) = setup(); runCurrent()
         history.failClear = true; vm.clearHistory(); runCurrent()
-        vm.send("tìm sân q3"); runCurrent(); assertTrue(api.calls.isEmpty())
+        vm.send("tìm sân q3 có chỗ giữ xe"); runCurrent(); assertTrue(api.calls.isEmpty())
         assertTrue(vm.uiState.value.clearFailed)
         history.failClear = false; vm.clearHistory(); runCurrent()
         assertFalse(vm.uiState.value.clearFailed)
-        vm.send("tìm sân q3"); runCurrent(); assertEquals(1, api.calls.size)
+        vm.send("tìm sân q3 có chỗ giữ xe"); runCurrent(); assertEquals(1, api.calls.size)
         api.finish(0, "q3"); runCurrent()
     }
 }

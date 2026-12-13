@@ -33,3 +33,28 @@ Deno.test("DuBai district follow-up does not need a polite suffix to be understo
     assert(canonicalize(text, {}, []).includes("q12"), text);
   }
 });
+
+import probes from "../../../scripts/testdata/assistant/v2-probes.json" with {
+  type: "json",
+};
+import {
+  isFixedAppGuide,
+  retrieveAppKnowledge,
+} from "../_shared/assistant-knowledge.ts";
+import { defaultRecommendation } from "../_shared/assistant-scope.ts";
+for (const p of probes) {
+  Deno.test("v2 probe routing " + p.id, () => {
+    assertEquals(defaultRecommendation(p.text), null);
+    assertEquals(isFixedAppGuide(p.text), false);
+    assertEquals(
+      scope(p.text, {}).kind,
+      p.intent === "SEARCH" ? "TASK" : "GUIDE",
+    );
+    if (p.topic) {
+      assertEquals(retrieveAppKnowledge(p.text).chunks[0]?.topic, p.topic);
+    }
+    if (p.intent === "SEARCH") {
+      assert(canonicalize(p.text, {}, []).includes("danh gia tot"));
+    }
+  });
+}

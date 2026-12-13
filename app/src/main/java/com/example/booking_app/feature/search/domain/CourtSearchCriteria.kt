@@ -20,6 +20,8 @@ data class CourtSearchCriteria(
     val sort: CourtSearchSort = CourtSearchSort.RATING,
     /** Assistant suggestions use the filtered-search candidate cap even without user filters. */
     val boundedCandidates: Boolean = false,
+    /** Only a dated assistant query can ask for availability on one named court. */
+    val requestedCourt: String? = null,
 ) {
     fun hasFilters(): Boolean = keyword.trim().length >= 2 || districtId != null || priceMin != null ||
         priceMax != null || amenityIds.isNotEmpty() || window != null

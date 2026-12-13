@@ -8,9 +8,10 @@ data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<S
     init { require(limit in 1..3 && excludeVenueIds.size <= 150) }
 }
 object AssistantSearchHints {
-    private fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    internal fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
-    private val generic = setOf("de xuat 1 san cho toi danh", "de xuat mot san cho toi danh",
+        .replace(Regex(" (di|nhe|nha|voi|a)$"), "")
+    private val generic = setOf("de xuat 1 san cho toi danh", "de xuat mot san cho toi danh", "kiem giup minh 1 san", "goi y cho minh mot san",
         "goi y giup minh mot san cau long", "chon cho toi mot san", "co san nao phu hop khong",
         "nen danh o san nao", "goi y vai san cho minh", "co cho nao danh cau long khong")
     fun isGenericSuggestion(text: String) = normalize(text) in generic

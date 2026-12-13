@@ -1,0 +1,6 @@
+[
+  {"id":"G1","text":"Đến sân rồi thì đưa gì để họ biết mình đã đặt?","intent":"GUIDE","topic":"QR"},
+  {"id":"S1","text":"Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?","intent":"SEARCH","sort":"RATING"},
+  {"id":"G2","text":"Muốn xem vị trí các sân trên bản đồ thì làm thế nào?","intent":"GUIDE","topic":"MAP"},
+  {"id":"S2","text":"Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?","intent":"SEARCH","districtId":"q12","sort":"RATING"}
+]
