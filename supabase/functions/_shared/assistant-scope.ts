@@ -207,3 +207,21 @@ export function defaultRecommendation(text: string): Parsed | null {
     ? { intent: "SEARCH", patch: { sort: "RATING" } }
     : null;
 }
+
+/** A complete ranking request may mention one district. Any unrecognized words,
+ * including amenities, venue names or prices, leave the normal filter path intact.
+ */
+export function rankingOnly(text: string): boolean {
+  const n = normalize(text).replace(/[.,!?]+/g, " ").replace(/\s+/g, " ")
+    .trim();
+  if (!/\b(?:danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao)\b/.test(n)) {
+    return false;
+  }
+  const area = n.match(/\b(?:quan|q)\s*\d{1,2}\b/g) ?? [];
+  if (area.length !== 1) return false;
+  const remainder = n.replace(area[0], " ").replace(
+    /\b(?:danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao|danh cau(?: long)?|goi y|de xuat|tim|kiem|minh|toi|muon|san|cho|nao|o|tai|duoc|co|nhat|nhi|nhe|khong|voi|tot|uu tien|cau long)\b/g,
+    "",
+  );
+  return !remainder.trim();
+}

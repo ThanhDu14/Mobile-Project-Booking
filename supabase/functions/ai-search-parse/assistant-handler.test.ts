@@ -479,3 +479,41 @@ Deno.test("incomplete token metadata never disables a verified model", async () 
   assertEquals(result.error.code, "INVALID_MODEL_RESULT");
   assertEquals(h.fake.read("assistantRuntime/config")?.enabled, true);
 });
+
+Deno.test("ranking-only district questions cannot acquire a venue, price or amenity from the catalog", async () => {
+  const h = setup();
+  h.fake.seed("districts/q12", { name: "Quận 12" });
+  h.fake.seed("amenities/parking", { name: "Gửi xe" });
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: {
+          venueQuery: "Cơ sở A",
+          districtId: "q10",
+          amenityIds: ["parking"],
+          priceMax: 50000,
+          priceUnit: "HOUR",
+          sort: "PRICE_ASC",
+        },
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const text = "Muon danh cau o Quan 12, cho nao duoc danh gia tot nhi?";
+  const first = await h.send({ ...message(), text });
+  assertEquals((await first.json()).patch, {
+    districtId: "q12",
+    sort: "RATING",
+  });
+  const constrained = await h.send({
+    ...message(),
+    text: "Tìm sân cơ sở A ở Quận 12 có gửi xe dưới 50k mỗi giờ đánh giá tốt",
+  });
+  const patch = (await constrained.json()).patch;
+  assertEquals(patch.venueQuery, "Cơ sở A");
+  assertEquals(patch.amenityIds, ["parking"]);
+  assertEquals(patch.priceMax, 50000);
+});

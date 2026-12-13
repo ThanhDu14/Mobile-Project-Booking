@@ -159,8 +159,9 @@ class AssistantViewModel @Inject constructor(
         var displayed = "DIRECT"
         var awaitingProvider = false
         var reading = false
-        val base = patch
-        val requestContext = context
+        val freshSearch = AssistantSearchHints.startsDistrictSearch(text)
+        val base = if (freshSearch) AssistantPatch() else patch
+        val requestContext = if (freshSearch) AssistantContext() else context
         try {
             if (!valid(current)) return
             val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))

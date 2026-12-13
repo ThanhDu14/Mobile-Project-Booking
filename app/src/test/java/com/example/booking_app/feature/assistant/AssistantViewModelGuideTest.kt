@@ -223,6 +223,29 @@ class AssistantViewModelGuideTest {
         assertFalse(history.saved.any { !it.fromUser && it.text == "q10" })
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
     }
+    @Test fun `standalone district search drops stale filters while another suggestion keeps the new district`() = runTest {
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                return Reader().search(patch, options)
+            }
+        }
+        val (vm, api, _) = setup(reader = reader); runCurrent()
+        vm.send("Tìm sân dưới 1k/giờ"); runCurrent()
+        assertEquals(999L, seen.last().priceMax)
+        vm.send("Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?"); runCurrent()
+        assertEquals(AssistantContext(), api.calls.single().first.context)
+        api.finish(0, "q12"); runCurrent()
+        assertEquals(AssistantPatch(districtId = "q12"), seen.last())
+        vm.send("Sân khác"); runCurrent()
+        assertEquals(3, seen.size)
+        assertEquals(seen[1], seen[2])
+        assertFalse(AssistantSearchHints.startsDistrictSearch("Tìm sân khác ở Quận 12"))
+        assertFalse(AssistantSearchHints.startsDistrictSearch("Tìm sân rẻ hơn ở Quận 12"))
+        assertTrue(AssistantSearchHints.startsDistrictSearch("Muon danh cau o Quan 12, cho nao duoc danh gia tot nhi?"))
+    }
+
     @Test fun `a failed generation reconciles quota once without replaying text`() = runTest {
         val (vm, api, _) = setup(); runCurrent()
         vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()

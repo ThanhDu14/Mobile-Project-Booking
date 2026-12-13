@@ -7,6 +7,7 @@ import {
 } from "../_shared/assistant-budget.ts";
 import {
   assistantEnvironment,
+  assistantGeminiKey,
   effectiveConfig,
 } from "../_shared/assistant-config.ts";
 import {
@@ -18,6 +19,7 @@ import {
   canonicalize,
   defaultRecommendation,
   normalize,
+  rankingOnly,
   safeContext,
   scope,
 } from "../_shared/assistant-scope.ts";
@@ -87,7 +89,7 @@ function defaults(): AssistantDeps {
     provider: (cfg, deadline) =>
       new AssistantProvider(
         cfg,
-        Deno.env.get("GEMINI_API_KEY") ?? "",
+        assistantGeminiKey(),
         fetch,
         deadline,
       ),
@@ -497,7 +499,13 @@ export async function handleAssistant(
             const n = /^(?:quan |q\.?\s*)(\d{1,2})$/.exec(normalize(d.name));
             return n && numbers.has(String(Number(n[1])));
           });
-          if (matches.length === 1) parsed.patch.districtId = matches[0].id;
+          if (matches.length === 1) {
+            parsed.patch.districtId = matches[0].id;
+            if (rankingOnly(request.text)) {
+              parsed.patch = { districtId: matches[0].id, sort: "RATING" };
+              delete parsed.missingField;
+            }
+          }
         }
       }
       outcome = parsed.intent;

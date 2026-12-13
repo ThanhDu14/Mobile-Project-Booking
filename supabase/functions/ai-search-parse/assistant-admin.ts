@@ -3,6 +3,7 @@ import * as fs from "../_shared/firestore.ts";
 import { type AssistantDb } from "../_shared/assistant-budget.ts";
 import {
   assistantEnvironment,
+  assistantGeminiKey,
   digest,
   effectiveConfig,
   vietnamDay,
@@ -61,7 +62,7 @@ async function probe(model: string, limits: typeof caps) {
   };
   const provider = new AssistantProvider(
     cfg,
-    Deno.env.get("GEMINI_API_KEY") ?? "",
+    assistantGeminiKey(),
   );
   const knowledge = retrieveAppKnowledge(
     "Không tìm thấy mã check-in trong app thì làm thế nào?",
@@ -141,7 +142,7 @@ async function checkFlow(): Promise<Doc> {
       provider: (cfg) => {
         const p = new AssistantProvider(
           cfg,
-          Deno.env.get("GEMINI_API_KEY") ?? "",
+          assistantGeminiKey(),
         );
         return {
           count: (payload) => trace("COUNT", () => p.count(payload)),
@@ -213,7 +214,7 @@ export async function handleAssistantAdmin(
       if (
         deps.env.AI_CHAT_ENABLED !== "true" ||
         deps.env.AI_CHAT_MODEL !== "gemini-3.5-flash-lite" ||
-        (!dependencies && !Deno.env.get("GEMINI_API_KEY")?.trim())
+        (!dependencies && !assistantGeminiKey())
       ) throw new AssistantError("MODEL_UNAVAILABLE", 503);
       await deps.db.runTransaction(async (tx) => {
         const old = await tx.get(health);

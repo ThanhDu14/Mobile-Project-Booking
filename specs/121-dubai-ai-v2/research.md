@@ -11,9 +11,11 @@
 
 ## 2. Giữ chung hạ tầng (US1)
 
-- handler.ts tách action của 023 khỏi 022. llm.ts hỗ trợ khóa Gemini thứ hai tùy cấu hình, còn assistant-handler.ts và assistant-admin.ts dùng khóa chính. So sánh cả chuẩn hóa khoảng trắng ở hai nhánh bằng khóa giả, không suy ra khóa thật bị sai.
-- Giữ ai-search-parse và khóa chính. Không chuyển sang khóa phụ hoặc Groq. [Hạn mức Gemini](https://ai.google.dev/gemini-api/docs/rate-limits) áp dụng theo dự án. Chỉ đề xuất tách khi có nhu cầu thu hồi độc lập hoặc chứng minh được lợi ích cô lập. Việc tắt 023 chỉ tác động trạng thái DuBai. Nếu nhà cung cấp từ chối khóa dùng chung, cả hai có thể bị ảnh hưởng.
+- handler.ts tách action của 023 khỏi 022. llm.ts hỗ trợ khóa Gemini thứ hai tùy cấu hình, ở bản gốc assistant-handler.ts và assistant-admin.ts dùng khóa chính. So sánh cả chuẩn hóa khoảng trắng ở hai nhánh bằng khóa giả, không suy ra khóa thật bị sai.
+- Quyết định ban đầu giữ ai-search-parse và khóa chính. Không chuyển sang khóa phụ hoặc Groq. [Hạn mức Gemini](https://ai.google.dev/gemini-api/docs/rate-limits) áp dụng theo dự án. Chỉ đề xuất tách khi có nhu cầu thu hồi độc lập hoặc chứng minh được lợi ích cô lập. Việc tắt 023 chỉ tác động trạng thái DuBai. Nếu nhà cung cấp từ chối khóa dùng chung, cả hai có thể bị ảnh hưởng.
 - Tách kiểm tra phục hồi có thẩm quyền khỏi bật lại. Không dùng CHECK_ENABLE làm kiểm tra chỉ đọc. Bảo toàn thứ tự lệnh quản trị nếu DISABLE đến trong lúc kiểm tra.
+
+Ngày 13/12/2026 đã xác nhận 403 lúc sinh trên server và thử thành công sau khi đổi riêng khóa DuBai theo phê duyệt. Xem [hậu kiểm](validation.md). Giữ hàm chung và ràng buộc không tự chuyển khóa.
 
 ## 3. Mốc 10 giây và ngân sách (US1–2)
 

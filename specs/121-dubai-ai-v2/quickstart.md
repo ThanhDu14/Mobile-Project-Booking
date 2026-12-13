@@ -47,7 +47,18 @@ bash scripts/qa/dubai-device.sh
 
 Lệnh đầu chạy trực tiếp handler Deno với Firestore và xác thực trong bộ nhớ. Không khởi động Supabase hoặc mở cổng. Lệnh thứ hai cần đúng một máy ADB, người dùng Android chính và apkanalyzer trong PATH. Lệnh tạo bản adminlocal không có launcher, dùng ViewModel, hướng dẫn thật và dịch vụ giả. Nó kiểm tra ba câu ban đầu, sau đó gỡ hai gói vừa cài. Chạy lại `./gradlew assembleDebug` để tạo APK thường sau kiểm thử.
 
-Kiểm thử xuyên suốt giao diện với Auth, Firestore Emulator và Supabase local vẫn cần T004–T005. Kiểm tra đích trước khi gửi. Không dùng ứng dụng chính hoặc chuyển tiếp cổng tới một dự án khác.
+### Kiểm tra Android với backend thử
+
+Cần Firebase CLI chạy được với Java 21+, Deno, openssl, adb, apkanalyzer và một thiết bị đang mở khóa. Kiểm tra các cổng 18180, 19199 và 18423 đang trống. Chạy lần lượt, kiểm tra kết quả mô phỏng trước khi dùng hạn mức Gemini.
+
+```bash
+bash scripts/qa/dubai-connected.sh fake
+bash scripts/qa/dubai-connected.sh live
+```
+
+Bộ chạy dùng hai tài khoản Auth Emulator và Firestore Emulator của demo-smashnow. Máy Android gọi qua adb reverse tới handler của Supabase chạy bằng Deno trên loopback. Server chỉ nhận đúng bốn câu theo thứ tự với mã phiên tạm, khóa Gemini chỉ được nạp trong tiến trình Deno ở chế độ live. Mỗi câu dùng một ViewModel mới, cách nhau ít nhất 1,1 giây để tuân thủ giới hạn kiểm tra lượt. Nếu có lỗi, đối chiếu mã supportId với log DuBai trên thiết bị. Mỗi lần chạy lại bắt đầu từ G1. Không dùng kết quả này thay cho đo mạng di động.
+
+Tài khoản do backend thử tạo và xác thực. Android dùng bộ đọc sân giả để xác minh tiêu chí gửi đến lớp dữ liệu. T004–T005 còn phần máy ảo, truy vấn từ giao diện thật và đường mạng riêng. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
 
 ## 3. Nghiệm thu theo từng mốc
 

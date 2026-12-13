@@ -46,3 +46,11 @@ Yêu cầu xử lý H01–H05, M01–M05, L01–L02 rồi phân tích lại. C�
 Đã dùng Codex để phân loại lỗi theo bước, thêm mã đối chiếu, bảo vệ ngân sách và giới hạn thời gian chờ. Android xử lý trực tiếp các câu phổ biến, cho phép người chơi tự chọn thử lại và mở tính năng thủ công. Giữ một tuyến khóa cho trợ lý vì chưa có bằng chứng cần chuyển khóa. Khóa thử chỉ nằm trong file local được Git bỏ qua.
 
 Đã chạy kiểm thử Deno cùng Firebase Emulator, kiểm thử Android chọn lọc và ba câu trên Galaxy A54 với dữ liệu giả. Lần gọi Gemini thật đầu tiên phát hiện S2 chưa đạt. Sau khi bổ sung kiểm tra tiêu chí quận và đánh giá, cả bốn câu đều đạt kiểm tra cấu trúc trên backend local. [Nhật ký kiểm chứng](../../specs/121-dubai-ai-v2/validation.md) ghi rõ các giới hạn và phần còn mở. Chưa thay đổi production hoặc xác nhận khôi phục sự cố gốc.
+
+## Kiểm chứng trên ứng dụng và khôi phục kết nối
+
+Người phụ trách đề nghị vào app kiểm tra bình thường, phê duyệt deploy riêng ai-search-parse, sau đó phê duyệt dùng khóa local riêng cho DuBai. Codex đã dùng Spec Kit để tiếp tục US1 và US2, viết test và đối chiếu Galaxy A54 với nhật ký server.
+
+Sau khi triển khai chẩn đoán, xác định lỗi 403 khi sinh dù bước đếm đạt. Chưa xác minh lý do từ chối chi tiết. Đã tách cấu hình khóa 023, kiểm tra hai khóa 022 không đổi. Thử lại từ app cho thấy Gemini sinh được hướng dẫn check-in. Tiếp tục sửa lỗi kế thừa tiêu chí cũ trong tìm sân và đồng bộ lượt khi sinh thất bại. Xem [kết quả trước và sau](../../specs/121-dubai-ai-v2/validation.md). Không đưa khóa vào mã nguồn, nhật ký hay APK.
+
+Bản cuối đạt 126 kiểm thử backend và 87 kiểm thử JVM. Trên A54 đã xác minh tìm theo đánh giá trả ba sân Quận 12 ngay sau khi lọc giá quá thấp trong cùng hội thoại. Lượt thật dùng ngân sách của người chơi. Chưa nghiệm thu toàn bộ P0.

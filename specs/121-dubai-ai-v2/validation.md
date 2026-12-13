@@ -41,3 +41,63 @@ Cả bốn có một lần đếm, một lần sinh, nguồn GENERATED, tới VA
 ### Còn mở
 
 T004–005 cần môi trường thử xuyên suốt Auth, Firestore và Supabase tách biệt. T016 cần bằng chứng lỗi ban đầu. T020 và T029 cần đối chiếu giao diện với dữ liệu và nhật ký theo mã. T030 chưa có 50 lượt qua mạng di động tới backend thử được bảo vệ. Giữ US3–US5 theo thứ tự phụ thuộc trong tasks. Chỉ khôi phục cấu hình sau khi đã xác định nguyên nhân, kiểm tra CHECK_ONLY, xác nhận quyền và kiểm tra lại hạn mức trước khi bật dịch vụ.
+
+## Tiếp tục P0 trên Galaxy A54
+
+Bộ chạy Android qua adb reverse đã gọi handler của Edge Function với Auth và Firestore Emulator. Lần đầu mở các phiên thử quá nhanh làm USAGE trả RATE_LIMITED. Đã giãn thời gian giữa các phiên thử, giữ nguyên giới hạn dịch vụ. Chạy lại với provider giả đạt 4/4. Dữ liệu sân ở lớp đọc Android là giả, kết quả kiểm tra qua trạng thái ViewModel.
+
+| Ca Gemini thật | localId | supportId | ms ở server | Kết quả |
+|---|---|---|---:|---|
+| G1 | cf151d29-eceb-4421-8bf8-73e698d9bad8 | cd85a3b3-793b-47e7-8580-edb160869d05 | 1381 | GUIDE, MODEL |
+| S1 | 5c713c67-cff8-4976-9e9c-52e1f55eacc5 | 4ba7ddec-424a-499e-9e63-b57bda341485 | 1312 | SEARCH, MODEL |
+| G2 | 96ce2fb2-cfda-402b-a9aa-a533d5ca69e8 | 992054eb-49af-4053-a275-bf74766be60c | 1241 | GUIDE, MODEL |
+| S2 | 3154bfb7-0fd9-47bb-b25d-ca912b532f7b | 68da5a66-ca36-4b70-9020-66dae52bc68b | 1035 | GENERATE, HTTP 503, SERVICE_DOWN, ERROR |
+
+Cả bốn lượt đều đếm một lần và gọi sinh một lần. Lỗi tạm thời của S2 chưa chứng minh nguyên nhân sự cố cũ trên production. Không tự gửi lại, không chuyển khóa. Đã gỡ các gói thử và đóng cổng adb reverse. Bộ kiểm thử backend đạt 124/124 với Firebase Emulator.
+
+### SmashNow trên điện thoại với Wi-Fi và dữ liệu ứng dụng
+
+Cập nhật đè bản debug trên Galaxy A54. Giữ đăng nhập, chuyển từ chủ sân sang người chơi. Nhập câu không dấu bằng ADB và kiểm tra trực tiếp cây giao diện Android. Ba câu ban đầu đều trả lời với source DIRECT và không đổi bộ đếm 17/20.
+
+| Thao tác | Kết quả quan sát |
+|---|---|
+| Đề xuất 1 sân cho tôi đánh đi | Một thẻ và nút Xem cơ sở |
+| Tìm sân ở Quận 12 | PAM Badminton, Minh Tâm CN1 và Gia Hân đều ghi Quận 12 |
+| Đề xuất 1 sân cho tôi đánh | Một thẻ PAM Badminton, giữ Quận 12 của câu trước |
+| Tìm sân Quận 12 dưới 100k/giờ | Ba giá tham khảo 50.000, 40.000 và 60.000 đồng/giờ |
+| Dưới 100k | Hỏi lại mỗi giờ hay tổng cả buổi |
+| Đến sân rồi thì đưa gì để họ biết mình đã đặt? | Trước deploy, ứng dụng báo AI chưa khả dụng. Có nút Thử lại, Tìm sân và Lịch đặt. Log server cùng thời điểm ghi MODEL_UNAVAILABLE, 2982 ms, một lần đếm và một lần sinh, chưa có supportId |
+| Nút hướng dẫn QR | Hiển thị cách mở mã check-in và phân biệt với mã chuyển khoản |
+| Mở lịch đặt | Nhấn Lịch đặt của tôi mở đúng màn hình với các bộ lọc đơn |
+
+Số lượt trên giao diện chỉ đổi từ 17 xuống 16 khi mở lại chat sau lỗi. Đã bổ sung một lần làm mới USAGE có điều kiện theo phiên sau khi chờ qua cửa sổ giới hạn, không gửi lại câu hỏi. Chạy lại bốn câu trên handler Deno local trực tiếp đều đạt ở 1660, 1000, 1072 và 755 ms. Kết quả này không thay thế lượt S2 lỗi trên A54.
+
+### Hậu kiểm sau khi triển khai riêng ai-search-parse
+
+Supabase xác nhận triển khai handler tại 7390cc05. Bản Android cập nhật đến 1e657894, đạt 86/86 kiểm thử JVM chọn lọc. Thử lại câu hỏi về check-in trong giao diện DuBai.
+
+- localId 2bb671ed-cc1d-4873-bc31-bf21c61876f7 khớp supportId 36dcdbb7-d3e7-42f5-858c-81905c89b5ff. Server mất 3066 ms, COUNT một lần, GENERATE một lần rồi nhận HTTP 403. Chẩn đoán UNKNOWN do không có tín hiệu chi tiết đủ tin cậy. Client nhận FAILED, hiển thị ERROR và các nút dự phòng. USAGE sau đó không gọi model, giao diện cập nhật 15/20 ngay trong cùng phiên.
+- Đã so sánh giá trị băm, không lưu giá trị băm hay khóa. Model trên Supabase khớp cấu hình thử. Khóa local khác hai khóa GEMINI_API_KEY và GEMINI_API_KEY_2. Chưa thể phân biệt nguyên nhân chi tiết của 403 từ mã trạng thái này.
+
+### Khôi phục cấu hình riêng cho 023
+
+Sau khi chủ dự án phê duyệt, cấu hình AI_CHAT_GEMINI_API_KEY bằng khóa đã thử ở máy phát triển. Đối chiếu giá trị băm trước và sau xác nhận hai secret của 022 không đổi. Chỉ triển khai ai-search-parse, không thay đổi Firebase, Rules hoặc schema. Các kết quả dưới đây là thao tác trong app, có đối chiếu nhật ký production.
+
+| Thao tác | supportId | Thời gian server | Kết quả |
+|---|---|---:|---|
+| Thử lại câu check-in trong cùng phiên sau 6d11dff8 | 9ab0cf5d-e155-49ce-9ce5-56513071bef2 | 4876 ms | GENERATED, GUIDE, MODEL. Hướng dẫn vào Lịch đặt, mở đơn và đưa mã check-in đúng giờ. 14/20 |
+| Hỏi sân Quận 12 được đánh giá tốt | 8bca8bcd-d715-43ae-ab1b-4ce354ab8749 | 3466 ms | GENERATED, SEARCH nhưng giao diện trả rỗng |
+| Cùng câu sau khi giới hạn bộ lọc server tại 388af54c | 6230a29b-224e-4f41-b5bc-1b14ecd87084 | 4901 ms | GENERATED, SEARCH, hội thoại cũ vẫn rỗng |
+| Cùng câu sau khi chọn Cuộc trò chuyện mới | 64805dca-7f7b-41cc-9977-5598c2b7f727 | 3389 ms | GENERATED, SEARCH, trả ba cơ sở Quận 12 có đánh giá và giá tham khảo. 11/20 |
+
+Mỗi lượt có một lần đếm và một lần sinh. Không lưu nội dung patch thực tế của người chơi, nên không khẳng định trường cụ thể nào đã gây rỗng. Đã tái hiện bằng dữ liệu giả với tiêu chí giá cũ. Bản sửa Android tách yêu cầu tìm mới có quận rõ ràng khỏi câu nối tiếp. Đợt kiểm tra server cuối đạt 126/126, gồm hồi quy 022 với provider giả. Không thử tiêu hao thêm hạn mức thật của 022.
+
+Vận hành có thể thay riêng secret 023 sau khi xác minh quyền của khóa mới. Đặt giá trị trống sẽ chặn gọi provider. Gỡ secret sẽ trở về khóa chính dùng chung, cần kiểm chứng lại trước khi dùng vì đã gặp 403 ở cấu hình đó. Không luân phiên khóa tự động khi lỗi.
+
+Theo yêu cầu người dùng, lần kiểm tra giao diện sử dụng Wi-Fi bình thường. Chưa có số liệu cho 50 lượt 4G/5G và chưa đủ bốn lượt liên tiếp trong môi trường cô lập ở T020. Chưa chốt mốc T030.
+
+### Kiểm tra cuối trên APK d8d34fe0
+
+Build thành công, 87/87 test JVM chọn lọc đạt. Đã cài đè và mở DuBai ở chế độ người chơi. Trong cùng hội thoại, tìm sân dưới 1.000 đồng/giờ trả rỗng, đúng mong đợi, còn 11/20 lượt. Ngay sau đó hỏi nơi đánh cầu được đánh giá tốt tại Quận 12. Android ghi localId 633c3454-678f-43dd-bf3c-070d8e7313c7, supportId 27bfc2d6-6c68-462b-9b23-1c12090427b6, GENERATED, MODEL, read=true. Trên màn hình có PAM Badminton, Minh Tâm CN1 và Gia Hân với ba nút Xem cơ sở, còn 10/20. Không tạo đơn, giữ chỗ hoặc thanh toán.
+
+T016 đóng cho lỗi 403 đã tái hiện và kiểm tra lại trong cùng phiên. Các lượt cũ thiếu mã đối chiếu vẫn chưa thể kết luận nguyên nhân. T020, T029 và T030 giữ mở theo phạm vi nghiệm thu đã ghi.

@@ -13,7 +13,7 @@
 | Nền tảng | Android API 29–37, Kotlin tích hợp AGP 9.4.1, JDK 17, Gradle Wrapper |
 | Ứng dụng | MVVM, XML, Navigation, Hilt, Coroutines, StateFlow và các miền nghiệp vụ sẵn có |
 | Dịch vụ | Deno TypeScript trong Supabase Edge Function ai-search-parse, Gemini gemini-3.5-flash-lite theo cấu hình được duyệt, Firebase Auth |
-| Dữ liệu | Firestore Spark, lịch sử mã hóa trên máy, kho hướng dẫn có phiên bản. Không cần bảng, chỉ mục, thư viện hoặc khóa mới trong thiết kế này |
+| Dữ liệu | Firestore Spark, lịch sử mã hóa trên máy, kho hướng dẫn có phiên bản. Không cần bảng, chỉ mục hay thư viện mới. Secret riêng cho 023 theo FR-004 sau hậu kiểm |
 | Kiểm thử | JUnit4, fake, coroutine test, Espresso, Deno, Auth và Firestore Emulator, Supabase local |
 | Giới hạn | 10 giây toàn lượt, 20 lượt và 20.000 token/người/ngày VN, giữ trần chung thấp nhất của 023, một lần đếm và tối đa một lần sinh |
 | Quy mô nghiệm thu | 4 phản hồi Gemini mới, 21 ca dự phòng, 50 lượt đo thời gian, 150 câu, 20 hội thoại, 15 ca thẻ, 5 người dùng thử |

@@ -175,3 +175,21 @@ Deno.test("v2 classifies sanitized errors at both provider stages without retain
     );
   }
 });
+
+import { assistantGeminiKey } from "../_shared/assistant-config.ts";
+Deno.test("023 uses a dedicated key without consulting 022 when configured", () => {
+  for (const override of [" dedicated ", " ", undefined]) {
+    const names: string[] = [];
+    const value = assistantGeminiKey((name) => {
+      names.push(name);
+      return name === "AI_CHAT_GEMINI_API_KEY" ? override : "shared";
+    });
+    assertEquals(value, override === undefined ? "shared" : override.trim());
+    assertEquals(
+      names,
+      override === undefined
+        ? ["AI_CHAT_GEMINI_API_KEY", "GEMINI_API_KEY"]
+        : ["AI_CHAT_GEMINI_API_KEY"],
+    );
+  }
+});
