@@ -111,6 +111,13 @@ Deno.test("the ten interpretation prompts stay eligible with the right prior con
   );
   assertEquals(misses.map((q) => q.id), []);
 });
+Deno.test("all non-guide INTERPRET player questions reach TASK routing", () => {
+  const misses = questions.filter((q) =>
+    q.route === "INTERPRET" && q.group !== "guide" &&
+    scope(q.text, q.previous ? { intent: "SEARCH" } : {}).kind !== "TASK"
+  );
+  assertEquals(misses.map((q) => q.id), []);
+});
 Deno.test("canonical hourly comparisons retain both operator and raw amount", () => {
   for (
     const [operator, relation] of Object.entries({
@@ -128,7 +135,11 @@ Deno.test("canonical hourly comparisons retain both operator and raw amount", ()
   }
 });
 
-import { appPart } from "../_shared/assistant-scope.ts";
+import {
+  analyzeVietnameseTimeWindow,
+  appPart,
+  hasUnconflictedCheapestPreference,
+} from "../_shared/assistant-scope.ts";
 Deno.test("only a complete app clause of a mixed turn reaches routing", () => {
   for (const item of questions.filter((q) => q.route === "SPLIT")) {
     const part = appPart(item.text);
@@ -142,4 +153,117 @@ Deno.test("only a complete app clause of a mixed turn reaches routing", () => {
     appPart("Tìm sân Q12 và có chỗ gửi xe"),
     "Tìm sân Q12 và có chỗ gửi xe",
   );
+});
+
+Deno.test("public time phrases preserve duration and half hour without private text", () => {
+  const text = canonicalize(
+    "Tìm sân quận 10 chiều mai từ sáu rưỡi, đánh hai tiếng NguyenVanSentinel",
+    {},
+    [],
+  );
+  assert(text.includes("chieu mai tu sau ruoi hai tieng"));
+  assert(!text.includes("sentinel"));
+  assert(
+    canonicalize(
+      "Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối",
+      {},
+      [],
+    ).includes("hai tieng xong luc chin gio toi"),
+  );
+});
+
+Deno.test("cheapest preferences preserve natural phrases while respecting negation and conflicts", () => {
+  for (
+    const positive of [
+      "Tìm sân ở Quận 10, ưu tiên nơi ít tốn tiền nhất",
+      "Tìm sân giá mềm ở Quận 3",
+      "Đề xuất sân tiết kiệm nhất",
+      "Sân rẻ nhất Quận 12",
+      "Có sân nào rẻ hơn không?",
+      "Ưu tiên sân phù hợp túi tiền",
+    ]
+  ) {
+    assertEquals(hasUnconflictedCheapestPreference(positive), true, positive);
+    assert(
+      canonicalize(positive, {}, []).includes("gia re nhat") ||
+        canonicalize(positive, {}, []).includes("re hon"),
+      positive,
+    );
+  }
+  for (
+    const negativeOrConflict of [
+      "Tìm sân Quận 10 không cần rẻ nhất",
+      "Đừng chọn sân giá rẻ",
+      "Tìm sân không phải rẻ nhất, đánh giá tốt",
+      "Sân rẻ nhất nhưng đắt nhất",
+      "Sân nào vừa rẻ vừa được đánh giá tốt?",
+    ]
+  ) {
+    assertEquals(
+      hasUnconflictedCheapestPreference(negativeOrConflict),
+      false,
+      negativeOrConflict,
+    );
+  }
+});
+
+Deno.test("Vietnamese time windows compute duration anchors and reject incomplete or conflicting cues", () => {
+  assertEquals(
+    analyzeVietnameseTimeWindow(
+      "Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối",
+    ),
+    { kind: "WINDOW", startTime: "1900", endTime: "2100" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow(
+      "Tìm sân quận 10 chiều mai từ sáu rưỡi, đánh hai tiếng",
+    ),
+    { kind: "WINDOW", startTime: "1830", endTime: "2030" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tìm sân Quận 12 từ 6h đến 8h tối mai"),
+    { kind: "WINDOW", startTime: "1800", endTime: "2000" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tìm sân Quận 12 18h30 đến 20h30"),
+    { kind: "WINDOW", startTime: "1830", endTime: "2030" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tìm sân cho tôi đánh hai tiếng"),
+    { kind: "MISSING_TIME" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tôi muốn kết thúc trước 9h tối"),
+    { kind: "MISSING_TIME" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Mai đánh từ 20h hai tiếng xong lúc 21h"),
+    { kind: "MISSING_TIME" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Mai đánh từ 19h đến 21h, xong lúc 20h"),
+    { kind: "MISSING_TIME" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tìm sân đánh 6 giờ hai tiếng"),
+    { kind: "MISSING_TIME" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tìm sân Quận 12 dưới 100k/giờ"),
+    { kind: "NONE" },
+  );
+});
+
+Deno.test("follow-up availability and dual criteria stay in scope and preserve cues", () => {
+  assertEquals(
+    scope("Sân đó còn trống không?", {
+      intent: "SEARCH",
+      venueQuery: "Cơ sở A",
+    }).kind,
+    "TASK",
+  );
+  const dual = canonicalize("Sân nào vừa rẻ vừa được đánh giá tốt?", {}, []);
+  assert(dual.includes("vua"));
+  assert(dual.includes("re"));
+  assert(dual.includes("danh gia tot"));
 });

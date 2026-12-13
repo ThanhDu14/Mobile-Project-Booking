@@ -12,7 +12,7 @@ export function normalize(text: string): string {
     .replace(/Đ/g, "D").toLowerCase().replace(/\s+/g, " ").trim();
 }
 const task =
-  /\b(tim san|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay)|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|xem lich|(?:de xuat|goi y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san)\b/;
+  /\b(tim san|kiem san|con san|slot san|check slot|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay|sap toi)|lick sap toi|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|san\s+(?:tren|duoi|tu|toi da)\s+\d+|sa+n\s+(?:o\s+)?(?:q\.?\s*\d{1,2}|quan)|xem lich|(?:de xuat|goi+ y|chon|tu van|chot|recommend).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san|(?:hnay|bua nay|hom nay|toi nay|ngay mai|mai)\b[^.!?]*\b(?:co )?(?:lich|keo)\b[^.!?]*\b(?:ko|khong|hong))\b/;
 const outside =
   /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan|(?:goi y|de xuat|chon).*\bvot|mon an|troi.*mua)\b/;
 // Keep only an independently actionable first clause. Never split normal multi-filter queries.
@@ -59,15 +59,16 @@ export function scope(
     ) return { kind: "TASK" };
   }
   const bookingHow =
-    /cach dat|huong dan.*dat san|dat san.*(?:nhu the nao|phai lam gi|bat dau tu dau)/
+    /\bcach dat\b|\bhuong dan[^.!?]*\bdat san\b|\bdat san[^.!?]*\b(?:nhu the nao|phai lam gi|bat dau tu dau)\b/
       .test(n);
   if (bookingHow) return { kind: "GUIDE", topic: "BOOKING" };
   if (
-    /huy (?:lich dat|dat san).*(?:dau|cach|the nao|lam sao)|(?:cach|lam sao).*huy/
+    /\bhuy (?:lich dat|dat san)\b[^.!?]*\b(?:dau|cach|the nao|lam sao)\b|\b(?:cach|lam sao)\b[^.!?]*\bhuy\b/
       .test(n)
   ) return { kind: "GUIDE", topic: "CANCEL" };
   if (
-    /chuyen (?:khoan|tien).*(?:chua cap nhat|chua xac nhan|van cho)/.test(n)
+    /\bchuyen (?:khoan|tien)\b[^.!?]*\b(?:chua cap nhat|chua xac nhan|van cho)\b/
+      .test(n)
   ) return { kind: "GUIDE", topic: "PAYMENT" };
   const topics: [RegExp, string][] = [
     [/doi mat khau|dang nhap|quen mat khau/, "LOGIN"],
@@ -94,16 +95,353 @@ export function scope(
     intents.includes(context.intent as never) &&
     context.intent !== "OFF_TOPIC" && context.intent !== "UNCLEAR" &&
     (missingFields.includes(String(context.pendingField)) ||
-      /\b(doi sang|danh gia cao hon|re hon|them|bo|mai|hom nay|q\.?\s*\d{1,2}|gui xe|quan\s*\d{1,2}|san khac|cho khac|co so khac)\b/
+      /\b(doi sang|doi qua|chuyen sang|chuyen qua|danh gia cao hon|re hon|them|bo|mai|hom nay|q\.?\s*\d{1,2}|gui xe|quan\s*\d{1,2}|san khac|cho khac|co so khac|con trong|con cho|trong khong|giu nguyen|giu location|\d+\s*(?:k|nghin|ngan|dong|trieu))\b/
         .test(n) ||
       /\b\d{1,2}\s*(?:h\b|h[03]0\b|gio\b|:)/.test(n))
   ) return { kind: "TASK" };
   return { kind: "UNCLEAR" };
 }
 const words = new Set(
-  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc")
+  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc mem tiet kiem tui binh dan phai chang thap dat cao cap vua kiem con slot check location chuyen qua giu nguyen hnay bua keo ko")
     .split(" "),
 );
+const cheapestPhrase =
+  /\b(?:it ton tien|tiet kiem(?: nhat)?|re nhat|gia mem|phu hop tui tien|vua tui tien|gia thap nhat|gia binh dan|gia phai chang)\b/;
+const negatedCheapPhrase =
+  /\b(?:khong (?:can|phai|uu tien|muon|quan trong)|dung (?:chon|lay|tim)|bo qua)\s+(?:noi\s+|san\s+|cho\s+|qua\s+|phai\s+|can\s+|gia\s+)*(?:it ton tien|tiet kiem|re|gia mem|phu hop tui tien|vua tui tien|gia thap|gia binh dan|gia phai chang)\b|\bkhong\s+(?:qua\s+)?re\b/;
+const conflictingSortPhrase =
+  /\b(?:dat nhat|mac nhat|cao cap nhat|gia cao nhat|danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao|gan (?:nhat|day|toi|minh)|quanh day)\b/;
+
+export function hasUnconflictedCheapestPreference(text: string): boolean {
+  const n = normalize(appPart(text));
+  if (negatedCheapPhrase.test(n) || conflictingSortPhrase.test(n)) return false;
+  return cheapestPhrase.test(n) || /\bre hon\b/.test(n);
+}
+
+const vnHourWords: Record<string, number> = {
+  mot: 1,
+  hai: 2,
+  ba: 3,
+  bon: 4,
+  nam: 5,
+  sau: 6,
+  bay: 7,
+  tam: 8,
+  chin: 9,
+  muoi: 10,
+  "muoi mot": 11,
+  "muoi hai": 12,
+  "muoi ba": 13,
+  "muoi bon": 14,
+  "muoi tu": 14,
+  "muoi lam": 15,
+  "muoi nam": 15,
+  "muoi sau": 16,
+  "muoi bay": 17,
+  "muoi tam": 18,
+  "muoi chin": 19,
+  "hai muoi": 20,
+  "hai muoi mot": 21,
+  "hai muoi hai": 22,
+  "hai muoi ba": 23,
+};
+
+const vnDurationWords: Record<string, number> = {
+  mot: 1,
+  hai: 2,
+  ba: 3,
+  bon: 4,
+  nam: 5,
+  sau: 6,
+  bay: 7,
+  tam: 8,
+};
+
+const hourWordAlt =
+  "(?:hai muoi (?:mot|hai|ba)|hai muoi|muoi (?:mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin)|muoi|mot|hai|ba|bon|nam|sau|bay|tam|chin)";
+const timeAtomPattern =
+  `(?:\\d{1,2}\\s*(?:[:hg]\\s*[0-5]\\d|(?:gio|h|g)(?:\\s*(?:[0-5]\\d|ruoi))?|ruoi)|${hourWordAlt}\\s*(?:gio(?:\\s*(?:ruoi|ba muoi))?|ruoi))(?:\\s+(?:sang|trua|chieu|toi))?`;
+
+type ClockParse =
+  | { kind: "OK"; minutes: number }
+  | { kind: "AMBIGUOUS" }
+  | { kind: "INVALID" };
+
+function parseClockToken(
+  token: string,
+  fallbackPeriod: string | null,
+): ClockParse {
+  const m = token.trim().match(
+    new RegExp(
+      `^(?:(\\d{1,2})\\s*(?:([:hg])\\s*([0-5]\\d)|(?:gio|h|g)(?:\\s*([0-5]\\d|ruoi))?|(ruoi))|(${hourWordAlt})\\s*(?:gio(?:\\s*(ruoi|ba muoi))?|(ruoi)))(?:\\s+(sang|trua|chieu|toi))?$`,
+    ),
+  );
+  if (!m) return { kind: "INVALID" };
+  let rawHour: number | undefined;
+  let minute = 0;
+  let localPeriod = m[10] ?? null;
+  if (m[1] != null) {
+    rawHour = Number(m[1]);
+    const minStr = m[3] ?? m[4] ?? m[5];
+    if (minStr === "ruoi") minute = 30;
+    else if (minStr != null) minute = Number(minStr);
+  } else if (m[6] != null) {
+    rawHour = vnHourWords[m[6].replace(/\s+/g, " ")];
+    const minStr = m[7] ?? m[8];
+    if (minStr === "ruoi" || minStr === "ba muoi") minute = 30;
+  }
+  if (rawHour == null || rawHour < 0 || rawHour > 24) {
+    return { kind: "INVALID" };
+  }
+  if (minute !== 0 && minute !== 30) return { kind: "INVALID" };
+  if (rawHour === 24 && minute !== 0) return { kind: "INVALID" };
+
+  if (rawHour === 24) return { kind: "OK", minutes: 24 * 60 };
+  if (rawHour === 0) {
+    if (localPeriod && localPeriod !== "sang") return { kind: "INVALID" };
+    return { kind: "OK", minutes: minute };
+  }
+  if (rawHour >= 13) {
+    if (localPeriod === "sang") return { kind: "INVALID" };
+    return { kind: "OK", minutes: rawHour * 60 + minute };
+  }
+  if (rawHour === 12) {
+    if (localPeriod === "sang" || localPeriod === "toi") {
+      return { kind: "INVALID" };
+    }
+    return { kind: "OK", minutes: 12 * 60 + minute };
+  }
+  const period = localPeriod ?? fallbackPeriod;
+  if (!period) return { kind: "AMBIGUOUS" };
+  if (period === "sang") return { kind: "OK", minutes: rawHour * 60 + minute };
+  if (period === "trua") {
+    if (rawHour === 11) return { kind: "OK", minutes: 11 * 60 + minute };
+    if (rawHour <= 3) {
+      return { kind: "OK", minutes: (rawHour + 12) * 60 + minute };
+    }
+    return { kind: "INVALID" };
+  }
+  if (period === "chieu") {
+    if (rawHour >= 1 && rawHour <= 7) {
+      return { kind: "OK", minutes: (rawHour + 12) * 60 + minute };
+    }
+    return { kind: "INVALID" };
+  }
+  if (period === "toi") {
+    if (rawHour >= 5 && rawHour <= 11) {
+      return { kind: "OK", minutes: (rawHour + 12) * 60 + minute };
+    }
+    return { kind: "INVALID" };
+  }
+  return { kind: "INVALID" };
+}
+
+function formatHhmm(minutes: number): string {
+  if (minutes === 1440) return "2400";
+  const h = Math.floor(minutes / 60);
+  const min = minutes % 60;
+  return `${String(h).padStart(2, "0")}${String(min).padStart(2, "0")}`;
+}
+
+export type TimeWindowAnalysis =
+  | { kind: "NONE" }
+  | { kind: "WINDOW"; startTime: string; endTime: string }
+  | { kind: "MISSING_TIME" };
+
+/** Extracts an unambiguous 30-min-aligned playing window (>=60m) from Vietnamese time/duration cues. */
+export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
+  const n = normalize(appPart(text));
+  // Remove price-per-hour phrases so "100k/gio" or "80k mot gio" are never treated as clock hours.
+  let stripped = n.replace(
+    /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
+    " ",
+  );
+  // Remove date expressions (e.g. "20/12/2026") and court labels ("san 1").
+  stripped = stripped
+    .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{4})?\b/g, " ")
+    .replace(/\bsan\s+(?:so\s+)?\d{1,3}\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const hasTimeSignal =
+    /\b(?:tieng|gio|ruoi)\b|\b\d{1,2}\s*(?:h\b|h[0-5]\d\b|:)/
+      .test(stripped);
+  if (!hasTimeSignal) return { kind: "NONE" };
+
+  // Detect conflicting day-part disjunctions like "sang hoac toi".
+  if (
+    /\b(?:sang|trua|chieu|toi)\s+(?:hoac|hay)\s+(?:sang|trua|chieu|toi)\b/
+      .test(stripped)
+  ) {
+    return { kind: "MISSING_TIME" };
+  }
+
+  const periods = new Set(
+    stripped.match(/\b(?:sang|trua|chieu|toi)\b/g) ?? [],
+  );
+  const globalPeriod = periods.size === 1 ? [...periods][0] : null;
+
+  // Check duration cues (hours + optional half hour).
+  let durationMinutes: number | null = null;
+  let durationCount = 0;
+  if (/\bnua\s+(?:tieng|gio)\b/.test(stripped)) {
+    return { kind: "MISSING_TIME" };
+  }
+  const tiengRegex =
+    /\b(\d+(?:[.,]\d+)?|mot|hai|ba|bon|nam|sau|bay|tam)\s*tieng(?:\s*(ruoi|30\s*phut))?\b/g;
+  const gioDurRegex =
+    /\b(?:danh|choi|keo dai|trong)\s+(?:khoang\s+)?(\d+(?:[.,]\d+)?|mot|hai|ba|bon)\s*gio(?:\s*(ruoi|30\s*phut))?(?!\s*(?:sang|trua|chieu|toi|kem|hon|\d))/g;
+  for (const re of [tiengRegex, gioDurRegex]) {
+    for (const m of stripped.matchAll(re)) {
+      durationCount++;
+      const numRaw = m[1].replace(",", ".");
+      const hours = vnDurationWords[numRaw] ?? Number(numRaw);
+      if (!Number.isFinite(hours) || hours <= 0 || hours > 12) {
+        return { kind: "MISSING_TIME" };
+      }
+      const mins = Math.round(hours * 60) + (m[2] ? 30 : 0);
+      if (mins < 60 || mins % 30 !== 0) return { kind: "MISSING_TIME" };
+      if (durationMinutes != null && durationMinutes !== mins) {
+        return { kind: "MISSING_TIME" };
+      }
+      durationMinutes = mins;
+    }
+  }
+
+  // Strip matched duration segments before matching clock-time tokens.
+  const withoutDur = stripped
+    .replace(tiengRegex, " ")
+    .replace(gioDurRegex, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Check "truoc <time>" or "sau <time>" open boundaries without a range/duration pair.
+  const hasBeforeEnd = new RegExp(`\\btruoc\\s+${timeAtomPattern}`).test(
+    withoutDur,
+  );
+
+  // Extract explicit ranges: "(tu)? <T1> (den|toi|-) <T2>".
+  const rangeRegex = new RegExp(
+    `(?:\\btu\\s+)?(${timeAtomPattern})\\s*(?:-|den|toi)\\s*(${timeAtomPattern})`,
+    "g",
+  );
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let badClock = false;
+  let rest = withoutDur;
+
+  for (const m of withoutDur.matchAll(rangeRegex)) {
+    const p1 = parseClockToken(m[1], globalPeriod);
+    const p2 = parseClockToken(m[2], globalPeriod);
+    if (p1.kind !== "OK" || p2.kind !== "OK") badClock = true;
+    else {
+      starts.push(p1.minutes);
+      ends.push(p2.minutes);
+    }
+  }
+  rest = rest.replace(rangeRegex, " ").replace(/\s+/g, " ").trim();
+
+  // Extract explicit end anchors: "(xong|ket thuc|het|cho den|den) (luc)? <T>".
+  const endAnchorRegex = new RegExp(
+    `\\b(?:xong|ket thuc|het|cho den|den)(?:\\s+luc)?\\s+(${timeAtomPattern})`,
+    "g",
+  );
+  for (const m of rest.matchAll(endAnchorRegex)) {
+    const p = parseClockToken(m[1], globalPeriod);
+    if (p.kind !== "OK") badClock = true;
+    else ends.push(p.minutes);
+  }
+  rest = rest.replace(endAnchorRegex, " ").replace(/\s+/g, " ").trim();
+
+  // Extract explicit start anchors: "(bat dau (tu|luc)? | tu | luc) <T>".
+  const startAnchorRegex = new RegExp(
+    `\\b(?:bat dau(?:\\s+(?:tu|luc))?|tu|luc)\\s+(${timeAtomPattern})`,
+    "g",
+  );
+  for (const m of rest.matchAll(startAnchorRegex)) {
+    const p = parseClockToken(m[1], globalPeriod);
+    if (p.kind !== "OK") badClock = true;
+    else starts.push(p.minutes);
+  }
+  rest = rest.replace(startAnchorRegex, " ").replace(/\s+/g, " ").trim();
+
+  // Extract remaining bare clock times (excluding "truoc <T>" already handled).
+  const bareRegex = new RegExp(`(?:\\btruoc\\s+)?(${timeAtomPattern})`, "g");
+  const bareTimes: number[] = [];
+  for (const m of rest.matchAll(bareRegex)) {
+    if (m[0].startsWith("truoc ")) continue;
+    const p = parseClockToken(m[1], globalPeriod);
+    if (p.kind !== "OK") badClock = true;
+    else bareTimes.push(p.minutes);
+  }
+
+  if (badClock) return { kind: "MISSING_TIME" };
+  if (hasBeforeEnd && (starts.length === 0 || ends.length === 0)) {
+    return { kind: "MISSING_TIME" };
+  }
+  if (new Set(starts).size > 1 || new Set(ends).size > 1) {
+    return { kind: "MISSING_TIME" };
+  }
+
+  let start = starts[0];
+  let end = ends[0];
+  if (
+    start == null && end == null && bareTimes.length === 1 &&
+    durationMinutes != null
+  ) {
+    start = bareTimes[0];
+  } else if (
+    start == null && end == null && bareTimes.length === 2 &&
+    durationCount === 0
+  ) {
+    // Handles compact ranges like "18h - 20h" without "tu".
+    if (
+      new RegExp(`${timeAtomPattern}\\s*-\\s*${timeAtomPattern}`).test(
+        withoutDur,
+      )
+    ) {
+      start = bareTimes[0];
+      end = bareTimes[1];
+    } else {
+      return { kind: "MISSING_TIME" };
+    }
+  } else if (bareTimes.length > 0 && (start != null || end != null)) {
+    return { kind: "MISSING_TIME" };
+  }
+
+  if (start != null && end != null) {
+    if (durationMinutes != null && end - start !== durationMinutes) {
+      return { kind: "MISSING_TIME" };
+    }
+  } else if (start != null && durationMinutes != null) {
+    end = start + durationMinutes;
+  } else if (end != null && durationMinutes != null) {
+    start = end - durationMinutes;
+  } else {
+    return { kind: "MISSING_TIME" };
+  }
+
+  if (
+    start < 0 || end > 1440 || end - start < 60 ||
+    start % 30 !== 0 || end % 30 !== 0
+  ) {
+    return { kind: "MISSING_TIME" };
+  }
+
+  return {
+    kind: "WINDOW",
+    startTime: formatHhmm(start),
+    endTime: formatHhmm(end),
+  };
+}
+
+export function explicitTomorrow(text: string): boolean {
+  const n = normalize(appPart(text));
+  return /\b(?:ngay )?mai\b/.test(n) &&
+    !/\b(?:hom nay|hnay|bua nay|tuan sau|tuan toi)\b/.test(n) &&
+    !/\b\d{1,2}\/\d{1,2}\b/.test(n);
+}
+
 export function canonicalize(
   text: string,
   _context: Doc,
@@ -118,8 +456,34 @@ export function canonicalize(
     /\b(?:va )?(?:viet bai|viet tho|viet code|mua vot|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
-  if (/\b(?:it ton tien|tiet kiem|re nhat)\b/.test(n)) {
+  // Keep only time phrases from the public vocabulary. Preserve word order and repetitions.
+  const timeWords =
+    /\b(?:sang|trua|chieu|toi|hom nay|ngay mai|mai|tu|luc|den|xong|ket|thuc|bat|dau|truoc|nua|khong|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi|tieng|gio|phut|\d{1,2}(?=\s*(?:tieng|gio|h\b|phut)))\b/g;
+  if (/\b(?:tieng|ruoi|gio|ket thuc|bat dau|xong)\b/.test(n)) {
+    terms.push(
+      "time_words=" + (n.match(timeWords) ?? []).slice(0, 24).join(" "),
+    );
+  }
+  const timeWindow = analyzeVietnameseTimeWindow(text);
+  if (timeWindow.kind === "WINDOW") {
+    terms.push(
+      `time_hhmm=${timeWindow.startTime}-${timeWindow.endTime}`,
+    );
+  } else if (timeWindow.kind === "MISSING_TIME") {
+    terms.push("missing_time");
+  }
+  if (/\b(?:doi cho khac|co so khac|san khac)\b/.test(n)) {
+    terms.push("san khac");
+  }
+
+  if (negatedCheapPhrase.test(n)) {
+    terms.push("khong can gia re");
+  } else if (
+    !conflictingSortPhrase.test(n) && cheapestPhrase.test(n)
+  ) {
     terms.push("gia re nhat");
+  } else if (/\bre hon\b/.test(n) && !/\bkhong re hon\b/.test(n)) {
+    terms.push("re hon");
   }
   if (/\b(?:nhan xet tich cuc|nhieu sao)\b/.test(n)) terms.push("danh gia tot");
   if (/\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)) {
@@ -141,7 +505,7 @@ export function canonicalize(
       new Date(match[0]).toISOString().slice(0, 10) === match[0]
     ) terms.push(`date=${match[0]}`);
   }
-  for (const match of n.matchAll(/\b(\d{1,2})\s*(?:h|gio)([03]0)?\b/g)) {
+  for (const match of n.matchAll(/\b(\d{1,2})\s*(?:h|gio)\s*([03]0)?\b/g)) {
     if (+match[1] < 24) terms.push(`hour=${match[1]}:${match[2] ?? "00"}`);
   }
   for (const match of n.matchAll(/\bsan\s+(?:so\s+)?(\d{1,3})\b/g)) {

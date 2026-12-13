@@ -517,3 +517,132 @@ Deno.test("ranking-only district questions cannot acquire a venue, price or amen
   assertEquals(patch.amenityIds, ["parking"]);
   assertEquals(patch.priceMax, 50000);
 });
+
+Deno.test("cheapest price preference is recovered when omitted by model unless negated", async () => {
+  const h = setup();
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: { intent: "SEARCH", patch: { districtId: "q10" } },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const cheap = await h.send({
+    ...message(),
+    text: "Tìm sân ở Quận 10, ưu tiên nơi ít tốn tiền nhất",
+  });
+  assertEquals((await cheap.json()).patch, {
+    districtId: "q10",
+    sort: "PRICE_ASC",
+  });
+
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: { districtId: "q10", sort: "RATING" },
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const negated = await h.send({
+    ...message(),
+    text: "Tìm sân ở Quận 10 không cần rẻ nhất, đánh giá tốt",
+  });
+  assertEquals((await negated.json()).patch, {
+    districtId: "q10",
+    sort: "RATING",
+  });
+});
+
+Deno.test("duration plus end-time window is recovered and guessed incomplete windows ask time", async () => {
+  const h = setup();
+  h.fake.seed("districts/q12", { name: "Quận 12" });
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: { districtId: "q12", startTime: "2100" },
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const fixed = await (await h.send({
+    ...message(),
+    text: "Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối",
+  })).json();
+  assertEquals(fixed.patch, {
+    districtId: "q12",
+    date: "2026-12-06",
+    startTime: "1900",
+    endTime: "2100",
+  });
+  assertEquals(fixed.missingField ?? null, null);
+
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: { districtId: "q12", startTime: "1800", endTime: "2000" },
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const incomplete = await (await h.send({
+    ...message(),
+    text: "Tìm sân ở Quận 12 cho tôi đánh hai tiếng",
+  })).json();
+  assertEquals(incomplete.patch, { districtId: "q12" });
+  assertEquals(incomplete.missingField, "time");
+
+  h.fake.seed("districts/q10", { name: "Quận 10" });
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: { districtId: "q10", startTime: "1830", endTime: "2030" },
+        missingField: "date",
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const tomorrowFixed = await (await h.send({
+    ...message(),
+    text: "Tìm sân quận 10 chiều mai từ sáu rưỡi, đánh hai tiếng",
+  })).json();
+  assertEquals(tomorrowFixed.patch, {
+    districtId: "q10",
+    date: "2026-12-06",
+    startTime: "1830",
+    endTime: "2030",
+  });
+  assertEquals(tomorrowFixed.missingField ?? null, null);
+});
+
+Deno.test("other-venue follow-up cannot hallucinate a different district when none was named", async () => {
+  const h = setup();
+  h.fake.seed("districts/q12", { name: "Quận 12" });
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: { intent: "SEARCH", patch: { districtId: "q10" } },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const reply = await (await h.send({
+    ...message(),
+    text: "Cũng tiêu chí đó nhưng đổi chỗ khác giúp mình",
+    context: { intent: "SEARCH", districtId: "q12", priceMax: 99999 },
+  })).json();
+  assertEquals(reply.patch.districtId, "q12");
+});

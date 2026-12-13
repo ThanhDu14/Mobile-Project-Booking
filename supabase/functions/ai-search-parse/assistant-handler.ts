@@ -22,9 +22,12 @@ import {
   semanticKey,
 } from "../_shared/assistant-cache.ts";
 import {
+  analyzeVietnameseTimeWindow,
   appPart,
   canonicalize,
   defaultRecommendation,
+  explicitTomorrow,
+  hasUnconflictedCheapestPreference,
   normalize,
   rankingOnly,
   safeContext,
@@ -516,23 +519,75 @@ export async function handleAssistant(
         )
       ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
       // Recover explicit preferences only after validating the model's IDs.
-      if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
-        parsed.patch.sort ??= "RATING";
+      const explicitDistrictMatch = (() => {
         const numbers = new Set(
           Array.from(canonical.matchAll(/\bq(\d{1,2})\b/g), (m) => m[1]),
         );
-        if (numbers.size === 1) {
-          const matches = cat.districts.filter((d) => {
-            const n = /^(?:quan |q\.?\s*)(\d{1,2})$/.exec(normalize(d.name));
-            return n && numbers.has(String(Number(n[1])));
-          });
-          if (matches.length === 1) {
-            parsed.patch.districtId = matches[0].id;
-            if (rankingOnly(appText)) {
-              parsed.patch = { districtId: matches[0].id, sort: "RATING" };
-              delete parsed.missingField;
-            }
+        if (numbers.size !== 1) return null;
+        const matches = cat.districts.filter((d) => {
+          const n = /^(?:quan |q\.?\s*)(\d{1,2})$/.exec(normalize(d.name));
+          return n && numbers.has(String(Number(n[1])));
+        });
+        return matches.length === 1 ? matches[0].id : null;
+      })();
+      if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
+        parsed.patch.sort ??= "RATING";
+        if (explicitDistrictMatch) {
+          parsed.patch.districtId = explicitDistrictMatch;
+          if (rankingOnly(appText)) {
+            parsed.patch = {
+              districtId: explicitDistrictMatch,
+              sort: "RATING",
+            };
+            delete parsed.missingField;
           }
+        }
+      }
+      if (
+        parsed.intent === "SEARCH" &&
+        hasUnconflictedCheapestPreference(appText)
+      ) {
+        parsed.patch.sort = "PRICE_ASC";
+        if (!parsed.patch.districtId && explicitDistrictMatch) {
+          parsed.patch.districtId = explicitDistrictMatch;
+        }
+      }
+      if (
+        parsed.intent === "SEARCH" &&
+        typeof context.districtId === "string" &&
+        parsed.patch.districtId &&
+        parsed.patch.districtId !== context.districtId
+      ) {
+        const normalizedApp = normalize(appText);
+        const mentionsCatalogDistrict = cat.districts.some((d) => {
+          const dn = normalize(d.name);
+          const stripped = dn.replace(/^(?:quan|huyen)\s+/, "");
+          return normalizedApp.includes(dn) ||
+            (stripped.length > 0 &&
+              new RegExp(`\\b(?:quan\\s*|q\\.?\\s*)?${stripped}\\b`).test(
+                normalizedApp,
+              ));
+        });
+        if (!mentionsCatalogDistrict) {
+          parsed.patch.districtId = String(context.districtId);
+        }
+      }
+      if (["SEARCH", "PREPARE_BOOKING"].includes(parsed.intent)) {
+        const timeWindow = analyzeVietnameseTimeWindow(appText);
+        if (timeWindow.kind === "WINDOW") {
+          parsed.patch.startTime = timeWindow.startTime;
+          parsed.patch.endTime = timeWindow.endTime;
+          if (parsed.missingField === "time") delete parsed.missingField;
+          if (explicitTomorrow(appText) && !parsed.patch.date) {
+            parsed.patch.date = new Intl.DateTimeFormat("sv-SE", {
+              timeZone: "Asia/Ho_Chi_Minh",
+            }).format(new Date(deps.now().getTime() + 86_400_000));
+            if (parsed.missingField === "date") delete parsed.missingField;
+          }
+        } else if (timeWindow.kind === "MISSING_TIME") {
+          delete parsed.patch.startTime;
+          delete parsed.patch.endTime;
+          parsed.missingField = "time";
         }
       }
       outcome = parsed.intent;
