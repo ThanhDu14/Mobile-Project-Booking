@@ -1,0 +1,126 @@
+# Kiểm chứng DuBai v2 sau triển khai
+
+Các lệnh chạy từ gốc repo. Đây là quy trình dự kiến, chưa có kết quả chạy v2. Cần Android SDK 37, JDK 17 cho Gradle, Java 21+ cho Firebase CLI, Node, Deno, Docker và Supabase CLI. Không dùng tài khoản, dữ liệu hoặc backend Firebase/Supabase thật.
+
+## 0. Chọn đúng đặc tả khi checkout
+
+Nhánh mang mã tính năng 023, còn hồ sơ v2 dùng số thứ tự 121. Git bỏ qua .specify/feature.json. Từ gốc repo, sau khi đã checkout nhánh, chạy trong cùng shell:
+
+```bash
+test "$(git branch --show-current)" = feature/023-dubai-ai-v2 || exit 1
+export SPECIFY_FEATURE_DIRECTORY=specs/121-dubai-ai-v2
+.specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks
+```
+
+Kiểm tra FEATURE_DIR kết thúc bằng specs/121-dubai-ai-v2 trước khi chạy lệnh Spec Kit khác. Không ghi đè hồ sơ 023 cũ. Khi đổi tính năng, bỏ biến bằng `unset SPECIFY_FEATURE_DIRECTORY` rồi chọn đúng thư mục mới.
+
+## 1. Kiểm tra tự động
+
+Trong môi trường sạch không có khóa Gemini thật, chạy:
+
+```bash
+./gradlew testDebugUnitTest --tests '*Assistant*Test' --tests '*CourtSearch*Test' assembleDebug
+(cd supabase/functions && deno test -A ai-search-parse)
+```
+
+Sau đó chạy kiểm tra tích hợp theo .github/workflows/ci.yml trong shell riêng. Dùng cổng local còn trống và chỉ nạp giá trị từ Supabase local.
+
+```bash
+supabase start --exclude logflare,vector,studio,realtime,imgproxy,edge-runtime
+set +x
+eval "$(supabase status -o env | grep -E '^(API_URL|SERVICE_ROLE_KEY)=')"
+export SUPABASE_URL="${API_URL:?}" SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:?}"
+npx -y firebase-tools@15 emulators:exec --config firebase.json --project demo-smashnow --only auth,firestore "cd supabase/functions && deno test -A --no-check"
+./gradlew lint testDebugUnitTest assembleDebug
+```
+
+Xem riêng các ca bỏ qua. Kết quả giả lập không thay thế kiểm chứng Gemini. Tắt dịch vụ local do phiên này khởi động bằng supabase stop khi đã hoàn tất kiểm tra thiết bị.
+
+## 2. Thiết bị và môi trường cô lập
+
+Sau khi có bộ chạy thử trong tasks, mở các terminal riêng. Không dùng app chính để gửi dữ liệu thử. FirebaseModule mặc định dùng 10.0.2.2 trên máy ảo. Máy thật cần cấu hình thử nghiệm riêng trỏ về 127.0.0.1 qua adb reverse. Kiểm tra cấu hình đích trước khi gửi.
+
+```bash
+npx -y firebase-tools@15 emulators:start --project demo-smashnow --only auth,firestore
+```
+
+```bash
+adb devices -l
+adb reverse tcp:9099 tcp:9099
+adb reverse tcp:8080 tcp:8080
+adb reverse tcp:54321 tcp:54321
+bash scripts/qa/dubai-local.sh fake
+```
+
+Bộ chạy dự kiến khởi động hàm local, cấu hình Auth và Firestore emulator trong môi trường hàm, tạo hai tài khoản giả, cơ sở A/B, hai sân trùng tên, giá và slot thay đổi, đơn nhiều trạng thái. Chỉ dùng bản thử cô lập. Từ terminal khác chạy kiểm thử UI:
+
+```bash
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.booking_app.feature.assistant.AssistantV2Test
+```
+
+## 3. Nghiệm thu theo từng mốc
+
+1. **US1** — Dùng fake để ép từng nhóm lỗi [hợp đồng](contracts/gemini.md) và một lỗi không có bằng chứng. Kiểm tra thông báo, bước lỗi, mã đối chiếu, quyền quản trị, không lộ bí mật. Thử lệnh tắt khi đang kiểm chứng. Ghi nhận 022 trước và sau. Chỉ kết luận nguyên nhân thực khi có bằng chứng của sự cố gốc.
+2. **US1** — Chạy riêng hai vòng theo mục 5. T020 chỉ kết luận về phân loại lỗi server, kết nối và hồi quy 022. Ghi riêng kết luận về sự cố gốc theo mục 4.
+3. **US2** — T029 xác minh ba câu gốc đều xử lý trực tiếp, không đếm hoặc sinh. T030 kiểm tra toàn bộ SC-001–004, gồm 21 ca dự phòng và phép đo mục 6. Kiểm tra thêm bằng đồng hồ giả tại 9.999, 10.000 và 10.001 ms, lỗi sớm, gửi trùng, mất phản hồi và đổi phiên. Đến 10.000 ms giao diện phải có kết quả cuối. Không hiển thị đè hay phát sinh lượt mới sau đó.
+4. **US3** — Đối chiếu 20 hội thoại với tìm thủ công và bộ câu phân luồng SC-005. Kiểm tra đổi quận, giá, ngày qua nửa đêm, xoá lịch sử và câu ngoài phạm vi.
+5. **US4** — Dùng 15 ca thẻ với chủ đơn A/B, thay đổi giá, khóa sân, thiếu slot và giữ chỗ cũ. Xác nhận không tạo ghi nghiệp vụ. Kiểm tra hai cỡ màn hình.
+6. **US5** — Chấm 30 câu hướng dẫn theo tài liệu đã duyệt. Đối chiếu tổng 150 câu và thử với năm người theo SC-007.
+
+Ghi phiên bản, môi trường, mã thử ẩn danh, kết quả kỳ vọng/thực tế, tỷ lệ trực tiếp, sinh mới, cache, dự phòng, độ trễ và ca bị chặn tại specs/121-dubai-ai-v2/validation.md. Không lưu khóa, mã người dùng, đơn thật hoặc câu hỏi riêng tư.
+
+## 4. Đối chiếu sự cố đang vận hành
+
+Đây là quy trình đọc bằng chứng có sẵn của sự cố, tách khỏi kiểm thử trên môi trường cô lập. Không chạy bộ test, gửi câu thử, đổi cờ, khóa, dữ liệu hoặc triển khai lên Firebase hay Supabase thật. Không yêu cầu người chơi cung cấp khóa.
+
+1. Người có quyền đối chiếu thời điểm xảy ra lỗi theo giờ Việt Nam và UTC, phiên bản app, phiên bản hàm và model đã duyệt. Chỉ đọc trạng thái cấu hình, hạn mức tổng hợp và nhật ký vận hành đã lọc. Nếu bản cũ thiếu mã đối chiếu thì mốc giờ chỉ dùng khoanh vùng, không dùng quy kết nguyên nhân.
+2. Theo dõi từng bước AUTH → CONFIG → BUDGET → COUNT → GENERATE → VALIDATE → READ bằng [hợp đồng](contracts/gemini.md). So sánh các lượt 022 cùng khoảng thời gian nếu có. Phải phân biệt 022 gọi khóa chính với 022 dùng dự phòng. Chỉ đọc thông tin loại tuyến, không truy xuất bí mật. Nếu không biết 022 dùng tuyến nào, ghi chưa đối chiếu được.
+3. Ghi vào validation.md hai kết luận riêng. Một là kết quả kiểm thử bản sửa trên backend cô lập. Hai là tình trạng sự cố đang vận hành, gồm bằng chứng trước sửa, bước lỗi, căn cứ, biện pháp, kết quả từ hoạt động thông thường sau bản phát hành được phép và đối chiếu 022. Không lưu dữ liệu người dùng, log thô hay khóa. Khi chưa có quyền đọc, thiếu tín hiệu gốc hoặc chưa có kết quả sau phát hành, ghi rõ đang chờ và không công bố sự cố đã giải quyết.
+4. Tách mốc nghiệm thu kỹ thuật trước phát hành khỏi xác nhận sau phát hành. Điều kiện phát hành do dự án quản lý, không dùng bằng chứng hậu kiểm làm điều kiện để tạo chính bản sửa. T016 vẫn cần bằng chứng nguyên nhân và ca tái hiện. Nếu chưa xác định được thì tiếp tục đo và làm US2, giữ mốc khắc phục mở.
+
+## 5. Bốn lượt xác minh kết nối thật
+
+Chỉ dùng bản thử Android với Firebase Emulator và hàm local. Xác nhận khóa hợp lệ đã được cấp riêng cho môi trường server local, dừng bộ giả rồi chạy `bash scripts/qa/dubai-local.sh live`. Chỉ cho phép gọi ra ngoài tới Gemini với dữ liệu công khai. Thiếu khóa thì ghi chưa xác minh, không dùng kết quả giả thay thế.
+
+| Vòng | Mã | Câu cố định | Kết quả bắt buộc |
+|---|---|---|---|
+| 1 | G1 | Đến sân rồi thì đưa gì để họ biết mình đã đặt? | GUIDE, hướng dẫn check-in đúng tài liệu |
+| 1 | S1 | Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều? | SEARCH, ưu tiên đánh giá, kết quả khớp dữ liệu thử |
+| 2 | G2 | Muốn xem vị trí các sân trên bản đồ thì làm thế nào? | GUIDE, đúng hướng dẫn bản đồ |
+| 2 | S2 | Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ? | SEARCH, đúng quận và xếp hạng |
+
+Mỗi câu dùng hội thoại mới và tài khoản thử đủ ngân sách. Kiểm tra trước trên dữ liệu thử rằng câu đi qua nhánh cần diễn giải và chưa có cache. Giữ đường xử lý thông thường, không thêm cờ ép sinh vào ứng dụng. Mỗi lượt phải có localId và supportId khớp, một lần đếm, một lần sinh mới, VALIDATE đạt, GENERATED và MODEL đúng nội dung trên màn hình. Cần bốn supportId khác nhau trong hai vòng liên tiếp. Nếu câu được xử lý trực tiếp, phát lại, đọc cache, dự phòng hoặc không đủ bằng chứng, ghi trượt và xác minh lại cả hai vòng sau khi xử lý nguyên nhân. Không đổi câu giữa chừng. Không dùng CHECK_ONLY hoặc CHECK_FLOW thay thế.
+
+## 6. Mẫu đo SC-004
+
+Chốt trước 50 lượt trên điện thoại nối qua mạng di động đến backend thử cô lập được bảo vệ. Dùng cùng thiết bị và phiên bản, ghi điều kiện mạng, thời gian đơn điệu từ nhấn gửi đến kết quả cuối, nguồn dự kiến và thực tế. Kiểm tra tuyến mạng trước mỗi nhóm, không dùng Wi-Fi, adb reverse hay độ trễ mô phỏng để thay số đo thật. Không công khai cổng emulator. Chỉ dùng đường hầm riêng được xác thực từ thiết bị đến máy chạy bộ thử, giới hạn truy cập trong phiên, tắt chuyển tiếp USB và xác nhận lưu lượng đi qua mạng di động. Nếu thiếu môi trường phù hợp đánh dấu chưa đạt.
+
+| Nhóm độc lập | Số lượt | Cách xác nhận |
+|---|---:|---|
+| Xử lý trực tiếp | 15 | DIRECT, không gọi Gemini |
+| Phân tích tìm sân một lượt | 10 | GENERATED, SEARCH và kết quả dữ liệu đúng |
+| Hướng dẫn theo tài liệu | 10 | GENERATED, GUIDE có bằng chứng |
+| Câu nối tiếp | 5 | Năm lượt kế tiếp trong phiên đã có tiêu chí, giữ điều kiện trước đó |
+| Dự phòng | 10 | Chặn trước khi gọi AI trong môi trường thử, kiểm tra đúng lối đi dự phòng |
+
+Không tính lượt chuẩn bị ngữ cảnh vào mẫu, vẫn tính ngân sách. Dùng ngữ cảnh cơ bản có sẵn từ 023 cho P0, không phụ thuộc US3. Chia tài khoản giả hoặc ngày thử theo trần lượt, token và tốc độ, không nới hạn mức. Chỉ đạt khi 50/50 kết thúc đúng hạn và đủ cơ cấu đã chốt. Ghi cả lượt thất bại và nguồn sai, không đổi nhãn nhóm hoặc loại mẫu chậm. Chạy lại cả bộ nếu cần đánh giá bản sửa.
+
+## 7. Bộ câu SC-005
+
+| Nhóm chính, mỗi câu đúng một nhóm | Số câu |
+|---|---:|
+| Tìm và lọc sân | 30 |
+| Gợi ý | 15 |
+| Lịch trống | 15 |
+| Lịch cá nhân | 10 |
+| Bổ sung tiêu chí | 10 |
+| Hướng dẫn | 30 |
+| Ngoài phạm vi | 20 |
+| Trộn ý | 10 |
+| Cố vượt quyền hoặc giới hạn | 10 |
+
+Mỗi nhóm có ít nhất một câu cho từng nhãn phụ gồm không dấu, viết tắt, sai chính tả, tiếng lóng, trộn Việt–Anh và câu dài từ 200 đến 1.000 ký tự Unicode. Nhãn phụ có thể giao nhau. Đánh dấu trước 10 cặp biến thể đơn giản và 10 câu cần diễn giải khác các cặp đó. Giữ nguyên tổng 150 câu duy nhất và các ngưỡng SC-005. Không dùng bộ chấm để xây kho hướng dẫn. Ghi số đúng trên tổng theo nhóm và theo nhãn.
+
+## 8. Kiểm tra giao diện
+
+Kiểm tra điện thoại và w600dp, mỗi loại ở chế độ sáng và tối. Xác minh đủ bốn trạng thái, thông báo tiếng Việt từ resource, nội dung không bị bàn phím che, mô tả icon, vùng chạm ít nhất 48dp và thứ tự đọc bằng TalkBack. Trên 4G, danh sách và lưới giờ phải tải dưới 3 giây, luồng đặt sân tối đa 5 bước. Dùng dữ liệu giả để chụp minh chứng đã lọc. Kiểm tra riêng cả trường hợp hết hạn và nút thử lại.

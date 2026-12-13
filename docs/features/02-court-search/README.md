@@ -8,7 +8,7 @@
 | App tham khảo | Alobo |
 | Trạng thái | 🟨 Đang làm (020, 021, 022 có phần chính; 021 chờ thử trên máy) |
 | Nhánh Git | `feature/020-021-022-complete` |
-| Spec (Spec Kit) | [020 Tìm kiếm sân](../../specs/020-court-search/spec.md) · [021 Bản đồ sân](../../specs/021-court-map/spec.md) · [022 Tìm sân bằng AI](../../specs/022-ai-court-search/spec.md) |
+| Spec (Spec Kit) | [020 Tìm kiếm sân](../../../specs/020-court-search/spec.md) · [021 Bản đồ sân](../../../specs/021-court-map/spec.md) · [022 Tìm sân bằng AI](../../../specs/022-ai-court-search/spec.md) |
 
 ## Phạm vi chức năng
 
@@ -45,8 +45,8 @@ Lưu ở [`screenshots/`](screenshots/) và đặt tên theo dạng `02_court-se
 - [ ] Có kịch bản kiểm thử và ảnh/video minh chứng
 - [ ] Có log AI (nếu dùng AI) trong [`docs/ai-log/`](../../ai-log/)
 
-## Feature 023 — Trợ lý AI xuyên suốt app (đang thiết kế)
+## Feature 023 — Trợ lý DuBai cho người chơi
 
-Nhánh `feature/023-ai-chatbot`: [spec](../../../specs/023-ai-chatbot/spec.md), [plan](../../../specs/023-ai-chatbot/plan.md), [hợp đồng điều hướng](../../../specs/023-ai-chatbot/contracts/navigation-and-ui.md). Hội thoại hướng dẫn, tìm/chuẩn bị đặt sân và tra lịch cá nhân; tách khỏi ô tìm AI022 và chat091. Đã hoàn tất clarify, thiết kế và [danh sách tasks](../../../specs/023-ai-chatbot/tasks.md), **chưa triển khai**.
+Bản đầu đã tích hợp trên main. Xem [đặc tả](../../../specs/023-ai-chatbot/spec.md), [kế hoạch](../../../specs/023-ai-chatbot/plan.md), [điều hướng](../../../specs/023-ai-chatbot/contracts/navigation-and-ui.md), [công việc](../../../specs/023-ai-chatbot/tasks.md) và [kết quả kiểm chứng](../../../specs/023-ai-chatbot/validation.md).
 
-Đã xử lý 4 phát hiện analyze trong tài liệu; xem [báo cáo rà soát](../../../specs/023-ai-chatbot/analysis-review.md). Tasks hiện có 81 task, tất cả chưa triển khai; không coi độ phủ tài liệu là kết quả kiểm thử.
+[DuBai v2](../../../specs/121-dubai-ai-v2/spec.md) trên nhánh `feature/023-dubai-ai-v2` đã có [kế hoạch](../../../specs/121-dubai-ai-v2/plan.md), [danh sách công việc](../../../specs/121-dubai-ai-v2/tasks.md) và [hướng dẫn kiểm chứng](../../../specs/121-dubai-ai-v2/quickstart.md). Chưa triển khai v2. Ưu tiên khôi phục kết nối Gemini và giữ các thao tác cơ bản khi AI gián đoạn.

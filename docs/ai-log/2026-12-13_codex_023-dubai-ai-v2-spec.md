@@ -1,0 +1,40 @@
+# Log AI: Đặc tả DuBai v2
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-13 |
+| Người thực hiện | Codex theo yêu cầu của người phụ trách 023 |
+| Nhóm tính năng liên quan | 02 – Tìm sân, trợ lý 023 |
+| Công cụ AI | OpenAI Codex, speckit-specify |
+| Mục đích | Viết đặc tả và rà soát tiêu chí nghiệm thu |
+
+## Prompt đã dùng
+
+> Tạo branch feature/023-dubai-ai-v2 từ main và sử dụng speckit để viết specs trước nhé, ưu tiên xử lý lỗi kết nối Gemini trước.
+
+## Tóm tắt phản hồi của AI
+
+Xác định hiện tượng khi thêm từ đệm và lọc Quận 12. Đặt việc kiểm chứng kết nối thật, phân loại lỗi và duy trì chức năng khi AI gián đoạn lên trước cải tiến hội thoại.
+
+## Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| [Đặc tả v2](../../specs/121-dubai-ai-v2/spec.md) | Dùng | Giữ nguyên hồ sơ 023 và tách tiêu chí cho đợt mới |
+| Hàm riêng và hai khóa mới | Chưa đề xuất | Chưa có bằng chứng xung đột. Hạn mức Gemini áp dụng theo dự án. Constitution hiện quy định dùng ai-search-parse |
+
+## Cách kiểm chứng
+
+Đối chiếu AssistantViewModel, AssistantSearchHints, llm.ts, assistant-handler.ts và assistant-provider.ts trên main 988d3462 với [quy định hạn mức Gemini](https://ai.google.dev/gemini-api/docs/rate-limits). Luồng 022 hỗ trợ khóa thứ hai nếu cấu hình. DuBai chỉ đọc khóa chính. Kiểm tra đường dẫn Spec Kit và checklist. Chưa thay đổi dịch vụ, chạy lại Gemini hoặc sửa mã ứng dụng trong bước này.
+
+## Rà soát bằng speckit-clarify ngày 13/12/2026
+
+Người phụ trách chọn A cho cả năm câu hỏi. Đã cập nhật phân loại lỗi, giữ cấu hình dùng chung với 022, giới hạn chờ 10 giây, bảy nhu cầu dự phòng và cách chọn xử lý trực tiếp hoặc gọi Gemini. Ba câu tái hiện lỗi được tách khỏi bốn lượt kiểm chứng Gemini thật. Đã rà lại checklist đặc tả, chưa chạy kiểm thử dịch vụ trong bước này.
+
+## Lập kế hoạch và chia việc ngày 13/12/2026
+
+Yêu cầu “Triển khai plan và tasks”. Dùng speckit-plan và speckit-tasks để viết [kế hoạch](../../specs/121-dubai-ai-v2/plan.md) và [52 tác vụ](../../specs/121-dubai-ai-v2/tasks.md) trên 5 câu chuyện. Đối chiếu nguồn xử lý lỗi, giới hạn thời gian, sổ lượt, cấu hình emulator và quy trình CI. Chọn mốc đầu US1 và US2. Chưa sửa ứng dụng, chạy kiểm thử sản phẩm hoặc kết nối Gemini trong bước lập kế hoạch.
+
+## Hiệu chỉnh sau rà soát ngày 13/12/2026
+
+Yêu cầu xử lý H01–H05, M01–M05, L01–L02 rồi phân tích lại. Cập nhật đặc tả, kế hoạch, nghiên cứu, mô hình dữ liệu, hai hợp đồng, quickstart và danh sách nhiệm vụ. Tách đối chiếu vận hành khỏi kiểm thử cô lập, xác định bằng chứng cho từng nguồn kết quả và chia phần SC-002 giữa T020 và T029. Giữ nguyên số thứ tự 52 việc. Mẫu đo, phép so sánh giá và kiểm tra giao diện là yêu cầu cho đợt triển khai. Chưa xác minh sự cố thật, chưa thay đổi code, khóa hay dịch vụ.
