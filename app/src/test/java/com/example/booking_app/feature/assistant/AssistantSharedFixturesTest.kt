@@ -1,7 +1,10 @@
 package com.example.booking_app.feature.assistant
 
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
 import com.example.booking_app.feature.assistant.domain.*
 import java.io.File
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -60,5 +63,85 @@ class AssistantSharedFixturesTest {
         }
         val split = cases.filter { it.getValue("route").jsonPrimitive.content == "SPLIT" }
         assertEquals(10, split.size)
+    }
+
+    @Test fun `all 33 DIRECT and local CLARIFY v2 questions match expected criteria`() = runTest {
+        val cases = Json.parseToJsonElement(File("../scripts/testdata/assistant/v2-questions.json").readText()).jsonArray.map { it.jsonObject }
+        val reader = object : AssistantReader {
+            override suspend fun activeDistrictId(number: String) = "q$number"
+            override suspend fun namedDistrictId(name: String) = when {
+                name.contains("10") -> "q10"
+                name.contains("12") -> "q12"
+                name.contains("tan binh") -> "tb"
+                else -> null
+            }
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) =
+                AssistantPresentation.create("ok", sourceVersion = "020")
+            override suspend fun myBookings(period: String?) = AssistantPresentation.create("ok", sourceVersion = "060")
+            override suspend fun validateAction(action: AssistantAction) = true
+        }
+        val directs = cases.filter { it.getValue("route").jsonPrimitive.content == "DIRECT" }
+        assertEquals(33, directs.size)
+        for (item in directs) {
+            val id = item.getValue("id").jsonPrimitive.content
+            val q = item.getValue("text").jsonPrimitive.content
+            val expected = item.getValue("expected").jsonPrimitive.content
+            val prevObj = item["previous"]?.jsonObject
+            val previous = if (prevObj != null) {
+                AssistantPatch(
+                    districtId = prevObj["districtId"]?.jsonPrimitive?.content,
+                    priceMax = prevObj["priceMax"]?.jsonPrimitive?.long,
+                    priceUnit = AssistantPriceUnit.HOUR,
+                )
+            } else AssistantPatch()
+            val ctx = if (prevObj != null) AssistantContext(intent = AssistantIntent.SEARCH, districtId = previous.districtId, priceMax = previous.priceMax, priceUnit = AssistantPriceUnit.HOUR) else AssistantContext()
+            when {
+                expected == "nearest" -> assertTrue(id, AssistantSearchHints.nearest(q))
+                expected == "random" -> assertTrue(id, AssistantSearchHints.randomPick(q))
+                expected == "one" -> assertTrue(id, AssistantSearchHints.isGenericSuggestion(q) && AssistantSearchHints.options(q).limit == 1)
+                expected == "all" -> assertEquals(id, AssistantActionKind.OPEN_MY_BOOKINGS, AssistantLocalCommands.action(q))
+                expected in setOf("week", "tomorrow", "upcoming") -> {
+                    val period = AssistantFollowUp.bookingPeriod(q)
+                    assertEquals(id, when (expected) {
+                        "week" -> "THIS_WEEK"
+                        "tomorrow" -> "TOMORROW"
+                        else -> "UPCOMING"
+                    }, period)
+                }
+                id.startsWith("availability") -> {
+                    val win = requireNotNull(AssistantWindowQuery.parse(q)) { id }
+                    assertEquals(id, "2026-12-20", win.date)
+                    assertEquals(id, "0600", win.startTime)
+                    assertEquals(id, "0700", win.endTime)
+                }
+                else -> {
+                    val filter = AssistantFollowUp.filters(q, ctx, previous, reader)
+                    if (expected == "empty") {
+                        assertTrue(id, filter?.invalidPrice == true || AssistantLocalSearch.parse(q)?.emptyRange == true)
+                    } else if (filter != null) {
+                        val tokens = expected.split(" ")
+                        for (t in tokens) {
+                            when {
+                                t in setOf("q10", "q12", "tb") -> assertEquals(id, t, filter.patch.districtId)
+                                t.startsWith("max") -> assertEquals(id, t.removePrefix("max").toLong(), filter.patch.priceMax)
+                                t.startsWith("min") -> assertEquals(id, t.removePrefix("min").toLong(), filter.patch.priceMin)
+                            }
+                        }
+                    } else {
+                        val area = AssistantSearchHints.districtCandidate(q)?.let { reader.namedDistrictId(it) }
+                        assertEquals(id, expected, area)
+                    }
+                }
+            }
+        }
+        val clarifies = cases.filter { it.getValue("route").jsonPrimitive.content == "CLARIFY" }
+        assertEquals(9, clarifies.size)
+        for (item in clarifies.filter { it.getValue("expected").jsonPrimitive.content == "unit" }) {
+            assertTrue(item.getValue("id").jsonPrimitive.content, AssistantLocalSearch.parse(item.getValue("text").jsonPrimitive.content)?.askUnit == true)
+        }
+        for (id in listOf("availability8", "availability9", "availability11")) {
+            val q = clarifies.single { it.getValue("id").jsonPrimitive.content == id }.getValue("text").jsonPrimitive.content
+            assertNotNull(id, AssistantWindowQuery.clarification(q))
+        }
     }
 }

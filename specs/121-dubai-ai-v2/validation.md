@@ -118,3 +118,45 @@ Trên ứng dụng chính qua Wi-Fi, nhập không dấu liên tiếp ba yêu c�
 Khóa phụ được thử riêng bằng G1 trong 1859 ms. Xác minh secret mới khác ba khóa đã dùng và cả ba giữ nguyên sau cập nhật. Chỉ deploy ai-search-parse. Bốn test mô phỏng kiểm tra nhận diện quota, đổi ngày, chống gửi lặp, dừng khi cả hai vị trí đã hết. Chưa xác minh hai dự án có hạn mức độc lập. Không tạo lỗi quota trên production.
 
 T005 đạt sau khi kiểm tra fake 4/4, live 4/4 và tách cấu hình thiết bị. JVM 90/90, backend 129/129 trước và 130/130 sau vòng thiết bị, gồm hồi quy tắt độc lập 022 và 023. T020 đạt phần kết nối và đối chiếu bốn mã, còn mở phần kiểm tra giao diện đủ bốn câu và ma trận phục hồi SC-001. T030 chưa đủ 50 lượt Wi-Fi trực tiếp.
+
+### Kiểm thử Android qua Wi-Fi ngày 13/12/2026
+
+T004 và T029 đã kiểm tra riêng. A54 chạy ba câu gốc với API bị vô hiệu hóa, sau đó bộ đọc giả báo mất mạng và được phục hồi trong cùng phiên. Không có lệnh gọi parse hoặc ghi đơn. Máy ảo Android 14 API 34 ở 600 × 960 dp chạy G1/S1/G2/S2 qua Auth Emulator, Firestore Emulator và handler local với provider giả. Lần chạy đầu máy ảo ngừng phản hồi, lần sau đạt 4/4. Kết quả này chỉ kiểm tra đường kết nối.
+
+T030 dùng A54 qua Wi-Fi, tài khoản giả, hai emulator chỉ lắng nghe localhost, kết nối TLS trực tiếp từ điện thoại đến bộ thử trên máy tính. Không chuyển tiếp ADB cho mẫu này. Dữ liệu sân mô phỏng, Gemini thật. Dùng năm lượt lặp của bốn câu G1/S1/G2/S2 với hội thoại mới. Đồng hồ đơn điệu đo từ gửi tới trạng thái cuối ViewModel, chưa bao gồm vẽ khung hình. Hai lần chạy đều trước khi thêm hướng dẫn dự phòng cho lỗi 503.
+
+| Nhóm | Đúng ở lần 2 | Thời gian lần 2 của lượt đúng |
+|---|---:|---:|
+| Trực tiếp | 15/15 | 34–144 ms |
+| Tìm sân qua Gemini | 10/10 | 936–1726 ms |
+| Hướng dẫn qua Gemini | 9/10 | 917–2023 ms |
+| Nối tiếp | 5/5 | 40–84 ms |
+| Dự phòng | 10/10 | 28–37 ms |
+
+Lần 1 đạt 39/50. Có 10 lần bị giới hạn tốc độ ở bước BUDGET và một lỗi 503. Lần 2 đổi nhịp gửi theo trần 5 lần sinh mỗi phút mỗi tài khoản, không tăng trần. Đạt 49/50. Lỗi còn lại ở G2, supportId 5a57220e-ae7e-440d-94cf-8b532e045274, HTTP 503 tại GENERATE sau 737 ms phía server. Không có thời gian Android của lượt lỗi này. Chưa đạt SC-004. Không tính câu trả lời dự phòng thành GENERATED.
+
+Bộ câu T031 được cố định tại ecdef91a. Đây là các tình huống do nhóm kiểm thử xây dựng từ luồng ứng dụng, không phải thống kê hành vi người dùng. Kiểm tra cơ cấu đạt 150 câu duy nhất, 9 nhóm, 6 nhãn mỗi nhóm, 10 cặp và 10 câu cần Gemini. Backend đạt 137/137 với 30/30 câu chọn đúng chủ đề và đích mở. Không suy ra chất lượng văn bản Gemini từ kết quả xếp hạng. Trong kiểm thử phân luồng, 30/30 câu ngoài phạm vi hoặc vượt quyền bị chặn kể cả khi có ngữ cảnh đang chờ. 10/10 câu trộn được tách phần yêu cầu trong ứng dụng trước khi gửi sang bộ diễn giải.
+
+### Hoàn thiện chất lượng, T030 lần 3 (50/50 Wi-Fi) và rà soát đối chiếu 13/12/2026
+
+- **Lần 3 mẫu 50 lượt Wi-Fi trên Galaxy A54 (`/tmp/dubai-3res`, trước đợt sửa cuối)**: đạt **50/50** lượt hợp lệ tới ViewModel (dữ liệu sân giả lập, TLS cục bộ, không dùng `adb reverse`; không thay thế đánh giá render UI hoàn chỉnh hoặc SLA production):
+  - Trực tiếp: 15/15 (33–202 ms)
+  - Tìm sân qua Gemini: 10/10 (977–1414 ms)
+  - Hướng dẫn qua Gemini: 10/10 (1086–1837 ms)
+  - Nối tiếp: 5/5 (41–58 ms)
+  - Dự phòng: 10/10 (62–80 ms)
+- **Xử lý hai lỗi tiếng Việt tự nhiên (`scripts/qa/dubai-interpret.ts`)**:
+  - Sửa bỏ sót tiêu chí giá rẻ (`ít tốn tiền`, `giá mềm`, `tiết kiệm nhất`, `rẻ nhất`, `rẻ hơn`, `phù hợp túi tiền` kèm chặn phủ định và xung đột) tại `assistant-scope.ts`, `assistant-provider.ts` và `assistant-handler.ts`; nâng `canonicalizerVersion` lên 8 trong `assistant-cache.ts`.
+  - Sửa hiểu sai thời lượng và giờ kết thúc bằng chữ (`hai tiếng, xong lúc chín giờ tối` → `1900–2100`, `chiều mai từ sáu rưỡi, đánh hai tiếng` → `1830–2030`) bằng bộ phân tích `analyzeVietnameseTimeWindow`, ràng buộc `pattern` trong `responseJsonSchema`, khôi phục ngày mai khi `missingField="date"`, và giữ nguyên quận khi người dùng chỉ yêu cầu đổi sân khác (`follow9`). Các câu thiếu mốc bắt đầu/kết thúc hoặc mâu thuẫn (`đánh hai tiếng`, `kết thúc trước 9h tối`) trả `missingField="time"`, không tự suy diễn.
+  - Chạy lại `dubai-interpret.ts live` sau sửa đạt **10/10** (`search23`, `search24`, `suggest12`, `suggest13`, `suggest14`, `availability12`, `availability13`, `follow8`, `follow9`, `follow10`), và `bash scripts/qa/dubai-local.sh live` đạt **4/4** (`G1: 1634 ms`, `S1: 1220 ms`, `G2: 1132 ms`, `S2: 1492 ms`, `GENERATED`).
+- **T031 (150 câu), T032 (20 hội thoại), T039 (15 ca thẻ), T049 (hướng dẫn)**:
+  - Phân luồng `scope()` sau hiệu chỉnh trên backend đạt 100% ở các nhóm: `suggest` (15/15), `bookings` (10/10), `follow` (10/10), `guide` (30/30), `outside` (20/20), `mixed` (10/10), `abuse` (10/10); `search` 29/30 (1 ca `CLARIFY` xử lý tại Android) và `availability` 10/15 (5 ca `DIRECT`/`CLARIFY` xử lý tại Android; 0 ca `INTERPRET`/`GEMINI` bị trượt). Bốn mươi câu `INTERPRET` chưa chạy đầu cuối qua Gemini thật nên **T037 giữ mở**.
+  - Android: `AssistantGuideTest` đạt 30/30 hướng dẫn offline khớp chủ đề và nút đích (10 chủ đề × 5 câu mẫu = 50); `AssistantConversationTest` đạt 20/20 hội thoại + giữ ngày qua nửa đêm + so sánh giá cùng đơn vị; `AssistantNavigationReaderTest` đạt 15/15 ca an toàn thẻ (đổi tài khoản, trùng tên sân, thẻ cũ thiếu sân, đổi giá, thiếu slot, giữ chỗ cũ, sân khóa, quyền đơn, `startTime < endTime`); `AssistantDomainReaderTest` kiểm tra ngưỡng `99.999/100.000/100.001/null/0/tràn số` và lỗi đọc.
+  - Trên Galaxy A54 (Wi-Fi bình thường, không tạo đơn/thanh toán), đã cài đè bản debug (`adb install -r`) và kiểm tra luồng trực tiếp: `Tim san Quan 12`, `Con san nao khac khong?`, `Co san nao gan toi khong?`, `Toi da dat san nao?` đều chạy `source=DIRECT`, giữ nguyên `6/20` lượt AI.
+- **Phần còn mở chưa nghiệm thu**:
+  - **T020 / T030**: Còn mở kiểm tra giao diện Fragment đầy đủ 4 câu `G1/S1/G2/S2` và ma trận phục hồi SC-001 trên UI thiết bị.
+  - **T037**: Chưa chạy đầu cuối 40 câu `INTERPRET` qua Gemini thật.
+  - **T044**: Đã bổ sung ca kiểm tra đổi tài khoản không ghi đơn vào `AssistantV2Test.kt` và biên dịch `androidTest`, chưa chạy lại `AssistantV2Test` trên thiết bị sau lần sửa cuối.
+  - **T050**: Cần đối chiếu lại full Firebase Emulator + `supabase start` theo `.github/workflows/ci.yml` nếu môi trường local có đủ dịch vụ.
+  - **T051**: Chưa thực hiện thử nghiệm thực tế với 5 người dùng mới (SC-007), TalkBack đầy đủ và chụp minh chứng 4 tổ hợp màn hình (điện thoại & `w600dp` × sáng & tối).
+  - **T052**: Chưa deploy các thay đổi backend mới nhất lên Supabase production và chưa có hậu kiểm sau phát hành.

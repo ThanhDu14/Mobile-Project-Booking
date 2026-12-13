@@ -15,6 +15,7 @@ import {
   assistantEnvironment,
   assistantGeminiKey,
   effectiveConfig,
+  vietnamDay,
 } from "../_shared/assistant-config.ts";
 import {
   lookupIntent,
@@ -26,6 +27,7 @@ import {
   appPart,
   canonicalize,
   defaultRecommendation,
+  explicitToday,
   explicitTomorrow,
   hasUnconflictedCheapestPreference,
   normalize,
@@ -518,6 +520,44 @@ export async function handleAssistant(
           !cat.amenities.some((d) => d.id === a)
         )
       ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
+      if (parsed.patch.amenityIds?.length) {
+        const normText = normalize(appText);
+        const synonymMap: Record<string, RegExp> = {
+          parking: /\b(?:gui xe|do xe|bai xe|dau xe|cho de xe)\b/,
+          shower: /\b(?:phong tam|nha tam|tam rua)\b/,
+          water: /\b(?:nuoc uong|ban nuoc|tra da)\b/,
+          racket_rental: /\b(?:thue vot|cho thue vot|muon vot)\b/,
+        };
+        const groundedAmenities = parsed.patch.amenityIds.filter((id) => {
+          const item = cat.amenities.find((d) => d.id === id);
+          if (!item) return false;
+          const normName = normalize(item.name);
+          if (normName && normText.includes(normName)) return true;
+          const syn = synonymMap[id.toLowerCase()];
+          return syn ? syn.test(normText) : false;
+        });
+        if (groundedAmenities.length) {
+          parsed.patch.amenityIds = groundedAmenities;
+        } else {
+          delete parsed.patch.amenityIds;
+        }
+      }
+      if (
+        parsed.intent === "SEARCH" &&
+        !rankingOnly(appText) &&
+        parsed.patch.priceMin == null &&
+        parsed.patch.priceMax == null
+      ) {
+        const minCanon = /\b(?:priceMin|suggested_priceMin)=(\d+)/.exec(canonical);
+        const maxCanon = /\b(?:priceMax|suggested_priceMax)=(\d+)/.exec(canonical);
+        if (minCanon || maxCanon) {
+          if (minCanon) parsed.patch.priceMin = Number(minCanon[1]);
+          if (maxCanon) parsed.patch.priceMax = Number(maxCanon[1]);
+          if (/\bhourly_(?:lt|lte|gt|gte)=/.test(canonical)) {
+            parsed.patch.priceUnit ??= "HOUR";
+          }
+        }
+      }
       // Recover explicit preferences only after validating the model's IDs.
       const explicitDistrictMatch = (() => {
         const numbers = new Set(
@@ -588,7 +628,49 @@ export async function handleAssistant(
           delete parsed.patch.startTime;
           delete parsed.patch.endTime;
           parsed.missingField = "time";
+        } else if (explicitToday(appText) && !parsed.patch.date) {
+          parsed.patch.date = vietnamDay(deps.now());
+          if (parsed.missingField === "date") delete parsed.missingField;
         }
+        if (
+          parsed.patch.startTime &&
+          parsed.patch.endTime &&
+          !parsed.patch.date &&
+          explicitToday(appText)
+        ) {
+          parsed.patch.date = vietnamDay(deps.now());
+          if (parsed.missingField === "date") delete parsed.missingField;
+        }
+        if (
+          parsed.intent === "PREPARE_BOOKING" &&
+          parsed.missingField === "venue" &&
+          !parsed.patch.venueQuery &&
+          !parsed.patch.courtLabel &&
+          parsed.patch.date &&
+          parsed.patch.startTime &&
+          parsed.patch.endTime
+        ) {
+          parsed.intent = "SEARCH";
+          delete parsed.missingField;
+        }
+        if (
+          parsed.intent === "SEARCH" &&
+          parsed.missingField === "time" &&
+          timeWindow.kind === "NONE" &&
+          (parsed.patch.priceMin != null || parsed.patch.priceMax != null) &&
+          !/\b(?:con trong|con cho|trong khong|slot|con san|check slot)\b/.test(
+            normalize(appText),
+          )
+        ) {
+          delete parsed.missingField;
+        }
+      }
+      if (
+        parsed.intent === "MY_BOOKINGS" &&
+        explicitToday(appText) &&
+        !parsed.patch.date
+      ) {
+        parsed.patch.date = vietnamDay(deps.now());
       }
       outcome = parsed.intent;
       return response({

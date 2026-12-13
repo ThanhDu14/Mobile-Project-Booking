@@ -518,6 +518,49 @@ Deno.test("ranking-only district questions cannot acquire a venue, price or amen
   assertEquals(patch.priceMax, 50000);
 });
 
+Deno.test("unmentioned amenities hallucinated by model are stripped while explicit range bounds recover", async () => {
+  const h = setup();
+  h.fake.seed("districts/tb", { name: "Tân Bình" });
+  h.fake.seed("districts/q12", { name: "Quận 12" });
+  h.fake.seed("amenities/parking", { name: "Gửi xe" });
+  h.fake.seed("amenities/shower", { name: "Phòng tắm" });
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: { districtId: "tb", amenityIds: ["parking", "shower"] },
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const stripped = await (await h.send({
+    ...message(),
+    text: "Kiếm sân Tân Bình giùm tui coi",
+  })).json();
+  assertEquals(stripped.patch, { districtId: "tb" });
+
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: { intent: "SEARCH", patch: { districtId: "q12" } },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const ranged = await (await h.send({
+    ...message(),
+    text: "Tìm sân Q12 từ 80k đến 120k/giờ",
+  })).json();
+  assertEquals(ranged.patch, {
+    districtId: "q12",
+    priceMin: 80000,
+    priceMax: 120000,
+    priceUnit: "HOUR",
+  });
+});
+
 Deno.test("cheapest price preference is recovered when omitted by model unless negated", async () => {
   const h = setup();
   h.deps.provider = () => ({
@@ -645,4 +688,51 @@ Deno.test("other-venue follow-up cannot hallucinate a different district when no
     context: { intent: "SEARCH", districtId: "q12", priceMax: 99999 },
   })).json();
   assertEquals(reply.patch.districtId, "q12");
+});
+
+Deno.test("complete time availability searches without a named venue promote to SEARCH and price-only turns drop spurious missingField time", async () => {
+  const h = setup();
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "PREPARE_BOOKING",
+        patch: { date: "2026-12-06", startTime: "1900", endTime: "2000" },
+        missingField: "venue",
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const avail = await (await h.send({
+    ...message(),
+    text: "Mai còn sân trốg từ 19h đến 20h không?",
+  })).json();
+  assertEquals(avail.intent, "SEARCH");
+  assertEquals(avail.missingField ?? null, null);
+  assertEquals(avail.patch, {
+    date: "2026-12-06",
+    startTime: "1900",
+    endTime: "2000",
+  });
+
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: {
+        intent: "SEARCH",
+        patch: { priceMax: 79999, priceUnit: "HOUR" },
+        missingField: "time",
+      },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const cheap = await (await h.send({
+    ...message(),
+    text: "Dứoi 80k/giờ",
+  })).json();
+  assertEquals(cheap.intent, "SEARCH");
+  assertEquals(cheap.missingField ?? null, null);
+  assertEquals(cheap.patch.priceMax, 79999);
 });

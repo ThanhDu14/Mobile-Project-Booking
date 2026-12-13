@@ -58,7 +58,7 @@ bash scripts/qa/dubai-connected.sh live
 
 Bộ chạy dùng hai tài khoản Auth Emulator và Firestore Emulator của demo-smashnow. Máy Android gọi qua adb reverse tới handler của Supabase chạy bằng Deno trên loopback. Server chỉ nhận đúng bốn câu theo thứ tự với mã phiên tạm, khóa Gemini chỉ được nạp trong tiến trình Deno ở chế độ live. Mỗi câu dùng một ViewModel mới, cách nhau ít nhất 1,1 giây để tuân thủ giới hạn kiểm tra lượt. Nếu có lỗi, đối chiếu mã supportId với log DuBai trên thiết bị. Mỗi lần chạy lại bắt đầu từ G1. Đo Wi-Fi trực tiếp riêng theo mục 6.
 
-Tài khoản do backend thử tạo và xác thực. Android dùng bộ đọc sân giả để xác minh tiêu chí gửi đến lớp dữ liệu. T004 còn phần máy ảo. T030 cần phép đo Wi-Fi trực tiếp. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
+Tài khoản do backend thử tạo và xác thực. Android dùng bộ đọc sân giả để xác minh tiêu chí gửi đến lớp dữ liệu. T004 đã chạy trên máy thật và máy ảo. T030 dùng phép đo Wi-Fi riêng. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
 
 ## 3. Nghiệm thu theo từng mốc
 
@@ -98,6 +98,10 @@ Ghi phiên bản, môi trường, mã thử ẩn danh, kết quả kỳ vọng/t
 Mỗi câu dùng hội thoại mới và tài khoản thử đủ ngân sách. Kiểm tra trước trên dữ liệu thử rằng câu đi qua nhánh cần diễn giải và chưa có cache. Giữ đường xử lý thông thường, không thêm cờ ép sinh vào ứng dụng. Mỗi lượt phải có localId và supportId khớp, một lần đếm, một lần sinh mới, VALIDATE đạt, GENERATED và MODEL đúng nội dung trên màn hình. Cần bốn supportId khác nhau trong hai vòng liên tiếp. Nếu câu được xử lý trực tiếp, phát lại, đọc cache, dự phòng hoặc không đủ bằng chứng, ghi trượt và xác minh lại cả hai vòng sau khi xử lý nguyên nhân. Không đổi câu giữa chừng. Không dùng CHECK_ONLY hoặc CHECK_FLOW thay thế.
 
 ## 6. Mẫu đo SC-004
+
+Chạy `bash scripts/qa/dubai-connected.sh wifi` khi máy tính và điện thoại cùng mạng Wi-Fi 192.168.x.x. Nếu đang kết nối cả máy ảo, chọn đúng điện thoại qua ANDROID_SERIAL. Kịch bản dùng chứng chỉ TLS riêng cho phiên thử, kiểm tra địa chỉ máy khách và chỉ mở cổng 18423 cho handler dữ liệu thử. Không mở Auth Emulator hay Firestore Emulator lên mạng. Đọc kết quả qua `adb logcat -d -s DuBaiQA:I` và đối chiếu PID, mã lượt với log backend. Không đưa mã phiên, chứng chỉ hoặc khóa vào báo cáo.
+
+Chế độ này gửi tối đa 20 yêu cầu sinh bằng Gemini thật với hai tài khoản giả. Sau 10 lượt đầu có khoảng nghỉ 61 giây. Nhóm trực tiếp và nối tiếp đọc dữ liệu sân thử qua TLS. Nhóm dự phòng mô phỏng dịch vụ bị tắt trong ViewModel. Thời gian đo kết thúc ở trạng thái ViewModel. Kiểm tra hiển thị giao diện riêng.
 
 Chốt trước 50 lượt trên điện thoại qua Wi-Fi bình thường theo yêu cầu ngày 13/12/2026. Dùng cùng thiết bị và phiên bản, ghi thời gian đơn điệu từ nhấn gửi đến kết quả cuối, nguồn dự kiến và thực tế. Có thể dùng ADB không dây để điều khiển và đọc kết quả. Không tính adb reverse hoặc độ trễ mô phỏng vào mẫu mạng thật. Dùng tài khoản thử đủ ngân sách và backend thử đã xác thực. Không công khai cổng emulator hay gây lỗi trên production.
 

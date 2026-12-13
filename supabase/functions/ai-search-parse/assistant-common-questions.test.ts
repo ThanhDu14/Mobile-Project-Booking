@@ -138,6 +138,7 @@ Deno.test("canonical hourly comparisons retain both operator and raw amount", ()
 import {
   analyzeVietnameseTimeWindow,
   appPart,
+  explicitToday,
   hasUnconflictedCheapestPreference,
 } from "../_shared/assistant-scope.ts";
 Deno.test("only a complete app clause of a mixed turn reaches routing", () => {
@@ -266,4 +267,40 @@ Deno.test("follow-up availability and dual criteria stay in scope and preserve c
   assert(dual.includes("vua"));
   assert(dual.includes("re"));
   assert(dual.includes("danh gia tot"));
+});
+
+Deno.test("tieng Viet, price ranges, bare range left hour and today cues canonicalize cleanly", () => {
+  assertEquals(
+    analyzeVietnameseTimeWindow(
+      "Mình mới dùng SmashNow lần đầu, giải thích bằng tiếng Việt. Tìm sân Quận 12 dưới 100k/giờ.",
+    ),
+    { kind: "NONE" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tối nay còn kèo nào từ 6 tới 8 giờ hông?"),
+    { kind: "WINDOW", startTime: "1800", endTime: "2000" },
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("6 đến 8h còn sân không?"),
+    { kind: "MISSING_TIME" },
+  );
+  const longCanon = canonicalize(
+    "Mình mới dùng SmashNow lần đầu, giải thích ngắn gọn bằng tiếng Việt. Tìm sân Quận 12 dưới 100k/giờ.",
+    {},
+    [],
+  );
+  assert(!longCanon.includes("missing_time"), longCanon);
+  assert(longCanon.includes("suggested_priceMax=99999"), longCanon);
+
+  const rangeCanon = canonicalize("Tìm sân Q12 từ 80k đến 120k/giờ", {}, []);
+  assert(!rangeCanon.includes("time_words="), rangeCanon);
+  assert(rangeCanon.includes("hourly_gte=80000dong"), rangeCanon);
+  assert(rangeCanon.includes("hourly_lte=120000dong"), rangeCanon);
+  assert(canonicalize("Gọii ý một sân cho mình", {}, []).includes("tim san"));
+
+  assertEquals(explicitToday("Q12 nay 18h-19h còn sân ko?"), true);
+  assertEquals(explicitToday("Hnay mình có lịch ko?"), true);
+  assertEquals(explicitToday("Bữa nay tui có kèo nào hông?"), true);
+  assertEquals(explicitToday("Đặt sân này cho tôi"), false);
+  assertEquals(explicitToday("Check lịch đặt sân tuần này của mình"), false);
 });

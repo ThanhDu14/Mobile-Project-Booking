@@ -102,7 +102,7 @@ export function scope(
   return { kind: "UNCLEAR" };
 }
 const words = new Set(
-  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc mem tiet kiem tui binh dan phai chang thap dat cao cap vua kiem con slot check location chuyen qua giu nguyen hnay bua keo ko")
+  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc mem tiet kiem tui binh dan phai chang thap dat cao cap vua kiem con slot check location chuyen qua giu nguyen hnay bua keo ko tan binh phu nhuan go vap thu duc nha be hoc mon cu chi chanh can")
     .split(" "),
 );
 const cheapestPhrase =
@@ -256,10 +256,11 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
     /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
     " ",
   );
-  // Remove date expressions (e.g. "20/12/2026") and court labels ("san 1").
+  // Remove date expressions (e.g. "20/12/2026"), court labels ("san 1"), and language/fame phrases ("tieng Viet", "noi tieng").
   stripped = stripped
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{4})?\b/g, " ")
     .replace(/\bsan\s+(?:so\s+)?\d{1,3}\b/g, " ")
+    .replace(/\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -320,9 +321,10 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
     withoutDur,
   );
 
-  // Extract explicit ranges: "(tu)? <T1> (den|toi|-) <T2>".
+  // Extract explicit ranges: "(tu)? <T1> (den|toi|-) <T2>", allowing bare hour in T1 when paired with an explicit clock T2.
+  const bareLeftAtom = `(?:\\d{1,2}|${timeAtomPattern})`;
   const rangeRegex = new RegExp(
-    `(?:\\btu\\s+)?(${timeAtomPattern})\\s*(?:-|den|toi)\\s*(${timeAtomPattern})`,
+    `(?:\\btu\\s+)?(${bareLeftAtom})\\s*(?:-|den|toi)\\s*(${timeAtomPattern})`,
     "g",
   );
   const starts: number[] = [];
@@ -331,7 +333,8 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
   let rest = withoutDur;
 
   for (const m of withoutDur.matchAll(rangeRegex)) {
-    const p1 = parseClockToken(m[1], globalPeriod);
+    const leftRaw = /^\d{1,2}$/.test(m[1].trim()) ? `${m[1].trim()}h` : m[1];
+    const p1 = parseClockToken(leftRaw, globalPeriod);
     const p2 = parseClockToken(m[2], globalPeriod);
     if (p1.kind !== "OK" || p2.kind !== "OK") badClock = true;
     else {
@@ -435,6 +438,19 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
   };
 }
 
+export function explicitToday(text: string): boolean {
+  const app = appPart(text);
+  const n = normalize(app);
+  if (explicitTomorrow(text)) return false;
+  if (/\b(?:hom nay|hnay|bua nay|(?:sang|trua|chieu|toi) nay)\b/.test(n)) {
+    return true;
+  }
+  // Unaccented standalone "nay" means today, whereas "này" is a demonstrative ("sân này", "đơn này").
+  return !/\bnày\b/i.test(app) &&
+    /\bnay\b/.test(n) &&
+    !/\b(?:tuan|thang|nam)\s+nay\b/.test(n);
+}
+
 export function explicitTomorrow(text: string): boolean {
   const n = normalize(appPart(text));
   return /\b(?:ngay )?mai\b/.test(n) &&
@@ -456,14 +472,24 @@ export function canonicalize(
     /\b(?:va )?(?:viet bai|viet tho|viet code|mua vot|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
+  const withoutPriceUnits = n.replace(
+    /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
+    " ",
+  );
+  const withoutNonTimeTieng = withoutPriceUnits.replace(
+    /\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g,
+    " ",
+  );
   // Keep only time phrases from the public vocabulary. Preserve word order and repetitions.
   const timeWords =
     /\b(?:sang|trua|chieu|toi|hom nay|ngay mai|mai|tu|luc|den|xong|ket|thuc|bat|dau|truoc|nua|khong|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi|tieng|gio|phut|\d{1,2}(?=\s*(?:tieng|gio|h\b|phut)))\b/g;
-  if (/\b(?:tieng|ruoi|gio|ket thuc|bat dau|xong)\b/.test(n)) {
+  if (/\b(?:tieng|ruoi|gio|ket thuc|bat dau|xong)\b/.test(withoutNonTimeTieng)) {
     terms.push(
-      "time_words=" + (n.match(timeWords) ?? []).slice(0, 24).join(" "),
+      "time_words=" +
+        (withoutNonTimeTieng.match(timeWords) ?? []).slice(0, 24).join(" "),
     );
   }
+  if (explicitToday(text)) terms.push("hom nay");
   const timeWindow = analyzeVietnameseTimeWindow(text);
   if (timeWindow.kind === "WINDOW") {
     terms.push(
@@ -493,7 +519,7 @@ export function canonicalize(
     terms.push("danh gia tot");
   }
   if (
-    /(?:de xuat|goi y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau/
+    /(?:de xuat|goi+ y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau/
       .test(n)
   ) terms.push("tim san");
   for (const match of n.matchAll(/\b(?:quan\s*|q\.?\s*)(\d{1,2})\b/g)) {
@@ -534,20 +560,47 @@ export function canonicalize(
       );
     }
   }
+  const parseVnd = (rawNum: string, rawUnit: string | undefined): number => {
+    const numeric = /^\d{1,3}(?:[.,]\d{3})+$/.test(rawNum)
+      ? rawNum.replace(/[.,]/g, "")
+      : rawNum.replace(",", ".");
+    const factor = rawUnit === "trieu"
+      ? 1_000_000
+      : rawUnit && ["k", "nghin", "ngan"].includes(rawUnit)
+      ? 1_000
+      : 1;
+    return Number(numeric) * factor;
+  };
+  let priceClean = n.replace(
+    /\btu\s+(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?\s*(?:den|toi|-)\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)(?:\s*(?:\/\s*)?(?:moi |mot )?(?:h|gio))?\b/g,
+    (full, n1, u1, n2, u2, offset) => {
+      const minVnd = parseVnd(n1, u1 ?? u2);
+      const maxVnd = parseVnd(n2, u2);
+      if (
+        Number.isSafeInteger(minVnd) &&
+        Number.isSafeInteger(maxVnd) &&
+        minVnd >= 0 &&
+        maxVnd >= minVnd &&
+        maxVnd <= 1_000_000_000
+      ) {
+        if (/(?:\/\s*|(?:moi |mot ))(?:h|gio)\b/.test(full)) {
+          terms.push(`hourly_gte=${minVnd}dong`);
+          terms.push(`hourly_lte=${maxVnd}dong`);
+        }
+        terms.push(`priceMin=${minVnd}dong`);
+        terms.push(`priceMax=${maxVnd}dong`);
+        terms.push(`price=${minVnd}dong`);
+        terms.push(`price=${maxVnd}dong`);
+      }
+      return offset != null ? " " : " ";
+    },
+  );
   for (
-    const match of n.matchAll(
+    const match of priceClean.matchAll(
       /\b(?:duoi|tren|gia|ngan sach|toi da|tu(?=\s*\d+\s*(?:k|nghin|ngan|trieu|dong|d\b)))\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?(?![a-z0-9.,])/g,
     )
   ) {
-    const numeric = /^\d{1,3}(?:[.,]\d{3})+$/.test(match[1])
-      ? match[1].replace(/[.,]/g, "")
-      : match[1].replace(",", ".");
-    const factor = match[2] === "trieu"
-      ? 1_000_000
-      : ["k", "nghin", "ngan"].includes(match[2])
-      ? 1_000
-      : 1;
-    const vnd = Number(numeric) * factor;
+    const vnd = parseVnd(match[1], match[2]);
     if (Number.isSafeInteger(vnd) && vnd >= 0 && vnd <= 1_000_000_000) {
       const op = match[0].match(/^(duoi|tren|toi da|tu)/)?.[0];
       const relation: Record<string, string> = {
@@ -556,14 +609,22 @@ export function canonicalize(
         "toi da": "lte",
         tu: "gte",
       };
-      const suffix = n.slice(match.index! + match[0].length);
+      const suffix = priceClean.slice(match.index! + match[0].length);
       if (op && /^\s*(?:\/\s*)?(?:moi |mot )?(?:h|gio)\b/.test(suffix)) {
         terms.push("hourly_" + relation[op] + "=" + vnd + "dong");
+        if (op === "duoi" && vnd > 0) terms.push(`suggested_priceMax=${vnd - 1}`);
+        if (op === "toi da") terms.push(`suggested_priceMax=${vnd}`);
+        if (op === "tren") terms.push(`suggested_priceMin=${vnd + 1}`);
+        if (op === "tu") terms.push(`suggested_priceMin=${vnd}`);
       }
       terms.push(`price=${vnd}dong`);
     }
   }
-  for (const token of n.match(/[a-z]+\d*|\d+/g) ?? []) {
+  priceClean = priceClean.replace(
+    /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
+    " ",
+  );
+  for (const token of priceClean.match(/[a-z]+\d*|\d+/g) ?? []) {
     if (words.has(token) || /^q\d{1,2}$/.test(token)) terms.push(token);
   }
   return [...new Set(terms)].join(" ").slice(0, 2400);

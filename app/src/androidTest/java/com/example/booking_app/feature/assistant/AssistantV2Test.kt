@@ -70,6 +70,7 @@ class AssistantV2Test {
                 withContext(Dispatchers.Main) { vm.send("Tôi đặt sân nào rồi?") }
                 val first = vm.uiState.first { it.messages.size >= 2 }
                 assertTrue(first.messages.last().text.startsWith("bookings-player-a"))
+                session.uid = "player-b"
                 session.sessionState.value = SessionState.SignedIn("player-b", AppRole.PLAYER, true)
                 val switched = vm.uiState.first { it.messages.isEmpty() && it.usageKnown }
                 assertTrue(switched.messages.isEmpty())
