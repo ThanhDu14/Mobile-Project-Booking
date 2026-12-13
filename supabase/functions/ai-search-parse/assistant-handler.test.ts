@@ -389,3 +389,93 @@ Deno.test("a dispatched timeout is settled once even on replay", async () => {
   assertEquals(usage?.reservedTokens, 0);
   assertEquals(usage?.settledTokens, 484);
 });
+
+Deno.test("traces distinguish configuration and authentication failures without private data", async () => {
+  for (
+    const diagnostic of [
+      "CONFIG_OFF",
+      "CONFIG_MISSING",
+      "MODEL_MISMATCH",
+      "AUTH",
+    ]
+  ) {
+    const { fake, deps, calls } = setup();
+    const cfg = fake.read("assistantRuntime/config")!;
+    if (diagnostic === "AUTH") {
+      deps.authenticate = async () => {
+        throw new HttpError(401, "UNAUTHENTICATED", "private");
+      };
+    }
+    if (diagnostic === "CONFIG_OFF") {
+      fake.seed("assistantRuntime/config", { ...cfg, enabled: false });
+    }
+    if (diagnostic === "CONFIG_MISSING") deps.secret = "";
+    if (diagnostic === "MODEL_MISMATCH") {
+      deps.env = { ...deps.env, AI_CHAT_MODEL: "different" };
+    }
+    const request = message();
+    let trace: Record<string, unknown> = {};
+    deps.metric = (_outcome, _time, _calls, event) => {
+      trace = { ...event };
+    };
+    const result = await (await handleAssistant(
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      request,
+      deps,
+    )).json();
+    assertEquals(result.error.source, "FAILED");
+    assertEquals(trace.supportId, result.error.supportId);
+    assertEquals(trace.diagnostic, diagnostic);
+    assertEquals(trace.stage, diagnostic === "AUTH" ? "AUTH" : "CONFIG");
+    assert(!JSON.stringify(trace).includes(request.requestId));
+    for (const secret of ["private", request.text]) {
+      assert(!JSON.stringify([result, trace]).includes(secret));
+    }
+    assertEquals(calls(), { count: 0, generate: 0 });
+  }
+});
+
+Deno.test("usage poll returns the recorded result as replay with its own support ID", async () => {
+  const h = setup(), original = message();
+  const send = async (body: unknown) =>
+    (await handleAssistant(
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      body,
+      h.deps,
+    )).json();
+  const first = await send(original);
+  const poll = await send({
+    action: "ASSISTANT_USAGE",
+    requestId: original.requestId,
+  });
+  assertEquals(first.source, "GENERATED");
+  assertEquals(poll.source, "REPLAY");
+  assert(poll.supportId !== first.supportId);
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+});
+
+Deno.test("incomplete token metadata never disables a verified model", async () => {
+  const { AssistantProvider } = await import("./assistant-provider.ts");
+  const h = setup();
+  h.deps.provider = (cfg) =>
+    new AssistantProvider(
+      cfg,
+      "dummy",
+      async (url) =>
+        Response.json(
+          String(url).endsWith(":countTokens") ? { totalTokens: 100 } : {
+            modelVersion: cfg.modelVersion,
+            usageMetadata: { promptTokenCount: 100 },
+          },
+        ),
+    );
+  const result = await (await h.send(message())).json();
+  assertEquals(result.error.code, "INVALID_MODEL_RESULT");
+  assertEquals(h.fake.read("assistantRuntime/config")?.enabled, true);
+});

@@ -18,6 +18,23 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AssistantV2Test {
     @Test fun directQuestionsSurviveAnOutage() = runBlocking {
+        org.junit.Assume.assumeTrue(isolatedFixtureContext().packageName == "com.example.booking_app.adminlocal")
+        exercise(null)
+    }
+
+    @Test fun localProvider() = runBlocking {
+        org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments().containsKey("dubaiSession"))
+        val ids = mutableSetOf<String>()
+        for (index in 0..3) {
+            // pollGate accepts only one usage check per player per second.
+            if (index > 0) delay(1100)
+            val api = AssistantLocalModule()
+            exercise(api, index)
+            check(ids.add(requireNotNull(api.last?.supportId)))
+        }
+    }
+
+    private suspend fun exercise(remote: AssistantLocalModule?, index: Int = 0) {
         val context = isolatedFixtureContext()
         check(context.packageName == "com.example.booking_app.adminlocal")
         val catalog = JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json").bufferedReader().use { it.readText() })
@@ -48,10 +65,34 @@ class AssistantV2Test {
             override suspend fun myBookings(period: String?) = error("Unexpected read")
             override suspend fun validateAction(action: AssistantAction) = false
         }
-        val vm = AssistantViewModel(api, history, reader, AssistantGuideProvider { catalog }, session, mode, AssistantHistoryOperationCoordinator())
+        val vm = AssistantViewModel(remote ?: api, history, reader, AssistantGuideProvider { catalog }, session, mode, AssistantHistoryOperationCoordinator())
         try {
             withTimeout(10_000) {
                 vm.uiState.first { it.guidesReady && it.usageKnown && !it.guest }
+                if (remote != null) {
+                    val text = listOf(
+                        "Đến sân rồi thì đưa gì để họ biết mình đã đặt?",
+                        "Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?",
+                        "Muốn xem vị trí các sân trên bản đồ thì làm thế nào?",
+                        "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?",
+                    )[index]
+                    withContext(Dispatchers.Main) { vm.send(text) }
+                    val final = vm.uiState.first { it.messages.size >= 2 || it.retryText != null }
+                    val reply = checkNotNull(remote.last) { "No provider reply for probe $index" }
+                    assertEquals("GENERATED", reply.source)
+                    assertNull(reply.missingField)
+                    val answer = final.messages.last()
+                    assertFalse(answer.fromUser)
+                    if (index % 2 == 0) {
+                        assertEquals(if (index == 0) "QR" else "MAP", reply.guideTopic)
+                        assertTrue(!reply.answerText.isNullOrBlank() && answer.text == reply.answerText)
+                    } else {
+                        assertEquals("RATING", reply.patch.sort)
+                        assertEquals(if (index == 1) "all-3" else "q12-3", answer.text)
+                    }
+                    println("probe=$index support=${reply.supportId} source=${reply.source}")
+                    return@withTimeout
+                }
                 for ((text, expected) in listOf(
                     "Đề xuất 1 sân cho tôi đánh" to "all-1",
                     "Đề xuất 1 sân cho tôi đánh đi" to "all-1",

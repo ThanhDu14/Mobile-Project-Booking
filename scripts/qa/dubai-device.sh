@@ -31,7 +31,14 @@ adb install --user 0 -t --no-incremental "$apk"
 trap cleanup EXIT
 adb install --user 0 -t --no-incremental "$tests"
 testsInstalled=yes
+method=directQuestionsSurviveAnOutage
+args=()
+if [[ -n ${DUBAI_TEST_SESSION:-} ]]; then
+  [[ $DUBAI_TEST_SESSION =~ ^[0-9a-f]{64}$ ]]
+  method=localProvider
+  args=(-e dubaiSession "$DUBAI_TEST_SESSION")
+fi
 result=$(adb shell am instrument -w -e assistantStorageChecks true \
-  -e class com.example.booking_app.feature.assistant.AssistantV2Test "$testapp/$runner")
+  "${args[@]}" -e class "com.example.booking_app.feature.assistant.AssistantV2Test#$method" "$testapp/$runner")
 echo "$result"
 grep -Fq 'OK (1 test)' <<<"$result"

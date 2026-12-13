@@ -29,6 +29,7 @@ class SupabaseAssistantTransport @Inject constructor(
             buildJsonObject {
                 putJsonObject("error") {
                     put("code", failure.code)
+                    failure.source?.let { put("source", it) }
                     failure.reason?.let { put("reason", it) }
                     failure.supportId?.let { put("supportId", it) }
                     failure.retryAfterSeconds?.let { put("retryAfterSeconds", it) }
@@ -43,14 +44,15 @@ private val errorCodes = setOf("INVALID_INPUT", "UNAUTHENTICATED", "ACCOUNT_LOCK
     "MODEL_UNAVAILABLE", "SERVICE_BUDGET_LIMIT", "MODEL_TIMEOUT", "INVALID_MODEL_RESULT", "MODEL_CAPABILITY_CHANGED", "SERVICE_UNAVAILABLE")
 private val reasons = setOf("AUTH_REQUIRED", "PERSONAL_LIMIT", "SERVICE_LIMIT", "BUSY", "UNAVAILABLE", "TIMEOUT", "UNKNOWN")
 private val sources = setOf("GENERATED", "FIXED", "CACHE", "REPLAY")
-private fun String?.safeId() = this?.takeIf { it.length == 36 && runCatching { java.util.UUID.fromString(it).toString() == it }.getOrDefault(false) }
+private fun String?.safeId() = this?.takeIf { it.length == 36 && runCatching { java.util.UUID.fromString(it).let { uuid -> uuid.version() == 4 && uuid.variant() == 2 && uuid.toString() == it } }.getOrDefault(false) }
 private fun assistantFailure(raw: String?): AssistantFailure? = runCatching {
     val error = Json.parseToJsonElement(raw ?: return null).jsonObject["error"]?.jsonObject ?: return null
     AssistantFailure(
         error["code"]?.jsonPrimitive?.content?.takeIf { it in errorCodes } ?: "SERVICE_UNAVAILABLE",
         error["reason"]?.jsonPrimitive?.content?.takeIf { it in reasons },
         error["supportId"]?.jsonPrimitive?.content.safeId(),
-        error["retryAfterSeconds"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..86400 },
+        (error["retryAfterSeconds"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it in 1..86400 },
+        (error["source"] as? JsonPrimitive)?.content?.takeIf { it == "FAILED" || it == "REPLAY" },
     )
 }.getOrElse { AssistantFailure("SERVICE_UNAVAILABLE") }
 

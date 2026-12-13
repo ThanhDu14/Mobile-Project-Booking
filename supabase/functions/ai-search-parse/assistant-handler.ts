@@ -229,10 +229,10 @@ export async function handleAssistant(
   let providerError: ProviderFailure | undefined;
   function response(body: Doc): Response {
     const error = body.error as Doc | undefined;
-    source = outcome === "DUPLICATE"
-      ? "REPLAY"
-      : error
+    source = error
       ? "FAILED"
+      : outcome === "DUPLICATE"
+      ? "REPLAY"
       : outcome === "CACHE_HIT"
       ? "CACHE"
       : calls.generate
@@ -306,7 +306,7 @@ export async function handleAssistant(
               }) as Doc;
           }
         }
-        outcome = "USAGE";
+        outcome = raw.requestId && result.requestId ? "DUPLICATE" : "USAGE";
         return response({
           ...result,
           usage: await ledger.usage(uid),
@@ -316,6 +316,7 @@ export async function handleAssistant(
       const request = validateRequest(raw);
       id = request.requestId;
       if (deps.secret.length < 32) {
+        diagnostic = "CONFIG_MISSING";
         throw new AssistantError("MODEL_UNAVAILABLE", 503);
       }
       stage = "BUDGET";
@@ -399,10 +400,8 @@ export async function handleAssistant(
         });
       }
       stage = "CONFIG";
-      const cfg = await effectiveConfig(
-        deps.env,
-        await deps.db.get("assistantRuntime/config"),
-      );
+      const runtime = await deps.db.get("assistantRuntime/config");
+      const cfg = await effectiveConfig(deps.env, runtime);
       const key = await semanticKey(
         uid,
         request,
@@ -428,7 +427,16 @@ export async function handleAssistant(
           usage: await ledger.usage(uid),
         });
       }
-      if (!cfg.enabled) throw new AssistantError("MODEL_UNAVAILABLE", 503);
+      if (!cfg.enabled) {
+        diagnostic =
+          deps.env.AI_CHAT_ENABLED === "false" || runtime?.enabled === false
+            ? "CONFIG_OFF"
+            : runtime?.approvedModelId && deps.env.AI_CHAT_MODEL &&
+                runtime.approvedModelId !== deps.env.AI_CHAT_MODEL
+            ? "MODEL_MISMATCH"
+            : "CONFIG_MISSING";
+        throw new AssistantError("MODEL_UNAVAILABLE", 503);
+      }
       stage = "BUDGET";
       const reserved = await ledger.reserve(uid, id);
       alive();
@@ -501,7 +509,16 @@ export async function handleAssistant(
       const code = safeError(error);
       outcome = code;
       providerError = error instanceof ProviderFailure ? error : undefined;
-      diagnostic = providerError?.diagnostic ?? code;
+      const diagnostics: Record<string, string> = {
+        UNAUTHENTICATED: "AUTH",
+        DAILY_TURN_LIMIT: "USER_TURNS",
+        TOKEN_BUDGET_LIMIT: "USER_TOKENS",
+        SERVICE_BUDGET_LIMIT: "GLOBAL_BUDGET",
+        MODEL_TIMEOUT: "TIMEOUT",
+        INVALID_MODEL_RESULT: "INVALID_RESULT",
+        MODEL_CAPABILITY_CHANGED: "CAPABILITY_CHANGED",
+      };
+      diagnostic ||= providerError?.diagnostic ?? diagnostics[code] ?? code;
       if (
         version &&
         (code === "MODEL_CAPABILITY_CHANGED" ||

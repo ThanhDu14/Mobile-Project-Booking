@@ -116,27 +116,62 @@ import failures from "../../../scripts/testdata/assistant/v2-failures.json" with
 };
 Deno.test("v2 classifies sanitized errors at both provider stages without retaining raw details", async () => {
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
-  for (const [status, reason, expected] of failures) {
-    for (const stage of ["COUNT", "GENERATE"]) {
-      const provider = new AssistantProvider(
-        cfg,
-        "dummy",
-        async () =>
-          new Response(
-            JSON.stringify({
-              error: { message: "raw-private", details: [{ reason }] },
-            }),
-            { status: Number(status) },
-          ),
-      );
+  for (const stage of ["COUNT", "GENERATE"]) {
+    async function check(
+      fetcher: typeof fetch,
+      diagnostic: string,
+      deadline = Infinity,
+      key = "dummy",
+    ) {
+      const provider = new AssistantProvider(cfg, key, fetcher, deadline);
       const e = await assertRejects(async () =>
         stage === "COUNT"
           ? await provider.count({})
           : await provider.generate({}, 10)
       );
-      assertEquals(Reflect.get(e as Error, "diagnostic"), expected);
+      assertEquals(Reflect.get(e as Error, "diagnostic"), diagnostic);
       assertEquals(Reflect.get(e as Error, "stage"), stage);
       assertEquals(JSON.stringify(e).includes("raw-private"), false);
     }
+    for (const [status, reason, expected] of failures.http) {
+      const send = (details: unknown[]) => async () =>
+        Response.json({
+          error: { message: "raw-private", details },
+        }, { status: Number(status) });
+      const signal = {
+        reason,
+        ...(reason === "INVALID_ARGUMENT"
+          ? { fieldViolations: [{ field: "contents" }] }
+          : {}),
+      };
+      await check(send([signal]), String(expected));
+      await check(send([]), "UNKNOWN");
+      await check(send([signal, { reason: "CONFLICT" }]), "UNKNOWN");
+    }
+    for (const body of [...failures.invalid, "x".repeat(65537)]) {
+      await check(async () => new Response(body), "INVALID_RESULT");
+    }
+    await check(async () => {
+      throw new TypeError("raw-private");
+    }, failures.noResponse[1]);
+    await check(async () => {
+      throw new Error("raw-private");
+    }, failures.noResponse[2]);
+    await check(async () => new Response(), failures.noResponse[0], 0);
+    await check(async () => new Response(), "CONFIG_MISSING", Infinity, " ");
+    await check(
+      async () =>
+        Response.json({ error: { status: "INVALID_ARGUMENT" } }, {
+          status: 400,
+        }),
+      "UNKNOWN",
+    );
+    await check(
+      async () =>
+        Response.json({
+          error: { code: 429, details: [{ reason: "API_KEY_INVALID" }] },
+        }, { status: 403 }),
+      "UNKNOWN",
+    );
   }
 });

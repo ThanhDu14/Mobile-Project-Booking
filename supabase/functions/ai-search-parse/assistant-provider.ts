@@ -197,7 +197,11 @@ async function boundedJson(response: Response): Promise<Doc> {
     offset += chunk.length;
   }
   try {
-    return JSON.parse(new TextDecoder().decode(all));
+    const parsed = JSON.parse(new TextDecoder().decode(all));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw Error();
+    }
+    return parsed;
   } catch {
     throw new AssistantError("INVALID_MODEL_RESULT", 502);
   }
@@ -210,10 +214,9 @@ export class AssistantProvider {
     private deadline = Infinity,
   ) {}
   private async call(method: string, body: Doc, timeout: number): Promise<Doc> {
-    if (!this.cfg.enabled || !this.apiKey.trim()) {
-      throw new AssistantError("MODEL_UNAVAILABLE", 503);
-    }
     const stage = method === "countTokens" ? "COUNT" : "GENERATE";
+    if (!this.cfg.enabled) throw new ProviderFailure(stage, "CONFIG_OFF");
+    if (!this.apiKey.trim()) throw new ProviderFailure(stage, "CONFIG_MISSING");
     const remaining = Math.floor(
       Math.min(timeout, this.deadline - performance.now()),
     );
@@ -226,6 +229,7 @@ export class AssistantProvider {
         }:${method}`,
         {
           method: "POST",
+          redirect: "error",
           headers: {
             "Content-Type": "application/json",
             "x-goog-api-key": this.apiKey.trim(),
@@ -236,7 +240,8 @@ export class AssistantProvider {
       );
       if (!response.ok) {
         const body = await boundedJson(response).catch(() => null);
-        const retry = Number(response.headers.get("retry-after"));
+        const header = response.headers.get("retry-after") ?? "";
+        const retry = /^\d{1,5}$/.test(header) ? Number(header) : 0;
         throw new ProviderFailure(
           stage,
           classifyHttp(response.status, body),
@@ -248,10 +253,17 @@ export class AssistantProvider {
       }
       return await boundedJson(response);
     } catch (error) {
-      if (error instanceof AssistantError) throw error;
+      if (error instanceof ProviderFailure) throw error;
+      if (error instanceof AssistantError) {
+        throw new ProviderFailure(stage, "INVALID_RESULT");
+      }
       throw new ProviderFailure(
         stage,
-        signal.aborted ? "TIMEOUT" : "TRANSPORT",
+        signal.aborted
+          ? "TIMEOUT"
+          : error instanceof TypeError
+          ? "TRANSPORT"
+          : "UNKNOWN",
       );
     }
   }
@@ -263,7 +275,7 @@ export class AssistantProvider {
     if (
       !Number.isSafeInteger(count) || Number(count) < 1 ||
       Number(count) > this.cfg.input
-    ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
+    ) throw new ProviderFailure("COUNT", "INVALID_RESULT");
     return Number(count);
   }
   async generate(payload: Doc, counted: number): Promise<Generation> {
@@ -271,28 +283,40 @@ export class AssistantProvider {
     const usage = response.usageMetadata as Doc | undefined;
     const prompt = usage?.promptTokenCount, total = usage?.totalTokenCount;
     if (
-      typeof response.modelVersion !== "string" || !response.modelVersion ||
+      typeof response.modelVersion !== "string" ||
+      !response.modelVersion.trim() ||
+      !Number.isSafeInteger(prompt) || Number(prompt) < 1 ||
+      !Number.isSafeInteger(total) || Number(total) < Number(prompt)
+    ) {
+      throw new ProviderFailure("GENERATE", "INVALID_RESULT");
+    }
+    if (
       (this.cfg.modelVersion !== "" &&
         response.modelVersion !== this.cfg.modelVersion) ||
-      !Number.isSafeInteger(prompt) || prompt !== counted ||
-      !Number.isSafeInteger(total) || Number(total) < counted ||
-      Number(total) - counted > this.cfg.output
+      prompt !== counted || Number(total) - counted > this.cfg.output
     ) {
-      throw new AssistantError("MODEL_CAPABILITY_CHANGED", 503);
+      throw new ProviderFailure("GENERATE", "CAPABILITY_CHANGED");
     }
     const candidates = response.candidates as {
       finishReason?: string;
       content?: { parts?: { text?: string }[] };
     }[] | undefined;
-    const candidate = candidates?.length === 1 ? candidates[0] : null;
+    const candidate = Array.isArray(candidates) && candidates.length === 1
+      ? candidates[0]
+      : null;
     let output: unknown = null;
-    if (candidate?.finishReason === "STOP") {
+    if (
+      candidate?.finishReason === "STOP" &&
+      Array.isArray(candidate.content?.parts)
+    ) {
       const text = candidate.content?.parts?.map((p) =>
-        p.text ?? ""
+        typeof p?.text === "string" ? p.text : ""
       ).join("") ?? "";
       try {
         output = JSON.parse(text);
-      } catch { /* No generation repair or free-form fallback. */ }
+      } catch {
+        /* No generation repair or free-form fallback. */
+      }
     }
     return {
       output,

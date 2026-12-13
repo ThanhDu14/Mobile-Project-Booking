@@ -52,4 +52,32 @@ class AssistantApiTest {
         assertEquals("ac12ef50-5f40-4bdd-a02f-fbeaa9e20251", error.supportId)
         assertFalse(error.toString().contains("secret"))
     }
+    @Test fun `only recognized v2 sources and valid ids survive decoding`() = runTest {
+        val id = "ac12ef50-5f40-4bdd-a02f-fbeaa9e20251"
+        val request = AssistantRequest(requestId = "r", conversationId = "c", contextRevision = 1,
+            text = "tìm sân", context = AssistantContext())
+        for (source in listOf("GENERATED", "FIXED", "CACHE", "REPLAY", "raw provider text")) {
+            val valid = source != "raw provider text"
+            val api = SupabaseAssistantApi(AssistantTransport {
+                """{"requestId":"r","conversationId":"c","contextRevision":1,"status":"PARSED","intent":"SEARCH","source":"$source","supportId":"${if (valid) id else "private"}"}"""
+            })
+            val reply = api.parse(request)
+            assertEquals(if (valid) source else null, reply.source)
+            assertEquals(if (valid) id else null, reply.supportId)
+        }
+    }
+
+    @Test fun `unknown errors discard untrusted source id message and retry values`() = runTest {
+        for (delay in listOf("-1", "0", "86401", "1.5", "null", "\"30\"")) {
+            val api = SupabaseAssistantApi(AssistantTransport {
+                """{"error":{"code":"private","reason":"private","message":"private","supportId":"private","retryAfterSeconds":$delay}}"""
+            })
+            val error = runCatching { api.usage() }.exceptionOrNull() as AssistantFailure
+            assertEquals("SERVICE_UNAVAILABLE", error.code)
+            assertNull(error.reason)
+            assertNull(error.supportId)
+            assertNull(error.retryAfterSeconds)
+            assertFalse(error.toString().contains("private"))
+        }
+    }
 }

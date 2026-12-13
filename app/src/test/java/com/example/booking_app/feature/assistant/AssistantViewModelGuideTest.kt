@@ -23,8 +23,9 @@ class AssistantViewModelGuideTest {
     private class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
         var usageCalls = 0
+        var charged = 0
         override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()
-        override suspend fun usage(requestId: String?): AssistantUsage { usageCalls++; return usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled) }
+        override suspend fun usage(requestId: String?): AssistantUsage { usageCalls++; return usagePending?.await() ?: AssistantUsage(serviceAvailable = enabled, turnsUsed = charged) }
         fun finish(index: Int, district: String) {
             val (r, d) = calls[index]
             d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
@@ -222,6 +223,50 @@ class AssistantViewModelGuideTest {
         assertFalse(history.saved.any { !it.fromUser && it.text == "q10" })
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
     }
+    @Test fun `a failed generation reconciles quota once without replaying text`() = runTest {
+        val (vm, api, _) = setup(); runCurrent()
+        vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
+        api.charged = 1
+        api.calls.single().second.completeExceptionally(AssistantFailure("MODEL_UNAVAILABLE", "BUSY"))
+        runCurrent()
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+        advanceTimeBy(1101); runCurrent()
+        assertEquals(19, vm.uiState.value.usage.remaining)
+        assertEquals(2, api.usageCalls)
+        assertEquals(1, api.calls.size)
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+    }
+
+    @Test fun `duplicate taps and late completions never charge an automatic retry`() = runTest {
+        val (vm, api, history) = setup(); runCurrent()
+        val text = "tìm sân q10 có chỗ giữ xe"
+        vm.send(text); vm.send(text); runCurrent()
+        assertEquals(1, api.calls.size)
+        advanceTimeBy(10_001); runCurrent()
+        assertEquals(vm.uiState.value.toString(), text, vm.uiState.value.retryText)
+        api.finish(0, "stale"); runCurrent()
+        assertFalse(history.saved.any { it.text == "stale" })
+        vm.send(text); runCurrent()
+        assertEquals(2, api.calls.size)
+        assertNotEquals(api.calls.first().first.requestId, api.calls.last().first.requestId)
+        api.finish(1, "q10"); runCurrent()
+        assertNull(vm.uiState.value.retryText)
+        assertEquals("q10", vm.uiState.value.messages.last().text)
+    }
+
+    @Test fun `a blocked history gate counts toward the send deadline`() = runTest {
+        val gate = AssistantHistoryOperationCoordinator()
+        val (vm, api, _) = setup(gate = gate); runCurrent()
+        val release = CompletableDeferred<Unit>()
+        backgroundScope.launch { gate.ifCurrent(gate.current("a")!!) { release.await() } }
+        runCurrent()
+        vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
+        advanceTimeBy(9_999); runCurrent()
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+        release.complete(Unit); runCurrent()
+        assertTrue(api.calls.isEmpty())
+    }
+
     @Test fun `timeout ends waiting without automatically resending the question`() = runTest {
         val (vm, api, _) = setup(); runCurrent()
         vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()

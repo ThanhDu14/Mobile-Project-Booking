@@ -61,4 +61,20 @@ class AssistantDomainReaderTest {
         assertFalse(reader().validateAction(AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = "hidden")))
         assertFalse(reader().validateAction(AssistantAction(AssistantActionKind.OPEN_GUIDE, guideTopic = "unknown")))
     }
+    @Test fun `price operators respect the hourly boundaries of manual search`() = runTest {
+        val prices = listOf(99999L, 100000L, 100001L, null)
+        for ((op, expected) in mapOf("dưới" to listOf(0), "tối đa" to listOf(0, 1), "trên" to listOf(2), "từ" to listOf(1, 2))) {
+            val local = AssistantLocalSearch.parse("Tìm sân Quận 12 $op 100k/giờ")!!
+            every { search.search(any(), null) } answers {
+                val criteria = firstArg<CourtSearchCriteria>()
+                assertEquals("q12", criteria.districtId)
+                val venues = prices.mapIndexedNotNull { index, price ->
+                    if (!criteria.acceptsPrice(price)) null else HomeVenue("v$index", "Sân $index", "Quận 12", null, price, 4.5, 10)
+                }
+                flowOf(CourtSearchPage(venues, complete = true, capped = false))
+            }
+            val result = reader().search(AssistantPatch(districtId = "q12", priceMin = local.min, priceMax = local.max, priceUnit = AssistantPriceUnit.HOUR))
+            assertEquals(op, expected.map { "v$it" }, result.cards.map { it.action?.venueId })
+        }
+    }
 }

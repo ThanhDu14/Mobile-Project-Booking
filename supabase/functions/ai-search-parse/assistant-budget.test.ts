@@ -103,3 +103,45 @@ Deno.test("assistant budgets: generation and all-message rate windows separate",
   }
   await assertRejects(() => ledger.receive("a", message(), "eleven"));
 });
+
+Deno.test("concurrent replay accepts a single digest, rejects a different payload and preserves reservations", async () => {
+  const { fake, db } = fixtureDb(true);
+  const ledger = new AssistantLedger(db, fixtureEnv, () => now);
+  const r = message();
+  const received = await Promise.all([
+    ledger.receive("a", r, "digest"),
+    ledger.receive("a", r, "digest"),
+  ]);
+  assertEquals(received.filter((x) => x.fresh).length, 1);
+  await ledger.reserve("a", r.requestId);
+  await assertRejects(
+    () => ledger.receive("a", { ...r, text: "other" }, "different"),
+    Error,
+    "REQUEST_CONFLICT",
+  );
+  assertEquals(fake.read("users/a/assistantUsage/20261205")?.reservedTurns, 1);
+  await ledger.fail("a", r.requestId, "MODEL_TIMEOUT");
+  assertEquals(fake.read("assistantBudgets/20261205")?.reservedTokens, 0);
+});
+
+Deno.test("both daily token limits are checked before calling the model", async () => {
+  for (
+    const [path, settledTokens, expected] of [
+      ["users/a/assistantUsage/20261205", 15521, "TOKEN_BUDGET_LIMIT"],
+      ["assistantBudgets/20261205", 195521, "SERVICE_BUDGET_LIMIT"],
+    ] as const
+  ) {
+    const { fake, db } = fixtureDb();
+    fake.seed(path, { settledTokens });
+    const ledger = new AssistantLedger(db, fixtureEnv, () => now);
+    const request = message();
+    await ledger.receive("a", request, "digest");
+    await assertRejects(
+      () => ledger.reserve("a", request.requestId),
+      Error,
+      expected,
+    );
+    assertEquals(fake.read(path)?.settledTokens, settledTokens);
+    assertEquals(fake.read(path)?.reservedTokens ?? 0, 0);
+  }
+});
