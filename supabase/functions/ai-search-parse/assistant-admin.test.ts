@@ -131,3 +131,37 @@ Deno.test("assistant operator: flow diagnostic is fixed, authenticated, throttle
   assertEquals(calls, 1);
   assertEquals(h.fake.read("assistantRuntime/config")?.enabled, true);
 });
+
+Deno.test("CHECK_ONLY probes without changing disabled runtime and shares throttle", async () => {
+  const h = setup();
+  await (await h.send("DISABLE")).json();
+  h.fake.seed("assistantRuntime/config", {
+    ...h.fake.read("assistantRuntime/config"),
+    approvedModelId: "gemini-3.5-flash-lite",
+  });
+  const old = h.fake.read("assistantRuntime/config");
+  assertEquals((await h.send("CHECK_ONLY", "wrong")).status, 401);
+  const r = await h.send("CHECK_ONLY");
+  assertEquals(r.status, 200);
+  assertEquals((await r.json()).enabled, false);
+  assertEquals(h.calls(), 1);
+  assertEquals(h.fake.read("assistantRuntime/config"), old);
+  assertEquals((await h.send("CHECK_ENABLE")).status, 429);
+  assertEquals((await h.send("CHECK_FLOW")).status, 429);
+});
+Deno.test("CHECK_ONLY respects environment kill switch and service budget", async () => {
+  const h = setup();
+  h.deps.env.AI_CHAT_ENABLED = "false";
+  assertEquals((await h.send("CHECK_ONLY")).status, 503);
+  h.deps.env.AI_CHAT_ENABLED = "true";
+  h.fake.seed("assistantRuntime/config", {
+    ...h.fake.read("assistantRuntime/config"),
+    approvedModelId: "gemini-3.5-flash-lite",
+  });
+  h.fake.seed("assistantBudgets/20261205", { usedTurns: 200 });
+  assertEquals(
+    (await (await h.send("CHECK_ONLY")).json()).error.code,
+    "SERVICE_BUDGET_LIMIT",
+  );
+  assertEquals(h.calls(), 0);
+});

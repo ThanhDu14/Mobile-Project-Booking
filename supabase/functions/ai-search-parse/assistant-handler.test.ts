@@ -244,3 +244,79 @@ Deno.test("assistant handler: empty follow-up still reports usage so client keep
   assertEquals(body.usage?.serviceAvailable, true);
   assertEquals(h.calls(), { count: 0, generate: 0 });
 });
+
+Deno.test("v2 correlates generated, replay, cache and fixed replies without polluting old clients", async () => {
+  const h = setup(), first = message();
+  const send = async (body: unknown) =>
+    (await handleAssistant(
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      body,
+      h.deps,
+    )).json();
+  const results = [
+    await send(first),
+    await send(first),
+    await send({ ...first, requestId: crypto.randomUUID() }),
+    await send({ ...message(), text: "Cách đăng nhập" }),
+    await send({}),
+  ];
+  assertEquals(results.map((r) => r.source ?? r.error?.source), [
+    "GENERATED",
+    "REPLAY",
+    "CACHE",
+    "FIXED",
+    "FAILED",
+  ]);
+  assertEquals(
+    new Set(results.map((r) => r.supportId ?? r.error?.supportId)).size,
+    5,
+  );
+  assertEquals((await (await h.send(first)).json()).supportId, undefined);
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+});
+
+import { ProviderFailure } from "./assistant-failure.ts";
+Deno.test("v2 only verified permanent failures stop 023, and private metadata stays out of response", async () => {
+  for (const diagnostic of ["RATE", "UNKNOWN", "PROVIDER_AUTH"]) {
+    const h = setup();
+    let metric: unknown;
+    h.deps.metric = (_outcome, _duration, _calls, trace) => {
+      metric = trace;
+    };
+    h.deps.provider = () => ({
+      count: async () => 123,
+      generate: async () => {
+        throw new ProviderFailure(
+          "GENERATE",
+          diagnostic,
+          diagnostic === "PROVIDER_AUTH" ? 403 : 429,
+          30,
+        );
+      },
+    });
+    const response = await handleAssistant(
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      message(),
+      h.deps,
+    );
+    const body = await response.json();
+    assertEquals(body.error.source, "FAILED");
+    assertEquals(body.error.retryAfterSeconds, 30);
+    assertEquals(body.error.diagnostic, undefined);
+    assertEquals(
+      h.fake.read("assistantRuntime/config")?.enabled,
+      diagnostic !== "PROVIDER_AUTH",
+    );
+    assertEquals((metric as Record<string, unknown>).diagnostic, diagnostic);
+    assertEquals(
+      (metric as Record<string, unknown>).supportId,
+      body.error.supportId,
+    );
+  }
+});

@@ -8,8 +8,8 @@ Mã T theo thứ tự thực hiện mặc định. [P] có thể chạy song son
 
 ## Phase 1: Setup
 
-- [ ] T001 Ghi mốc 988d3462, ba câu gốc, kết quả quan sát được và ma trận bằng chứng trước/sau 022 và 023 vào specs/121-dubai-ai-v2/validation.md. Không giả định nguyên nhân. Lập hai cột trạng thái riêng cho nghiệm thu kỹ thuật và sự cố vận hành theo mục 4 quickstart.md.
-- [ ] T002 [P] Chuẩn bị hai tài khoản giả và dữ liệu sân, slot, giá, lịch phân trang, đơn khác chủ tại scripts/testdata/assistant/v2-domain.json.
+- [X] T001 Ghi mốc 988d3462, ba câu gốc, kết quả quan sát được và ma trận bằng chứng trước/sau 022 và 023 vào specs/121-dubai-ai-v2/validation.md. Không giả định nguyên nhân. Lập hai cột trạng thái riêng cho nghiệm thu kỹ thuật và sự cố vận hành theo mục 4 quickstart.md.
+- [X] T002 [P] Chuẩn bị hai tài khoản giả và dữ liệu sân, slot, giá, lịch phân trang, đơn khác chủ tại scripts/testdata/assistant/v2-domain.json.
 - [ ] T003 [P] Tạo bộ ca lỗi theo specs/121-dubai-ai-v2/contracts/gemini.md tại scripts/testdata/assistant/v2-failures.json, gồm lỗi không rõ và lỗi chỉ trên thiết bị. Tách mỗi dòng bảng lỗi COUNT và GENERATE thành ca có bằng chứng, thiếu bằng chứng và tín hiệu mâu thuẫn.
 
 ## Phase 2: Foundational

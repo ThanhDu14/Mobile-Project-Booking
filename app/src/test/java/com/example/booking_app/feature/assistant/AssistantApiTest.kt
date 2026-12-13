@@ -41,4 +41,15 @@ class AssistantApiTest {
         assertEquals("TOKEN_BUDGET_LIMIT", (result.exceptionOrNull() as AssistantFailure).code)
         assertFalse(result.exceptionOrNull().toString().contains("raw secret"))
     }
+    @Test fun sanitizedDiagnostics() = runTest {
+        val request = AssistantRequest(requestId = "new", conversationId = "chat", contextRevision = 2, text = "tìm sân", context = AssistantContext())
+        val api = SupabaseAssistantApi(AssistantTransport {
+            """{"error":{"code":"MODEL_UNAVAILABLE","reason":"BUSY","retryAfterSeconds":30,"supportId":"ac12ef50-5f40-4bdd-a02f-fbeaa9e20251","message":"secret"}}"""
+        })
+        val error = runCatching { api.parse(request) }.exceptionOrNull() as AssistantFailure
+        assertEquals(30, error.retryAfterSeconds)
+        assertEquals("BUSY", error.reason)
+        assertEquals("ac12ef50-5f40-4bdd-a02f-fbeaa9e20251", error.supportId)
+        assertFalse(error.toString().contains("secret"))
+    }
 }

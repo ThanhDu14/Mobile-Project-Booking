@@ -110,3 +110,33 @@ Deno.test("RAG provider: help questions do not send business catalogs or task ex
   assertEquals(serialized.includes("Sentinel"), false);
   assertEquals(serialized.includes("priceMax"), false);
 });
+
+import failures from "../../../scripts/testdata/assistant/v2-failures.json" with {
+  type: "json",
+};
+Deno.test("v2 classifies sanitized errors at both provider stages without retaining raw details", async () => {
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  for (const [status, reason, expected] of failures) {
+    for (const stage of ["COUNT", "GENERATE"]) {
+      const provider = new AssistantProvider(
+        cfg,
+        "dummy",
+        async () =>
+          new Response(
+            JSON.stringify({
+              error: { message: "raw-private", details: [{ reason }] },
+            }),
+            { status: Number(status) },
+          ),
+      );
+      const e = await assertRejects(async () =>
+        stage === "COUNT"
+          ? await provider.count({})
+          : await provider.generate({}, 10)
+      );
+      assertEquals(Reflect.get(e as Error, "diagnostic"), expected);
+      assertEquals(Reflect.get(e as Error, "stage"), stage);
+      assertEquals(JSON.stringify(e).includes("raw-private"), false);
+    }
+  }
+});

@@ -3,7 +3,9 @@ import * as fs from "../_shared/firestore.ts";
 import { type AssistantDb } from "../_shared/assistant-budget.ts";
 import {
   assistantEnvironment,
+  digest,
   effectiveConfig,
+  vietnamDay,
 } from "../_shared/assistant-config.ts";
 import {
   AssistantError,
@@ -25,6 +27,7 @@ export interface AdminDeps {
   flow?(): Promise<Doc>;
   probe(
     model: string,
+    limits: typeof caps,
   ): Promise<{ modelVersion: string; counted: number; used: number }>;
 }
 const caps = {
@@ -44,7 +47,7 @@ async function sameSecret(a: string, b: string) {
   for (let i = 0; i < u.length; i++) difference |= u[i] ^ v[i];
   return difference === 0 && a.length > 0 && b.length > 0;
 }
-async function probe(model: string) {
+async function probe(model: string, limits: typeof caps) {
   // Only the explicitly selected small model is permitted; minimal thinking shares the verified output cap.
   if (model !== "gemini-3.5-flash-lite") {
     throw new AssistantError("MODEL_UNAVAILABLE", 503);
@@ -54,7 +57,7 @@ async function probe(model: string) {
     model,
     modelVersion: "",
     version: "probe",
-    ...caps,
+    ...limits,
   };
   const provider = new AssistantProvider(
     cfg,
@@ -194,26 +197,37 @@ export async function handleAssistantAdmin(
   if (
     Object.keys(body).some((k) => !["action", "mode"].includes(k)) ||
     body.action !== "ASSISTANT_ADMIN" ||
-    !["STATUS", "CHECK_ENABLE", "DISABLE", "CHECK_FLOW"].includes(
+    !["STATUS", "CHECK_ONLY", "CHECK_ENABLE", "DISABLE", "CHECK_FLOW"].includes(
       String(body.mode),
     )
   ) return reply({ error: { code: "INVALID_INPUT" } }, 400);
   const path = "assistantRuntime/config";
   const checkId = crypto.randomUUID();
+  const health = "assistantRuntime/diagnostics";
+  const budget = "assistantBudgets/" + vietnamDay(deps.now());
+  const readOnly = body.mode === "CHECK_ONLY";
   try {
-    if (body.mode === "CHECK_FLOW") {
-      const health = "assistantRuntime/diagnostics";
+    if (
+      body.mode === "CHECK_FLOW" || body.mode === "CHECK_ENABLE" || readOnly
+    ) {
+      if (
+        deps.env.AI_CHAT_ENABLED !== "true" ||
+        deps.env.AI_CHAT_MODEL !== "gemini-3.5-flash-lite" ||
+        (!dependencies && !Deno.env.get("GEMINI_API_KEY")?.trim())
+      ) throw new AssistantError("MODEL_UNAVAILABLE", 503);
       await deps.db.runTransaction(async (tx) => {
         const old = await tx.get(health);
         if (
           old?.lastCheckedAt &&
           deps.now().getTime() - Number(old.lastCheckedAt) < 60000
         ) throw new AssistantError("RATE_LIMITED", 429);
-        const data = { lastCheckedAt: deps.now().getTime() };
+        const data = { lastCheckedAt: deps.now().getTime(), checkId };
         tx.write(
           old ? fs.updateWrite(health, data) : fs.createWrite(health, data),
         );
       });
+    }
+    if (body.mode === "CHECK_FLOW") {
       if (!deps.flow) throw new AssistantError("MODEL_UNAVAILABLE", 503);
       return reply({ flow: await deps.flow() });
     }
@@ -244,35 +258,106 @@ export async function handleAssistantAdmin(
       });
       return reply({ enabled: false });
     }
-    if (
-      deps.env.AI_CHAT_ENABLED !== "true" ||
-      deps.env.AI_CHAT_MODEL !== "gemini-3.5-flash-lite"
-    ) throw new AssistantError("MODEL_UNAVAILABLE", 503);
-    await deps.db.runTransaction(async (tx) => {
-      const old = await tx.get(path);
-      if (
-        old?.lastProbeAt &&
-        deps.now().getTime() - Number(old.lastProbeAt) < 60000
-      ) throw new AssistantError("RATE_LIMITED", 429);
-      const values = {
-        enabled: false,
-        checking: true,
-        checkId,
-        lastProbeAt: deps.now().getTime(),
-      };
-      tx.write(
-        old ? fs.updateWrite(path, values) : fs.createWrite(path, values),
-      );
-    });
-    const result = await deps.probe(deps.env.AI_CHAT_MODEL);
+    // Reserve the worst case atomically. On unknown usage the conservative charge stands.
+    const { limits, original, charge } = await deps.db.runTransaction(
+      async (tx) => {
+        const old = await tx.get(path);
+        const global = await tx.get(budget);
+        const guard = await tx.get(health);
+        if (
+          guard?.checkId !== checkId ||
+          old?.checking &&
+            deps.now().getTime() - Number(old.lastProbeAt) < 60000
+        ) throw new AssistantError("REQUEST_CONFLICT", 409);
+        if (
+          readOnly && (!old || old.approvedModelId !== deps.env.AI_CHAT_MODEL)
+        ) throw new AssistantError("MODEL_UNAVAILABLE", 503);
+        const cfg = await effectiveConfig(deps.env, {
+          ...old,
+          enabled: true,
+          approvedModelId: deps.env.AI_CHAT_MODEL,
+          caps: old?.caps ?? caps,
+          capability: {
+            verified: true,
+            countTokens: true,
+            structured: true,
+            combinedOutputCap: true,
+            modelVersion: "probe",
+          },
+        });
+        if (!cfg.enabled) throw new AssistantError("MODEL_UNAVAILABLE", 503);
+        const limits = {
+          input: cfg.input,
+          output: cfg.output,
+          userTurns: cfg.userTurns,
+          userTokens: cfg.userTokens,
+          globalTurns: cfg.globalTurns,
+          globalTokens: cfg.globalTokens,
+        };
+        const charge = limits.input + limits.output;
+        const counter = (k: string) => {
+          const v = global?.[k] ?? 0;
+          if (
+            typeof v !== "number" || !Number.isSafeInteger(v) || v < 0
+          ) throw new AssistantError("SERVICE_UNAVAILABLE", 503);
+          return v;
+        };
+        if (
+          counter("usedTurns") + counter("reservedTurns") >=
+            limits.globalTurns ||
+          counter("settledTokens") + counter("reservedTokens") + charge >
+            limits.globalTokens
+        ) throw new AssistantError("SERVICE_BUDGET_LIMIT", 503);
+        const charged = {
+          ...global,
+          usedTurns: counter("usedTurns") + 1,
+          settledTokens: counter("settledTokens") + charge,
+        };
+        tx.write(
+          global
+            ? fs.updateWrite(budget, charged)
+            : fs.createWrite(budget, charged),
+        );
+        if (!readOnly) {
+          const values = {
+            enabled: false,
+            checking: true,
+            checkId,
+            lastProbeAt: deps.now().getTime(),
+          };
+          tx.write(
+            old ? fs.updateWrite(path, values) : fs.createWrite(path, values),
+          );
+        }
+        return { limits, original: await digest(old), charge };
+      },
+    );
+    const result = await deps.probe("gemini-3.5-flash-lite", limits);
     if (
       !result.modelVersion || !Number.isSafeInteger(result.counted) ||
-      result.counted < 1 || result.counted > caps.input ||
+      result.counted < 1 || result.counted > limits.input ||
       !Number.isSafeInteger(result.used) || result.used < result.counted ||
-      result.used > result.counted + caps.output
+      result.used > result.counted + limits.output
     ) throw new AssistantError("MODEL_CAPABILITY_CHANGED", 503);
     await deps.db.runTransaction(async (tx) => {
       const old = await tx.get(path);
+      const global = await tx.get(budget);
+      const guard = await tx.get(health);
+      if (
+        guard?.checkId !== checkId || !global ||
+        Number(global.settledTokens) < charge
+      ) throw new AssistantError("REQUEST_CONFLICT", 409);
+      tx.write(
+        fs.updateWrite(budget, {
+          settledTokens: Number(global.settledTokens) - charge + result.used,
+        }),
+      );
+      if (readOnly) {
+        if (await digest(old) !== original) {
+          throw new AssistantError("REQUEST_CONFLICT", 409);
+        }
+        return;
+      }
       if (old?.checkId !== checkId || !old.checking) {
         throw new AssistantError("REQUEST_CONFLICT", 409);
       }
@@ -281,7 +366,7 @@ export async function handleAssistantAdmin(
           enabled: true,
           checking: false,
           approvedModelId: deps.env.AI_CHAT_MODEL,
-          caps,
+          caps: limits,
           configVersion: `rag-${await knowledgeIdentity}`,
           capability: {
             verified: true,
@@ -294,11 +379,20 @@ export async function handleAssistantAdmin(
         }),
       );
     });
+    if (readOnly) {
+      return reply({
+        supportId: checkId,
+        verified: true,
+        enabled:
+          (await effectiveConfig(deps.env, await deps.db.get(path))).enabled,
+        ...result,
+      });
+    }
     return reply({
       enabled: true,
       model: deps.env.AI_CHAT_MODEL,
       ...result,
-      caps,
+      caps: limits,
       knowledgeIdentity: await knowledgeIdentity,
     });
   } catch (error) {
@@ -313,7 +407,7 @@ export async function handleAssistantAdmin(
       ? error.code
       : "MODEL_UNAVAILABLE";
     return reply(
-      { error: { code } },
+      { error: { code, supportId: checkId } },
       code === "RATE_LIMITED" ? 429 : code === "REQUEST_CONFLICT" ? 409 : 503,
     );
   }

@@ -55,6 +55,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val guideTopic: String? = null, val templateId: String? = null,
     val answerText: String? = null, val evidenceIds: List<String> = emptyList(),
     val usage: AssistantUsage = AssistantUsage(), val serverNow: String? = null,
+    val supportId: String? = null, val source: String? = null,
 )
 data class AssistantCorrelation(val uid: String, val conversationId: String, val epoch: Long, val contextRevision: Long, val requestId: String) {
     fun matches(other: AssistantCorrelation?) = this == other

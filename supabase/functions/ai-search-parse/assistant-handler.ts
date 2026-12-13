@@ -1,3 +1,4 @@
+import { ProviderFailure } from "./assistant-failure.ts";
 import { HttpError, requireUser } from "../_shared/auth.ts";
 import * as fs from "../_shared/firestore.ts";
 import {
@@ -56,6 +57,7 @@ export interface AssistantDeps {
   now(): Date;
   provider?(
     cfg: Config,
+    deadline?: number,
   ): {
     count(payload: Doc): Promise<number>;
     generate(payload: Doc, counted: number): Promise<Generation>;
@@ -64,6 +66,7 @@ export interface AssistantDeps {
     outcome: string,
     duration: number,
     counts: { count: number; generate: number },
+    trace?: Parameters<typeof assistantMetric>[3],
   ): void;
 }
 function defaults(): AssistantDeps {
@@ -79,8 +82,13 @@ function defaults(): AssistantDeps {
         authScope: `${user.appRole}:${user.profile?.accountStatus ?? "ACTIVE"}`,
       };
     },
-    provider: (cfg) =>
-      new AssistantProvider(cfg, Deno.env.get("GEMINI_API_KEY") ?? ""),
+    provider: (cfg, deadline) =>
+      new AssistantProvider(
+        cfg,
+        Deno.env.get("GEMINI_API_KEY") ?? "",
+        fetch,
+        deadline,
+      ),
     metric: assistantMetric,
   };
 }
@@ -123,7 +131,7 @@ function status(code: string): number {
   if (code === "INVALID_MODEL_RESULT") return 502;
   return 503;
 }
-function response(body: Doc): Response {
+function jsonResponse(body: Doc): Response {
   const err = body.error as Doc | undefined;
   return new Response(JSON.stringify(body), {
     status: err ? status(String(err.code)) : 200,
@@ -190,10 +198,10 @@ async function pollGate(deps: AssistantDeps, uid: string) {
     );
   });
 }
-async function disableModel(deps: AssistantDeps) {
+async function disableModel(deps: AssistantDeps, version: string) {
   await deps.db.runTransaction(async (tx) => {
     const doc = await tx.get("assistantRuntime/config");
-    if (doc) {
+    if (doc && (await effectiveConfig(deps.env, doc)).version === version) {
       tx.write(fs.updateWrite("assistantRuntime/config", { enabled: false }));
     }
   });
@@ -212,9 +220,53 @@ export async function handleAssistant(
     received = false,
     generationUsage: number | null = null,
     timedOut = false;
+  const supportId = crypto.randomUUID();
+  const v2 = req.headers.get("X-Assistant-Version") === "2";
+  let stage = "AUTH", diagnostic = "", source = "FAILED", version = "";
+  let providerError: ProviderFailure | undefined;
+  function response(body: Doc): Response {
+    const error = body.error as Doc | undefined;
+    source = outcome === "DUPLICATE"
+      ? "REPLAY"
+      : error
+      ? "FAILED"
+      : outcome === "CACHE_HIT"
+      ? "CACHE"
+      : calls.generate
+      ? "GENERATED"
+      : "FIXED";
+    if (!v2) return jsonResponse(body);
+    if (!error) return jsonResponse({ ...body, supportId, source });
+    const code = String(error.code);
+    const reason = code === "UNAUTHENTICATED"
+      ? "AUTH_REQUIRED"
+      : ["DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT"].includes(code)
+      ? "PERSONAL_LIMIT"
+      : code === "SERVICE_BUDGET_LIMIT" || diagnostic === "PROVIDER_QUOTA"
+      ? "SERVICE_LIMIT"
+      : providerError?.httpStatus === 429 ||
+          ["SERVICE_DOWN", "RATE"].includes(diagnostic) ||
+          code === "RATE_LIMITED"
+      ? "BUSY"
+      : code === "MODEL_TIMEOUT"
+      ? "TIMEOUT"
+      : code === "MODEL_UNAVAILABLE"
+      ? "UNAVAILABLE"
+      : "UNKNOWN";
+    return jsonResponse({
+      ...body,
+      error: {
+        ...error,
+        reason,
+        supportId,
+        source,
+        retryAfterSeconds: providerError?.retryAfterSeconds,
+      },
+    });
+  }
   const ledger = new AssistantLedger(deps.db, deps.env, deps.now);
   const alive = () => {
-    if (timedOut || performance.now() - started >= 13000) {
+    if (timedOut || performance.now() - started >= 8000) {
       throw new AssistantError("MODEL_TIMEOUT", 504);
     }
   };
@@ -224,6 +276,7 @@ export async function handleAssistant(
       const user = await deps.authenticate(req);
       uid = user.uid;
       alive();
+      stage = "CONFIG";
       const raw = object(input);
       if (new TextEncoder().encode(JSON.stringify(raw)).length > 16384) {
         throw new AssistantError("INVALID_INPUT");
@@ -262,6 +315,7 @@ export async function handleAssistant(
       if (deps.secret.length < 32) {
         throw new AssistantError("MODEL_UNAVAILABLE", 503);
       }
+      stage = "BUDGET";
       const incoming = await ledger.receive(
         uid,
         request,
@@ -341,6 +395,7 @@ export async function handleAssistant(
           usage: await ledger.usage(uid),
         });
       }
+      stage = "CONFIG";
       const cfg = await effectiveConfig(
         deps.env,
         await deps.db.get("assistantRuntime/config"),
@@ -371,11 +426,13 @@ export async function handleAssistant(
         });
       }
       if (!cfg.enabled) throw new AssistantError("MODEL_UNAVAILABLE", 503);
+      stage = "BUDGET";
       const reserved = await ledger.reserve(uid, id);
       alive();
       const providerConfig = reserved.config as Config;
+      version = providerConfig.version;
       const provider = deps.provider
-        ? deps.provider(providerConfig)
+        ? deps.provider(providerConfig, started + 8000)
         : new AssistantProvider(providerConfig, "");
       const payload = buildPayload(
         canonical,
@@ -391,15 +448,20 @@ export async function handleAssistant(
       const frozen: Doc = deepFreeze(JSON.parse(JSON.stringify(payload)));
       await ledger.markCounting(uid, id, Number(reserved.fence));
       alive();
+      stage = "COUNT";
       calls.count++;
       const counted = await provider.count(frozen);
       alive();
+      stage = "BUDGET";
       await ledger.counted(uid, id, counted, Number(reserved.fence));
       alive();
       await ledger.dispatch(uid, id, Number(reserved.fence));
+      alive();
+      stage = "GENERATE";
       calls.generate++;
       const generated = await provider.generate(frozen, counted);
       generationUsage = generated.usage;
+      stage = "VALIDATE";
       const parsed = validateGrounding(
         validateParsed(generated.output, cat.venues),
         rag ? knowledge.chunks : [],
@@ -421,8 +483,15 @@ export async function handleAssistant(
     } catch (error) {
       const code = safeError(error);
       outcome = code;
-      if (code === "MODEL_CAPABILITY_CHANGED") {
-        await disableModel(deps).catch(() => undefined);
+      providerError = error instanceof ProviderFailure ? error : undefined;
+      diagnostic = providerError?.diagnostic ?? code;
+      if (
+        version &&
+        (code === "MODEL_CAPABILITY_CHANGED" ||
+          ["PROVIDER_AUTH", "PROVIDER_PERMISSION", "MODEL_UNSUPPORTED"]
+            .includes(diagnostic))
+      ) {
+        await disableModel(deps, version).catch(() => undefined);
       }
       const failure = received
         ? await ledger.fail(uid, id, code, generationUsage).catch(() => null)
@@ -457,12 +526,19 @@ export async function handleAssistant(
               },
             }),
           );
-        }, 14000);
+        }, 8000);
       }),
     ]);
   } finally {
     clearTimeout(timer);
-    deps.metric?.(outcome, performance.now() - started, calls);
+    deps.metric?.(outcome, performance.now() - started, calls, {
+      supportId,
+      stage,
+      source,
+      diagnostic,
+      httpStatus: providerError?.httpStatus,
+      tokens: generationUsage ?? undefined,
+    });
     if (timedOut) {
       const runtime = (globalThis as unknown as {
         EdgeRuntime?: { waitUntil(p: Promise<unknown>): void };

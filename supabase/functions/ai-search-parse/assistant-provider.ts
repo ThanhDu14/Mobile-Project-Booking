@@ -1,3 +1,4 @@
+import { classifyHttp, ProviderFailure } from "./assistant-failure.ts";
 import {
   AssistantError,
   type Config,
@@ -171,10 +172,6 @@ export function buildPayload(
   };
 }
 async function boundedJson(response: Response): Promise<Doc> {
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new AssistantError(`MODEL_HTTP_${response.status}`, 503);
-  }
   const reader = response.body?.getReader();
   if (!reader) throw new AssistantError("INVALID_MODEL_RESULT", 502);
   const chunks: Uint8Array[] = [];
@@ -210,31 +207,52 @@ export class AssistantProvider {
     private cfg: Config,
     private apiKey: string,
     private fetcher: typeof fetch = fetch,
+    private deadline = Infinity,
   ) {}
   private async call(method: string, body: Doc, timeout: number): Promise<Doc> {
     if (!this.cfg.enabled || !this.apiKey.trim()) {
       throw new AssistantError("MODEL_UNAVAILABLE", 503);
     }
+    const stage = method === "countTokens" ? "COUNT" : "GENERATE";
+    const remaining = Math.floor(
+      Math.min(timeout, this.deadline - performance.now()),
+    );
+    if (remaining <= 0) throw new ProviderFailure(stage, "TIMEOUT");
+    const signal = AbortSignal.timeout(remaining);
     try {
-      return await boundedJson(
-        await this.fetcher(
-          `https://generativelanguage.googleapis.com/v1beta/models/${
-            encodeURIComponent(this.cfg.model)
-          }:${method}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": this.apiKey.trim(),
-            },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(timeout),
+      const response = await this.fetcher(
+        `https://generativelanguage.googleapis.com/v1beta/models/${
+          encodeURIComponent(this.cfg.model)
+        }:${method}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": this.apiKey.trim(),
           },
-        ),
+          body: JSON.stringify(body),
+          signal,
+        },
       );
+      if (!response.ok) {
+        const body = await boundedJson(response).catch(() => null);
+        const retry = Number(response.headers.get("retry-after"));
+        throw new ProviderFailure(
+          stage,
+          classifyHttp(response.status, body),
+          response.status,
+          Number.isSafeInteger(retry) && retry > 0 && retry <= 86400
+            ? retry
+            : undefined,
+        );
+      }
+      return await boundedJson(response);
     } catch (error) {
       if (error instanceof AssistantError) throw error;
-      throw new AssistantError("MODEL_TIMEOUT", 504);
+      throw new ProviderFailure(
+        stage,
+        signal.aborted ? "TIMEOUT" : "TRANSPORT",
+      );
     }
   }
   async count(payload: Doc): Promise<number> {
