@@ -56,9 +56,9 @@ bash scripts/qa/dubai-connected.sh fake
 bash scripts/qa/dubai-connected.sh live
 ```
 
-Bộ chạy dùng hai tài khoản Auth Emulator và Firestore Emulator của demo-smashnow. Máy Android gọi qua adb reverse tới handler của Supabase chạy bằng Deno trên loopback. Server chỉ nhận đúng bốn câu theo thứ tự với mã phiên tạm, khóa Gemini chỉ được nạp trong tiến trình Deno ở chế độ live. Mỗi câu dùng một ViewModel mới, cách nhau ít nhất 1,1 giây để tuân thủ giới hạn kiểm tra lượt. Nếu có lỗi, đối chiếu mã supportId với log DuBai trên thiết bị. Mỗi lần chạy lại bắt đầu từ G1. Không dùng kết quả này thay cho đo mạng di động.
+Bộ chạy dùng hai tài khoản Auth Emulator và Firestore Emulator của demo-smashnow. Máy Android gọi qua adb reverse tới handler của Supabase chạy bằng Deno trên loopback. Server chỉ nhận đúng bốn câu theo thứ tự với mã phiên tạm, khóa Gemini chỉ được nạp trong tiến trình Deno ở chế độ live. Mỗi câu dùng một ViewModel mới, cách nhau ít nhất 1,1 giây để tuân thủ giới hạn kiểm tra lượt. Nếu có lỗi, đối chiếu mã supportId với log DuBai trên thiết bị. Mỗi lần chạy lại bắt đầu từ G1. Đo Wi-Fi trực tiếp riêng theo mục 6.
 
-Tài khoản do backend thử tạo và xác thực. Android dùng bộ đọc sân giả để xác minh tiêu chí gửi đến lớp dữ liệu. T004–T005 còn phần máy ảo, truy vấn từ giao diện thật và đường mạng riêng. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
+Tài khoản do backend thử tạo và xác thực. Android dùng bộ đọc sân giả để xác minh tiêu chí gửi đến lớp dữ liệu. T004 còn phần máy ảo. T030 cần phép đo Wi-Fi trực tiếp. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
 
 ## 3. Nghiệm thu theo từng mốc
 
@@ -80,6 +80,10 @@ Ghi phiên bản, môi trường, mã thử ẩn danh, kết quả kỳ vọng/t
 3. Ghi vào validation.md hai kết luận riêng. Một là kết quả kiểm thử bản sửa trên backend cô lập. Hai là tình trạng sự cố đang vận hành, gồm bằng chứng trước sửa, bước lỗi, căn cứ, biện pháp, kết quả từ hoạt động thông thường sau bản phát hành được phép và đối chiếu 022. Không lưu dữ liệu người dùng, log thô hay khóa. Khi chưa có quyền đọc, thiếu tín hiệu gốc hoặc chưa có kết quả sau phát hành, ghi rõ đang chờ và không công bố sự cố đã giải quyết.
 4. Tách mốc nghiệm thu kỹ thuật trước phát hành khỏi xác nhận sau phát hành. Điều kiện phát hành do dự án quản lý, không dùng bằng chứng hậu kiểm làm điều kiện để tạo chính bản sửa. T016 vẫn cần bằng chứng nguyên nhân và ca tái hiện. Nếu chưa xác định được thì tiếp tục đo và làm US2, giữ mốc khắc phục mở.
 
+### Kiểm tra khóa dự phòng
+
+Đặt AI_CHAT_GEMINI_API_KEY_2 trong cùng tệp local với khóa chính. Chạy `bash scripts/qa/dubai-local.sh backup` để kiểm tra G1 bằng khóa phụ. Kiểm tra chuyển khóa bằng `deno test -A supabase/functions/ai-search-parse/assistant-quota.test.ts`. Không chủ động dùng hết quota trên hệ thống thật. Để tắt dự phòng, bỏ secret AI_CHAT_GEMINI_API_KEY_2 của 023. Giữ nguyên khóa chính và cấu hình 022.
+
 ## 5. Bốn lượt xác minh kết nối thật
 
 Để kiểm tra riêng backend, đặt GEMINI_API_KEY trong `supabase/.env.dubai-local` với quyền 600, chạy `bash scripts/qa/dubai-local.sh live`. Lệnh dùng Gemini thật, có thể tiêu tốn hạn mức. Chỉ gửi câu công khai và danh mục giả đến generativelanguage.googleapis.com. Không đặt khóa trong APK. Lệnh dừng ở ca lỗi đầu tiên. Đây là bằng chứng bổ sung cho server. Nghiệm thu T020 vẫn cần thiết bị và môi trường thử cô lập.
@@ -95,7 +99,7 @@ Mỗi câu dùng hội thoại mới và tài khoản thử đủ ngân sách. K
 
 ## 6. Mẫu đo SC-004
 
-Chốt trước 50 lượt trên điện thoại nối qua mạng di động đến backend thử cô lập được bảo vệ. Dùng cùng thiết bị và phiên bản, ghi điều kiện mạng, thời gian đơn điệu từ nhấn gửi đến kết quả cuối, nguồn dự kiến và thực tế. Kiểm tra tuyến mạng trước mỗi nhóm, không dùng Wi-Fi, adb reverse hay độ trễ mô phỏng để thay số đo thật. Không công khai cổng emulator. Chỉ dùng đường hầm riêng được xác thực từ thiết bị đến máy chạy bộ thử, giới hạn truy cập trong phiên, tắt chuyển tiếp USB và xác nhận lưu lượng đi qua mạng di động. Nếu thiếu môi trường phù hợp đánh dấu chưa đạt.
+Chốt trước 50 lượt trên điện thoại qua Wi-Fi bình thường theo yêu cầu ngày 13/12/2026. Dùng cùng thiết bị và phiên bản, ghi thời gian đơn điệu từ nhấn gửi đến kết quả cuối, nguồn dự kiến và thực tế. Có thể dùng ADB không dây để điều khiển và đọc kết quả. Không tính adb reverse hoặc độ trễ mô phỏng vào mẫu mạng thật. Dùng tài khoản thử đủ ngân sách và backend thử đã xác thực. Không công khai cổng emulator hay gây lỗi trên production.
 
 | Nhóm độc lập | Số lượt | Cách xác nhận |
 |---|---:|---|

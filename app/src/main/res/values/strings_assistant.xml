@@ -52,4 +52,5 @@
     <string name="assistant_auth_v2">Vui lòng đăng nhập lại để tiếp tục trò chuyện.</string>
     <string name="assistant_service_limit">Dịch vụ AI đã hết hạn mức chung. Bạn vẫn có thể tìm sân và xem lịch đặt.</string>
     <string name="assistant_busy_v2">Dịch vụ AI đang bận. Bạn có thể tìm sân theo quận hoặc thử lại sau.</string>
+    <string name="assistant_nearest">Tìm sân gần tôi</string>
 </resources>

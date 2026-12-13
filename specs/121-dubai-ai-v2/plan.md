@@ -4,7 +4,7 @@
 
 ## Summary
 
-Ưu tiên tìm nguyên nhân của hai lượt lỗi trên Galaxy A54. Đo từ lúc bấm gửi đến lúc hiển thị, xác minh riêng luồng hướng dẫn và tìm sân qua Gemini. Mốc khả dụng đầu tiên gồm US1 và US2. Chỉ đánh giá cải tiến hội thoại sau khi mốc này đạt. Chưa có kết luận về khóa và chưa có kết quả nghiệm thu.
+Ưu tiên tìm nguyên nhân của hai lượt lỗi trên Galaxy A54. Đo từ lúc bấm gửi đến lúc hiển thị, xác minh riêng luồng hướng dẫn và tìm sân qua Gemini. Mốc khả dụng đầu tiên gồm US1 và US2. Chỉ đánh giá cải tiến hội thoại sau khi mốc này đạt. Đã xác định lỗi 403 khi sinh câu trả lời. DuBai dùng hai khóa riêng, giữ ngân sách chung và chỉ chuyển từ lượt mới khi xác nhận hết hạn mức ngày. Kiểm tra trên A54 qua Wi-Fi theo yêu cầu ngày 13/12/2026. Theo dõi các mốc còn mở trong validation.md.
 
 ## Technical Context
 

@@ -54,3 +54,11 @@ Người phụ trách đề nghị vào app kiểm tra bình thường, phê duy
 Sau khi triển khai chẩn đoán, xác định lỗi 403 khi sinh dù bước đếm đạt. Chưa xác minh lý do từ chối chi tiết. Đã tách cấu hình khóa 023, kiểm tra hai khóa 022 không đổi. Thử lại từ app cho thấy Gemini sinh được hướng dẫn check-in. Tiếp tục sửa lỗi kế thừa tiêu chí cũ trong tìm sân và đồng bộ lượt khi sinh thất bại. Xem [kết quả trước và sau](../../specs/121-dubai-ai-v2/validation.md). Không đưa khóa vào mã nguồn, nhật ký hay APK.
 
 Bản cuối đạt 126 kiểm thử backend và 87 kiểm thử JVM. Trên A54 đã xác minh tìm theo đánh giá trả ba sân Quận 12 ngay sau khi lọc giá quá thấp trong cùng hội thoại. Lượt thật dùng ngân sách của người chơi. Chưa nghiệm thu toàn bộ P0.
+
+### 13/12/2026 — Ba câu tìm sân và dự phòng Gemini
+
+Theo yêu cầu thử trên Wi-Fi, tái hiện việc DuBai lặp hướng dẫn vị trí với câu ngẫu nhiên và câu chọn quận. Tách ý định trên Android, chỉ chuyển yêu cầu vị trí qua nút tìm gần, chọn một cơ sở từ kết quả hiện có và đối chiếu tên quận đang hoạt động. Đã cài cập nhật lên A54 và kiểm tra ba câu trong cùng phiên.
+
+Kiểm tra khóa thứ hai riêng trên G1, thêm secret AI_CHAT_GEMINI_API_KEY_2 và triển khai ai-search-parse. Không thay khóa 022, Firebase hoặc giới hạn người chơi. Chỉ cho phép lượt mới đổi khóa khi xác nhận hạn mức ngày qua dữ liệu có cấu trúc. Đã kiểm tra ngày mới, giới hạn cả hai khóa và chống gửi lại bằng mô phỏng. Cần đối chiếu dự án của hai khóa để biết hạn mức có độc lập hay không.
+
+Kết quả đạt 90 test JVM, 130 test backend, 4 lượt Gemini thật trên thiết bị ở môi trường cô lập và một lượt hướng dẫn bản đồ trên ứng dụng chính sau triển khai. Bằng chứng và phần chưa nghiệm thu nằm trong specs/121-dubai-ai-v2/validation.md.

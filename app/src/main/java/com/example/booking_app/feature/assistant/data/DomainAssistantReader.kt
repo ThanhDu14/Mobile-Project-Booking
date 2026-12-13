@@ -33,6 +33,11 @@ class DomainAssistantReader @Inject constructor(
     private val booking: BookingRepository,
     private val districts: DistrictRepository,
 ) : AssistantReader {
+    override suspend fun namedDistrictId(name: String): String? =
+        districts.activeDistricts().singleOrNull {
+            it.isActive && AssistantSearchHints.normalize(it.name).removePrefix("quan ").removePrefix("huyen ") == name
+        }?.id
+
     override suspend fun activeDistrictId(number: String): String? =
         districts.activeDistricts().singleOrNull {
             it.isActive && AssistantSearchHints.normalize(it.name) in setOf("quan $number", "q$number", "q $number")
@@ -45,8 +50,8 @@ class DomainAssistantReader @Inject constructor(
                 actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
         }
         if (patch.sort == "NEAREST") return@withTimeout AssistantPresentation.create(
-            "Mở Tìm sân và chọn Gần nhất để app xin quyền vị trí. DuBai không lấy vị trí của bạn qua chat.",
-            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "021")
+            "Nhấn Tìm sân gần tôi để xếp sân theo khoảng cách. Nếu không muốn chia sẻ vị trí, bạn có thể nhập tên quận.",
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH, nearest = true)), sourceVersion = "021")
         val date = patch.date?.replace("-", "")
         val window = BookingSearchWindow.parse(date, patch.startTime, patch.endTime)
         if ((patch.date != null || patch.startTime != null || patch.endTime != null) && window == null) {
@@ -60,7 +65,8 @@ class DomainAssistantReader @Inject constructor(
             window == null || patch.courtLabel == null || patch.venueQuery == null ||
                 normalizedSearchText(it.name) == normalizedSearchText(patch.venueQuery)
         }
-        val cards = candidates.take(options.limit).map { venue ->
+        val selected = if (options.randomPick) listOfNotNull(candidates.randomOrNull()) else candidates.take(options.limit)
+        val cards = selected.map { venue ->
             val action = when {
                 patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
                 patch.venueQuery != null && window != null -> AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = venue.id,
@@ -77,6 +83,7 @@ class DomainAssistantReader @Inject constructor(
         }
         AssistantPresentation.create(
             if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận hoặc mức giá."
+            else if (options.randomPick) "Mình chọn ngẫu nhiên một cơ sở trong danh sách đã tải. Bạn có thể mở xem giờ trống hoặc nhắn “sân khác”."
             else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
                 (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +
                 (if (window == null && patch.districtId != null) "Bạn muốn chơi ngày nào, lúc mấy giờ?" else if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),

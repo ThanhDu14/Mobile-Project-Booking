@@ -223,6 +223,22 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result)
                 return
             }
+            val randomPick = AssistantSearchHints.randomPick(text)
+            val nearest = AssistantSearchHints.nearest(text)
+            val area = if (randomPick || nearest) null else AssistantSearchHints.districtCandidate(text)?.let { reader.namedDistrictId(it) }
+            if (nearest || randomPick || area != null) {
+                val criteria = AssistantPatch(districtId = area, sort = if (nearest) "NEAREST" else "RATING")
+                val result = reader.search(criteria, if (randomPick) AssistantSearchOptions(1, randomPick = true) else searchOptions)
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        // Location is a one-shot navigation request, never a sticky model preference.
+                        patch = if (nearest) AssistantPatch() else criteria
+                        context = AssistantContext.of(AssistantIntent.SEARCH, null, patch)
+                    }
+                }
+                accept(current, result)
+                return
+            }
             val fixed = guides?.forText(text.trim())
             if (fixed != null) { accept(current, fixed); return }
             val local = AssistantLocalCommands.action(text)
@@ -260,7 +276,11 @@ class AssistantViewModel @Inject constructor(
             }
             operations.ifCurrent(current) { if (valid(current)) { usageVersion++; state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } } }
             reading = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING, AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS) && reply.missingField == null && reply.status != "PENDING"
-            val merged = base.merge(reply.patch)
+            val merged = base.merge(reply.patch).let {
+                if (it.sort == "NEAREST" && !Regex("""\b(gan|quanh|vi tri|nearby|nearest)\b""").containsMatchIn(AssistantSearchHints.normalize(text))) {
+                    it.copy(sort = "RATING")
+                } else it
+            }
             val result = if (reply.status == "PENDING") {
                 AssistantPresentation.create("Yêu cầu vẫn đang được xử lý. Không gửi lại ngay vì có thể dùng một lượt AI mới.", sourceVersion = "023")
             } else if (reply.missingField != null) {

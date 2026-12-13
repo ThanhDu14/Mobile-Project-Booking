@@ -21,7 +21,10 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
             }
         }
         val target = when (action.kind) {
-            AssistantActionKind.OPEN_SEARCH -> R.id.courtSearchFragment
+            AssistantActionKind.OPEN_SEARCH -> {
+                if (action.nearest) args.putBoolean("assistantNearest", true)
+                R.id.courtSearchFragment
+            }
             AssistantActionKind.OPEN_MY_BOOKINGS -> R.id.myBookingsFragment
             AssistantActionKind.OPEN_VENUE -> { venue(); R.id.courtDetailFragment }
             AssistantActionKind.OPEN_BOOKING_GRID -> { venue(); R.id.bookingSlotGridFragment }

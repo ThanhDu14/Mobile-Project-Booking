@@ -223,6 +223,32 @@ class AssistantViewModelGuideTest {
         assertFalse(history.saved.any { !it.fromUser && it.text == "q10" })
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
     }
+    @Test fun `nearest then random then a named district are independent and use no model`() = runTest {
+        val seen = mutableListOf<Pair<AssistantPatch, AssistantSearchOptions>>()
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun namedDistrictId(name: String) = if (name == "tan binh") "tb" else null
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch to options
+                return Reader().search(patch, options)
+            }
+        }
+        val (vm, api, _) = setup(reader = reader); runCurrent()
+        for (query in listOf("Tôi muốn tìm sân gần đây", "Tôi muốn đánh cầu sân ngẫu nhiên", "Chọn sân Tân Bình")) {
+            vm.send(query); runCurrent()
+        }
+        assertEquals(3, seen.size)
+        assertEquals("NEAREST", seen[0].first.sort)
+        assertTrue(seen[1].second.randomPick)
+        assertEquals(1, seen[1].second.limit)
+        assertEquals(null, seen[1].first.districtId)
+        assertEquals("tb", seen[2].first.districtId)
+        assertEquals("RATING", seen[2].first.sort)
+        assertFalse(seen[2].second.randomPick)
+        assertTrue(api.calls.isEmpty())
+        vm.send("Chọn sân Tân Bình có phòng tắm"); runCurrent()
+        assertEquals(1, api.calls.size)
+    }
+
     @Test fun `standalone district search drops stale filters while another suggestion keeps the new district`() = runTest {
         val seen = mutableListOf<AssistantPatch>()
         val reader = object : AssistantReader by Reader() {

@@ -15,7 +15,7 @@ Mã T theo thứ tự thực hiện mặc định. [P] có thể chạy song son
 ## Phase 2: Foundational
 
 - [ ] T004 Thiết lập cấu hình chỉ dành cho kiểm thử tại app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantLocalModule.kt để thay DI bằng Auth và Firestore Emulator, Supabase local, từ chối mọi đích production. Kiểm tra trên máy thật và máy ảo.
-- [ ] T005 Dựng scripts/qa/dubai-local.sh cho chế độ fake mặc định và live chọn rõ, nạp T002–T003 vào môi trường cô lập, kiểm tra địa chỉ và không chuyển khóa Gemini vào APK. Hỗ trợ chạy qua USB và đường mạng thử riêng được bảo vệ. Chặn truy cập trực tiếp các cổng emulator từ mạng ngoài, chỉ dùng kết nối thử riêng đã xác thực cho mẫu di động.
+- [X] T005 Dựng scripts/qa/dubai-local.sh cho chế độ fake mặc định và live chọn rõ, nạp T002–T003 vào môi trường cô lập, kiểm tra địa chỉ và không chuyển khóa Gemini vào APK. Chỉ mở emulator ở localhost và dùng ADB đã ghép đôi cho kiểm thử cô lập. Đo Wi-Fi trực tiếp tách biệt với kiểm thử qua ADB.
 - [X] T006 Khai báo cách đối chiếu thời gian, số lần đếm, sinh và nguồn trả lời bằng đồng hồ giả trong supabase/functions/ai-search-parse/assistant-test-fixtures.ts. Xác minh chạy lại không phụ thuộc dữ liệu cũ. Cố định G1, S1, G2, S2 theo mục 5 quickstart.md, kiểm tra nhánh dự kiến trước khi chạy với Gemini.
 
 ## Phase 3: User Story 1 — Chẩn đoán và khôi phục (P0)
@@ -50,7 +50,7 @@ Mục tiêu FR-005–007. Kiểm tra độc lập SC-003–004 bằng bộ dữ 
 - [X] T027 [US2] Thực hiện “Hạn chờ 10.000 ms từ nhấn gửi” trong app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt. Chặn chờ mạng ở 9 giây, xuất kết quả cuối đúng một lần, chống phản hồi cũ, giữ câu đã nhập và đồng bộ lượt đúng phiên. Gắn kết quả cuối cùng với mã T019, không gán nhãn sinh mới cho kết quả dự phòng.
 - [ ] T028 [US2] Hiển thị trạng thái tải, rỗng, lỗi, nút thử lại và lối đi thủ công tại app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantFragment.kt và app/src/main/res/layout/fragment_assistant.xml. Phân biệt giới hạn cá nhân, dịch vụ, đăng nhập và mất mạng. Cảnh báo phí lượt khi cần. Đặt chuỗi tiếng Việt, màu và kích thước ở app/src/main/res/values/strings.xml, colors.xml và dimens.xml, hỗ trợ DayNight, mô tả icon và vùng chạm tối thiểu 48dp.
 - [ ] T029 [US2] Bổ sung kiểm tra ba câu ban đầu, luồng dự phòng, lỗi chỉ trên một máy và phục hồi cùng phiên bằng app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantV2Test.kt. Đối chiếu không gọi thêm Gemini và không ghi dữ liệu đặt sân. Đây là phần trực tiếp của SC-002, cả ba câu đều phải đúng với số lần đếm và sinh bằng 0.
-- [ ] T030 [US2] Ghi 21 ca, 50 lượt mạng di động thật, tỷ lệ theo từng nguồn, ca biên thời gian và kết quả kiểm tra lại US1 vào specs/121-dubai-ai-v2/validation.md. Không thay số liệu bằng adb reverse. Chạy đúng mẫu mục 6 quickstart.md gồm 15 trực tiếp, 10 tìm sân qua Gemini, 10 hướng dẫn qua Gemini, 5 nối tiếp, 10 dự phòng. Ghi mọi sai lệch và kiểm tra SC-001 phía thiết bị, chỉ đóng mốc kỹ thuật sau T020 và T029.
+- [ ] T030 [US2] Ghi 21 ca, 50 lượt Wi-Fi thật, tỷ lệ theo từng nguồn, ca biên thời gian và kết quả kiểm tra lại US1 vào specs/121-dubai-ai-v2/validation.md. Không thay số liệu bằng adb reverse. Chạy đúng mẫu mục 6 quickstart.md gồm 15 trực tiếp, 10 tìm sân qua Gemini, 10 hướng dẫn qua Gemini, 5 nối tiếp, 10 dự phòng. Ghi mọi sai lệch và kiểm tra SC-001 phía thiết bị, chỉ đóng mốc kỹ thuật sau T020 và T029.
 
 ## Phase 5: User Story 3 — Hội thoại và tiêu chí (P1)
 

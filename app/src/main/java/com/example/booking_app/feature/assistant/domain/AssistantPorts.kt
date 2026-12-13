@@ -12,6 +12,7 @@ interface AssistantHistory {
     suspend fun clear(uid: String)
 }
 interface AssistantReader {
+    suspend fun namedDistrictId(name: String): String? = null
     suspend fun activeDistrictId(number: String): String? = null
     suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions = AssistantSearchOptions()): AssistantPresentation
     suspend fun myBookings(period: String?): AssistantPresentation

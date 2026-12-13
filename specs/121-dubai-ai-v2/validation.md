@@ -101,3 +101,20 @@ Theo yêu cầu người dùng, lần kiểm tra giao diện sử dụng Wi-Fi b
 Build thành công, 87/87 test JVM chọn lọc đạt. Đã cài đè và mở DuBai ở chế độ người chơi. Trong cùng hội thoại, tìm sân dưới 1.000 đồng/giờ trả rỗng, đúng mong đợi, còn 11/20 lượt. Ngay sau đó hỏi nơi đánh cầu được đánh giá tốt tại Quận 12. Android ghi localId 633c3454-678f-43dd-bf3c-070d8e7313c7, supportId 27bfc2d6-6c68-462b-9b23-1c12090427b6, GENERATED, MODEL, read=true. Trên màn hình có PAM Badminton, Minh Tâm CN1 và Gia Hân với ba nút Xem cơ sở, còn 10/20. Không tạo đơn, giữ chỗ hoặc thanh toán.
 
 T016 đóng cho lỗi 403 đã tái hiện và kiểm tra lại trong cùng phiên. Các lượt cũ thiếu mã đối chiếu vẫn chưa thể kết luận nguyên nhân. T020, T029 và T030 giữ mở theo phạm vi nghiệm thu đã ghi.
+
+### 13/12/2026 — T020, A54 và khóa dự phòng
+
+Đã chạy lại từ đầu bằng `bash scripts/qa/dubai-connected.sh live` trên Galaxy A54 qua ADB không dây. Auth và Firestore dùng emulator, handler local gọi Gemini thật. Android kiểm tra trạng thái ViewModel và dùng bộ đọc sân giả. Bốn lượt đều có COUNT=1, GENERATE=1, VALIDATE, GENERATED và MODEL. Thời gian trong bảng đo tại server, không dùng cho SC-004.
+
+| Ca | localId | supportId | ms | Kết quả |
+|---|---|---|---:|---|
+| G1 | a9bb302d-518f-4c9a-9991-f09518e59061 | 48d9a5b3-b4c9-4c06-99fa-58db8fa896f0 | 1525 | GUIDE QR |
+| S1 | f6fa6faf-9fec-4fe3-beda-3bd876a25827 | e987100a-c757-4c19-a8f1-996e4f75a11b | 976 | SEARCH RATING |
+| G2 | dc8df87e-b737-4246-bb76-5eaea80fab46 | 9fa9282c-2702-48d7-a391-bbfa5d7474de | 1078 | GUIDE MAP |
+| S2 | 740e8db5-d3e0-43c7-8fdf-02588ab68d2c | 187566bf-d1d9-4d9d-a7e5-ed011ffc4204 | 1083 | SEARCH RATING q12 |
+
+Trên ứng dụng chính qua Wi-Fi, nhập không dấu liên tiếp ba yêu cầu. Tìm gần đây hướng dẫn mở tìm theo khoảng cách. Chọn ngẫu nhiên trả một thẻ cơ sở. Chọn Tân Bình trả K3 và Nụ Cười. Cả ba là DIRECT, không có supportId, còn nguyên 7/20. Chưa kiểm tra thao tác cấp quyền vị trí. Sau deploy, hỏi cách mở bản đồ trả hướng dẫn đúng, nguồn GENERATED, supportId 583d7949-45f9-4e4c-8b41-d8a99faef8c2, còn 6/20.
+
+Khóa phụ được thử riêng bằng G1 trong 1859 ms. Xác minh secret mới khác ba khóa đã dùng và cả ba giữ nguyên sau cập nhật. Chỉ deploy ai-search-parse. Bốn test mô phỏng kiểm tra nhận diện quota, đổi ngày, chống gửi lặp, dừng khi cả hai vị trí đã hết. Chưa xác minh hai dự án có hạn mức độc lập. Không tạo lỗi quota trên production.
+
+T005 đạt sau khi kiểm tra fake 4/4, live 4/4 và tách cấu hình thiết bị. JVM 90/90, backend 129/129 trước và 130/130 sau vòng thiết bị, gồm hồi quy tắt độc lập 022 và 023. T020 đạt phần kết nối và đối chiếu bốn mã, còn mở phần kiểm tra giao diện đủ bốn câu và ma trận phục hồi SC-001. T030 chưa đủ 50 lượt Wi-Fi trực tiếp.

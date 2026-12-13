@@ -29,6 +29,7 @@ Kế thừa [hợp đồng 023](../../023-ai-chatbot/contracts/assistant-api.md)
 | Cờ tắt, thiếu cấu hình, sai model đã duyệt | CONFIG_OFF, CONFIG_MISSING, MODEL_MISMATCH | Dừng 023, phân biệt tắt chủ động với lỗi |
 | Sổ cá nhân hết lượt hoặc token, sổ chung thiếu | USER_TURNS, USER_TOKENS, GLOBAL_BUDGET | Chặn đúng phạm vi trước khi đếm, nêu thời điểm đặt lại nếu biết |
 | Nhà cung cấp xác nhận khóa bị từ chối hoặc model không hỗ trợ | PROVIDER_AUTH, MODEL_UNSUPPORTED | Chặn riêng 023 theo phiên bản cấu hình và yêu cầu kiểm chứng |
+| HTTP 429 RESOURCE_EXHAUSTED, QuotaFailure chỉ chứa giới hạn số lần sinh mỗi ngày theo dự án và model | DAILY_QUOTA | Khi đã cấu hình hai khóa riêng khác nhau, ghi ngày theo giờ Thái Bình Dương vào assistantRuntime/providerQuota cho vị trí vừa dùng. Lượt mới dùng dự phòng. Nếu cả hai đã hết thì dừng trước bước giữ ngân sách. Qua nửa đêm ưu tiên lại khóa chính. |
 | Tín hiệu giới hạn ngắn hoặc hết quota đã xác nhận | RATE, PROVIDER_QUOTA | Tôn trọng thời gian chờ hoặc mốc cấp lại, không chuyển khóa |
 | Hết thời gian, mất kết nối phía dịch vụ, dịch vụ gián đoạn | TIMEOUT, TRANSPORT, SERVICE_DOWN | Dự phòng ngay, không tự thử lại |
 | Sai phiên bản hoặc quy tắc tính token, sai cấu trúc kết quả | CAPABILITY_CHANGED, INVALID_RESULT | Chặn khả năng đã thay đổi. Loại riêng kết quả sai cấu trúc |

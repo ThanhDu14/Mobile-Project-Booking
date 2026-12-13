@@ -24,6 +24,29 @@ class AssistantDomainReaderTest {
     private val session = mockk<SessionManager> { every { currentUid() } returns "a" }
     private val clock = mockk<AppClock> { every { now() } returns 1_796_440_000_000L }
     private fun reader() = DomainAssistantReader(search, bookings, venues, session, clock, mockk(), mockk())
+    @Test fun `nearest hands location to native search only on click`() = runTest {
+        val result = reader().search(AssistantPatch(sort = "NEAREST"))
+        assertEquals(AssistantActionKind.OPEN_SEARCH, result.actions.single().kind)
+        assertTrue(result.actions.single().nearest)
+        assertTrue(result.cards.isEmpty())
+        verify(exactly = 0) { search.search(any(), any()) }
+    }
+
+    @Test fun `pick from remaining district candidates and never fabricate an empty result`() = runTest {
+        every { search.search(match { it.districtId == "tb" }, null) } returns flowOf(CourtSearchPage(listOf(
+            HomeVenue("v1", "A", "Tân Bình", null, 40000, 4.0, 3),
+            HomeVenue("v2", "B", "Tân Bình", null, 60000, 4.5, 5)
+        ), complete = true, capped = false))
+        val area = AssistantPatch(districtId = "tb")
+        val options = AssistantSearchOptions(excludeVenueIds = setOf("v1"), randomPick = true)
+        val picked = reader().search(area, options)
+        assertEquals("v2", picked.cards.single().action?.venueId)
+        assertFalse(picked.actions.single().nearest)
+        val empty = reader().search(area, options.copy(excludeVenueIds = setOf("v1", "v2")))
+        assertTrue(empty.cards.isEmpty())
+        assertTrue(empty.text.contains("Chưa có"))
+    }
+
     @Test fun `public results are bounded and total budget is never treated as hourly price`() = runTest {
         val result = reader().search(AssistantPatch(priceMax = 100000, priceUnit = AssistantPriceUnit.TOTAL))
         assertTrue(result.cards.isEmpty()); assertTrue(result.text.contains("tổng"))

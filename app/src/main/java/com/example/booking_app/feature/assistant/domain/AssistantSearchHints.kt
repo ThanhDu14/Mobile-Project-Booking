@@ -4,7 +4,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 /** Presentation hints stay on-device; venue IDs are never included in the model context. */
-data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<String> = emptySet()) {
+data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<String> = emptySet(), val randomPick: Boolean = false) {
     init { require(limit in 1..3 && excludeVenueIds.size <= 150) }
 }
 object AssistantSearchHints {
@@ -22,6 +22,12 @@ object AssistantSearchHints {
         val n = normalize(text)
         return searchStart.containsMatchIn(n) && numberedDistrict.containsMatchIn(n) && !continuation.containsMatchIn(n)
     }
+    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y) )?san(?: cau long)? (?:gan day|gan toi|gan minh|gan nhat|quanh day)""")
+    private val random = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:danh cau|tim|kiem|chon|goi y|de xuat) )?(?:cho (?:toi|minh) )?(?:(?:mot|1) )?san(?: cau long)? (?:ngau nhien|bat ky|random)""")
+    private val district = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:tim|kiem|chon|goi y|de xuat) (?:mot |1 )?san(?: cau long)? (?:o |tai )?(?:quan |huyen )?([a-z]+(?: [a-z]+){0,3})""")
+    fun nearest(text: String) = near.matches(normalize(text))
+    fun randomPick(text: String) = random.matches(normalize(text))
+    fun districtCandidate(text: String) = district.matchEntire(normalize(text))?.groupValues?.get(1)
     fun isGenericSuggestion(text: String) = normalize(text) in generic
     fun isOtherSuggestion(text: String) = normalize(text) in setOf("cho minh san khac", "co cho khac khong", "co san khac khong", "san khac", "goi y san khac")
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"

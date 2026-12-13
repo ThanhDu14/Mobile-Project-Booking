@@ -1,3 +1,9 @@
+import {
+  chooseSlot,
+  type Keys,
+  markExhausted,
+  type Slot,
+} from "./assistant-quota.ts";
 import { ProviderFailure } from "./assistant-failure.ts";
 import { HttpError, requireUser } from "../_shared/auth.ts";
 import * as fs from "../_shared/firestore.ts";
@@ -59,9 +65,11 @@ export interface AssistantDeps {
   secret: string;
   now(): Date;
   monotonicMs?(): number;
+  keys?: Keys;
   provider?(
     cfg: Config,
     deadline?: number,
+    slot?: Slot,
   ): {
     count(payload: Doc): Promise<number>;
     generate(payload: Doc, counted: number): Promise<Generation>;
@@ -74,7 +82,14 @@ export interface AssistantDeps {
   ): void;
 }
 function defaults(): AssistantDeps {
+  const primary = assistantGeminiKey();
+  const backup = Deno.env.get("AI_CHAT_GEMINI_API_KEY_2")?.trim();
+  const keys: Keys = [primary, backup ?? ""];
   return {
+    keys: backup && backup !== primary &&
+        Deno.env.get("AI_CHAT_GEMINI_API_KEY")?.trim()
+      ? keys
+      : undefined,
     db: fs,
     env: assistantEnvironment(),
     secret: Deno.env.get("AI_CHAT_DIGEST_SECRET") ?? "",
@@ -86,10 +101,10 @@ function defaults(): AssistantDeps {
         authScope: `${user.appRole}:${user.profile?.accountStatus ?? "ACTIVE"}`,
       };
     },
-    provider: (cfg, deadline) =>
+    provider: (cfg, deadline, slot) =>
       new AssistantProvider(
         cfg,
-        assistantGeminiKey(),
+        slot === "backup" ? keys[1] : primary,
         fetch,
         deadline,
       ),
@@ -228,6 +243,8 @@ export async function handleAssistant(
   const supportId = crypto.randomUUID();
   const v2 = req.headers.get("X-Assistant-Version") === "2";
   let stage = "AUTH", diagnostic = "", source = "FAILED", version = "";
+  let slot: Slot = "primary";
+  let dispatchedAt: Date | undefined;
   let providerError: ProviderFailure | undefined;
   function response(body: Doc): Response {
     const error = body.error as Doc | undefined;
@@ -247,7 +264,8 @@ export async function handleAssistant(
       ? "AUTH_REQUIRED"
       : ["DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT"].includes(code)
       ? "PERSONAL_LIMIT"
-      : code === "SERVICE_BUDGET_LIMIT" || diagnostic === "PROVIDER_QUOTA"
+      : code === "SERVICE_BUDGET_LIMIT" || diagnostic === "PROVIDER_QUOTA" ||
+          (diagnostic === "DAILY_QUOTA" && (!deps.keys || slot === "backup"))
       ? "SERVICE_LIMIT"
       : providerError?.httpStatus === 429 ||
           ["SERVICE_DOWN", "RATE"].includes(diagnostic) ||
@@ -265,7 +283,9 @@ export async function handleAssistant(
         reason,
         supportId,
         source,
-        retryAfterSeconds: providerError?.retryAfterSeconds,
+        retryAfterSeconds: diagnostic === "DAILY_QUOTA"
+          ? undefined
+          : providerError?.retryAfterSeconds,
       },
     });
   }
@@ -440,12 +460,17 @@ export async function handleAssistant(
         throw new AssistantError("MODEL_UNAVAILABLE", 503);
       }
       stage = "BUDGET";
+      if (deps.keys) {
+        dispatchedAt = deps.now();
+        slot = await chooseSlot(deps.db, deps.keys, dispatchedAt);
+        alive();
+      }
       const reserved = await ledger.reserve(uid, id);
       alive();
       const providerConfig = reserved.config as Config;
       version = providerConfig.version;
       const provider = deps.provider
-        ? deps.provider(providerConfig, started + 8000)
+        ? deps.provider(providerConfig, started + 8000, slot)
         : new AssistantProvider(providerConfig, "");
       const payload = buildPayload(
         canonical,
@@ -528,7 +553,7 @@ export async function handleAssistant(
       };
       diagnostic ||= providerError?.diagnostic ?? diagnostics[code] ?? code;
       if (
-        version &&
+        slot === "primary" && version &&
         (code === "MODEL_CAPABILITY_CHANGED" ||
           ["PROVIDER_AUTH", "PROVIDER_PERMISSION", "MODEL_UNSUPPORTED"]
             .includes(diagnostic))
@@ -538,6 +563,14 @@ export async function handleAssistant(
       const failure = received
         ? await ledger.fail(uid, id, code, generationUsage).catch(() => null)
         : null;
+      if (
+        dispatchedAt && providerError?.httpStatus === 429 &&
+        diagnostic === "DAILY_QUOTA"
+      ) {
+        await markExhausted(deps.db, slot, dispatchedAt).catch(() => {
+          diagnostic = "QUOTA_WRITE_FAILED";
+        });
+      }
       return response(
         failure ??
           {

@@ -11,8 +11,9 @@ import {
 import { handleAssistant } from "../../supabase/functions/ai-search-parse/assistant-handler.ts";
 import { AssistantProvider } from "../../supabase/functions/ai-search-parse/assistant-provider.ts";
 
-const live = Deno.args[0] === "live";
-const key = live ? Deno.env.get("GEMINI_API_KEY")?.trim() : "";
+const backup = Deno.args[0] === "backup";
+const live = backup || Deno.args[0] === "live";
+const key = live ? Deno.env.get(backup ? "AI_CHAT_GEMINI_API_KEY_2" : "GEMINI_API_KEY")?.trim() : "";
 if (live && !key) throw Error("GEMINI_API_KEY chưa được cấu hình");
 const model = "gemini-3.5-flash-lite";
 const { db, fake } = fixtureDb();
@@ -27,7 +28,7 @@ for (const v of domain.venues) {
 fake.seed("districts/q12", { name: "Quận 12" });
 const ids = new Set<string>();
 const secret = crypto.randomUUID();
-for (const test of probes) {
+for (const test of backup ? probes.slice(0, 1) : probes) {
   let generated = 0, counted = 0;
   const response = await handleAssistant(
     new Request("http://localhost", {
@@ -73,7 +74,7 @@ for (const test of probes) {
         generated = calls.generate;
         counted = calls.count;
         console.log({
-          mode: live ? "live" : "fake",
+          mode: backup ? "backup" : live ? "live" : "fake",
           id: test.id,
           outcome,
           ms: Math.round(ms),

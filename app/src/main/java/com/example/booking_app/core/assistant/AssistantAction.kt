@@ -8,5 +8,6 @@ import kotlinx.serialization.Serializable
     val kind: AssistantActionKind, val venueId: String? = null, val courtId: String? = null,
     val date: String? = null, val startTime: String? = null, val endTime: String? = null,
     val bookingId: String? = null, val guideTopic: String? = null,
+    val nearest: Boolean = false,
     val actionId: String = java.util.UUID.randomUUID().toString(), val priceConstraint: AssistantPriceConstraint? = null,
 )

@@ -71,6 +71,25 @@ export function classifyHttp(status: number, value: unknown): string {
   if (status === 404 && reason === "MODEL_NOT_FOUND") {
     return "MODEL_UNSUPPORTED";
   }
+  if (
+    status === 429 && error?.status === "RESOURCE_EXHAUSTED" &&
+    (!reason || reason === "QUOTA_EXCEEDED") && Array.isArray(error.details)
+  ) {
+    const failures = error.details.filter((d) =>
+      d?.["@type"] === "type.googleapis.com/google.rpc.QuotaFailure"
+    );
+    if (
+      failures.length &&
+      failures.every((d) =>
+        Array.isArray(d.violations) && d.violations.length &&
+        d.violations.every((v: Doc) =>
+          typeof v?.quotaId === "string" &&
+          /^Generate(?:Content)?RequestsPerDayPerProjectPerModel(?:-(?:Free|Paid)Tier)?$/
+            .test(v.quotaId)
+        )
+      )
+    ) return "DAILY_QUOTA";
+  }
   if (status === 429 && reason === "RATE_LIMIT_EXCEEDED") return "RATE";
   if (status === 429 && reason === "QUOTA_EXCEEDED") return "PROVIDER_QUOTA";
   if (
