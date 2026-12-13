@@ -90,5 +90,15 @@ class AssistantCommonPlayerPhrasesTest {
         assertEquals("TODAY", AssistantFollowUp.bookingPeriod("Tối nay tôi có lịch không?"))
         assertEquals("UPCOMING", AssistantFollowUp.bookingPeriod("Lịch gần nhất của tôi là gì?"))
         assertEquals("RECENT", AssistantFollowUp.bookingPeriod("Xem lại đơn đặt sân gần nhất"))
+        assertTrue(AssistantSearchHints.isOrdinalSelection("Tôi chọn sân thứ hai."))
+        assertEquals(1, AssistantSearchHints.ordinalCardIndex("Tôi chọn sân thứ hai.", 3))
+        assertEquals(0, AssistantSearchHints.ordinalCardIndex("Xem sân đầu tiên", 3))
+        assertEquals(2, AssistantSearchHints.ordinalCardIndex("Chọn sân cuối", 3))
+        assertNull(AssistantSearchHints.ordinalCardIndex("Tôi chọn sân thứ ba", 2))
+        assertFalse(AssistantSearchHints.isOrdinalSelection("Tìm sân ở Quận 12"))
+        assertTrue(AssistantLocalCommands.isBookingConfirmationRequest("Đặt sân này cho tôi."))
+        assertTrue(AssistantLocalCommands.isBookingConfirmationRequest("Chốt sân này giúp tôi"))
+        assertFalse(AssistantLocalCommands.isBookingConfirmationRequest("Tôi muốn đặt sân"))
+        assertFalse(AssistantLocalCommands.isBookingConfirmationRequest("Đặt sân như thế nào"))
     }
 }

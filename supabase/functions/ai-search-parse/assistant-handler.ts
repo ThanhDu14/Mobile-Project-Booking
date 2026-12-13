@@ -30,6 +30,7 @@ import {
   explicitToday,
   explicitTomorrow,
   hasUnconflictedCheapestPreference,
+  isPersonalLandmarkQuery,
   normalize,
   rankingOnly,
   safeContext,
@@ -395,7 +396,16 @@ export async function handleAssistant(
           patch: {},
           guideTopic: resultScope.topic ?? null,
         };
-        outcome = parsed.intent;
+        if (
+        isPersonalLandmarkQuery(appText) &&
+        !parsed.patch.districtId &&
+        !parsed.patch.venueQuery
+      ) {
+        parsed.intent = "SEARCH";
+        parsed.patch = {};
+        parsed.missingField = "location";
+      }
+      outcome = parsed.intent;
         return response({
           ...await ledger.finishFixed(uid, id, parsed),
           usage: await ledger.usage(uid),
@@ -671,6 +681,15 @@ export async function handleAssistant(
         !parsed.patch.date
       ) {
         parsed.patch.date = vietnamDay(deps.now());
+      }
+      if (
+        isPersonalLandmarkQuery(appText) &&
+        !parsed.patch.districtId &&
+        !parsed.patch.venueQuery
+      ) {
+        parsed.intent = "SEARCH";
+        parsed.patch = {};
+        parsed.missingField = "location";
       }
       outcome = parsed.intent;
       return response({

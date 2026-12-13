@@ -736,3 +736,22 @@ Deno.test("complete time availability searches without a named venue promote to 
   assertEquals(cheap.missingField ?? null, null);
   assertEquals(cheap.patch.priceMax, 79999);
 });
+
+Deno.test("personal landmark queries ask for location instead of silently sorting nearest GPS", async () => {
+  const h = setup();
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: { intent: "SEARCH", patch: { sort: "NEAREST" } },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const reply = await (await h.send({
+    ...message(),
+    text: "Sân nào gần chỗ làm của mình?",
+  })).json();
+  assertEquals(reply.intent, "SEARCH");
+  assertEquals(reply.missingField, "location");
+  assertEquals(reply.patch, {});
+});

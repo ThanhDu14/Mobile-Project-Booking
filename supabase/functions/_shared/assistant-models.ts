@@ -114,6 +114,7 @@ export const missingFields = [
   "date",
   "time",
   "priceUnit",
+  "location",
   "venue",
   "court",
   "task",

@@ -14,4 +14,11 @@ object AssistantLocalCommands {
             else -> null
         }
     }
+
+    fun isBookingConfirmationRequest(text: String): Boolean {
+        val n = AssistantSearchHints.normalize(text)
+        return Regex(
+            """^(?:(?:toi|minh|tui) )?(?:muon )?(?:dat|chot)(?: giup| ho)? (?:(?:san|cho|keo) (?:nay|do)(?: (?:cho|giup|ho) (?:toi|minh|tui))?|(?:cho|giup|ho) (?:toi|minh|tui)|(?:san|cho) (?:cho|giup|ho) (?:toi|minh|tui))$|^(?:dat|chot|thanh toan) (?:luon|ngay|ho toi|cho toi|giup toi)$"""
+        ).matches(n)
+    }
 }

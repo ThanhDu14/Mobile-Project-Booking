@@ -140,6 +140,7 @@ import {
   appPart,
   explicitToday,
   hasUnconflictedCheapestPreference,
+  isPersonalLandmarkQuery,
 } from "../_shared/assistant-scope.ts";
 Deno.test("only a complete app clause of a mixed turn reaches routing", () => {
   for (const item of questions.filter((q) => q.route === "SPLIT")) {
@@ -303,4 +304,34 @@ Deno.test("tieng Viet, price ranges, bare range left hour and today cues canonic
   assertEquals(explicitToday("Bữa nay tui có kèo nào hông?"), true);
   assertEquals(explicitToday("Đặt sân này cho tôi"), false);
   assertEquals(explicitToday("Check lịch đặt sân tuần này của mình"), false);
+
+  assert(
+    canonicalize("Tôi có 100k thì nên chọn sân nào?", {}, []).includes(
+      "price=100000dong",
+    ),
+  );
+  assert(!canonicalize("Có 2 sân ở đây không?", {}, []).includes("price="));
+  assertEquals(
+    analyzeVietnameseTimeWindow("Giữ nguyên giờ nhưng đổi sang ngày mai."),
+    { kind: "NONE" },
+  );
+  assert(
+    !canonicalize("Giữ nguyên giờ nhưng đổi sang ngày mai.", {}, []).includes(
+      "missing_time",
+    ),
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Chuyển sang 6h tối đến 8h nhé"),
+    { kind: "WINDOW", startTime: "1800", endTime: "2000" },
+  );
+  assertEquals(
+    scope("Tôi muốn kết thúc trước 9h tối.", {}).kind,
+    "TASK",
+  );
+  assertEquals(
+    analyzeVietnameseTimeWindow("Tôi muốn kết thúc trước 9h tối."),
+    { kind: "MISSING_TIME" },
+  );
+  assertEquals(isPersonalLandmarkQuery("Sân nào gần chỗ làm của mình?"), true);
+  assertEquals(isPersonalLandmarkQuery("Có sân nào gần đây không?"), false);
 });

@@ -12,7 +12,7 @@ export function normalize(text: string): string {
     .replace(/Đ/g, "D").toLowerCase().replace(/\s+/g, " ").trim();
 }
 const task =
-  /\b(tim san|kiem san|con san|slot san|check slot|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay|sap toi)|lick sap toi|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|san\s+(?:tren|duoi|tu|toi da)\s+\d+|sa+n\s+(?:o\s+)?(?:q\.?\s*\d{1,2}|quan)|xem lich|(?:de xuat|goi+ y|chon|tu van|chot|recommend).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san|(?:hnay|bua nay|hom nay|toi nay|ngay mai|mai)\b[^.!?]*\b(?:co )?(?:lich|keo)\b[^.!?]*\b(?:ko|khong|hong))\b/;
+  /\b(tim san|kiem san|con san|slot san|check slot|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay|sap toi)|lick sap toi|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|san\s+(?:tren|duoi|tu|toi da)\s+\d+|sa+n\s+(?:o\s+)?(?:q\.?\s*\d{1,2}|quan)|xem lich|(?:de xuat|goi+ y|chon|tu van|chot|recommend).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san|(?:hnay|bua nay|hom nay|toi nay|ngay mai|mai)\b[^.!?]*\b(?:co )?(?:lich|keo)\b[^.!?]*\b(?:ko|khong|hong)|(?:muon )?(?:ket thuc|xong|bat dau)(?:\s+(?:luc|truoc|tu))?\s+(?:\d{1,2}\s*(?:h\b|gio\b|:)|(?:hai muoi|muoi|mot|hai|ba|bon|nam|sau|bay|tam|chin)\s+gio))\b/;
 const outside =
   /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan|(?:goi y|de xuat|chon).*\bvot|mon an|troi.*mua)\b/;
 // Keep only an independently actionable first clause. Never split normal multi-filter queries.
@@ -256,11 +256,12 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
     /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
     " ",
   );
-  // Remove date expressions (e.g. "20/12/2026"), court labels ("san 1"), and language/fame phrases ("tieng Viet", "noi tieng").
+  // Remove date expressions, court labels, language/fame phrases, and time carry-forward cues ("giữ nguyên giờ").
   stripped = stripped
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{4})?\b/g, " ")
     .replace(/\bsan\s+(?:so\s+)?\d{1,3}\b/g, " ")
     .replace(/\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g, " ")
+    .replace(/\b(?:giu nguyen|van|nhu)\s+(?:khung\s+)?gio(?:\s+(?:cu|do|nay))?\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -277,8 +278,10 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
     return { kind: "MISSING_TIME" };
   }
 
+  // Strip "đổi sang" / "chuyển sang" so "sang" (towards) never collides with "sáng" (morning).
+  const periodSource = stripped.replace(/\b(?:doi|chuyen|qua)\s+sang\b/g, " ");
   const periods = new Set(
-    stripped.match(/\b(?:sang|trua|chieu|toi)\b/g) ?? [],
+    periodSource.match(/\b(?:sang|trua|chieu|toi)\b/g) ?? [],
   );
   const globalPeriod = periods.size === 1 ? [...periods][0] : null;
 
@@ -451,6 +454,12 @@ export function explicitToday(text: string): boolean {
     !/\b(?:tuan|thang|nam)\s+nay\b/.test(n);
 }
 
+export function isPersonalLandmarkQuery(text: string): boolean {
+  const n = normalize(appPart(text));
+  return /\bgan\s+(?:cho lam|cong ty|truong(?: hoc)?|nha(?: minh| toi| em| ban)?|co quan|van phong|ky tuc xa)\b/
+    .test(n);
+}
+
 export function explicitTomorrow(text: string): boolean {
   const n = normalize(appPart(text));
   return /\b(?:ngay )?mai\b/.test(n) &&
@@ -476,10 +485,15 @@ export function canonicalize(
     /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
     " ",
   );
-  const withoutNonTimeTieng = withoutPriceUnits.replace(
-    /\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g,
-    " ",
-  );
+  const withoutNonTimeTieng = withoutPriceUnits
+    .replace(
+      /\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g,
+      " ",
+    )
+    .replace(
+      /\b(?:giu nguyen|van|nhu)\s+(?:khung\s+)?gio(?:\s+(?:cu|do|nay))?\b/g,
+      " ",
+    );
   // Keep only time phrases from the public vocabulary. Preserve word order and repetitions.
   const timeWords =
     /\b(?:sang|trua|chieu|toi|hom nay|ngay mai|mai|tu|luc|den|xong|ket|thuc|bat|dau|truoc|nua|khong|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi|tieng|gio|phut|\d{1,2}(?=\s*(?:tieng|gio|h\b|phut)))\b/g;
@@ -597,7 +611,7 @@ export function canonicalize(
   );
   for (
     const match of priceClean.matchAll(
-      /\b(?:duoi|tren|gia|ngan sach|toi da|tu(?=\s*\d+\s*(?:k|nghin|ngan|trieu|dong|d\b)))\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?(?![a-z0-9.,])/g,
+      /\b(?:duoi|tren|gia|ngan sach|toi da|(?:co|tam|khoang|tu)(?=\s*\d+(?:[.,]\d+)?\s*(?:k|nghin|ngan|trieu|dong|d\b)))\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?(?![a-z0-9.,])/g,
     )
   ) {
     const vnd = parseVnd(match[1], match[2]);

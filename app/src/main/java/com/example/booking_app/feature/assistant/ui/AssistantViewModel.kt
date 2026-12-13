@@ -228,6 +228,44 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result)
                 return
             }
+            val previousCards = state.value.messages.asSequence()
+                .filter { !it.fromUser && it.conversationId == current.conversationId }
+                .lastOrNull { it.cards.isNotEmpty() }?.cards.orEmpty()
+            if (AssistantSearchHints.isOrdinalSelection(text)) {
+                val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
+                val result = if (idx != null) {
+                    val chosen = previousCards[idx]
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            patch = base.copy(venueQuery = chosen.title)
+                            context = AssistantContext.of(AssistantIntent.SEARCH, null, patch)
+                        }
+                    }
+                    AssistantPresentation.create(
+                        text = "Bạn đã chọn ${chosen.title}. Bấm Xem cơ sở bên dưới để kiểm tra giá, khung giờ và tự xác nhận đặt sân.",
+                        cards = listOf(chosen),
+                        sourceVersion = "023",
+                    )
+                } else {
+                    AssistantPresentation.create(
+                        text = if (previousCards.isEmpty()) "Chưa có danh sách sân gợi ý nào trước đó. Bạn hãy tìm hoặc chọn một cơ sở trước nhé."
+                        else "Danh sách vừa rồi chỉ có ${previousCards.size} cơ sở. Bạn hãy chọn theo đúng số thứ tự hoặc bấm Xem cơ sở trên thẻ.",
+                        actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)),
+                        sourceVersion = "023",
+                    )
+                }
+                accept(current, result); return
+            }
+            if (AssistantLocalCommands.isBookingConfirmationRequest(text)) {
+                val activeCard = previousCards.firstOrNull { it.title == base.venueQuery } ?: previousCards.singleOrNull()
+                val result = AssistantPresentation.create(
+                    text = "Mình không tự động đặt sân hay thanh toán. Bạn hãy bấm nút bên dưới để kiểm tra lưới giờ còn trống và tự xác nhận đặt sân.",
+                    cards = listOfNotNull(activeCard),
+                    actions = if (activeCard == null) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
+                    sourceVersion = "023",
+                )
+                accept(current, result); return
+            }
             val randomPick = AssistantSearchHints.randomPick(text)
             val nearest = AssistantSearchHints.nearest(text)
             val area = if (randomPick || nearest) null else AssistantSearchHints.districtCandidate(text)?.let { reader.namedDistrictId(it) }
@@ -468,7 +506,8 @@ class AssistantViewModel @Inject constructor(
     }
     private fun question(field: String) = when (field) {
         "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Hãy ghi rõ sáng hoặc tối."
-        "priceUnit" -> "Ngân sách bạn nói là cho mỗi giờ hay tổng cả buổi?"; "venue" -> "Bạn muốn chọn cơ sở nào?"
+        "priceUnit" -> "Ngân sách bạn nói là cho mỗi giờ hay tổng cả buổi?"; "location" -> "Bạn muốn tìm sân ở quận hoặc khu vực nào?"
+        "venue" -> "Bạn muốn chọn cơ sở nào?"
         "court" -> "Bạn muốn chọn sân số mấy trong cơ sở?"; else -> "Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?"
     }
     private fun errorText(error: Exception): String = when ((error as? AssistantFailure)?.code) {

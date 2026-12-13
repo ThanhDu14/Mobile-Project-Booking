@@ -33,6 +33,22 @@ object AssistantSearchHints {
     private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong)?""")
     fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
+    private val ordinalSelection = Regex(
+        """^(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai )?san (dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]|[123])$|^san (dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung)$"""
+    )
+    fun isOrdinalSelection(text: String) = ordinalSelection.matches(normalize(text))
+    fun ordinalCardIndex(text: String, count: Int): Int? {
+        if (count <= 0) return null
+        val m = ordinalSelection.matchEntire(normalize(text)) ?: return null
+        val token = m.groupValues[1].ifEmpty { m.groupValues[2] }
+        return when (token) {
+            "dau tien", "thu nhat", "thu 1", "1" -> 0
+            "thu hai", "thu 2", "2" -> 1
+            "thu ba", "thu 3", "3" -> 2
+            "cuoi", "cuoi cung" -> count - 1
+            else -> null
+        }?.takeIf { it in 0 until count }
+    }
     fun options(text: String, previousVenueIds: Set<String> = emptySet()): AssistantSearchOptions {
         val n = normalize(text)
         val count = Regex("\\b(1|mot|2|hai|3|ba) (?:san|co so|cho)\\b").find(n)?.groupValues?.get(1)
