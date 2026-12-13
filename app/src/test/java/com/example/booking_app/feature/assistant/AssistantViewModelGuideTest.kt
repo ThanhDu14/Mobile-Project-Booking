@@ -20,7 +20,7 @@ import org.junit.Test
 
 class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
-    private class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
+    internal class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
         var usageCalls = 0
         var charged = 0
@@ -31,13 +31,13 @@ class AssistantViewModelGuideTest {
             d.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId, contextRevision = r.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH, patch = AssistantPatch(districtId = district)))
         }
     }
-    private class History : AssistantHistory {
+    internal class History : AssistantHistory {
         val saved = mutableListOf<AssistantMessage>(); var failClear = false; var clearCalls = 0
         override suspend fun load(uid: String) = saved.toList()
         override suspend fun append(correlation: AssistantCorrelation, message: AssistantMessage): Boolean { saved += message; return true }
         override suspend fun clear(uid: String) { clearCalls++; if (failClear) error("IO"); saved.clear() }
     }
-    private class Reader : AssistantReader {
+    internal class Reader : AssistantReader {
         override suspend fun activeDistrictId(number: String) = "q$number"
         override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions) = AssistantPresentation.create(patch.districtId ?: "search",
             cards = if (patch.sort == "RATING") listOf(AssistantCard("Cơ sở mẫu", "Quận 12", AssistantAction(com.example.booking_app.core.assistant.AssistantActionKind.OPEN_VENUE,
@@ -45,7 +45,7 @@ class AssistantViewModelGuideTest {
         override suspend fun myBookings(period: String?) = AssistantPresentation.create("own bookings", sourceVersion = "060", complete = true)
         override suspend fun validateAction(action: AssistantAction) = true
     }
-    private fun setup(guest: Boolean = false,
+    internal fun setup(guest: Boolean = false,
         states: MutableStateFlow<SessionState> = MutableStateFlow(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true)),
         gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
         reader: AssistantReader = Reader(),

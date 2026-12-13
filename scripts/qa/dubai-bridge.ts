@@ -1,4 +1,4 @@
-// Only a fixed set of public questions may cross this loopback bridge.
+// Only fixed public probes. Optional Wi-Fi uses a short-lived pinned TLS certificate and one paired client.
 import { handleAiSearch } from "../../supabase/functions/ai-search-parse/handler.ts";
 import { runtimeDoc } from "../../supabase/functions/ai-search-parse/assistant-test-fixtures.ts";
 import { AssistantProvider } from "../../supabase/functions/ai-search-parse/assistant-provider.ts";
@@ -13,7 +13,13 @@ import probes from "../testdata/assistant/v2-probes.json" with { type: "json" };
 import domain from "../testdata/assistant/v2-domain.json" with { type: "json" };
 
 const env = Deno.env;
-const live = Deno.args[0] === "live";
+const wifi = Deno.args[0] === "wifi";
+const live = wifi || Deno.args[0] === "live";
+const host = wifi ? env.get("DUBAI_WIFI_HOST")! : "127.0.0.1";
+const client = wifi ? env.get("DUBAI_WIFI_CLIENT")! : "";
+if (
+  wifi && ![host, client].every((x) => /^192\.168\.\d{1,3}\.\d{1,3}$/.test(x))
+) throw Error("Expected private Wi-Fi addresses");
 const session = env.get("DUBAI_TEST_SESSION");
 const key = live ? env.get("GEMINI_API_KEY")?.trim() : "";
 if (
@@ -25,13 +31,13 @@ if (
 const model = "gemini-3.5-flash-lite";
 const secret = crypto.randomUUID();
 const accounts = new Map<string, string>();
-let token = "";
+const tokens: string[] = [];
 for (const account of domain.accounts) {
   const email = account + "@example.invalid";
   const { uid } = await signUpEmail(email);
   accounts.set(account, uid);
   await setCustomClaims(uid, { appRole: "PLAYER" });
-  if (!token) token = (await (await signInEmail(email)).json()).idToken;
+  tokens.push((await (await signInEmail(email)).json()).idToken);
 }
 await fs.commit([
   ...Array.from(
@@ -59,19 +65,26 @@ await fs.commit([
 const authenticate = async (req: Request) => {
   const user = await requireUser(req);
   if (
-    user.appRole !== "PLAYER" || user.uid !== accounts.get(domain.accounts[0])
+    user.appRole !== "PLAYER" ||
+    !Array.from(accounts.values()).includes(user.uid)
   ) throw Error("Unexpected role");
   return { uid: user.uid, authScope: "PLAYER:ACTIVE" };
 };
 const ids = new Set<string>();
 let index = 0;
 Deno.serve({
-  hostname: "127.0.0.1",
+  hostname: host,
+  ...(wifi
+    ? { cert: env.get("DUBAI_TLS_CERT")!, key: env.get("DUBAI_TLS_KEY")! }
+    : {}),
   port: 18423,
   onListen: () => console.log("DUBAI_READY"),
-}, async (req) => {
+}, async (req, info) => {
   const deny = () => new Response(null, { status: 403 });
   if (
+    (wifi &&
+      (info.remoteAddr.transport !== "tcp" ||
+        info.remoteAddr.hostname !== client)) ||
     req.method !== "POST" || req.headers.get("x-test-session") !== session ||
     req.headers.get("x-assistant-version") !== "2" ||
     new URL(req.url).pathname !== "/functions/v1/ai-search-parse" ||
@@ -79,7 +92,22 @@ Deno.serve({
       Number(req.headers.get("content-length")) <= 4096)
   ) return deny();
   const body = await req.json().catch(() => null);
-  const probe = probes[index];
+  if (wifi && body?.action === "TEST_VENUES") {
+    const rows = await Promise.all(
+      domain.venues.map((v) => fs.get("venues/" + v.id)),
+    );
+    return Response.json(
+      rows.filter((row) => row?.status === "ACTIVE").map((row) => ({
+        id: row!.id,
+        districtId: row!.districtId,
+        price: row!.price,
+      })),
+    );
+  }
+  // Five independent rounds of G1/S1/G2/S2. Alternate test players every five generations.
+  const probe = probes[wifi ? index % 4 : index];
+  const token = tokens[wifi ? Math.floor(index / 5) % 2 : 0];
+  if (wifi && index >= 20) return deny();
   const parse = body?.action === "ASSISTANT_PARSE";
   if (parse) {
     if (
@@ -155,6 +183,6 @@ Deno.serve({
       },
     },
   });
-  if (parse && !valid && result.ok) return deny();
+  if (!wifi && parse && !valid && result.ok) return deny();
   return result;
 });

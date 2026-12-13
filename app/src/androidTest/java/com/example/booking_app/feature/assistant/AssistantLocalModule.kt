@@ -11,18 +11,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 
-/** Test-only transport. No configurable host, production credentials, redirects or system proxy. */
+/** Test-only transport. Loopback or a private IP with a dedicated test trust store. No redirects or proxies. */
 internal class AssistantLocalModule : AssistantApi {
     private val token = requireNotNull(InstrumentationRegistry.getArguments().getString("dubaiSession"))
     init {
         check(isolatedFixtureContext().packageName == "com.example.booking_app.adminlocal")
         check(token.matches(Regex("[a-f0-9]{64}")))
     }
-    private val api = SupabaseAssistantApi(AssistantTransport { body ->
+    private val args = InstrumentationRegistry.getArguments()
+    private val host = args.getString("dubaiWifi")
+    private val tls = host?.let {
+        require(it.matches(Regex("""192[.]168[.][0-9]{1,3}[.][0-9]{1,3}""")))
+        val der = android.util.Base64.decode(requireNotNull(args.getString("dubaiCert")), android.util.Base64.DEFAULT)
+        val cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream())
+        val store = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+        store.load(null)
+        store.setCertificateEntry("qa", cert)
+        val trust = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
+        trust.init(store)
+        javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }.socketFactory
+    }
+    private val transport = AssistantTransport { body ->
         withContext(Dispatchers.IO) {
-            val url = URL("http://127.0.0.1:18423/functions/v1/ai-search-parse")
+            val origin = if (host == null) "http://127.0.0.1" else "https://$host"
+            val url = URL("$origin:18423/functions/v1/ai-search-parse")
             val connection = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
             try {
+                if (connection is javax.net.ssl.HttpsURLConnection) connection.sslSocketFactory = requireNotNull(tls)
                 connection.instanceFollowRedirects = false
                 connection.connectTimeout = 1500
                 connection.readTimeout = 8500
@@ -38,7 +53,15 @@ internal class AssistantLocalModule : AssistantApi {
                 checkNotNull(stream).bufferedReader().use { it.readText() }
             } finally { connection.disconnect() }
         }
-    })
+    }
+    private val api = SupabaseAssistantApi(transport)
+    suspend fun candidates(district: String?, max: Long?): List<String> {
+        val result = transport.exchange(buildJsonObject { put("action", "TEST_VENUES") })
+        return Json.parseToJsonElement(result).jsonArray.map { it.jsonObject }.filter {
+            (district == null || it.getValue("districtId").jsonPrimitive.content == district) &&
+                (max == null || it.getValue("price").jsonPrimitive.long <= max)
+        }.map { it.getValue("id").jsonPrimitive.content }
+    }
     var last: AssistantReply? = null
     override suspend fun usage(requestId: String?) = api.usage(requestId)
     override suspend fun parse(request: AssistantRequest) = api.parse(request).also { last = it }

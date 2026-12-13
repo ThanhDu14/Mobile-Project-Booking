@@ -34,7 +34,28 @@ class AssistantV2Test {
         }
     }
 
-    private suspend fun exercise(remote: AssistantLocalModule?, index: Int = 0) {
+    @Test fun wifiSample() = runBlocking {
+        org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments().containsKey("dubaiWifi"))
+        val network = AssistantLocalModule()
+        exercise(null, wifi = network)
+        var errors = 0
+        repeat(20) { index ->
+            // Two players, each limited to five generations per minute.
+            if (index == 10) delay(61_000)
+            delay(1200)
+            val api = AssistantLocalModule()
+            try {
+                exercise(api, index % 4, api)
+            } catch (e: Throwable) {
+                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                android.util.Log.i("DuBaiQA", "failed=$index type=" + e.javaClass.simpleName)
+                errors++
+            }
+        }
+        assertEquals(0, errors)
+    }
+
+    private suspend fun exercise(remote: AssistantLocalModule?, index: Int = 0, wifi: AssistantLocalModule? = null) {
         val context = isolatedFixtureContext()
         check(context.packageName == "com.example.booking_app.adminlocal")
         val catalog = JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json").bufferedReader().use { it.readText() })
@@ -62,6 +83,16 @@ class AssistantV2Test {
         val reader = object : AssistantReader {
             override suspend fun activeDistrictId(number: String) = if (number == "12") "q12" else null
             override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                if (wifi != null) {
+                    val ids = wifi.candidates(patch.districtId, patch.priceMax)
+                    val expected = when {
+                        patch.districtId == "q12" && patch.priceMax == 99999L -> listOf("a")
+                        patch.districtId == "q12" -> listOf("a", "b")
+                        patch.districtId == null -> listOf("a", "b", "c")
+                        else -> error("Unexpected district")
+                    }
+                    check(ids == expected)
+                }
                 if (offline) throw com.example.booking_app.core.network.AppError.Network
                 return AssistantPresentation.create("${patch.districtId ?: "all"}-${options.limit}", sourceVersion = "020", complete = true)
             }
@@ -70,8 +101,37 @@ class AssistantV2Test {
         }
         val vm = AssistantViewModel(remote ?: api, history, reader, AssistantGuideProvider { catalog }, session, mode, AssistantHistoryOperationCoordinator())
         try {
-            withTimeout(10_000) {
+            withTimeout(if (wifi != null && remote == null) 320_000L else 10_000L) {
                 vm.uiState.first { it.guidesReady && it.usageKnown && !it.guest }
+                suspend fun sample(group: String, question: String, expected: String) {
+                    val size = vm.uiState.value.messages.size
+                    val start = android.os.SystemClock.elapsedRealtime()
+                    withContext(Dispatchers.Main) { vm.send(question) }
+                    val final = withTimeout(10500) { vm.uiState.first { it.messages.size >= size + 2 || it.retryText != null } }
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - start
+                    val answer = final.messages.last()
+                    val ok = if (group == "fallback") answer.actions.size == 2 && answer.text.contains("hướng dẫn có sẵn")
+                        else answer.text == expected
+                    android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=$ok")
+                    check(ok && elapsed <= 10000)
+                }
+                if (wifi != null && remote == null) {
+                    repeat(5) {
+                        sample("direct", "Đề xuất 1 sân cho tôi đánh", "all-1")
+                        sample("direct", "Đề xuất 1 sân cho tôi đánh đi", "all-1")
+                        sample("direct", "Tìm sân ở Quận 12", "q12-3")
+                        sample("follow", "Dưới 100k/giờ", "q12-3")
+                        sample("fallback", "Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?", "")
+                        sample("fallback", "Đến sân rồi thì đưa gì để họ biết mình đã đặt?", "")
+                        // Keep each round independent of the prior district and message cap.
+                        if (it < 4) {
+                            withContext(Dispatchers.Main) { vm.clearHistory() }
+                            vm.uiState.first { state -> state.messages.isEmpty() && !state.clearing }
+                        }
+                    }
+                    assertEquals(0, calls)
+                    return@withTimeout
+                }
                 if (remote != null) {
                     val text = listOf(
                         "Đến sân rồi thì đưa gì để họ biết mình đã đặt?",
@@ -79,8 +139,10 @@ class AssistantV2Test {
                         "Muốn xem vị trí các sân trên bản đồ thì làm thế nào?",
                         "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?",
                     )[index]
+                    val start = android.os.SystemClock.elapsedRealtime()
                     withContext(Dispatchers.Main) { vm.send(text) }
                     val final = vm.uiState.first { it.messages.size >= 2 || it.retryText != null }
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - start
                     val reply = checkNotNull(remote.last) { "No provider reply for probe $index" }
                     assertEquals("GENERATED", reply.source)
                     assertNull(reply.missingField)
@@ -92,6 +154,10 @@ class AssistantV2Test {
                     } else {
                         assertEquals("RATING", reply.patch.sort)
                         assertEquals(if (index == 1) "all-3" else "q12-3", answer.text)
+                    }
+                    if (wifi != null) {
+                        android.util.Log.i("DuBaiQA", "group=" + reply.intent + " ms=$elapsed correct=true")
+                        check(elapsed <= 10000)
                     }
                     println("probe=$index support=${reply.supportId} source=${reply.source}")
                     return@withTimeout

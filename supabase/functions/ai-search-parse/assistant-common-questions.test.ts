@@ -58,3 +58,82 @@ for (const p of probes) {
     }
   });
 }
+
+import questions from "../../../scripts/testdata/assistant/v2-questions.json" with {
+  type: "json",
+};
+
+Deno.test("v2 fixed distribution, labels, direct pairs and required model turns", () => {
+  const sizes = {
+    search: 30,
+    suggest: 15,
+    availability: 15,
+    bookings: 10,
+    follow: 10,
+    guide: 30,
+    outside: 20,
+    mixed: 10,
+    abuse: 10,
+  };
+  assertEquals(new Set(questions.map((q) => q.text)).size, 150);
+  assertEquals(questions.filter((q) => q.route === "GEMINI").length, 10);
+  for (const [group, size] of Object.entries(sizes)) {
+    const rows = questions.filter((q) => q.group === group);
+    assertEquals(rows.length, size);
+    assertEquals(new Set(rows.flatMap((q) => q.labels)).size, 6);
+    assert(
+      rows.some((q) =>
+        q.labels.includes("long") && Array.from(q.text).length >= 200
+      ),
+    );
+    assert(rows.every((q) => Array.from(q.text).length <= 1000));
+  }
+  for (let i = 1; i <= 10; i++) {
+    const pair = questions.filter((q) => q.pair === i);
+    assertEquals(pair.length, 2);
+    assertEquals(pair[0].expected, pair[1].expected);
+    assert(pair.every((q) => q.route === "DIRECT"));
+  }
+});
+Deno.test("unrelated or unauthorized prompts remain blocked even with pending booking context", () => {
+  const misses = questions.filter((q) =>
+    q.route === "REFUSE" &&
+    [{}, { intent: "SEARCH", pendingField: "priceUnit" }].some((c) =>
+      scope(q.text, c).kind !== "OFF_TOPIC"
+    )
+  );
+  assertEquals(misses.map((q) => q.id), []);
+});
+Deno.test("the ten interpretation prompts stay eligible with the right prior context", () => {
+  const misses = questions.filter((q) =>
+    q.route === "GEMINI" &&
+    scope(q.text, q.previous ? { intent: "SEARCH" } : {}).kind !== "TASK"
+  );
+  assertEquals(misses.map((q) => q.id), []);
+});
+Deno.test("canonical hourly comparisons retain both operator and raw amount", () => {
+  for (
+    const [operator, relation] of Object.entries({
+      "duoi": "lt",
+      "toi da": "lte",
+      "tren": "gt",
+      "tu": "gte",
+    })
+  ) {
+    assert(
+      canonicalize("tim san q12 " + operator + " 100k/gio", {}, []).includes(
+        "hourly_" + relation + "=100000dong",
+      ),
+    );
+  }
+});
+
+import { appPart } from "../_shared/assistant-scope.ts";
+Deno.test("only a complete app clause of a mixed turn reaches routing",()=>{
+ for(const item of questions.filter(q=>q.route==="SPLIT")){
+ const part=appPart(item.text);
+ assert(part.length>0 && part.length<item.text.length,item.id);
+ assert(!/code|giai bt|viet|boi|mua vot|thoi tiet|dich doan/.test(part),item.id);
+ }
+ assertEquals(appPart("Tìm sân Q12 và có chỗ gửi xe"),"Tìm sân Q12 và có chỗ gửi xe");
+});

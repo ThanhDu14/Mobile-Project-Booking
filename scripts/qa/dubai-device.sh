@@ -37,6 +37,10 @@ if [[ -n ${DUBAI_TEST_SESSION:-} ]]; then
   [[ $DUBAI_TEST_SESSION =~ ^[0-9a-f]{64}$ ]]
   method=localProvider
   args=(-e dubaiSession "$DUBAI_TEST_SESSION")
+  if [[ -n ${DUBAI_WIFI_HOST:-} ]]; then
+    method=wifiSample
+    args+=(-e dubaiWifi "$DUBAI_WIFI_HOST" -e dubaiCert "$DUBAI_WIFI_CERT")
+  fi
 fi
 result=$(adb shell am instrument -w -e assistantStorageChecks true \
   "${args[@]}" -e class "com.example.booking_app.feature.assistant.AssistantV2Test#$method" "$testapp/$runner")

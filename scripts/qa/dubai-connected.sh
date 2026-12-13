@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 case ${1:-fake} in
-  fake|live) mode=${1:-fake} ;;
+  fake|live|wifi) mode=${1:-fake} ;;
   *) exit 2 ;;
 esac
 export FIREBASE_PROJECT_ID=demo-smashnow
@@ -23,10 +23,29 @@ unset GEMINI_API_KEY
 permissions=FIREBASE_PROJECT_ID,FIRESTORE_EMULATOR_HOST,FIREBASE_AUTH_EMULATOR_HOST,DUBAI_TEST_SESSION
 hosts=127.0.0.1:18180,127.0.0.1:19199,127.0.0.1:18423
 extra=()
-if [[ $mode == live ]]; then
+if [[ $mode != fake ]]; then
   permissions+=,GEMINI_API_KEY
   hosts+=,generativelanguage.googleapis.com:443
   extra+=(--env-file=supabase/.env.dubai-local)
+fi
+if [[ $mode == wifi ]]; then
+  DUBAI_WIFI_CLIENT=$(adb shell ip -4 route show dev wlan0 | awk '/src / {print $NF; exit}' | tr -d '\r')
+  [[ $DUBAI_WIFI_CLIENT =~ ^192\.168\.[0-9]+\.[0-9]+$ ]]
+  DUBAI_WIFI_HOST=$(ip -4 route get "$DUBAI_WIFI_CLIENT" | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')
+  [[ $DUBAI_WIFI_HOST =~ ^192\.168\.[0-9]+\.[0-9]+$ ]]
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/key" "$tmp/cert"; rmdir "$tmp"' EXIT
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=dubai-test \
+    -addext "subjectAltName=IP:$DUBAI_WIFI_HOST" -keyout "$tmp/key" -out "$tmp/cert" 2>/dev/null
+  DUBAI_TLS_KEY=$(cat "$tmp/key")
+  DUBAI_TLS_CERT=$(cat "$tmp/cert")
+  DUBAI_WIFI_CERT=$(openssl x509 -in "$tmp/cert" -outform DER | openssl base64 -A)
+  rm -f "$tmp/key" "$tmp/cert"
+  rmdir "$tmp"
+  trap - EXIT
+  export DUBAI_WIFI_HOST DUBAI_WIFI_CLIENT DUBAI_TLS_KEY DUBAI_TLS_CERT DUBAI_WIFI_CERT
+  permissions+=,DUBAI_WIFI_HOST,DUBAI_WIFI_CLIENT,DUBAI_TLS_CERT,DUBAI_TLS_KEY
+  hosts+=,$DUBAI_WIFI_HOST:18423
 fi
 log=$(mktemp)
 cleanup() {
@@ -45,7 +64,12 @@ for _ in {1..100}; do
   sleep .2
 done
 grep -qx DUBAI_READY "$log"
-adb reverse --no-rebind tcp:18423 tcp:18423
-forwarded=yes
+unset DUBAI_TLS_KEY DUBAI_TLS_CERT
+if [[ $mode != wifi ]]; then
+  adb reverse --no-rebind tcp:18423 tcp:18423
+  forwarded=yes
+fi
 bash scripts/qa/dubai-device.sh
-[[ $(grep -c '"source":"GENERATED"' "$log") == 4 ]]
+expected=4
+if [[ $mode == wifi ]]; then expected=20; fi
+[[ $(grep -c '"source":"GENERATED"' "$log") == "$expected" ]]
