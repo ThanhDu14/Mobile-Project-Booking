@@ -25,6 +25,7 @@ data class AssistantLocalSearch(
             val (district, op, digits, scale, unit) = match.destructured
             val area = district.ifEmpty { null }
             if (digits.isEmpty()) return area?.let { AssistantLocalSearch(it) }
+            if (op == "tu" && scale.isEmpty() && digits.length <= 2 && unit.isNotEmpty()) return null
             val factor = if (scale in setOf("k", "nghin", "ngan")) 1000L else 1L
             val raw = digits.toLongOrNull()
             if (raw == null || raw > 1_000_000_000L / factor) return AssistantLocalSearch(area, emptyRange = true)

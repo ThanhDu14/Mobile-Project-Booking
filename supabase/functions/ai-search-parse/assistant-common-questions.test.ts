@@ -129,11 +129,17 @@ Deno.test("canonical hourly comparisons retain both operator and raw amount", ()
 });
 
 import { appPart } from "../_shared/assistant-scope.ts";
-Deno.test("only a complete app clause of a mixed turn reaches routing",()=>{
- for(const item of questions.filter(q=>q.route==="SPLIT")){
- const part=appPart(item.text);
- assert(part.length>0 && part.length<item.text.length,item.id);
- assert(!/code|giai bt|viet|boi|mua vot|thoi tiet|dich doan/.test(part),item.id);
- }
- assertEquals(appPart("Tìm sân Q12 và có chỗ gửi xe"),"Tìm sân Q12 và có chỗ gửi xe");
+Deno.test("only a complete app clause of a mixed turn reaches routing", () => {
+  for (const item of questions.filter((q) => q.route === "SPLIT")) {
+    const part = appPart(item.text);
+    assert(part.length > 0 && part.length < item.text.length, item.id);
+    assert(
+      !/code|giai bt|viet|boi|mua vot|thoi tiet|dich doan/.test(part),
+      item.id,
+    );
+  }
+  assertEquals(
+    appPart("Tìm sân Q12 và có chỗ gửi xe"),
+    "Tìm sân Q12 và có chỗ gửi xe",
+  );
 });

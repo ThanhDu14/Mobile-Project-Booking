@@ -13,6 +13,26 @@ import org.junit.Test
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AssistantConversationTest {
     @get:Rule val main = MainDispatcherRule()
+    @Test fun verifyOriginalPricesAndNeverReapplyStrictBounds() {
+        val base = AssistantPatch(districtId = "q12", venueQuery = "A", courtLabel = "Sân 1",
+            priceMax = 99999, priceUnit = AssistantPriceUnit.HOUR)
+        val change = AssistantPatch(districtId = "q1", priceMax = 100000)
+        val moved = requireNotNull(AssistantFollowUp.verifiedMerge(base, change, "Đổi sang Q1", null))
+        assertNull(moved.venueQuery)
+        assertNull(moved.courtLabel)
+        assertEquals(99999L, moved.priceMax)
+        for ((op, expected) in mapOf("dưới" to 99999L, "tối đa" to 100000L, "trên" to 100001L, "từ" to 100000L)) {
+            val result = requireNotNull(AssistantFollowUp.verifiedMerge(base, change, "Chọn sân $op 100k/h có gửi xe", null))
+            assertEquals(expected, result.priceMax ?: result.priceMin)
+        }
+        assertNull(AssistantFollowUp.verifiedMerge(base, change, "Rẻ hơn", null))
+        assertEquals(89999L, AssistantFollowUp.verifiedMerge(base, change, "Rẻ hơn", 90000)?.priceMax)
+        assertNull(AssistantFollowUp.verifiedMerge(base.copy(priceUnit = AssistantPriceUnit.TOTAL), change, "Rẻ hơn", 90000))
+        assertNull(AssistantFollowUp.verifiedMerge(base, change, "Dưới 100k", null))
+        assertNull(AssistantLocalSearch.parse("Tìm sân từ 18h"))
+        val hours = AssistantPatch(startTime = "1800", endTime = "2000")
+        assertEquals(hours, AssistantFollowUp.verifiedMerge(AssistantPatch(), hours, "Tìm sân từ 18h đến 20h", null))
+    }
 
     @Test fun twentyPlayerConversations() = runTest {
         data class Case(val next: String, val area: String?, val min: Long? = null, val max: Long? = null)

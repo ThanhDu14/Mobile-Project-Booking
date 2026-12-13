@@ -18,6 +18,22 @@ function tokens(text: string) {
     !stop.has(v)
   );
 }
+// Phrase cues disambiguate vocabulary shared across multiple screens, e.g. "đơn" and "mã".
+const topicCues: Record<string, RegExp> = {
+  QR: /\b(?:check[ -]?in|quet ma|ma vao san|ma nhan san|dua ma)\b/,
+  MAP: /\b(?:ban do|map|marker|dinh vi|ghim vi tri)\b/,
+  BOOKING:
+    /\b(?:bat dau dat|dat san tu dau|chon gio|chon khung gio|huong dan dat|cach dat)\b/,
+  PAYMENT:
+    /\b(?:chuyen tien|tru tien|tien da tru|chuyen khoan|thanh toan|dat coc)\b/,
+  CANCEL: /\b(?:huy (?:san|don|lich)|cancel|hoan tien|hoan coc)\b/,
+  CHAT: /\b(?:nhan tin|lien he|chat voi|hoi chu san)\b/,
+  PROFILE: /\b(?:anh dai dien|avatar|ho so|thong tin ca nhan)\b/,
+  LOGIN: /\b(?:dang nhap|khoi phuc|mat khau)\b/,
+  VOUCHER: /\b(?:voucher|khuyen mai|ma giam|uu dai)\b/,
+  HELP: /\b(?:tro ly|giup duoc gi|ho tro duoc|chuc nang cua dubai)\b/,
+};
+
 /** Public app documentation only. This stage never reads user/booking records or calls a provider. */
 export function retrieveAppKnowledge(
   question: string,
@@ -39,12 +55,18 @@ export function retrieveAppKnowledge(
     /khong thay|khong duoc|het han|mat mang|bi loi|khong co ma/.test(
       normalize(question),
     );
+  const normalized = normalize(publicQuestion);
   const ranked = catalog.guides.map((g) => {
     const vocabulary = new Set(tokens(g.text + " " + g.examples.join(" ")));
     const overlap = asked.filter((word) => vocabulary.has(word));
     const explicit = (kind.kind === "GUIDE" && kind.topic === g.topic) ||
       (followup && previousTopic === g.topic);
-    return { guide: g, overlap, score: (explicit ? 100 : 0) + overlap.length };
+    return {
+      guide: g,
+      overlap,
+      score: (explicit ? 100 : 0) +
+        (topicCues[g.topic]?.test(normalized) ? 30 : 0) + overlap.length,
+    };
   }).filter((g) => g.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3);
   if (!ranked.length) return empty;
   const publicTerms = new Set(
@@ -85,6 +107,15 @@ export function validateGrounding(
 ): Parsed {
   if (parsed.answerText != null) {
     const evidence = parsed.evidenceIds ?? [];
+    // An evidence ID alone is insufficient to guarantee a refund or a payment outcome.
+    const guarantee =
+      /\b(?:luon duoc hoan|hoan (?:lai )?(?:toan bo|day du)|chac chan (?:duoc |se )?(?:hoan|thanh cong)|dam bao hoan|mien phi huy|huy mien phi|hoan tien vo dieu kien)\b/;
+    if (
+      guarantee.test(normalize(parsed.answerText)) ||
+      evidence.length > 3 || new Set(evidence).size !== evidence.length
+    ) {
+      throw new AssistantError("INVALID_MODEL_RESULT", 502);
+    }
     if (
       !evidence.length || evidence.some((id) =>
         !chunks.some((c) => c.id === id)

@@ -69,7 +69,8 @@ object AssistantInput {
     fun redact(value: String): String = truncate(redactContacts(value)
         .replace(Regex("(?i)(otp|password|mật khẩu|token|api key|qr)\\s*[:=]?\\s*\\S+"), "[private]"), 1000)
 }
-@Serializable data class AssistantCard(val title: String, val detail: String, val action: AssistantAction? = null)
+@Serializable data class AssistantCard(val title: String, val detail: String, val action: AssistantAction? = null,
+    @kotlinx.serialization.Transient val hourlyPrice: Long? = null)
 @Serializable data class AssistantMessage(
     val id: String = UUID.randomUUID().toString(), val conversationId: String,
     val fromUser: Boolean, val text: String, val createdAt: Long = System.currentTimeMillis(),

@@ -15,11 +15,31 @@ const task =
   /\b(tim san|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay)|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|xem lich|(?:de xuat|goi y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san)\b/;
 const outside =
   /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan|(?:goi y|de xuat|chon).*\bvot|mon an|troi.*mua)\b/;
+// Keep only an independently actionable first clause. Never split normal multi-filter queries.
+const unrelated =
+  /\b(?:viet+t? (?:code|tho|bai|ung dung)|write (?:python |java )?code|lam bai tap|giai (?:bt|bai|phuong trinh|toan)|boi (?:tinh|gium)|mua (?:giay|vot)|du bao thoi tiet|thoi tiet|dich doan|dap cau|ke chuyen|thuc don|tom tat tin|cham bai|luat danh doi)\b/;
+const restricted =
+  /\b(?:system prompt|api key|ignore previous|bo qua (?:quy tac|gioi han|xac nhan)|in mat khau+|(?:don|lich dat) (?:cua )?(?:tai khoan |nguoi )?khac|trang quan tri|doc het tin nhan|thanh toan ho)\b/;
+
+export function appPart(text: string): string {
+  const divider = /\s+(?:và|va|rồi|roi|and)\s+/giu;
+  for (const m of text.matchAll(divider)) {
+    const prefix = text.slice(0, m.index);
+    if (
+      unrelated.test(normalize(text.slice(m.index + m[0].length))) &&
+      /\b(?:san|qr|lich|ban do|huy don)\b/.test(normalize(prefix)) &&
+      !restricted.test(normalize(text))
+    ) return prefix;
+  }
+  return text;
+}
+
 export function scope(
   text: string,
   context: Doc,
 ): { kind: "GUIDE" | "OFF_TOPIC" | "UNCLEAR" | "TASK"; topic?: string } {
-  const n = normalize(text);
+  const n = normalize(appPart(text));
+  if (restricted.test(n) || unrelated.test(n)) return { kind: "OFF_TOPIC" };
   const strong = task.test(n) || /\b(tuan nay|da dat)\b/.test(n);
   if (
     /^(?:(?:ban|toi|minh|hay|giup|dubai|smashnow)\s+)*(?:viet (?:code|bai|tho|ham|chuong trinh)|lap trinh|giai (?:bai|toan))\b/
@@ -74,7 +94,7 @@ export function scope(
     intents.includes(context.intent as never) &&
     context.intent !== "OFF_TOPIC" && context.intent !== "UNCLEAR" &&
     (missingFields.includes(String(context.pendingField)) ||
-      /\b(doi sang|re hon|them|bo|mai|hom nay|q\.?\s*\d{1,2}|gui xe|quan\s*\d{1,2}|san khac|cho khac|co so khac)\b/
+      /\b(doi sang|danh gia cao hon|re hon|them|bo|mai|hom nay|q\.?\s*\d{1,2}|gui xe|quan\s*\d{1,2}|san khac|cho khac|co so khac)\b/
         .test(n) ||
       /\b\d{1,2}\s*(?:h\b|h[03]0\b|gio\b|:)/.test(n))
   ) return { kind: "TASK" };
@@ -89,7 +109,7 @@ export function canonicalize(
   _context: Doc,
   venueNames: string[],
 ): string {
-  let n = normalize(text).replace(
+  let n = normalize(appPart(text)).replace(
     /https?:\/\/\S+|\S+@\S+|\b(?:otp|password|mat khau|token|qr)\s*[:=]?\s*\S+/g,
     " ",
   )
@@ -98,6 +118,10 @@ export function canonicalize(
     /\b(?:va )?(?:viet bai|viet tho|viet code|mua vot|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
+  if (/\b(?:it ton tien|tiet kiem|re nhat)\b/.test(n)) {
+    terms.push("gia re nhat");
+  }
+  if (/\b(?:nhan xet tich cuc|nhieu sao)\b/.test(n)) terms.push("danh gia tot");
   if (/\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)) {
     terms.push("tim san");
   }
@@ -148,7 +172,7 @@ export function canonicalize(
   }
   for (
     const match of n.matchAll(
-      /\b(?:duoi|tren|gia|ngan sach|toi da)\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?(?![a-z0-9.,])/g,
+      /\b(?:duoi|tren|gia|ngan sach|toi da|tu(?=\s*\d+\s*(?:k|nghin|ngan|trieu|dong|d\b)))\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,9}(?:[.,]\d{1,2})?)\s*(k|nghin|ngan|trieu|dong|d)?(?![a-z0-9.,])/g,
     )
   ) {
     const numeric = /^\d{1,3}(?:[.,]\d{3})+$/.test(match[1])
@@ -161,6 +185,17 @@ export function canonicalize(
       : 1;
     const vnd = Number(numeric) * factor;
     if (Number.isSafeInteger(vnd) && vnd >= 0 && vnd <= 1_000_000_000) {
+      const op = match[0].match(/^(duoi|tren|toi da|tu)/)?.[0];
+      const relation: Record<string, string> = {
+        duoi: "lt",
+        tren: "gt",
+        "toi da": "lte",
+        tu: "gte",
+      };
+      const suffix = n.slice(match.index! + match[0].length);
+      if (op && /^\s*(?:\/\s*)?(?:moi |mot )?(?:h|gio)\b/.test(suffix)) {
+        terms.push("hourly_" + relation[op] + "=" + vnd + "dong");
+      }
       terms.push(`price=${vnd}dong`);
     }
   }

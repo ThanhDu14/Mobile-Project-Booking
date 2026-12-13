@@ -110,8 +110,11 @@ class AssistantV2Test {
                     val final = withTimeout(10500) { vm.uiState.first { it.messages.size >= size + 2 || it.retryText != null } }
                     val elapsed = android.os.SystemClock.elapsedRealtime() - start
                     val answer = final.messages.last()
-                    val ok = if (group == "fallback") answer.actions.size == 2 && answer.text.contains("hướng dẫn có sẵn")
-                        else answer.text == expected
+                    val ok = when {
+                        group != "fallback" -> answer.text == expected
+                        question.startsWith("Đến sân") -> answer.actions.singleOrNull()?.kind?.name == "OPEN_MY_BOOKINGS"
+                        else -> answer.actions.size == 2 && answer.text.contains("hướng dẫn có sẵn")
+                    }
                     android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=$ok")
                     check(ok && elapsed <= 10000)
                 }

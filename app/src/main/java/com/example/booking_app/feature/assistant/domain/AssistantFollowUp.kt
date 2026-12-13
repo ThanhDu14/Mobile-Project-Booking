@@ -11,10 +11,10 @@ object AssistantFollowUp {
         val n = AssistantSearchHints.normalize(text)
         return when (n) {
             "lich sap toi", "lich sap toi cua minh", "lich sap toi cua toi", "xem lich sap toi",
-            "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi" -> "UPCOMING"
-            "lich hom nay", "lich dat hom nay", "lich cua toi hom nay" -> "TODAY"
+            "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi" -> "UPCOMING"
+            "hnay minh co lich ko", "lich hom nay", "lich dat hom nay", "lich cua toi hom nay" -> "TODAY"
             "lich ngay mai", "lich dat ngay mai" -> "TOMORROW"
-            "lich tuan nay", "lich dat tuan nay", "xem lich tuan nay" -> "THIS_WEEK"
+            "lich cua toi tuan nay", "lich tuan nay", "lich dat tuan nay", "xem lich tuan nay" -> "THIS_WEEK"
             else -> when (day.matchEntire(n)?.groupValues?.get(1)) {
                 "hom nay" -> "TODAY"
                 "mai", "ngay mai" -> "TOMORROW"
@@ -22,6 +22,39 @@ object AssistantFollowUp {
                 else -> null
             }
         }
+    }
+
+    // Recover closed VND bounds only from the original utterance, never from the model's rounded price.
+    private val explicitPrice = Regex("""\b(duoi|toi da|tren|tu) \d+ *(?:nghin|ngan|dong|k|d)? *(?:moi |mot )?(?:gio|h)\b""")
+    fun verifiedMerge(base: AssistantPatch, update: AssistantPatch, text: String, lastHourly: Long?): AssistantPatch? {
+        val n = AssistantSearchHints.normalize(text)
+        val changedArea = update.districtId != null && update.districtId != base.districtId
+        val changedVenue = update.venueQuery != null && update.venueQuery != base.venueQuery
+        val compatible = when {
+            changedArea -> base.copy(venueQuery = null, courtLabel = null)
+            changedVenue -> base.copy(courtLabel = null)
+            else -> base
+        }
+        val merged = compatible.merge(update)
+        if (Regex("""\bre hon\b""").containsMatchIn(n)) {
+            if (lastHourly == null || lastHourly <= 0 || base.priceUnit == AssistantPriceUnit.TOTAL) return null
+            val max = minOf(lastHourly - 1, base.priceMax ?: Long.MAX_VALUE)
+            if ((base.priceMin ?: 0) > max) return null
+            return merged.copy(priceUnit = AssistantPriceUnit.HOUR, priceMax = max, priceMin = base.priceMin, sort = "PRICE_ASC")
+        }
+        val matches = explicitPrice.findAll(n).filterNot {
+            // "từ 18h đến 20h" is a time window, not a lower price bound.
+            it.value.matches(Regex("""tu \d{1,2} *(?:gio|h)"""))
+        }.toList()
+        if (matches.isNotEmpty()) {
+            if (matches.size != 1 || Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text) || Regex("""\b(?:ca buoi|tong)\b""").containsMatchIn(n)) return null
+            val price = AssistantLocalSearch.parse(matches.single().value) ?: return null
+            if (price.askUnit || price.emptyRange) return null
+            return merged.copy(priceMin = price.min, priceMax = price.max, priceUnit = AssistantPriceUnit.HOUR)
+        }
+        if (Regex("""\b(?:duoi|tren|toi da|ngan sach) \d+|\b\d+ *(?:k|ngan|nghin|dong|trieu)\b""").containsMatchIn(n)) return null
+        // A district-only edit must not round the existing price or introduce an invented one.
+        return merged.copy(priceMin = base.priceMin, priceMax = base.priceMax, priceUnit = base.priceUnit)
     }
 
     data class Filter(val patch: AssistantPatch, val needsUnit: Boolean = false, val invalidPrice: Boolean = false)
@@ -38,8 +71,16 @@ object AssistantFollowUp {
             if (unit != null) return Filter(previous.copy(priceUnit = unit))
         }
         if (searching) {
+            when (n) {
+                "bo loc gia", "bo gioi han gia", "khong gioi han gia" ->
+                    return Filter(previous.copy(priceMin = null, priceMax = null, priceUnit = null))
+                "bo loc quan", "tat ca cac quan" ->
+                    return Filter(previous.copy(districtId = null, courtLabel = null, venueQuery = null))
+                "gia re nhat", "uu tien gia re", "sap xep theo gia" ->
+                    return Filter(previous.copy(sort = "PRICE_ASC"))
+            }
             change.matchEntire(n)?.let {
-                val name = it.groupValues[1]
+                val name = it.groupValues[1].replace(Regex("""^q\s*(?=\d)"""), "")
                 val id = if (name.all(Char::isDigit)) reader.activeDistrictId(name) else reader.namedDistrictId(name)
                 if (id == null) return null
                 return Filter(previous.copy(districtId = id, venueQuery = null, courtLabel = null),

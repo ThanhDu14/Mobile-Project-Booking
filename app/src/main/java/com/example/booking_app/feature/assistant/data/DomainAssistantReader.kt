@@ -73,13 +73,14 @@ class DomainAssistantReader @Inject constructor(
                     date = date, startTime = patch.startTime, endTime = patch.endTime)
                 else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id, date = date, startTime = patch.startTime, endTime = patch.endTime)
             }
-            val price = (if (window != null) venue.windowPricePerHour else venue.minPricePerHour)?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
+            val hourly = if (window != null) venue.windowPricePerHour else venue.minPricePerHour
+            val price = hourly?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
             val rating = if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0)
                 "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
             AssistantCard(venue.name, (venue.districtName ?: "") + price + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
                 (if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
-                else "\nCó khung giờ phù hợp khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action)
+                else "\nCó khung giờ phù hợp khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
             if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận hoặc mức giá."

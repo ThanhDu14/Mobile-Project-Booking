@@ -28,7 +28,8 @@ object AssistantSearchHints {
     fun nearest(text: String) = near.matches(normalize(text))
     fun randomPick(text: String) = random.matches(normalize(text))
     fun districtCandidate(text: String) = district.matchEntire(normalize(text))?.groupValues?.get(1)
-    fun isGenericSuggestion(text: String) = normalize(text) in generic
+    private val simplePick = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:goi y|de xuat|chon|kiem|tim|recommend|chot)(?: (?:giup|ho|cho))?(?: (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui)(?: danh)?)?""")
+    fun isGenericSuggestion(text: String) = normalize(text).let { it in generic || simplePick.matches(it) }
     fun isOtherSuggestion(text: String) = normalize(text) in setOf("cho minh san khac", "co cho khac khong", "co san khac khong", "san khac", "goi y san khac")
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
     fun options(text: String, previousVenueIds: Set<String> = emptySet()): AssistantSearchOptions {

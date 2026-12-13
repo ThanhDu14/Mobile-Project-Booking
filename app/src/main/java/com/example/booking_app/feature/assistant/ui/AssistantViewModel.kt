@@ -241,7 +241,14 @@ class AssistantViewModel @Inject constructor(
                 return
             }
             val fixed = guides?.forText(text.trim())
-            if (fixed != null) { accept(current, fixed); return }
+            if (fixed != null) {
+                operations.ifCurrent(current) { if (valid(current)) {
+                    patch = AssistantPatch()
+                    context = AssistantContext(intent = AssistantIntent.GUIDE)
+                } }
+                accept(current, fixed)
+                return
+            }
             val local = AssistantLocalCommands.action(text)
             if (local != null) {
                 val result = if (local == AssistantActionKind.OPEN_SEARCH && AssistantSearchHints.opensSearchScreen(text)) {
@@ -256,7 +263,7 @@ class AssistantViewModel @Inject constructor(
             if (state.value.usageKnown && !state.value.usage.serviceAvailable) {
                 displayed = "FALLBACK"
                 refreshUsage()
-                accept(current, AssistantPresentation.create(
+                accept(current, guides?.offline(text) ?: AssistantPresentation.create(
                     "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
                     actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-1"))
                 return
@@ -277,7 +284,20 @@ class AssistantViewModel @Inject constructor(
             }
             operations.ifCurrent(current) { if (valid(current)) { usageVersion++; state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } } }
             reading = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING, AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS) && reply.missingField == null && reply.status != "PENDING"
-            val merged = base.merge(reply.patch).let {
+            val isSearch = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)
+            val lastHourly = if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
+                state.value.messages.lastOrNull { !it.fromUser && it.conversationId == current.conversationId }
+                    ?.cards?.singleOrNull()?.hourlyPrice
+            } else null
+            val checked = if (isSearch) AssistantFollowUp.verifiedMerge(base, reply.patch, text, lastHourly)
+                else AssistantPatch(period = reply.patch.period)
+            if (checked == null) {
+                accept(current, AssistantPresentation.create(
+                    "Bạn muốn tìm sân ở mức giá nào? Hãy ghi rõ giới hạn theo giờ, ví dụ “dưới 100k/giờ”.",
+                    actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020"))
+                return
+            }
+            val merged = checked.let {
                 if (it.sort == "NEAREST" && !Regex("""\b(gan|quanh|vi tri|nearby|nearest)\b""").containsMatchIn(AssistantSearchHints.normalize(text))) {
                     it.copy(sort = "RATING")
                 } else it
@@ -308,6 +328,15 @@ class AssistantViewModel @Inject constructor(
             val failure = e as? AssistantFailure
             supportId = failure?.supportId ?: supportId
             if (!reading) source = failure?.source ?: source
+            if (awaitingProvider && (failure?.reason in setOf("BUSY", "UNAVAILABLE", "TIMEOUT") ||
+                    e is com.example.booking_app.core.network.AppError.Network)) {
+                val guide = guides?.offline(text)
+                if (guide != null) {
+                    displayed = "FALLBACK"
+                    accept(current, guide)
+                    return
+                }
+            }
             displayed = "ERROR"
             val notice = when {
                 e is com.example.booking_app.core.network.AppError.Network -> R.string.assistant_network_v2
@@ -330,7 +359,7 @@ class AssistantViewModel @Inject constructor(
                 if (valid(current)) state.update { it.copy(retryEnabled = true) }
             }
         } finally {
-            if (awaitingProvider && displayed == "ERROR" && valid(current)) {
+            if (awaitingProvider && displayed in setOf("ERROR", "FALLBACK") && valid(current)) {
                 // The server may have charged a dispatched generation even when the response failed.
                 // Allow the current usage polling window to expire. Never resend the question.
                 val version = usageVersion
@@ -363,6 +392,10 @@ class AssistantViewModel @Inject constructor(
                 state.update { it.copy(messages = (it.messages + message).takeLast(50)) }
             } else {
                 val c = runCatching { operations.newRequest(account) }.getOrNull() ?: return@launch
+                operations.ifCurrent(c) { if (valid(c)) {
+                    patch = AssistantPatch()
+                    context = AssistantContext(intent = AssistantIntent.GUIDE, guideTopic = topic)
+                } }
                 try { accept(c, result) } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { if (valid(c)) state.update { it.copy(error = "Chưa lưu được lịch sử.", historyFailed = true) } }
             }

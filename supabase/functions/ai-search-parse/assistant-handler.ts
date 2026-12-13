@@ -22,6 +22,7 @@ import {
   semanticKey,
 } from "../_shared/assistant-cache.ts";
 import {
+  appPart,
   canonicalize,
   defaultRecommendation,
   normalize,
@@ -362,7 +363,8 @@ export async function handleAssistant(
       }
       received = true;
       alive();
-      const generic = defaultRecommendation(request.text);
+      const appText = appPart(request.text);
+      const generic = defaultRecommendation(appText);
       if (generic) {
         outcome = "LOCAL_SEARCH";
         return response({
@@ -370,13 +372,13 @@ export async function handleAssistant(
           usage: await ledger.usage(uid),
         });
       }
-      const resultScope = scope(request.text, request.context);
+      const resultScope = scope(appText, request.context);
       const topic = guideTopics.includes(String(request.context.guideTopic))
         ? String(request.context.guideTopic)
         : undefined;
-      const knowledge = retrieveAppKnowledge(request.text, topic);
+      const knowledge = retrieveAppKnowledge(appText, topic);
       const rag = resultScope.kind !== "OFF_TOPIC" &&
-        !isFixedAppGuide(request.text) &&
+        !isFixedAppGuide(appText) &&
         resultScope.kind !== "TASK" && knowledge.chunks.length > 0;
       if (resultScope.kind !== "TASK" && !rag) {
         const parsed: Parsed = {
@@ -408,7 +410,7 @@ export async function handleAssistant(
       }
       const canonical = rag
         ? `app_question=${knowledge.safeQuestion}`
-        : canonicalize(request.text, context, cat.venues);
+        : canonicalize(appText, context, cat.venues);
       if (!canonical.trim()) {
         outcome = "UNCLEAR";
         // Without usage the client decodes serviceAvailable=false and stops calling AI for the session.
@@ -526,7 +528,7 @@ export async function handleAssistant(
           });
           if (matches.length === 1) {
             parsed.patch.districtId = matches[0].id;
-            if (rankingOnly(request.text)) {
+            if (rankingOnly(appText)) {
               parsed.patch = { districtId: matches[0].id, sort: "RATING" };
               delete parsed.missingField;
             }
