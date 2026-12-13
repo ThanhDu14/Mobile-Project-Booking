@@ -38,3 +38,11 @@ Yêu cầu “Triển khai plan và tasks”. Dùng speckit-plan và speckit-tas
 ## Hiệu chỉnh sau rà soát ngày 13/12/2026
 
 Yêu cầu xử lý H01–H05, M01–M05, L01–L02 rồi phân tích lại. Cập nhật đặc tả, kế hoạch, nghiên cứu, mô hình dữ liệu, hai hợp đồng, quickstart và danh sách nhiệm vụ. Tách đối chiếu vận hành khỏi kiểm thử cô lập, xác định bằng chứng cho từng nguồn kết quả và chia phần SC-002 giữa T020 và T029. Giữ nguyên số thứ tự 52 việc. Mẫu đo, phép so sánh giá và kiểm tra giao diện là yêu cầu cho đợt triển khai. Chưa xác minh sự cố thật, chưa thay đổi code, khóa hay dịch vụ.
+
+## Triển khai P0 với speckit-implement ngày 13/12/2026
+
+> Hãy commit các phần speckit tầm 4-5 commit, sau đó tiến hành speckit-implement nhé, ưu tiên xử lý lỗi kết nối Gemini trước, phần implement tầm 10 commit nhé.
+
+Đã dùng Codex để phân loại lỗi theo bước, thêm mã đối chiếu, bảo vệ ngân sách và giới hạn thời gian chờ. Android xử lý trực tiếp các câu phổ biến, cho phép người chơi tự chọn thử lại và mở tính năng thủ công. Giữ một tuyến khóa cho trợ lý vì chưa có bằng chứng cần chuyển khóa. Khóa thử chỉ nằm trong file local được Git bỏ qua.
+
+Đã chạy kiểm thử Deno cùng Firebase Emulator, kiểm thử Android chọn lọc và ba câu trên Galaxy A54 với dữ liệu giả. Lần gọi Gemini thật đầu tiên phát hiện S2 chưa đạt. Sau khi bổ sung kiểm tra tiêu chí quận và đánh giá, cả bốn câu đều đạt kiểm tra cấu trúc trên backend local. [Nhật ký kiểm chứng](../../specs/121-dubai-ai-v2/validation.md) ghi rõ các giới hạn và phần còn mở. Chưa thay đổi production hoặc xác nhận khôi phục sự cố gốc.

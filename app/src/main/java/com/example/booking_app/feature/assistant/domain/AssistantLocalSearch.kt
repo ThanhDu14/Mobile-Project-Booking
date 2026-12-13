@@ -16,8 +16,11 @@ data class AssistantLocalSearch(
 
         fun parse(text: String): AssistantLocalSearch? {
             // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
-            if (Regex("""\d[.,]\d""").containsMatchIn(text)) return null
-            val match = query.matchEntire(AssistantSearchHints.normalize(text)) ?: return null
+            if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
+            val normalized = AssistantSearchHints.normalize(text)
+            val match = query.matchEntire(normalized)
+                ?: query.matchEntire("san $normalized")?.takeIf { it.groupValues[2].isNotEmpty() && it.groupValues[1].isEmpty() }
+                ?: return null
             val (district, op, digits, scale, unit) = match.destructured
             val area = district.ifEmpty { null }
             if (digits.isEmpty()) return area?.let { AssistantLocalSearch(it) }

@@ -196,6 +196,8 @@ class AssistantViewModel @Inject constructor(
                 if (local != null) {
                     val result = if (local == AssistantActionKind.OPEN_SEARCH && AssistantSearchHints.opensSearchScreen(text)) {
                         AssistantPresentation.create("Mở Tìm sân để xem danh sách và bản đồ cơ sở.", actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
+                    } else if (local == AssistantActionKind.OPEN_MY_BOOKINGS && AssistantSearchHints.normalize(text).startsWith("mo ")) {
+                        AssistantPresentation.create("Chọn Lịch đặt của tôi để xem các đơn đã đặt.", actions = listOf(AssistantAction(local)), sourceVersion = "060")
                     } else if (local == AssistantActionKind.OPEN_SEARCH) withinDeadline { reader.search(AssistantPatch(), searchOptions) } else withinDeadline { reader.myBookings(null) }
                     operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = if (local == AssistantActionKind.OPEN_SEARCH) AssistantContext(intent = AssistantIntent.SEARCH) else AssistantContext() } }
                     accept(current, result); return@launch

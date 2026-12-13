@@ -17,6 +17,7 @@ import {
 import {
   canonicalize,
   defaultRecommendation,
+  normalize,
   safeContext,
   scope,
 } from "../_shared/assistant-scope.ts";
@@ -55,6 +56,7 @@ export interface AssistantDeps {
   env: Record<string, string | undefined>;
   secret: string;
   now(): Date;
+  monotonicMs?(): number;
   provider?(
     cfg: Config,
     deadline?: number,
@@ -212,7 +214,8 @@ export async function handleAssistant(
   dependencies?: AssistantDeps,
 ): Promise<Response> {
   const deps = dependencies ?? defaults();
-  const started = performance.now();
+  const clock = deps.monotonicMs ?? (() => performance.now());
+  const started = clock();
   const calls = { count: 0, generate: 0 };
   let outcome = "INTERNAL",
     uid = "",
@@ -266,7 +269,7 @@ export async function handleAssistant(
   }
   const ledger = new AssistantLedger(deps.db, deps.env, deps.now);
   const alive = () => {
-    if (timedOut || performance.now() - started >= 8000) {
+    if (timedOut || clock() - started >= 8000) {
       throw new AssistantError("MODEL_TIMEOUT", 504);
     }
   };
@@ -475,6 +478,20 @@ export async function handleAssistant(
           !cat.amenities.some((d) => d.id === a)
         )
       ) throw new AssistantError("INVALID_MODEL_RESULT", 502);
+      // Recover explicit preferences only after validating the model's IDs.
+      if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
+        parsed.patch.sort ??= "RATING";
+        const numbers = new Set(
+          Array.from(canonical.matchAll(/\bq(\d{1,2})\b/g), (m) => m[1]),
+        );
+        if (numbers.size === 1) {
+          const matches = cat.districts.filter((d) => {
+            const n = /^(?:quan |q\.?\s*)(\d{1,2})$/.exec(normalize(d.name));
+            return n && numbers.has(String(Number(n[1])));
+          });
+          if (matches.length === 1) parsed.patch.districtId = matches[0].id;
+        }
+      }
       outcome = parsed.intent;
       return response({
         ...await ledger.settle(uid, id, parsed, generated.usage, key),
@@ -531,7 +548,7 @@ export async function handleAssistant(
     ]);
   } finally {
     clearTimeout(timer);
-    deps.metric?.(outcome, performance.now() - started, calls, {
+    deps.metric?.(outcome, clock() - started, calls, {
       supportId,
       stage,
       source,

@@ -1,6 +1,6 @@
 # Kiểm chứng DuBai v2 sau triển khai
 
-Các lệnh chạy từ gốc repo. Đây là quy trình dự kiến, chưa có kết quả chạy v2. Cần Android SDK 37, JDK 17 cho Gradle, Java 21+ cho Firebase CLI, Node, Deno, Docker và Supabase CLI. Không dùng tài khoản, dữ liệu hoặc backend Firebase/Supabase thật.
+Các lệnh chạy từ gốc repo. Xem [kết quả từng môi trường](validation.md) trước khi chạy lại. Cần Android SDK 37, JDK 17 cho Gradle, Java 21+ cho Firebase CLI, Node, Deno, Docker và Supabase CLI. Không dùng tài khoản, dữ liệu hoặc backend Firebase/Supabase thật.
 
 ## 0. Chọn đúng đặc tả khi checkout
 
@@ -38,25 +38,16 @@ Xem riêng các ca bỏ qua. Kết quả giả lập không thay thế kiểm ch
 
 ## 2. Thiết bị và môi trường cô lập
 
-Sau khi có bộ chạy thử trong tasks, mở các terminal riêng. Không dùng app chính để gửi dữ liệu thử. FirebaseModule mặc định dùng 10.0.2.2 trên máy ảo. Máy thật cần cấu hình thử nghiệm riêng trỏ về 127.0.0.1 qua adb reverse. Kiểm tra cấu hình đích trước khi gửi.
+Chạy riêng hai phép kiểm tra sau từ thư mục gốc. Cả hai đều dùng dữ liệu giả.
 
 ```bash
-npx -y firebase-tools@15 emulators:start --project demo-smashnow --only auth,firestore
-```
-
-```bash
-adb devices -l
-adb reverse tcp:9099 tcp:9099
-adb reverse tcp:8080 tcp:8080
-adb reverse tcp:54321 tcp:54321
 bash scripts/qa/dubai-local.sh fake
+bash scripts/qa/dubai-device.sh
 ```
 
-Bộ chạy dự kiến khởi động hàm local, cấu hình Auth và Firestore emulator trong môi trường hàm, tạo hai tài khoản giả, cơ sở A/B, hai sân trùng tên, giá và slot thay đổi, đơn nhiều trạng thái. Chỉ dùng bản thử cô lập. Từ terminal khác chạy kiểm thử UI:
+Lệnh đầu chạy trực tiếp handler Deno với Firestore và xác thực trong bộ nhớ. Không khởi động Supabase hoặc mở cổng. Lệnh thứ hai cần đúng một máy ADB, người dùng Android chính và apkanalyzer trong PATH. Lệnh tạo bản adminlocal không có launcher, dùng ViewModel, hướng dẫn thật và dịch vụ giả. Nó kiểm tra ba câu ban đầu, sau đó gỡ hai gói vừa cài. Chạy lại `./gradlew assembleDebug` để tạo APK thường sau kiểm thử.
 
-```bash
-./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.booking_app.feature.assistant.AssistantV2Test
-```
+Kiểm thử xuyên suốt giao diện với Auth, Firestore Emulator và Supabase local vẫn cần T004–T005. Kiểm tra đích trước khi gửi. Không dùng ứng dụng chính hoặc chuyển tiếp cổng tới một dự án khác.
 
 ## 3. Nghiệm thu theo từng mốc
 
@@ -80,7 +71,7 @@ Ghi phiên bản, môi trường, mã thử ẩn danh, kết quả kỳ vọng/t
 
 ## 5. Bốn lượt xác minh kết nối thật
 
-Chỉ dùng bản thử Android với Firebase Emulator và hàm local. Xác nhận khóa hợp lệ đã được cấp riêng cho môi trường server local, dừng bộ giả rồi chạy `bash scripts/qa/dubai-local.sh live`. Chỉ cho phép gọi ra ngoài tới Gemini với dữ liệu công khai. Thiếu khóa thì ghi chưa xác minh, không dùng kết quả giả thay thế.
+Để kiểm tra riêng backend, đặt GEMINI_API_KEY trong `supabase/.env.dubai-local` với quyền 600, chạy `bash scripts/qa/dubai-local.sh live`. Lệnh dùng Gemini thật, có thể tiêu tốn hạn mức. Chỉ gửi câu công khai và danh mục giả đến generativelanguage.googleapis.com. Không đặt khóa trong APK. Lệnh dừng ở ca lỗi đầu tiên. Đây là bằng chứng bổ sung cho server. Nghiệm thu T020 vẫn cần thiết bị và môi trường thử cô lập.
 
 | Vòng | Mã | Câu cố định | Kết quả bắt buộc |
 |---|---|---|---|

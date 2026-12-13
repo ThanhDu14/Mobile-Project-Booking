@@ -22,6 +22,8 @@ class AssistantLocalV2Test {
         assertEquals(100001L, AssistantLocalSearch.parse("Tìm sân trên 100k/h")?.min)
         assertEquals(100000L, AssistantLocalSearch.parse("Tìm sân từ 100k/h")?.min)
         assertTrue(AssistantLocalSearch.parse("Có sân nào dưới 100k không?")!!.askUnit)
+        assertTrue(AssistantLocalSearch.parse("Dưới 100k")!!.askUnit)
+        assertNull(AssistantLocalSearch.parse("Tìm sân dưới -100k/h"))
         assertNull(AssistantLocalSearch.parse("Tìm sân dưới 0k/h"))
         assertNull(AssistantLocalSearch.parse("Tìm sân dưới 9999999999999999999999k/h"))
     }

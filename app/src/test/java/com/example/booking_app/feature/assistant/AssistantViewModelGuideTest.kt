@@ -5,6 +5,7 @@ import com.example.booking_app.core.session.*
 import com.example.booking_app.core.assistant.AssistantAction
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.assistant.ui.AssistantViewModel
+import kotlinx.serialization.json.*
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -46,6 +47,7 @@ class AssistantViewModelGuideTest {
     private fun setup(guest: Boolean = false,
         states: MutableStateFlow<SessionState> = MutableStateFlow(if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("a", AppRole.PLAYER, true)),
         gate: AssistantHistoryOperationCoordinator = AssistantHistoryOperationCoordinator(),
+        reader: AssistantReader = Reader(),
         aiEnabled: Boolean = true,
         usagePending: CompletableDeferred<AssistantUsage>? = null,
     ): Triple<AssistantViewModel, Api, History> {
@@ -59,7 +61,7 @@ class AssistantViewModelGuideTest {
         }
         val provider = AssistantGuideProvider { guides }
         val api = Api(aiEnabled, usagePending); val history = History()
-        return Triple(AssistantViewModel(api, history, Reader(), provider, session, mode, gate), api, history)
+        return Triple(AssistantViewModel(api, history, reader, provider, session, mode, gate), api, history)
     }
     @Test fun `DuBai fixed guide and local navigation work without model calls when service is off`() = runTest {
         val (vm, api, _) = setup(aiEnabled = false); runCurrent()
@@ -71,6 +73,62 @@ class AssistantViewModelGuideTest {
         assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
         assertTrue(api.calls.isEmpty())
     }
+    @Test fun `seven local needs across three outages bypass generation`() = runTest {
+        val input = java.io.File("../scripts/testdata/assistant/v2-fallback.json").readText()
+        val rows = Json.parseToJsonElement(input).jsonArray
+        assertEquals(21, rows.size)
+        for (row in rows) {
+            val (mode, case, text, expected) = row.jsonArray.map { it.jsonPrimitive.content }
+            val reader = object : AssistantReader by Reader() {
+                fun online() {
+                    if (mode == "offline") throw com.example.booking_app.core.network.AppError.Network
+                }
+                override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                    online()
+                    val result = when {
+                        patch.priceMax != null -> patch.priceMax.toString()
+                        patch.courtLabel != null -> "${patch.courtLabel} ${patch.startTime} ${patch.endTime}"
+                        else -> patch.districtId ?: "search"
+                    }
+                    return AssistantPresentation.create(result, sourceVersion = "020", complete = true)
+                }
+                override suspend fun myBookings(period: String?): AssistantPresentation {
+                    online()
+                    return Reader().myBookings(period)
+                }
+            }
+            val usage = CompletableDeferred<AssistantUsage>()
+            when (mode) {
+                "service_limit" -> usage.completeExceptionally(AssistantFailure("SERVICE_BUDGET_LIMIT"))
+                "offline" -> usage.completeExceptionally(com.example.booking_app.core.network.AppError.Network)
+                else -> usage.complete(AssistantUsage(serviceAvailable = false))
+            }
+            val (vm, api, _) = setup(reader = reader, usagePending = usage)
+            runCurrent()
+            vm.send(text); runCurrent()
+            val state = vm.uiState.value
+            assertTrue("$mode $case", api.calls.isEmpty())
+            if (expected == "NETWORK") {
+                assertEquals(AssistantPhase.FAILED, state.phase)
+                assertEquals(com.example.booking_app.R.string.assistant_network_v2, state.notice)
+                assertEquals(text, state.retryText)
+            } else {
+                assertEquals(AssistantPhase.READY, state.phase)
+                val answer = state.messages.last()
+                assertEquals("$mode $case", expected, if (case == "open") answer.actions.single().kind.name else answer.text)
+            }
+        }
+    }
+
+    @Test fun `opening bookings keeps a navigation action even with the model off`() = runTest {
+        val (vm, api, _) = setup(aiEnabled = false); runCurrent()
+        vm.send("Mở lịch đặt"); runCurrent()
+        assertEquals("OPEN_MY_BOOKINGS", vm.uiState.value.messages.last().actions.single().kind.name)
+        vm.send("Tôi đặt sân nào rồi?"); runCurrent()
+        assertEquals("own bookings", vm.uiState.value.messages.last().text)
+        assertTrue(api.calls.isEmpty())
+    }
+
     @Test fun `three reported queries work without any model generation`() = runTest {
         val (vm, api, _) = setup(aiEnabled = false); runCurrent()
         for (text in listOf("Đề xuất 1 sân cho tôi đánh", "Đề xuất 1 sân cho tôi đánh đi", "Tìm sân ở Quận 12")) {
@@ -167,7 +225,11 @@ class AssistantViewModelGuideTest {
     @Test fun `timeout ends waiting without automatically resending the question`() = runTest {
         val (vm, api, _) = setup(); runCurrent()
         vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
-        advanceTimeBy(10_000); runCurrent()
+        advanceTimeBy(9_999); runCurrent()
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+        advanceTimeBy(1); runCurrent()
+        assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
+        advanceTimeBy(1); runCurrent()
         assertEquals(AssistantPhase.FAILED, vm.uiState.value.phase)
         assertEquals(1, api.calls.size)
     }

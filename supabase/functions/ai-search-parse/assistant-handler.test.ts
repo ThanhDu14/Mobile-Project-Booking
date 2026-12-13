@@ -320,3 +320,72 @@ Deno.test("v2 only verified permanent failures stop 023, and private metadata st
     );
   }
 });
+
+Deno.test("rated search retains an explicit district and ranking omitted by the provider", async () => {
+  const h = setup();
+  h.fake.seed("districts/area12", { name: "Quận 12" });
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => ({
+      output: { intent: "SEARCH", patch: {} },
+      usage: 120,
+      finishReason: "STOP",
+    }),
+  });
+  const reply = await h.send({
+    ...message(),
+    text: "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?",
+  });
+  assertEquals((await reply.json()).patch, {
+    districtId: "area12",
+    sort: "RATING",
+  });
+});
+
+Deno.test("8s deadline prevents generation after count and releases held tokens", async () => {
+  const h = setup();
+  let clock = 0, calls = 0;
+  h.deps.monotonicMs = () => clock;
+  h.deps.provider = () => ({
+    count: async () => {
+      clock = 8000;
+      return 100;
+    },
+    generate: async () => {
+      calls++;
+      throw Error("unexpected generation");
+    },
+  });
+  assertEquals(
+    (await (await h.send(message())).json()).error.code,
+    "MODEL_TIMEOUT",
+  );
+  assertEquals(calls, 0);
+  const usage = h.fake.read("users/a/assistantUsage/20261205");
+  assertEquals(usage?.reservedTokens, 0);
+  assertEquals(usage?.usedTurns ?? 0, 0);
+});
+
+Deno.test("a dispatched timeout is settled once even on replay", async () => {
+  const h = setup();
+  let clock = 0, calls = 0;
+  h.deps.monotonicMs = () => clock;
+  h.deps.provider = () => ({
+    count: async () => 100,
+    generate: async () => {
+      clock = 8001;
+      calls++;
+      throw new AssistantError("MODEL_TIMEOUT", 504);
+    },
+  });
+  const request = message();
+  for (let i = 0; i < 2; i++) {
+    const reply = await h.send(request);
+    assertEquals((await reply.json()).error.code, "MODEL_TIMEOUT");
+  }
+  assertEquals(calls, 1);
+  const usage = h.fake.read("users/a/assistantUsage/20261205");
+  assertEquals(usage?.usedTurns, 1);
+  assertEquals(usage?.reservedTokens, 0);
+  assertEquals(usage?.settledTokens, 484);
+});

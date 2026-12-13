@@ -85,6 +85,8 @@ class AssistantFragment : DialogFragment() {
         }
         b.search.setOnClickListener { vm.open(AssistantAction(AssistantActionKind.OPEN_SEARCH)) }
         b.bookings.setOnClickListener { vm.open(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)) }
+        b.manualSearch.setOnClickListener { vm.open(AssistantAction(AssistantActionKind.OPEN_SEARCH)) }
+        b.manualBookings.setOnClickListener { vm.open(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)) }
         b.login.setOnClickListener { val nav = controller(); dismiss(); authNavigator.openLogin(nav) }
         b.retryClear.setOnClickListener { vm.clearHistory() }
         mapOf(b.guideBooking to "BOOKING", b.guideQr to "QR", b.guidePayment to "PAYMENT", b.guideMap to "MAP", b.guideCancel to "CANCEL", b.guideHelp to "HELP")
@@ -126,6 +128,7 @@ class AssistantFragment : DialogFragment() {
                         b.loadingText.setText(if (state.phase == AssistantPhase.READING) R.string.assistant_reading else R.string.assistant_loading)
                         b.error.isVisible = state.error != null || state.notice != null
                         b.error.text = state.notice?.let { getString(it) } ?: state.error
+                        b.manualActions.isVisible = state.phase == AssistantPhase.FAILED && !state.guest && !state.clearing
                         b.retryQuestion.isVisible = state.retryText != null && !state.guest
                         b.retryQuestion.isEnabled = state.retryEnabled
                         b.retryClear.isVisible = state.clearFailed
