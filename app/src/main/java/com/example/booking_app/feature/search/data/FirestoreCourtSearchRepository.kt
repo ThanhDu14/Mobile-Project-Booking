@@ -135,7 +135,8 @@ class FirestoreCourtSearchRepository @Inject constructor(
             OccupiedSlot(courtId, start, status, (doc.get("holdExpiresAt") as? Timestamp)?.toDate()?.time)
         }
         if (!hasContinuousCourt(courtIds, window, occupied, clock.now())) return@coroutineScope null
-        candidate.venue.copy(windowPricePerHour = perHour, window = window)
+        candidate.venue.copy(windowPricePerHour = perHour, window = window,
+            matchedCourtId = if (label != null) courtIds.singleOrNull() else null)
     }
 
     override suspend fun variantPrices(variants: List<CourtSearchCriteria>): List<List<Long?>> = coroutineScope {

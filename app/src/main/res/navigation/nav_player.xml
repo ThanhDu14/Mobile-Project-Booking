@@ -66,6 +66,8 @@
         <argument android:name="date" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="startTime" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="endTime" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="assistantCourtId" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="assistantHourly" app:argType="long" android:defaultValue="-1L" />
         <action
             android:id="@+id/action_bookingSlotGrid_to_bookingConfirm"
             app:destination="@id/bookingConfirmFragment" />

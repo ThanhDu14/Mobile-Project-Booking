@@ -70,7 +70,9 @@ class DomainAssistantReader @Inject constructor(
             val action = when {
                 patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
                 patch.venueQuery != null && window != null -> AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = venue.id,
-                    date = date, startTime = patch.startTime, endTime = patch.endTime)
+                    date = date, startTime = patch.startTime, endTime = patch.endTime,
+                    courtId = venue.matchedCourtId, matchedCourtName = patch.courtLabel,
+                    matchedVenueName = venue.name, quotedHourly = venue.windowPricePerHour)
                 else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id, date = date, startTime = patch.startTime, endTime = patch.endTime)
             }
             val hourly = if (window != null) venue.windowPricePerHour else venue.minPricePerHour
@@ -91,14 +93,31 @@ class DomainAssistantReader @Inject constructor(
             cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
             checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
     }
+    /** A partial summary must stay bounded, even if a cursor repeats during a status change. */
+    private suspend fun readTab(uid: String, tab: BookingTab): BookingPage {
+        val rows = mutableListOf<BookingDetail>()
+        val visited = mutableSetOf<String>()
+        var cursor: String? = null
+        repeat(3) {
+            check(session.currentUid() == uid)
+            val page = bookings.getPage(tab, cursor, 10)
+            check(session.currentUid() == uid)
+            rows += page.bookings.filter { it.userId == uid }
+            val next = page.nextCursor ?: return BookingPage(rows, null)
+            if (page.bookings.isEmpty() || !visited.add(next)) return BookingPage(rows, next)
+            cursor = next
+        }
+        return BookingPage(rows, cursor)
+    }
+
     override suspend fun myBookings(period: String?): AssistantPresentation = withTimeout(5_000) {
         val uid = session.currentUid() ?: throw AssistantFailure("UNAUTHENTICATED")
-        val pages = coroutineScope { BookingTab.entries.map { tab -> async { bookings.getPage(tab, null, 10) } }.awaitAll() }
+        val pages = coroutineScope { BookingTab.entries.map { tab -> async { readTab(uid, tab) } }.awaitAll() }
         check(session.currentUid() == uid)
         val now = clock.now()
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
         val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val loaded = pages.flatMap { it.bookings }.filter { it.userId == uid }.distinctBy { it.bookingId }.filter { booking ->
+        val loaded = pages.flatMap { it.bookings }.groupBy { it.bookingId }.values.map { versions -> versions.maxBy { it.updatedAtMillis } }.filter { booking ->
             val day = Instant.ofEpochMilli(booking.startAtMillis).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
             when (period) {
                 "TODAY" -> day == today
@@ -126,7 +145,7 @@ class DomainAssistantReader @Inject constructor(
         AssistantPresentation.create(
             if (loaded.isEmpty()) "Không có đơn $scope trong phần đã tải. Mở Lịch đặt để xem đầy đủ các nhóm trạng thái."
             else "Có ${loaded.size} đơn $scope trong phần đã tải${if (complete) "." else "; chưa bao phủ toàn bộ lịch sử."} Dưới đây là ${cards.size} đơn. Trạng thái có thể thay đổi sau khi tải.",
-            cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)) else emptyList(),
+            cards = cards, actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)),
             checkedAtMillis = now, sourceVersion = "Lịch đặt 060", complete = complete)
     }
     override suspend fun validateAction(action: AssistantAction): Boolean = withTimeout(5_000) {
@@ -137,9 +156,20 @@ class DomainAssistantReader @Inject constructor(
                 if (venues.fetchStatusFromServer(id) != VenueAvailability.ACTIVE) return@withTimeout false
                 if (action.kind == AssistantActionKind.OPEN_RECURRING_BOOKING)
                     return@withTimeout booking.getVenueInfo(id, forceRefresh = true).getOrNull()?.acceptsRecurring == true
-                if (action.kind == AssistantActionKind.OPEN_BOOKING_GRID && action.date != null) {
+                if (action.kind == AssistantActionKind.OPEN_BOOKING_GRID) {
+                    val uid = session.currentUid() ?: return@withTimeout false
                     val window = BookingSearchWindow.parse(action.date, action.startTime, action.endTime) ?: return@withTimeout false
                     if (!window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(ZoneId.of("Asia/Ho_Chi_Minh")))) return@withTimeout false
+                    // Old cards can open the original grid without proposing a court.
+                    if (action.courtId != null) {
+                        if (!validId(action.courtId) || action.matchedCourtName.isNullOrBlank() ||
+                            action.matchedVenueName.isNullOrBlank() || action.quotedHourly == null) return@withTimeout false
+                        val query = CourtSearchCriteria(keyword = action.matchedVenueName, requestedCourt = action.matchedCourtName,
+                            boundedCandidates = true, window = window)
+                        val fresh = searches.search(query, null).first { it.complete }.venues.singleOrNull { it.id == id }
+                        if (fresh == null || fresh.window != window || fresh.matchedCourtId != action.courtId ||
+                            fresh.windowPricePerHour == null || session.currentUid() != uid) return@withTimeout false
+                    }
                 }
                 true
             }

@@ -51,6 +51,7 @@ class AssistantViewModelGuideTest {
         reader: AssistantReader = Reader(),
         aiEnabled: Boolean = true,
         usagePending: CompletableDeferred<AssistantUsage>? = null,
+        catalog: AssistantGuideCatalog? = null,
     ): Triple<AssistantViewModel, Api, History> {
         val session = mockk<SessionManager>(); every { session.sessionState } returns states
         every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
@@ -60,7 +61,7 @@ class AssistantViewModelGuideTest {
             override fun get(topic: String) = if (topic == "HELP") AssistantGuide(topic, "Hướng dẫn", listOf("xin chào"), emptyList(), listOf("023")) else null
             override fun match(text: String) = if (text == "xin chào") get("HELP") else null
         }
-        val provider = AssistantGuideProvider { guides }
+        val provider = AssistantGuideProvider { catalog ?: guides }
         val api = Api(aiEnabled, usagePending); val history = History()
         return Triple(AssistantViewModel(api, history, reader, provider, session, mode, gate), api, history)
     }
@@ -315,6 +316,27 @@ class AssistantViewModelGuideTest {
         assertFalse(AssistantSearchHints.startsDistrictSearch("Tìm sân khác ở Quận 12"))
         assertFalse(AssistantSearchHints.startsDistrictSearch("Tìm sân rẻ hơn ở Quận 12"))
         assertTrue(AssistantSearchHints.startsDistrictSearch("Muon danh cau o Quan 12, cho nao duoc danh gia tot nhi?"))
+    }
+
+    @Test fun `503 on map question uses offline guide and reconciles usage without a resend`() = runTest {
+        val catalog = com.example.booking_app.feature.assistant.data.JsonAssistantGuideCatalog(
+            java.io.File("src/main/assets/assistant/guides.vi.json").readText()
+        )
+        val (vm, api) = setup(catalog = catalog)
+        runCurrent()
+        vm.send("Muốn xem vị trí các sân trên bản đồ thì làm thế nào?")
+        runCurrent()
+        api.charged = 1
+        api.calls.single().second.completeExceptionally(AssistantFailure("MODEL_UNAVAILABLE", "BUSY"))
+        runCurrent()
+        val result = vm.uiState.value
+        assertEquals(AssistantPhase.READY, result.phase)
+        assertEquals(catalog.get("MAP")!!.text, result.messages.last().text)
+        assertEquals("OPEN_SEARCH", result.messages.last().actions.single().kind.name)
+        assertNull(result.retryText)
+        advanceTimeBy(1101); runCurrent()
+        assertEquals(19, vm.uiState.value.usage.remaining)
+        assertEquals(1, api.calls.size)
     }
 
     @Test fun `a failed generation reconciles quota once without replaying text`() = runTest {

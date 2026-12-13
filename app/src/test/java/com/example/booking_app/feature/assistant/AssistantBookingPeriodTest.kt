@@ -1,0 +1,62 @@
+package com.example.booking_app.feature.assistant
+
+import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.core.util.AppClock
+import com.example.booking_app.feature.assistant.data.DomainAssistantReader
+import com.example.booking_app.feature.booking_management.domain.*
+import io.mockk.*
+import java.time.Instant
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class AssistantBookingPeriodTest {
+    private val repo = mockk<BookingManagementRepository>()
+    private var uid = "player"
+    private val session = mockk<SessionManager> { every { currentUid() } answers { uid } }
+    // Monday 00:00 in Vietnam.
+    private val monday = Instant.parse("2026-12-13T17:00:00Z").toEpochMilli()
+    private val clock = mockk<AppClock> { every { now() } returns monday }
+    private fun reader() = DomainAssistantReader(mockk(), repo, mockk(), session, clock, mockk(), mockk())
+    private fun order(id: String, offset: Long, account: String = "player") = BookingDetail(
+        id, account, "venue", VenueSnapshot("Sân $id", "", null), emptyList(),
+        monday + offset, monday + offset + 3600000, RefundPolicy.Status.CONFIRMED,
+        BookingFinance(100000, 0, 100000, 0, 0, 100000, RefundPolicy.PaymentMethod.AT_VENUE, PaymentStatus.UNPAID),
+        createdAtMillis = monday, updatedAtMillis = monday
+    )
+    @Test fun vietnamWeekAndSecondPageExcludeOtherAccountsAndDuplicates() = runTest {
+        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(emptyList(), null)
+        val first = order("monday", 0)
+        coEvery { repo.getPage(BookingTab.UPCOMING, null, 10) } returns BookingPage(
+            listOf(first, order("previous", -1), order("foreign", 1000, "other")), "p2")
+        coEvery { repo.getPage(BookingTab.UPCOMING, "p2", 10) } returns BookingPage(
+            listOf(first, order("sunday", 604799999), order("next", 604800000)), null)
+        val result = reader().myBookings("THIS_WEEK")
+        assertEquals(setOf("monday", "sunday"), result.cards.map { it.action?.bookingId }.toSet())
+        assertEquals(2, result.cards.size)
+        assertTrue(result.complete)
+        assertFalse(result.text.contains("foreign"))
+    }
+    @Test fun upcomingShowsNearestFirstAndKeepsLinkToTheRest() = runTest {
+        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
+            listOf(order("late", 20000), order("first", 0), order("past", -2),
+                order("third", 4000), order("second", 2000)), null)
+        val result = reader().myBookings("UPCOMING")
+        assertEquals(listOf("first","second","third"), result.cards.map { it.action?.bookingId })
+        assertTrue(result.actions.any { it.kind.name == "OPEN_MY_BOOKINGS" })
+    }
+    @Test fun cursorLoopIsBoundedAndReportedAsPartial() = runTest {
+        coEvery { repo.getPage(any(), any(), 10) } returns BookingPage(listOf(order("visible", 200)), "repeat")
+        val result = reader().myBookings("TODAY")
+        assertFalse(result.complete)
+        assertEquals(1, result.cards.size)
+        coVerify(atMost = 2) { repo.getPage(BookingTab.UPCOMING, any(), 10) }
+    }
+    @Test fun changingSessionDuringReadNeverReturnsCards() = runTest {
+        coEvery { repo.getPage(any(), null, 10) } answers {
+            uid = "other"
+            BookingPage(listOf(order("private", 0)), null)
+        }
+        assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
+    }
+}

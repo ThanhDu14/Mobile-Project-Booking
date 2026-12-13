@@ -265,7 +265,7 @@ class AssistantViewModel @Inject constructor(
                 refreshUsage()
                 accept(current, guides?.offline(text) ?: AssistantPresentation.create(
                     "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
-                    actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-1"))
+                    actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-2"))
                 return
             }
             source = "UNVERIFIED"

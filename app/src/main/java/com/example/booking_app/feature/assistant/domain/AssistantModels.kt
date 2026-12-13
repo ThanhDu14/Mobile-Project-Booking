@@ -39,7 +39,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
 @Serializable data class AssistantRequest(
     val action: String = "ASSISTANT_PARSE", val requestId: String, val conversationId: String,
     val contextRevision: Long, val text: String, val context: AssistantContext,
-    val recentTaskMessages: List<String> = emptyList(), val knowledgeVersion: String = "assistant-guide-1",
+    val recentTaskMessages: List<String> = emptyList(), val knowledgeVersion: String = "assistant-guide-2",
 )
 @Serializable data class AssistantUsage(
     val turnsUsed: Int = 0, val reservedTurns: Int = 0, val turnLimit: Int = 20,

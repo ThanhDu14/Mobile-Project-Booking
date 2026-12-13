@@ -54,4 +54,9 @@
     <string name="assistant_busy_v2">Dịch vụ AI đang bận. Bạn có thể tìm sân theo quận hoặc thử lại sau.</string>
     <string name="assistant_nearest">Tìm sân gần tôi</string>
     <string name="assistant_personal_limit">Bạn đã hết hạn mức AI hôm nay. Lượt mới được cấp lúc 00:00 giờ Việt Nam. Bạn vẫn có thể tìm sân theo quận và xem lịch đặt.</string>
+    <string name="assistant_grid_title">Gợi ý từ DuBai</string>
+    <string name="assistant_grid_review">%1$s · %2$s · %3$s–%4$s\nTổng tiền %5$s. Bạn muốn chọn khung giờ này trên lưới không? Sân chưa được giữ.</string>
+    <string name="assistant_grid_price_changed">Giá đã thay đổi. %1$s · %2$s · %3$s–%4$s hiện có tổng tiền %5$s. Bạn muốn chọn theo giá mới không?</string>
+    <string name="assistant_grid_select">Chọn giờ trên lưới</string>
+    <string name="assistant_grid_stale">Lịch hoặc lựa chọn đã thay đổi. Hãy kiểm tra lại trên lưới.</string>
 </resources>

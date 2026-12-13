@@ -123,7 +123,7 @@ async function checkFlow(): Promise<Doc> {
       text: "Nếu bản đồ không tải thì tôi nên làm gì?",
       context: {},
       recentTaskMessages: [],
-      knowledgeVersion: "assistant-guide-1",
+      knowledgeVersion: "assistant-guide-2",
     },
     {
       db: {

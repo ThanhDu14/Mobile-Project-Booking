@@ -10,4 +10,5 @@ import kotlinx.serialization.Serializable
     val bookingId: String? = null, val guideTopic: String? = null,
     val nearest: Boolean = false,
     val actionId: String = java.util.UUID.randomUUID().toString(), val priceConstraint: AssistantPriceConstraint? = null,
+    val quotedHourly: Long? = null, val matchedCourtName: String? = null, val matchedVenueName: String? = null,
 )

@@ -24,7 +24,7 @@ class JsonAssistantGuideCatalog(raw: String) : AssistantGuideCatalog {
     private val guides = file.guides.map { AssistantGuide(it.topic, it.text, it.examples, it.actions, it.sources) }
     val examples: List<Pair<String, String>> = guides.flatMap { g -> g.examples.map { it to g.topic } }
     init {
-        require(version == "assistant-guide-1" && file.updatedAt.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+        require(version == "assistant-guide-2" && file.updatedAt.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
         require(guides.map { it.topic }.distinct().size == guides.size)
         require(guides.all { it.text.codePointCount(0, it.text.length) <= 600 && it.sources.isNotEmpty() && it.actionKinds.size <= 3 })
         require(examples.map { normalize(it.first) }.distinct().size == examples.size)

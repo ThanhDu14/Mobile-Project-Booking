@@ -114,7 +114,7 @@ Deno.serve({
       !probe || body.text !== probe.text ||
       body.context?.intent !== "UNCLEAR" ||
       Object.keys(body.context).length !== 1 ||
-      body.knowledgeVersion !== "assistant-guide-1"
+      body.knowledgeVersion !== "assistant-guide-2"
     ) return deny();
     index++;
   } else if (body?.action !== "ASSISTANT_USAGE") return deny();

@@ -27,7 +27,14 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
             }
             AssistantActionKind.OPEN_MY_BOOKINGS -> R.id.myBookingsFragment
             AssistantActionKind.OPEN_VENUE -> { venue(); R.id.courtDetailFragment }
-            AssistantActionKind.OPEN_BOOKING_GRID -> { venue(); R.id.bookingSlotGridFragment }
+            AssistantActionKind.OPEN_BOOKING_GRID -> {
+                venue()
+                if (action.courtId != null && action.quotedHourly != null && args.containsKey("date")) {
+                    args.putString("assistantCourtId", id(action.courtId))
+                    args.putLong("assistantHourly", action.quotedHourly)
+                }
+                R.id.bookingSlotGridFragment
+            }
             AssistantActionKind.OPEN_RECURRING_BOOKING -> { venue(); R.id.bookingRecurringConfigFragment }
             AssistantActionKind.OPEN_BOOKING_DETAIL -> { args.putString("bookingId", id(action.bookingId)); R.id.bookingDetailFragment }
             else -> error("ASSISTANT_ACTION_NOT_SUPPORTED")
