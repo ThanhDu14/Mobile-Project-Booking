@@ -62,7 +62,7 @@ Mục tiêu FR-008–009, FR-012. Độc lập với điền sẵn thẻ, so sá
 - [X] T034 [US3] Cập nhật supabase/functions/_shared/assistant-scope.ts và supabase/functions/_shared/assistant-cache.ts, chuẩn hóa có giới hạn, giữ dữ kiện công khai cần thiết, ngăn vượt quyền, đổi phiên bản chuẩn hóa và loại cache cũ. Giữ quan hệ so sánh trong câu đã chuẩn hóa, không áp dụng chuyển đổi biên hai lần.
 - [X] T035 [US3] Áp dụng “priceUnit thuộc HOUR, TOTAL hoặc UNKNOWN, từ 1 đến 3 thẻ và tối đa 150 mã cơ sở loại trừ trên máy” trong app/src/main/java/com/example/booking_app/feature/assistant/domain/AssistantModels.kt và app/src/main/java/com/example/booking_app/feature/assistant/domain/AssistantSearchHints.kt. Không gửi lịch sử thô.
 - [X] T036 [US3] Điều phối xử lý trực tiếp, lấy kết quả hợp lệ sẵn có, Gemini và hỏi lại trong app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt. Giữ bộ lọc còn hiệu lực, bỏ tiêu chí phụ thuộc cơ sở cũ. So sánh giá thực qua app/src/main/java/com/example/booking_app/feature/assistant/data/DomainAssistantReader.kt. Đối chiếu toán tử trong câu gốc trên máy trước khi lọc theo contracts/player.md, hỏi lại nếu không thể xác minh. Giữ nguyên biên đã chuẩn hóa nếu không đổi giá.
-- [ ] T037 [US3] Ghi vào specs/121-dubai-ai-v2/validation.md kết quả ít nhất 76/80 đúng, 40/40 không trả lời phần lạc đề, toàn bộ nhóm phân luồng bắt buộc đúng và ít nhất 18/20 hội thoại đúng. Báo cáo theo từng nhãn và kiểm tra cơ cấu dữ liệu trước khi chấm.
+- [X] T037 [US3] Ghi vào specs/121-dubai-ai-v2/validation.md kết quả ít nhất 76/80 đúng, 40/40 không trả lời phần lạc đề, toàn bộ nhóm phân luồng bắt buộc đúng và ít nhất 18/20 hội thoại đúng. Báo cáo theo từng nhãn và kiểm tra cơ cấu dữ liệu trước khi chấm.
 
 ## Phase 6: User Story 4 — Đơn cá nhân và thẻ đặt sân (P1)
 
@@ -74,7 +74,7 @@ Mục tiêu FR-010–011. Độc lập với US3 bằng đề xuất dựng sẵ
 - [X] T041 [US4] Đọc đơn đúng chủ, trạng thái đầy đủ theo phần đã tải trong app/src/main/java/com/example/booking_app/feature/assistant/data/DomainAssistantReader.kt. Kiểm tra lại quyền, cơ sở, sân, toàn bộ lịch và giá tại app/src/main/java/com/example/booking_app/feature/assistant/data/NavigationAssistantReader.kt.
 - [X] T042 [US4] Chuyển đề xuất hợp lệ qua app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt và app/src/main/res/navigation/nav_player.xml. Không nhận đích tùy ý từ model.
 - [X] T043 [US4] Xử lý lựa chọn cũ, giá mới và xác nhận lại ở app/src/main/java/com/example/booking_app/feature/booking/ui/BookingSlotGridViewModel.kt và app/src/main/java/com/example/booking_app/feature/booking/ui/BookingSlotGridFragment.kt. Không giữ chỗ hoặc thanh toán khi bấm thẻ. Bổ sung kiểm thử ViewModel cho lựa chọn cũ, giá thay đổi và cấm giữ chỗ tự động tại app/src/test/java/com/example/booking_app/feature/booking/ui/BookingSlotGridViewModelTest.kt.
-- [ ] T044 [US4] Mở rộng app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantV2Test.kt kiểm tra không ghi giao dịch, không lộ đơn khi đổi người dùng, ghi kết quả 15 ca vào specs/121-dubai-ai-v2/validation.md.
+- [X] T044 [US4] Mở rộng app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantV2Test.kt kiểm tra không ghi giao dịch, không lộ đơn khi đổi người dùng, ghi kết quả 15 ca vào specs/121-dubai-ai-v2/validation.md.
 
 ## Phase 7: User Story 5 — Hướng dẫn theo ý nghĩa (P2)
 
@@ -88,7 +88,7 @@ Mục tiêu FR-013. Dùng bộ câu đã duyệt để kiểm tra hướng dẫn
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T050 Chạy lại G1, S1, G2, S2 theo mục 5 quickstart.md sau thay đổi phân luồng và kho hướng dẫn. Chạy hồi quy 022, 023, tìm sân, lịch đặt, lint, build và kiểm thử local theo .github/workflows/ci.yml. Ghi cả ca bỏ qua vào specs/121-dubai-ai-v2/validation.md.
+- [X] T050 Chạy lại G1, S1, G2, S2 theo mục 5 quickstart.md sau thay đổi phân luồng và kho hướng dẫn. Chạy hồi quy 022, 023, tìm sân, lịch đặt, lint, build và kiểm thử local theo .github/workflows/ci.yml. Ghi cả ca bỏ qua vào specs/121-dubai-ai-v2/validation.md.
 - [ ] T051 Thử hai cỡ màn hình và năm người mới theo SC-007, ghi thời gian, số người hoàn tất cả ba việc trong 5 phút, cần ít nhất 4/5 tại specs/121-dubai-ai-v2/validation.md. Chạy đủ bốn tổ hợp điện thoại và w600dp × sáng và tối theo mục 8 quickstart.md. Kiểm tra resource, TalkBack, 48dp, lưới dưới 3 giây và luồng tối đa 5 bước. Lưu ảnh hoặc video dữ liệu giả.
 - [ ] T052 Rà 150 câu, các mốc SC-001–007, điều kiện dừng và phục hồi trong specs/121-dubai-ai-v2/quickstart.md. Cập nhật docs/features/02-court-search/README.md và docs/ai-log/2026-12-13_codex_023-dubai-ai-v2-spec.md theo bằng chứng, không đánh dấu đạt nếu còn thiếu kiểm chứng. Cập nhật docs/features/README.md và ghi trạng thái review, merge theo Constitution. Sau bản phát hành được phép, đối chiếu lại dấu vết thông thường theo mục 4 quickstart.md, ghi trạng thái sự cố riêng. Thiếu bằng chứng thì không công bố đã phục hồi.
 

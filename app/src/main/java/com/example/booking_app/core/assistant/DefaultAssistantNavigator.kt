@@ -20,25 +20,33 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
                 args.putString("date", window.dateKey()); args.putString("startTime", window.start.toHhmm()); args.putString("endTime", window.end.toHhmm())
             }
         }
-        val target = when (action.kind) {
+        val target = destinationFor(action.kind)
+        when (action.kind) {
             AssistantActionKind.OPEN_SEARCH -> {
                 if (action.nearest) args.putBoolean("assistantNearest", true)
-                R.id.courtSearchFragment
             }
-            AssistantActionKind.OPEN_MY_BOOKINGS -> R.id.myBookingsFragment
-            AssistantActionKind.OPEN_VENUE -> { venue(); R.id.courtDetailFragment }
+            AssistantActionKind.OPEN_VENUE, AssistantActionKind.OPEN_RECURRING_BOOKING -> venue()
             AssistantActionKind.OPEN_BOOKING_GRID -> {
                 venue()
                 if (action.courtId != null && action.quotedHourly != null && args.containsKey("date")) {
                     args.putString("assistantCourtId", id(action.courtId))
                     args.putLong("assistantHourly", action.quotedHourly)
                 }
-                R.id.bookingSlotGridFragment
             }
-            AssistantActionKind.OPEN_RECURRING_BOOKING -> { venue(); R.id.bookingRecurringConfigFragment }
-            AssistantActionKind.OPEN_BOOKING_DETAIL -> { args.putString("bookingId", id(action.bookingId)); R.id.bookingDetailFragment }
-            else -> error("ASSISTANT_ACTION_NOT_SUPPORTED")
+            AssistantActionKind.OPEN_BOOKING_DETAIL -> args.putString("bookingId", id(action.bookingId))
+            AssistantActionKind.OPEN_MY_BOOKINGS -> Unit
+            AssistantActionKind.OPEN_GUIDE -> error("ASSISTANT_ACTION_NOT_SUPPORTED")
         }
         controller.navigate(target, args, navOptions { launchSingleTop = true })
+    }
+
+    internal fun destinationFor(kind: AssistantActionKind): Int = when (kind) {
+        AssistantActionKind.OPEN_SEARCH -> R.id.courtSearchFragment
+        AssistantActionKind.OPEN_MY_BOOKINGS -> R.id.myBookingsFragment
+        AssistantActionKind.OPEN_VENUE -> R.id.nav_court_detail
+        AssistantActionKind.OPEN_BOOKING_GRID -> R.id.bookingSlotGridFragment
+        AssistantActionKind.OPEN_RECURRING_BOOKING -> R.id.bookingRecurringConfigFragment
+        AssistantActionKind.OPEN_BOOKING_DETAIL -> R.id.bookingDetailFragment
+        AssistantActionKind.OPEN_GUIDE -> error("ASSISTANT_ACTION_NOT_SUPPORTED")
     }
 }
