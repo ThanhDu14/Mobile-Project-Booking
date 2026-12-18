@@ -31,6 +31,20 @@ adb install --user 0 -t --no-incremental "$apk"
 trap cleanup EXIT
 adb install --user 0 -t --no-incremental "$tests"
 testsInstalled=yes
+if [[ ${1:-} == screens ]]; then
+  dir=${2:?Expected a new evidence directory}
+  mkdir "$dir"
+  suite=com.example.booking_app.feature.assistant
+  result=$(adb shell am instrument -w -e assistantStorageChecks true -e dubaiCapture true \
+    -e class "$suite.AssistantScreensUiTest,$suite.AssistantV2Test#directQuestionsSurviveAnOutage,$suite.AssistantV2Test#switchingAccountPreventsCrossUserBookingsAndWritesNothing" "$testapp/$runner")
+  echo "$result"
+  grep -Fq 'OK (3 tests)' <<<"$result"
+  for name in dubai-{360,600}-{light,dark}.png; do
+    adb exec-out run-as "$app" cat "files/$name" >"$dir/$name"
+    test -s "$dir/$name"
+  done
+  exit 0
+fi
 method=directQuestionsSurviveAnOutage
 args=()
 if [[ -n ${DUBAI_TEST_SESSION:-} ]]; then

@@ -2,6 +2,9 @@ package com.example.booking_app.feature.assistant
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
@@ -76,13 +79,44 @@ class AssistantScreensUiTest {
             val assistantView = requireNotNull(root)
             val widthSpec = View.MeasureSpec.makeMeasureSpec(dp(themed, widthDp), View.MeasureSpec.EXACTLY)
             val heightSpec = View.MeasureSpec.makeMeasureSpec(dp(themed, 800), View.MeasureSpec.EXACTLY)
-            assistantView.measure(widthSpec, heightSpec)
-            assistantView.layout(0, 0, assistantView.measuredWidth, assistantView.measuredHeight)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                assistantView.findViewById<TextView>(R.id.usage).text = themed.getString(R.string.assistant_usage, 20, 20)
+                assistantView.measure(widthSpec, heightSpec)
+                assistantView.layout(0, 0, assistantView.measuredWidth, assistantView.measuredHeight)
+                for (id in listOf(R.id.options, R.id.close, R.id.send)) {
+                    val button = assistantView.findViewById<View>(id)
+                    val icon = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+                    button.draw(Canvas(icon))
+                    // Sample only the centre, excluding the rounded edge and any shadow.
+                    val radius = dp(themed, 12)
+                    var low = 1f
+                    var high = 0f
+                    for (x in -radius..radius) for (y in -radius..radius) {
+                        val pixel = icon.getPixel(button.width / 2 + x, button.height / 2 + y)
+                        val luminance = Color.luminance(androidx.core.graphics.ColorUtils.compositeColors(pixel, surface))
+                        low = minOf(low, luminance)
+                        high = maxOf(high, luminance)
+                    }
+                    icon.recycle()
+                    assertTrue("Invisible ${themed.resources.getResourceEntryName(id)} at ${widthDp}dp dark=$dark",
+                        (high + 0.05f) / (low + 0.05f) >= 3f)
+                }
+                if (InstrumentationRegistry.getArguments().getString("dubaiCapture") == "true") {
+                    check(baseContext.packageName == "com.example.booking_app.adminlocal")
+                    val bitmap = Bitmap.createBitmap(assistantView.width, assistantView.height, Bitmap.Config.ARGB_8888)
+                    assistantView.draw(Canvas(bitmap))
+                    val mode = if (dark) "dark" else "light"
+                    baseContext.openFileOutput("dubai-$widthDp-$mode.png", Context.MODE_PRIVATE).use {
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                    bitmap.recycle()
+                }
+            }
 
             val minTouchPx = dp(themed, 48)
             val options = assistantView.findViewById<ImageButton>(R.id.options)
             val close = assistantView.findViewById<ImageButton>(R.id.close)
-            val send = assistantView.findViewById<MaterialButton>(R.id.send)
+            val send = assistantView.findViewById<ImageButton>(R.id.send)
             val usage = assistantView.findViewById<TextView>(R.id.usage)
             val error = assistantView.findViewById<TextView>(R.id.error)
             val messages = assistantView.findViewById<View>(R.id.messages)

@@ -10,8 +10,8 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_title" android:textColor="@color/sn_ink" android:textSize="22sp" android:textStyle="bold" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_tagline" android:textColor="@color/sn_ink_muted" android:textSize="12sp" />
         </LinearLayout>
-        <ImageButton android:id="@+id/options" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_more_vert_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_options" />
-        <ImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_close" />
+        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/options" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_more_vert_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_options" />
+        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_close" />
     </LinearLayout>
     <TextView android:id="@+id/usage" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@color/sn_surface_sunken" android:textColor="@color/sn_ink_muted" android:textSize="12sp" android:accessibilityLiveRegion="polite" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
@@ -62,6 +62,15 @@
         <com.google.android.material.textfield.TextInputLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="@string/assistant_input_hint" app:boxCornerRadiusTopStart="24dp" app:boxCornerRadiusTopEnd="24dp" app:boxCornerRadiusBottomStart="24dp" app:boxCornerRadiusBottomEnd="24dp">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:maxLines="3" android:inputType="textCapSentences|textMultiLine" android:imeOptions="actionSend" android:saveEnabled="false" />
         </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.button.MaterialButton android:id="@+id/send" android:layout_width="52dp" android:layout_height="52dp" android:minWidth="48dp" android:layout_marginStart="8dp" android:layout_marginBottom="4dp" android:insetTop="0dp" android:insetBottom="0dp" app:cornerRadius="26dp" app:icon="@drawable/ic_send_24" app:iconPadding="0dp" app:iconGravity="textStart" android:paddingStart="14dp" android:paddingEnd="14dp" android:contentDescription="@string/assistant_send" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/send"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/assistant_send_background"
+            android:contentDescription="@string/assistant_send"
+            android:src="@drawable/ic_send_24"
+            app:tint="@color/sn_on_court" />
     </LinearLayout>
 </LinearLayout>
