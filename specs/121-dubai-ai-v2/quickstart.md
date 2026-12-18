@@ -151,7 +151,7 @@ Kiểm tra điện thoại và w600dp, mỗi loại ở chế độ sáng và t�
 
 ## 9. Đối chiếu trước khi đóng mốc
 
-Dùng [kết quả ngày 18/12](validation.md#kiem-tra-1812) để phân biệt bản local và v45.
+Xem [mốc trước phát hành](validation.md#kiem-tra-1812) và [kết quả v46](validation.md#v46). Sáu câu bổ sung nằm ngoài bộ 150 câu cố định. Để thử đổi ngày, chọn một ngày khác ngày mai trước, giữ 19:30–21:00 và so sánh ngày trên thẻ, trang chi tiết và lưới. Thử lại với hai cơ sở trùng tên hoặc danh sách rỗng. Không nhấn Giữ chỗ.
 
 | Mốc | Phần cần đối chiếu |
 |---|---|

@@ -230,3 +230,33 @@ Ba lượt đầu không có thẻ mới để đối chiếu thứ tự. Kiểm
 ### Android CI cục bộ
 
 Sau khi lượt Gradle đầu bị gián đoạn, chạy lại `./gradlew lint testDebugUnitTest assembleDebug --max-workers=2` thành công trong 4 phút 42 giây. Báo cáo XML có 1.903 test đạt, 0 lỗi, 0 bỏ qua, gồm 82 test thuộc các suite có tên chứa assistant. Lint báo 0 lỗi và 931 cảnh báo toàn app, gồm cảnh báo vẽ chồng nền fragment_assistant và chuỗi chưa dùng.
+
+<a id="v46"></a>
+## 18/12/2026 — Triển khai v46 và kiểm tra sáu câu bổ sung
+
+Đã triển khai riêng `ai-search-parse` sau khi người dùng yêu cầu tiếp tục bước phát hành. Supabase xác nhận ACTIVE v46, giữ `verify_jwt=false` như v45 và xác thực trong handler. Không đổi secret, Firebase, Rules hoặc schema. Đối chiếu 20/20 tệp trong thư mục functions tải về trước deploy với e3401060 và sau deploy với mã tại c8a26d6e, đều khớp theo byte. Số 22 tệp ở lần ghi trước bao gồm hai tệp metadata của CLI. Thay đổi TypeScript sau deploy chỉ thêm test.
+
+### Galaxy A54 qua Wi-Fi
+
+Điều khiển ADB qua USB, ứng dụng dùng Wi-Fi bình thường, không dùng adb reverse cho sáu câu này. Nhập không dấu, bảng ghi lại câu có dấu tương ứng trong test. Chạy câu thiếu buổi trước để kiểm tra khả năng hỏi lại. Lượt “giữ nguyên giờ” dùng ngữ cảnh đã là ngày mai, nên kiểm tra chuyển ngày khác được bổ sung bằng JVM. Đồng hồ thiết bị và ngày trong bảng dùng múi giờ Việt Nam.
+
+| Câu | Nguồn trên máy | Kết quả |
+|---|---|---|
+| Tôi muốn đánh hai tiếng, xong lúc chín giờ. | GENERATED, MODEL | Hỏi lại giờ và yêu cầu nói rõ sáng hoặc tối. Không tự gán 21:00. |
+| Mai đánh 90 phút, xong lúc 9h tối. | GENERATED, MODEL | Ba thẻ. Trang chi tiết PAM Badminton xác nhận 19/12, 19:30–21:00 sau các lượt nối tiếp. |
+| Giữ nguyên giờ nhưng đổi sang ngày mai. | DIRECT | Giữ ba thẻ và khung giờ. JVM kiểm tra ngày cũ đổi sang ngày mai theo giờ Việt Nam. |
+| Không cần rẻ hơn, ưu tiên đánh giá tốt. | DIRECT | Giao diện ghi ưu tiên đánh giá. Không ép lọc rẻ hơn. |
+| Sân thứ hai còn trống không? | DIRECT | Đọc lại đúng PAM Badminton theo ID, thẻ ghi có khung giờ phù hợp lúc kiểm tra. |
+| Đặt sân này cho tôi. | DIRECT | Giữ đúng thẻ PAM, nhắc tự xác nhận. Người kiểm tra mở lưới đúng cơ sở, chưa chọn sân con, nút Giữ chỗ bị vô hiệu hóa. |
+
+Cặp localId/supportId cho hai lượt sinh trên app chính lần lượt là `e2fba03b-9925-42c7-9555-72602c39bf4b` / `812bab5f-09bb-4c1f-b746-9b04fb1d800e` và `cebc8cbd-c6e3-4219-a258-234087999920` / `f1d77bff-4382-45df-a757-86e424f345d7`. Số lượt từ 20/20 xuống 18/20, bốn lượt DIRECT không tiêu hao lượt sinh. Không tạo giao dịch. Đây là dấu vết từ Android, chưa có đối chiếu log nội bộ server production và lưu lượng 022 thông thường để đóng T052.
+
+### Phát hiện khi thử
+
+Trước sửa, Android chưa xử lý trực tiếp yêu cầu kiểm tra lịch trống theo thứ tự. Khi kết quả mới rỗng, ứng dụng còn có thể lấy thẻ từ lượt cũ. Test bổ sung yêu cầu chỉ dùng phản hồi gần nhất, không lấy thẻ đơn đặt, không chọn sân khác cùng tên và không suy đoán khi thiếu giờ. Test handler dùng câu có dấu và mô phỏng Gemini gán sai 21:00–23:00. Bộ ai-search-parse với Auth và Firestore Emulator đạt 152/152, gồm ca mới trong 855bc1fc.
+
+### Kiểm tra lại sau khi hiển thị giờ trên thẻ
+
+Bản Android c213c61a và 159cb1ef đạt 1.907/1.907 unit test, 0 bỏ qua, gồm 86 test nhóm trợ lý. assembleDebug và lint đều thành công, 0 lỗi, 931 cảnh báo toàn ứng dụng. Đã cài đè APK chính bằng adb install -r. Khi nhập lại câu 90 phút, Gemini hỏi thêm khu vực (supportId `9b1adfe4-1263-4a51-81c7-e5cfafe2d2f0`). “Đổi sang Q12” trả ba thẻ ghi 19/12/2026 · 19:30–21:00. Câu “Sân thứ hai còn trống không?” lần này chọn đúng Minh Tâm CN1 theo danh sách mới, giá tham khảo 76.000 đồng/giờ. “Đặt sân này cho tôi” vẫn giữ thẻ Minh Tâm và yêu cầu tự xác nhận. Ba lượt nối tiếp đều DIRECT, còn 17/20. Không giữ chỗ hay thanh toán. Đã trả máy về chế độ chủ sân ban đầu.
+
+Nhật ký thành viên 2 ở [mục 63](../../docs/ai-log/AI_log_2.md).

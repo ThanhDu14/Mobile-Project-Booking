@@ -121,4 +121,4 @@ Giữ 48/52 mục đã có bằng chứng. Xem [đợt kiểm tra bổ sung](val
 | T020 | Đã đối chiếu hồi quy tách 022 và 023. Cần hiển thị đủ bốn phản hồi mới trên UI với dữ liệu thử và hoàn tất ma trận lỗi, phục hồi SC-001. |
 | T030 | Có 21 ca dự phòng và 50/50 Wi-Fi đến ViewModel ở bản trước. Cần T020, so sánh thủ công và thời gian đến khung hình cuối. |
 | T051 | Đã lưu bốn ảnh layout trống từ A54, kiểm tra vùng chạm và biểu tượng. Cần các trạng thái còn lại, TalkBack, bàn phím, lưới, số bước và thử với 5 người mới. |
-| T052 | Đã cập nhật tài liệu nhóm và đối chiếu mã v45. Cần hậu kiểm vận hành theo mã sau phát hành, review và merge. |
+| T052 | Đã triển khai [v46](validation.md#v46), xác minh mã nguồn và ghi mã đối chiếu trên A54. Cần đối chiếu log server và hoạt động 022 sau phát hành, review và merge. |

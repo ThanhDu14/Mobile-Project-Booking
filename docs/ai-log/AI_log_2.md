@@ -64,6 +64,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 58 | 2026-11-18 | Thử bản đồ sân (021) trên máy thật và sửa 5 lỗi | 02 |
 | 59 | 2026-11-18 | Bố cục máy tính bảng cho tìm sân và bản đồ (021 T074) | 02 |
 | 60 | 2026-11-19 | Bật 3 cron job trên Supabase sau khi có CRON_SECRET | 04, 06 |
+| 63 | 2026-12-18 | Triển khai DuBai v2 lên Supabase v46, kiểm tra sáu câu nối tiếp và thẻ giờ trên Galaxy A54 | 02, 04 |
 
 
 
@@ -2724,3 +2725,43 @@ Người dùng chọn qua câu hỏi trắc nghiệm ("Vấn đề này bạn h�
 | Đơn vắng mặt vẫn hiện "Còn trả tại sân" | Ẩn dòng này như đơn đã hủy | `28536fd` |
 
 Đã thử lại trên máy: "Nhut" không còn hiện khoảng cách, đứng cuối khi xếp gần nhất, trang chi tiết chỉ hiện địa chỉ; đơn vắng mặt ghi "225.000 đ" và không còn dòng "Còn trả tại sân". Hộp chọn vị trí của chủ sân chỉ kiểm tra bằng unit test (cần tài khoản chủ sân để thử trên máy). Chủ sân "Nhut" vẫn cần nhập lại vị trí đúng.
+
+---
+
+## Mục 63: Triển khai DuBai v2 lên Supabase và kiểm tra sáu câu trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-18 |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – Trợ lý DuBai (023), 04 – Kiểm tra khung giờ (040) |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Tiếp tục triển khai riêng `ai-search-parse`, kiểm chứng trên Galaxy A54 qua Wi-Fi, thử cả sáu câu đề xuất và ghi vào nhật ký thành viên 2.
+
+### Phần đã áp dụng
+
+- Đối chiếu nguồn trước và sau phát hành. Supabase chuyển v45 → v46, ACTIVE, 20/20 tệp nguồn khớp. Giữ nguyên khóa DuBai và 022, cấu hình JWT, Firebase và Rules. Bản triển khai chứa sửa lỗi giá và thời lượng từ 5bbf6ea8, phiên bản chuẩn hóa cache 12.
+- `855bc1fc` thêm test cho trường hợp Gemini trả nhầm 21:00–23:00. Dùng thời lượng và mốc kết thúc rõ ràng để tính lại giờ, hỏi lại nếu thiếu buổi.
+- `c213c61a` xử lý đổi ngày, ưu tiên đánh giá và hỏi lịch trống theo thứ tự trên điện thoại. Chỉ lấy thẻ cơ sở từ phản hồi gần nhất. Khi đủ ngày giờ, đọc lại và so mã cơ sở để tránh nhầm tên trùng. Khi danh sách mới rỗng, không quay về thẻ cũ.
+- `159cb1ef` hiển thị ngày giờ trực tiếp trên thẻ, loại kết quả thiếu hoặc khác khung giờ đang tìm. Không tự chọn sân con, giữ chỗ hay thanh toán.
+
+### Kiểm tra và giới hạn
+
+| Câu hỏi | Kết quả quan sát |
+|---|---|
+| Mai đánh 90 phút, xong lúc 9h tối. | Tính 19:30–21:00 ngày 19/12. Trang chi tiết xác nhận đúng giờ. Khi thử lại không nêu quận, Gemini hỏi thêm khu vực. “Đổi sang Q12” giữ giờ và hiện ba thẻ đúng ngày. |
+| Tôi muốn đánh hai tiếng, xong lúc chín giờ. | Hỏi lại giờ và buổi, không đoán sáng hay tối. |
+| Không cần rẻ hơn, ưu tiên đánh giá tốt. | Chuyển sang ưu tiên đánh giá, không tự hạ mức trần. |
+| Giữ nguyên giờ nhưng đổi sang ngày mai. | Giữ giờ trên máy. Trong vòng này ngày đã là ngày mai, kiểm tra đổi từ ngày khác bằng JVM. |
+| Sân thứ hai còn trống không? | Chọn PAM Badminton trong danh sách đầu và đọc lại lịch. |
+| Đặt sân này cho tôi. | Giữ thẻ và nhắc người chơi tự xác nhận. Mở lưới PAM chỉ để xem, không chọn sân con. Nút Giữ chỗ bị vô hiệu hóa. |
+
+Android nhập không dấu bằng ADB qua USB, lưu lượng ứng dụng qua Wi-Fi. Các bài kiểm thử tự động dùng câu có dấu. Sáu câu dùng hai lượt Gemini và bốn lượt trực tiếp. Lần kiểm tra lại thẻ mới dùng thêm một lượt Gemini. Bộ đếm từ 20/20 còn 17/20. Không dùng dữ liệu cá nhân để xây bộ kiểm thử.
+
+Đã chạy 152/152 test ai-search-parse với Firebase Emulator và 1.907/1.907 unit test Android, gồm 86 test nhóm trợ lý. Xem [chi tiết kiểm chứng v46](../../specs/121-dubai-ai-v2/validation.md#v46). Giữ T020, T030, T051 và T052 mở vì còn thiếu bằng chứng UI, thời gian hiển thị, TalkBack, thử với năm người mới và đối chiếu vận hành sau phát hành.
+
+Khi thử lại trên APK cuối, sân thứ hai của danh sách Quận 12 là Minh Tâm CN1 thay cho PAM. DuBai đọc đúng thẻ mới và giữ ngày 19/12/2026, 19:30–21:00. Đã trả máy về chế độ chủ sân. assembleDebug và lint thành công, 0 lỗi và 931 cảnh báo lint toàn app.
