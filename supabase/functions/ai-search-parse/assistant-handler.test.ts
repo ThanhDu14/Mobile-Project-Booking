@@ -755,3 +755,36 @@ Deno.test("personal landmark queries ask for location instead of silently sortin
   assertEquals(reply.missingField, "location");
   assertEquals(reply.patch, {});
 });
+
+Deno.test("90 minutes before 9pm tomorrow and ambiguous nine o'clock stay distinct", async () => {
+  for (const [text, expected] of [
+    ["Mai đánh 90 phút, xong lúc 9h tối.", "window"],
+    ["Tôi muốn đánh hai tiếng, xong lúc chín giờ.", "clarify"],
+  ]) {
+    const h = setup();
+    h.deps.provider = () => ({
+      count: async () => 100,
+      generate: async () => ({
+        output: {
+          intent: "SEARCH",
+          patch: { startTime: "2100", endTime: "2300" },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
+    });
+    const result = await (await h.send({ ...message(), text })).json();
+    assertEquals(result.intent, "SEARCH");
+    if (expected === "window") {
+      assertEquals(result.patch, {
+        date: "2026-12-06",
+        startTime: "1930",
+        endTime: "2100",
+      });
+      assertEquals(result.missingField ?? null, null);
+    } else {
+      assertEquals(result.patch, {});
+      assertEquals(result.missingField, "time");
+    }
+  }
+});
