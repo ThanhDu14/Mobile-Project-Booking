@@ -335,3 +335,30 @@ Deno.test("tieng Viet, price ranges, bare range left hour and today cues canonic
   assertEquals(isPersonalLandmarkQuery("Sân nào gần chỗ làm của mình?"), true);
   assertEquals(isPersonalLandmarkQuery("Có sân nào gần đây không?"), false);
 });
+
+Deno.test("pronouns and open bounds do not supply a start time", () => {
+  for (const text of [
+    "Tôi muốn đánh hai tiếng, xong lúc chín giờ",
+    "Tìm sân từ 6h tới 8h",
+    "Toi muon danh hai tieng, xong luc chin gio",
+    "Tìm sân từ 18h đánh 75 phút",
+    "Tìm sân cho tôi từ 6h đến 8h",
+    "Tìm sân đánh hai tiếng sau 18h",
+    "Tìm sân đánh hai tiếng, xong lúc 21h sáng",
+    "Tìm sân 19h đến 21h, kết thúc trước 20h",
+  ]) {
+    assertEquals(analyzeVietnameseTimeWindow(text), { kind: "MISSING_TIME" }, text);
+  }
+});
+
+Deno.test("each clock keeps its own period and minute durations are exact", () => {
+  for (const [text, startTime, endTime] of [
+    ["Tối đánh cầu hai tiếng từ 7h", "1900", "2100"],
+    ["Tôi muốn tìm sân từ sáu giờ đến tám giờ sáng", "0600", "0800"],
+    ["Tìm sân từ 11h sáng đến 1h chiều", "1100", "1300"],
+    ["Mai đánh cầu 90 phút, xong lúc chín giờ tối", "1930", "2100"],
+    ["Đánh cầu hai tiếng 30 phút từ 18h", "1800", "2030"],
+  ]) {
+    assertEquals(analyzeVietnameseTimeWindow(text), { kind: "WINDOW", startTime, endTime }, text);
+  }
+});

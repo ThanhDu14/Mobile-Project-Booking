@@ -179,7 +179,7 @@ function parseClockToken(
   if (!m) return { kind: "INVALID" };
   let rawHour: number | undefined;
   let minute = 0;
-  let localPeriod = m[10] ?? null;
+  const localPeriod = m[9] ?? null;
   if (m[1] != null) {
     rawHour = Number(m[1]);
     const minStr = m[3] ?? m[4] ?? m[5];
@@ -250,7 +250,14 @@ export type TimeWindowAnalysis =
 
 /** Extracts an unambiguous 30-min-aligned playing window (>=60m) from Vietnamese time/duration cues. */
 export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
-  const n = normalize(appPart(text));
+  // Keep pronouns distinct from "tối" before removing Vietnamese accents.
+  const n = normalize(
+    appPart(text).normalize("NFC")
+      .replace(/(?<!\p{L})tôi(?!\p{L})/giu, "minh")
+      .replace(/(?<!\p{L})tới(?!\p{L})/giu, "den")
+      .replace(/\btoi (?=muon|can|dinh|tim|danh|choi|co|tu |luc )/gi, "minh")
+      .replace(/\b(?:cho|giup|cua) toi\b/gi, "minh"),
+  );
   // Remove price-per-hour phrases so "100k/gio" or "80k mot gio" are never treated as clock hours.
   let stripped = n.replace(
     /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
@@ -259,12 +266,20 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
   // Remove date expressions, court labels, language/fame phrases, and time carry-forward cues ("giữ nguyên giờ").
   stripped = stripped
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{4})?\b/g, " ")
-    .replace(/\bsan\s+(?:so\s+)?\d{1,3}\b/g, " ")
+    .replace(/\bsan\s+(?:so\s+)?\d{1,3}\b(?!\s*(?:phut|tieng|gio)\b)/g, " ")
     .replace(/\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g, " ")
     .replace(/\b(?:giu nguyen|van|nhu)\s+(?:khung\s+)?gio(?:\s+(?:cu|do|nay))?\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
+  // Convert standalone minute durations, leaving "hai tiếng 30 phút" intact.
+  stripped = stripped.replace(/\b(\d+)\s*phut\b/g, (match, digits, index) => {
+    if (/\b(?:tieng|gio)\s*$/.test(stripped.slice(0, index))) return match;
+    return Number(digits) % 30 === 0 ? String(Number(digits) / 60) + " tieng" : match;
+  });
+  if (/\b\d+\s*phut\b/.test(stripped.replace(/\b(?:tieng|gio)\s*30\s*phut\b/g, ""))) {
+    return { kind: "MISSING_TIME" };
+  }
   const hasTimeSignal =
     /\b(?:tieng|gio|ruoi)\b|\b\d{1,2}\s*(?:h\b|h[0-5]\d\b|:)/
       .test(stripped);
@@ -303,7 +318,7 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
       if (!Number.isFinite(hours) || hours <= 0 || hours > 12) {
         return { kind: "MISSING_TIME" };
       }
-      const mins = Math.round(hours * 60) + (m[2] ? 30 : 0);
+      const mins = hours * 60 + (m[2] ? 30 : 0);
       if (mins < 60 || mins % 30 !== 0) return { kind: "MISSING_TIME" };
       if (durationMinutes != null && durationMinutes !== mins) {
         return { kind: "MISSING_TIME" };
@@ -319,10 +334,10 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
     .replace(/\s+/g, " ")
     .trim();
 
-  // Check "truoc <time>" or "sau <time>" open boundaries without a range/duration pair.
-  const hasBeforeEnd = new RegExp(`\\btruoc\\s+${timeAtomPattern}`).test(
-    withoutDur,
-  );
+  // Inequalities cannot be represented by a single exact window.
+  if (new RegExp(`\\b(?:truoc|sau)(?:\\s+luc)?\\s+${timeAtomPattern}`).test(withoutDur)) {
+    return { kind: "MISSING_TIME" };
+  }
 
   // Extract explicit ranges: "(tu)? <T1> (den|toi|-) <T2>", allowing bare hour in T1 when paired with an explicit clock T2.
   const bareLeftAtom = `(?:\\d{1,2}|${timeAtomPattern})`;
@@ -382,9 +397,6 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
   }
 
   if (badClock) return { kind: "MISSING_TIME" };
-  if (hasBeforeEnd && (starts.length === 0 || ends.length === 0)) {
-    return { kind: "MISSING_TIME" };
-  }
   if (new Set(starts).size > 1 || new Set(ends).size > 1) {
     return { kind: "MISSING_TIME" };
   }

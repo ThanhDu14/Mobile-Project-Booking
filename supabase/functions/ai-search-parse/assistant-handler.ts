@@ -580,6 +580,12 @@ export async function handleAssistant(
         });
         return matches.length === 1 ? matches[0].id : null;
       })();
+      if (
+        parsed.intent === "SEARCH" && parsed.patch.sort === "PRICE_ASC" &&
+        canonical.includes("khong can gia re")
+      ) {
+        delete parsed.patch.sort;
+      }
       if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
         parsed.patch.sort ??= "RATING";
         if (explicitDistrictMatch) {

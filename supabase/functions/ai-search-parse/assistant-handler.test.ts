@@ -585,7 +585,7 @@ Deno.test("cheapest price preference is recovered when omitted by model unless n
     generate: async () => ({
       output: {
         intent: "SEARCH",
-        patch: { districtId: "q10", sort: "RATING" },
+        patch: { districtId: "q10", sort: "PRICE_ASC" },
       },
       usage: 120,
       finishReason: "STOP",
