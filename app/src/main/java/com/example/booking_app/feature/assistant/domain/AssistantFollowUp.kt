@@ -37,8 +37,9 @@ object AssistantFollowUp {
             changedVenue -> base.copy(courtLabel = null)
             else -> base
         }
-        val merged = compatible.merge(update)
-        if (Regex("""\bre hon\b""").containsMatchIn(n)) {
+        val negated = Regex("""\b(?:khong(?: can| muon| phai| uu tien)?|dung (?:chon|tim|lay)|bo qua) (?:san |noi |cho )?(?:gia )?re hon\b""").containsMatchIn(n)
+        val merged = compatible.merge(if (negated && update.sort == "PRICE_ASC") update.copy(sort = null) else update)
+        if (!negated && Regex("""\bre hon\b""").containsMatchIn(n)) {
             if (lastHourly == null || lastHourly <= 0 || base.priceUnit == AssistantPriceUnit.TOTAL) return null
             val max = minOf(lastHourly - 1, base.priceMax ?: Long.MAX_VALUE)
             if ((base.priceMin ?: 0) > max) return null
@@ -78,8 +79,9 @@ object AssistantFollowUp {
                     return Filter(previous.copy(priceMin = null, priceMax = null, priceUnit = null))
                 "bo loc quan", "tat ca cac quan" ->
                     return Filter(previous.copy(districtId = null, courtLabel = null, venueQuery = null))
-                "gia re nhat", "uu tien gia re", "sap xep theo gia" ->
-                    return Filter(previous.copy(sort = "PRICE_ASC"))
+                "gia re nhat", "uu tien gia re", "sap xep theo gia", "gia mem", "tiet kiem nhat",
+                "re nhat", "it ton tien", "it ton tien nhat", "uu tien san phu hop tui tien" ->
+                    return Filter(previous.copy(sort = "PRICE_ASC"), needsUnit = context.pendingField == "priceUnit")
             }
             change.matchEntire(n)?.let {
                 val name = it.groupValues[1].replace(Regex("""^q\s*(?=\d)"""), "")

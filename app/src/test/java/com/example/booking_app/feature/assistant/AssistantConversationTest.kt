@@ -34,6 +34,47 @@ class AssistantConversationTest {
         assertEquals(hours, AssistantFollowUp.verifiedMerge(AssistantPatch(), hours, "Tìm sân từ 18h đến 20h", null))
     }
 
+    @Test fun cheapFollowUpsKeepAreaRangeAndPendingUnit() = runTest {
+        val basic = AssistantViewModelGuideTest.Reader()
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by basic {
+            override suspend fun namedDistrictId(name: String) = if (name == "tan binh") "tb" else null
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                return basic.search(patch, options)
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        for (turn in listOf("Tim san Q12 tu 80k den 120k/gio", "Doi sang Tan Binh", "Gia re nhat")) {
+            vm.send(turn)
+            runCurrent()
+        }
+        assertEquals(3, seen.size)
+        assertEquals("tb", seen.last().districtId)
+        assertEquals(80000L, seen.last().priceMin)
+        assertEquals(120000L, seen.last().priceMax)
+        assertEquals("PRICE_ASC", seen.last().sort)
+        vm.send("Dưới 100k")
+        runCurrent()
+        vm.send("Giá mềm")
+        runCurrent()
+        assertEquals(3, seen.size)
+        vm.send("Mỗi giờ")
+        runCurrent()
+        assertEquals(4, seen.size)
+        assertEquals(99999L, seen.last().priceMax)
+        assertEquals("tb", seen.last().districtId)
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test fun negatedComparisonDoesNotImposeLowerCap() {
+        val base = AssistantPatch(priceMax = 120000, priceUnit = AssistantPriceUnit.HOUR, sort = "RATING")
+        val result = AssistantFollowUp.verifiedMerge(base, AssistantPatch(sort = "PRICE_ASC"),
+            "Không cần rẻ hơn, ưu tiên đánh giá tốt", 90000)
+        assertEquals(base, result)
+    }
+
     @Test fun twentyPlayerConversations() = runTest {
         data class Case(val next: String, val area: String?, val min: Long? = null, val max: Long? = null)
         // Each conversation starts in Q12 with a strict hourly cap.
