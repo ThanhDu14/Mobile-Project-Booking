@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.assistant
 
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
 import com.example.booking_app.core.session.*
 import com.example.booking_app.core.testing.MainDispatcherRule
 import com.example.booking_app.feature.assistant.domain.*
@@ -73,6 +75,77 @@ class AssistantConversationTest {
         val result = AssistantFollowUp.verifiedMerge(base, AssistantPatch(sort = "PRICE_ASC"),
             "Không cần rẻ hơn, ưu tiên đánh giá tốt", 90000)
         assertEquals(base, result)
+    }
+
+    @Test fun ordinalAvailabilityAndBookingUseOnlyLatestVenueCards() = runTest {
+        val cards = listOf("A", "B").map {
+            AssistantCard(it, "Tân Bình", AssistantAction(
+                AssistantActionKind.OPEN_VENUE, venueId = it))
+        }
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                return AssistantPresentation.create("Danh sách", if (patch.districtId == "q1") emptyList() else cards, sourceVersion = "020")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        fun ask(text: String): AssistantMessage {
+            vm.send(text)
+            runCurrent()
+            assertTrue(api.calls.isEmpty())
+            return vm.uiState.value.messages.last().also { assertFalse(it.fromUser) }
+        }
+        ask("Tìm sân Q12")
+        ask("Giá rẻ nhất")
+        ask("Không cần rẻ hơn, ưu tiên đánh giá tốt.")
+        assertEquals("RATING", seen.last().sort)
+        assertNull(seen.last().priceMax)
+        val availability = ask("Sân thứ hai còn trống không?")
+        assertEquals("B", availability.cards.single().action?.venueId)
+        assertTrue(availability.text.contains("ngày") && availability.text.contains("giờ"))
+        val safe = ask("Đặt sân này cho tôi.")
+        assertEquals("B", safe.cards.single().action?.venueId)
+        assertTrue(safe.text.contains("không tự động"))
+        ask("Tìm sân Q1")
+        assertTrue(ask("Sân thứ hai còn trống không?").cards.isEmpty())
+        assertTrue(ask("Đặt sân này cho tôi.").cards.isEmpty())
+    }
+
+    @Test fun tomorrowKeepsPreviousHoursButNeverInventsThem() = runTest {
+        val ctx = AssistantContext(intent = AssistantIntent.SEARCH)
+        val prior = AssistantPatch(date = "2026-12-12", startTime = "1930", endTime = "2100", districtId = "q12")
+        val question = "Giữ nguyên giờ nhưng đổi sang ngày mai."
+        val day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1).toString()
+        val reader = AssistantViewModelGuideTest.Reader()
+        assertEquals(prior.copy(date = day), AssistantFollowUp.filters(question, ctx, prior, reader)?.patch)
+        assertNull(AssistantFollowUp.filters(question, ctx, AssistantPatch(), reader))
+    }
+
+    @Test fun timedOrdinalRechecksTheVenueIdEvenWithDuplicateNames() = runTest {
+        val seen = mutableListOf<AssistantPatch>()
+        fun card(id: String) = AssistantCard("Cơ sở A", "Sân mẫu", AssistantAction(
+            AssistantActionKind.OPEN_VENUE, venueId = id))
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                val cards = if (seen.size == 1) listOf(card("a"), card("b")) else listOf(card("a"))
+                return AssistantPresentation.create("Kết quả", cards, sourceVersion = "020")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        vm.send("Sân 1 tại Cơ sở A ngày 20/12/2026 từ 18h đến 20h còn trống không?")
+        runCurrent()
+        vm.send("Sân thứ hai còn trống không?")
+        runCurrent()
+        assertEquals(2, seen.size)
+        assertEquals("1800", seen.last().startTime)
+        assertEquals("2000", seen.last().endTime)
+        assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
+        assertTrue(vm.uiState.value.messages.last().text.contains("chưa xác nhận"))
+        assertTrue(api.calls.isEmpty())
     }
 
     @Test fun twentyPlayerConversations() = runTest {

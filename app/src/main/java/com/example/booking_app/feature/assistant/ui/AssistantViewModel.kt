@@ -230,22 +230,49 @@ class AssistantViewModel @Inject constructor(
             }
             val previousCards = state.value.messages.asSequence()
                 .filter { !it.fromUser && it.conversationId == current.conversationId }
-                .lastOrNull { it.cards.isNotEmpty() }?.cards.orEmpty()
+                .lastOrNull()?.cards.orEmpty()
+                .takeIf { cards ->
+                    cards.all { card ->
+                        val action = card.action
+                        action?.venueId != null && (action.kind == AssistantActionKind.OPEN_VENUE ||
+                            action.kind == AssistantActionKind.OPEN_BOOKING_GRID)
+                    }
+                }
+                .orEmpty()
             if (AssistantSearchHints.isOrdinalSelection(text)) {
                 val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
                 val result = if (idx != null) {
                     val chosen = previousCards[idx]
+                    val selected = base.copy(venueQuery = chosen.title)
+                    val availability = AssistantSearchHints.asksOrdinalAvailability(text)
+                    val missing = when {
+                        !availability -> null
+                        selected.startTime == null || selected.endTime == null -> "time"
+                        selected.date == null -> "date"
+                        else -> null
+                    }
                     operations.ifCurrent(current) {
                         if (valid(current)) {
-                            patch = base.copy(venueQuery = chosen.title)
-                            context = AssistantContext.of(AssistantIntent.SEARCH, null, patch)
+                            patch = selected
+                            context = AssistantContext.of(AssistantIntent.SEARCH, missing, selected)
                         }
                     }
-                    AssistantPresentation.create(
-                        text = "Bạn đã chọn ${chosen.title}. Bấm Xem cơ sở bên dưới để kiểm tra giá, khung giờ và tự xác nhận đặt sân.",
-                        cards = listOf(chosen),
-                        sourceVersion = "023",
-                    )
+                    if (availability && missing == null) {
+                        val fresh = reader.search(selected, AssistantSearchOptions())
+                        val match = fresh.cards.singleOrNull { it.action?.venueId == chosen.action?.venueId }
+                        if (match == null) AssistantPresentation.create(
+                            "Mình chưa xác nhận được giờ trống ở ${chosen.title}. Bạn thử đổi khung giờ nhé.",
+                            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
+                        else AssistantPresentation.create("Mình vừa kiểm tra khung giờ bạn chọn tại ${chosen.title}.",
+                            cards = listOf(match), sourceVersion = "020", checkedAtMillis = fresh.checkedAtMillis, complete = fresh.complete)
+                    } else {
+                        val prompt = when {
+                            !availability -> "Bạn đã chọn ${chosen.title}. Bấm Xem cơ sở bên dưới để kiểm tra giá, khung giờ và tự xác nhận đặt sân."
+                            selected.date == null && missing == "time" -> "Bạn muốn kiểm tra ${chosen.title} ngày nào, từ mấy giờ đến mấy giờ?"
+                            else -> "${chosen.title}: " + question(requireNotNull(missing))
+                        }
+                        AssistantPresentation.create(prompt, cards = listOf(chosen), sourceVersion = "023")
+                    }
                 } else {
                     AssistantPresentation.create(
                         text = if (previousCards.isEmpty()) "Chưa có danh sách sân gợi ý nào trước đó. Bạn hãy tìm hoặc chọn một cơ sở trước nhé."

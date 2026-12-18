@@ -36,10 +36,13 @@ object AssistantSearchHints {
     private val ordinalSelection = Regex(
         """^(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai )?san (dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]|[123])$|^san (dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung)$"""
     )
-    fun isOrdinalSelection(text: String) = ordinalSelection.matches(normalize(text))
+    private val availabilitySuffix = Regex(""" con (?:trong|cho)(?: khong)?$""")
+    fun asksOrdinalAvailability(text: String) = availabilitySuffix.containsMatchIn(normalize(text)) && isOrdinalSelection(text)
+    private fun ordinalMatch(text: String) = ordinalSelection.matchEntire(normalize(text).replace(availabilitySuffix, ""))
+    fun isOrdinalSelection(text: String) = ordinalMatch(text) != null
     fun ordinalCardIndex(text: String, count: Int): Int? {
         if (count <= 0) return null
-        val m = ordinalSelection.matchEntire(normalize(text)) ?: return null
+        val m = ordinalMatch(text) ?: return null
         val token = m.groupValues[1].ifEmpty { m.groupValues[2] }
         return when (token) {
             "dau tien", "thu nhat", "thu 1", "1" -> 0

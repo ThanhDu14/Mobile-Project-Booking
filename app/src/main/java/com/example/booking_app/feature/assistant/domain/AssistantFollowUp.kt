@@ -75,6 +75,14 @@ object AssistantFollowUp {
         }
         if (searching) {
             when (n) {
+                "khong can re hon uu tien danh gia tot", "uu tien danh gia tot", "uu tien danh gia cao" ->
+                    return Filter(previous.copy(sort = "RATING"), needsUnit = context.pendingField == "priceUnit")
+                "giu nguyen gio nhung doi sang ngay mai", "giu nguyen gio doi sang ngay mai",
+                "giu nguyen gio doi sang mai", "giu nguyen gio ngay mai" -> {
+                    if (previous.startTime == null || previous.endTime == null) return null
+                    val tomorrow = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1)
+                    return Filter(previous.copy(date = tomorrow.toString()), needsUnit = context.pendingField == "priceUnit")
+                }
                 "bo loc gia", "bo gioi han gia", "khong gioi han gia" ->
                     return Filter(previous.copy(priceMin = null, priceMax = null, priceUnit = null))
                 "bo loc quan", "tat ca cac quan" ->
