@@ -46,6 +46,21 @@ class AssistantDomainReaderTest {
         verify(exactly = 4) { search.search(any(), null) }
     }
 
+    @Test fun verifiedWindowAppearsOnCardAndMatchesNavigation() = runTest {
+        val patch = AssistantPatch(date = "2026-12-19", startTime = "1930", endTime = "2100")
+        val window = requireNotNull(com.example.booking_app.core.schedule.BookingSearchWindow.parse("20261219", "1930", "2100"))
+        val venue = HomeVenue("v1", "A", "Quận 12", null, 40000, 4.0, 1, windowPricePerHour = 100000, window = window)
+        every { search.search(match { it.window == window }, null) } returns
+            flowOf(CourtSearchPage(listOf(venue, venue.copy(id = "v2", window = null)), complete = true, capped = false))
+        val card = reader().search(patch).cards.single()
+        assertTrue(card.detail.contains("19/12/2026"))
+        assertTrue(card.detail.contains("19:30–21:00"))
+        assertEquals("20261219", card.action?.date)
+        assertEquals("1930", card.action?.startTime)
+        assertEquals("2100", card.action?.endTime)
+        assertEquals(100000L, card.hourlyPrice)
+    }
+
     @Test fun `nearest hands location to native search only on click`() = runTest {
         val result = reader().search(AssistantPatch(sort = "NEAREST"))
         assertEquals(AssistantActionKind.OPEN_SEARCH, result.actions.single().kind)

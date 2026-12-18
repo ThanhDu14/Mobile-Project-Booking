@@ -12,6 +12,7 @@ import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
 import java.time.Instant
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.time.DayOfWeek
 import java.time.ZoneId
@@ -62,10 +63,14 @@ class DomainAssistantReader @Inject constructor(
             priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
             sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true), null).first { it.complete }
         val candidates = page.venues.filterNot { it.id in options.excludeVenueIds }.filter {
-            window == null || patch.courtLabel == null || patch.venueQuery == null ||
-                normalizedSearchText(it.name) == normalizedSearchText(patch.venueQuery)
+            window == null || (it.window == window && (patch.courtLabel == null || patch.venueQuery == null ||
+                normalizedSearchText(it.name) == normalizedSearchText(patch.venueQuery)))
         }
         val selected = if (options.randomPick) listOfNotNull(candidates.randomOrNull()) else candidates.take(options.limit)
+        val windowLabel = window?.let {
+            val day = it.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
+            "$day · ${it.start.format()}–${it.end.format()}"
+        }
         val cards = selected.map { venue ->
             val action = when {
                 patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
@@ -82,7 +87,7 @@ class DomainAssistantReader @Inject constructor(
             AssistantCard(venue.name, (venue.districtName ?: "") + price + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
                 (if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
-                else "\nCó khung giờ phù hợp khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
+                else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
             if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận hoặc mức giá."
