@@ -111,3 +111,14 @@ Sau P0, US3 và US4 độc lập về nghiệp vụ. Tuần tự hóa thay đổ
 ## Implementation Strategy
 
 Ưu tiên chẩn đoán US1, giao mốc tối thiểu US1 + US2. Chỉ mở rộng hội thoại và thẻ sau SC-001–004. Mỗi nhóm chạy kiểm thử riêng rồi hồi quy. Không đổi secrets, triển khai hoặc bật AI tự động trong tác vụ kiểm thử.
+
+## Rà soát ngày 18/12/2026
+
+Giữ 48/52 mục đã có bằng chứng. Xem [đợt kiểm tra bổ sung](validation.md#kiem-tra-1812). Các mục sau chỉ đạt một phần.
+
+| Mục | Bằng chứng và phần còn thiếu |
+|---|---|
+| T020 | Đã đối chiếu hồi quy tách 022 và 023. Cần hiển thị đủ bốn phản hồi mới trên UI với dữ liệu thử và hoàn tất ma trận lỗi, phục hồi SC-001. |
+| T030 | Có 21 ca dự phòng và 50/50 Wi-Fi đến ViewModel ở bản trước. Cần T020, so sánh thủ công và thời gian đến khung hình cuối. |
+| T051 | Đã lưu bốn ảnh layout trống từ A54, kiểm tra vùng chạm và biểu tượng. Cần các trạng thái còn lại, TalkBack, bàn phím, lưới, số bước và thử với 5 người mới. |
+| T052 | Đã cập nhật tài liệu nhóm và đối chiếu mã v45. Cần hậu kiểm vận hành theo mã sau phát hành, review và merge. |

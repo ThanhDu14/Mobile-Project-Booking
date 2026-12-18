@@ -174,3 +174,59 @@ Bộ câu T031 được cố định tại ecdef91a. Đây là các tình huốn
     - Bổ sung kiểm tra `keephour_tmr` (`Giữ nguyên giờ nhưng đổi sang ngày mai.` -> giữ `1800–2000`, đổi `date=2026-12-14`), `budget100k` (`Tôi có 100k...` -> `priceMax=100000`) và `search30` (`missingField="location"`) qua Gemini thật (`task-1015`).
     - Phát hiện và sửa lỗi điều hướng khi bấm `Xem cơ sở` (`OPEN_VENUE`) tại `DefaultAssistantNavigator.kt` từ `R.id.courtDetailFragment` sang `R.id.nav_court_detail` (`DefaultAssistantNavigatorTest` pass), cài đè `installDebug` và kiểm tra lại trên Galaxy A54: bấm `Xem cơ sở` mở `CLB Cầu Lông Gia Hân` đúng khung chọn sẵn `T2, 14/12 · 19:00 – 21:00` (`90.000 đ/giờ`) và bấm `Lịch đặt của tôi` mở `MyBookingsFragment`, không tạo đơn đặt hay thanh toán.
   - **Còn giữ mở**: **T020** (ma trận lỗi phục hồi SC-001 thực tế trên UI & hồi quy trực tiếp trên production sau sửa điều hướng), **T030** (đóng sau T020), **T051** (5 người dùng thật & ảnh/video) và **T052** (hậu kiểm nhật ký production sau phát hành & review/merge).
+
+<a id="kiem-tra-1812"></a>
+## 18/12/2026 — Kiểm tra bổ sung từ e3401060
+
+### Phạm vi và kết quả
+
+- Lúc bắt đầu, nhánh đã có bản sửa 48b88533 và các thay đổi sau đó. Không còn tệp tạm của ngày 13/12. Supabase báo ai-search-parse ACTIVE v45, verify_jwt=false. Tải mã vào thư mục tạm, so từng byte 22/22 tệp đều khớp với e3401060. Các thay đổi backend trong 5bbf6ea8 chưa triển khai. Không đổi secret, Firebase, Rules, schema hay cấu hình 022.
+- Trước và sau sửa, 10/10 câu GEMINI qua handler local với Gemini thật đều GENERATED. search24 giữ q10 và PRICE_ASC, availability13 giữ q12, ngày mai, 1900–2100. Số liệu 150 câu ngày 13/12 là kết quả tổng hợp theo lớp. Chưa có bộ 150 câu chạy xuyên suốt tới màn hình.
+- Ba test backend trượt trước sửa gồm phủ định bị model ghi đè, nhầm đại từ với buổi tối và mất buổi của từng mốc giờ. Sau sửa, hai tệp kiểm thử liên quan đạt 82/82. Cache chuẩn hóa lên 12. Từ 11h sáng đến 1h chiều cho 1100–1300, 90 phút xong lúc chín giờ tối cho 1930–2100. Hỏi lại khi thiếu buổi, có giới hạn trước/sau hoặc thời lượng không khớp bước 30 phút.
+- Hai test Android trượt trước 55b9e103 và đạt sau sửa. Giữ quận Tân Bình, giá 80.000–120.000 đồng/giờ và PRICE_ASC sau ba lượt không dấu. “Giá mềm” khi đang chờ đơn vị vẫn cần “Mỗi giờ” hoặc “Cả buổi”. “Không cần rẻ hơn” không tự hạ trần.
+- Kiểm tra riêng khóa phụ local lần đầu nhận 503 tại GENERATE (819 ms). Lượt mới G1 thành công sau 1.255 ms. Cả hai đều đếm một lần, sinh một lần. Bốn test assistant-quota đạt, chỉ đổi khóa ở lượt mới khi xác nhận quota ngày. Chưa chứng minh hạn mức độc lập của hai tài khoản.
+
+### A54, Android 14 và gói adminlocal
+
+ADB qua USB, điện thoại kết nối Wi-Fi. Dữ liệu giả, không dùng tài khoản người chơi cho các bài cô lập. Bộ screens đạt 3/3 gồm phục hồi, đổi tài khoản và kiểm tra bố cục. Test bổ sung đã phát hiện biểu tượng gửi không hiện trong bản render 360dp sáng trước sửa. Sau db450d71, cả ba biểu tượng gửi, tùy chọn, đóng có độ tương phản giữa các điểm ảnh trong vùng giữa nút ít nhất 3:1 ở bốn cấu hình.
+
+| Chiều rộng | Sáng | Tối |
+|---|---|---|
+| 360dp | [Ảnh](evidence/dubai-360-light.png) | [Ảnh](evidence/dubai-360-dark.png) |
+| 600dp | [Ảnh](evidence/dubai-600-light.png) | [Ảnh](evidence/dubai-600-dark.png) |
+
+Ảnh vẽ từ layout Android cao 800dp với số lượt giả, chưa phản ánh bàn phím, TalkBack hoặc tương tác của người mới. Chưa có dữ liệu SC-007. Không chạy lại bộ 50 lượt, không quy đổi kết quả ViewModel ngày 13/12 thành SLA.
+
+### T020 và T030
+
+Đã chạy bốn câu với provider giả trước khi chạy thật. Lần đầu G1 thật gặp HTTP 503 tại GENERATE sau 1.275 ms (supportId `7b253420-96dc-49d9-b824-f4f435072dbd`). Android ghi FAILED và FALLBACK. Tạo vòng kiểm chứng mới từ G1 trên cùng APK thử, cả bốn câu đều đạt tại ViewModel. Mỗi lượt có COUNT=1, GENERATE=1, VALIDATE và nguồn GENERATED khớp MODEL trên máy. Thời gian chỉ tính tại server local qua adb reverse.
+
+| Ca | localId | supportId | ms | Token |
+|---|---|---|---:|---:|
+| G1 | 6f17972b-f38f-4ddb-83d5-e4913c0eb5af | 6c9d6cbe-cbb0-46ae-96f2-4944db0ee53a | 2720 | 569 |
+| S1 | 867e1205-6d7c-49a3-8e01-c7760c35c02e | d2888c90-05fb-496a-bc51-727530802d68 | 2352 | 809 |
+| G2 | 5f33a15a-c8cd-4288-a61d-7744ef19ba66 | 251f3de8-d3b7-42f3-8cef-d31bee011bd8 | 1922 | 586 |
+| S2 | 06260980-b563-4a44-ad2c-31a8fcdbd216 | c67d223d-1d6e-4a0b-8674-1023f16072b1 | 1630 | 806 |
+
+Hồi quy bật/tắt độc lập 022 và 023 đạt trước và sau vòng thiết bị với cùng provider giả. Hai lượt chạy riêng handler.test.ts đạt 14 ca và bỏ qua 4 ca cần emulator mỗi lần. Bộ đầy đủ có emulator đã chạy cả bốn ca đó. T020 còn thiếu kiểm tra nội dung trên UI cả bốn câu và ma trận lỗi, phục hồi. T030 vẫn chờ T020 và kiểm tra thời gian hiển thị.
+
+### Kiểm thử tích hợp
+
+`deno check .` đạt. Toàn bộ `deno test -A --no-check` trong supabase/functions đạt 842/842 trong 6 phút 8 giây, gồm 151 ca ai-search-parse và 5 ca admin-integration.local.test.ts. Dùng Supabase local riêng cổng 56321, Auth Emulator 19099, Firestore Emulator 18080, dự án demo-smashnow. Đã tắt các dịch vụ thử sau khi chạy.
+
+### APK chính trên A54 qua Wi-Fi
+
+Cài đè bằng `adb install -r`, giữ phiên đăng nhập. Máy ban đầu ở chế độ chủ sân. Đã chuyển sang người chơi, kiểm tra qua cây UI và log DuBai rồi trả về chủ sân. Cả bốn câu trong cùng hội thoại đều DIRECT, supportId=null, bộ đếm vẫn 20/20. Không đặt, giữ chỗ hay thanh toán.
+
+| Lượt | Câu | Quan sát |
+|---|---|---|
+| 1 | Tim san Q12 tu 80k den 120k/gio | Chưa có gợi ý phù hợp trong phần đã kiểm tra |
+| 2 | Doi sang Tan Binh | Chưa có gợi ý phù hợp |
+| 3 | Gia re nhat | Chưa có gợi ý phù hợp, không tự bỏ khoảng giá |
+| 4 | Duoi 80k/gio | Hai thẻ Tân Bình giá tham khảo 40.000 và 60.000 đồng/giờ, có dòng “Đang ưu tiên giá thấp” |
+
+Ba lượt đầu không có thẻ mới để đối chiếu thứ tự. Kiểm thử JVM xác minh bộ lọc nội bộ sau ba lượt. Lượt thứ tư xác nhận thứ tự thực tế khi có thẻ. Giá tham khảo chưa xác nhận giá theo khung giờ. Đây là kiểm tra ứng dụng với dữ liệu hiện có, tách khỏi bài kiểm tra Gemini cô lập.
+
+### Android CI cục bộ
+
+Sau khi lượt Gradle đầu bị gián đoạn, chạy lại `./gradlew lint testDebugUnitTest assembleDebug --max-workers=2` thành công trong 4 phút 42 giây. Báo cáo XML có 1.903 test đạt, 0 lỗi, 0 bỏ qua, gồm 82 test thuộc các suite có tên chứa assistant. Lint báo 0 lỗi và 931 cảnh báo toàn app, gồm cảnh báo vẽ chồng nền fragment_assistant và chuỗi chưa dùng.

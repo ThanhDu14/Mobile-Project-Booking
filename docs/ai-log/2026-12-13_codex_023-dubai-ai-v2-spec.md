@@ -80,3 +80,14 @@ Phiên tiếp theo kiểm tra hai lỗi diễn giải Gemini (`search24` bỏ s�
   - Kiểm thử trực tiếp app chính trên Galaxy A54 với production `v44–v45`: kiểm tra chu trình tìm kiếm/nối tiếp/ngoài phạm vi/chọn sân thứ 2/chặn đặt hộ/giá rẻ nhất/thời lượng kết thúc 21h/hướng dẫn check-in (`6/20 -> 4/20`), phát hiện và sửa lỗi nút `Xem cơ sở` (`DefaultAssistantNavigator`: `R.id.courtDetailFragment` -> `R.id.nav_court_detail`), kiểm chứng mở thẳng `CLB Cầu Lông Gia Hân` khung `19:00–21:00` và `MyBookingsFragment`.
   - Backend CI + Gemini thật: `dubai-local.sh live` **4/4**, `dubai-interpret.ts live` **10/10**, 28 câu `INTERPRET` **28/28** và `search30` `location` (`task-1015`) nâng tổng 80 câu người chơi lên **80/80**, chặn lạc đề/trộn **40/40**; `ai-search-parse` trên Auth+Firestore Emulator **149/149**; toàn bộ `supabase/functions` trước v45 (bỏ qua `admin-integration.local.test.ts` do xung đột cổng local) **834/834**; `firestore-tests` (`SKIP_BLOCKED=1`) **369/369**.
 - **SpecKit**: Đóng thêm `T037`, `T044`, `T050` (còn giữ mở `T020`, `T030`, `T051` 5 người dùng thật và `T052` hậu kiểm sau phát hành).
+
+### 18/12/2026 — Tiếp tục speckit-implement từ e3401060
+
+Người dùng yêu cầu kiểm tra lại giá rẻ, thời lượng, khả năng phục hồi Gemini và chuỗi tìm sân qua Wi-Fi. Hai lỗi gốc đã có bản sửa trong 48b88533. Đã đối chiếu mã production v45 trước chỉnh sửa, giữ nguyên hai khóa 022, không deploy hay thay đổi dữ liệu đặt sân.
+
+- `5bbf6ea8` sửa nhầm “tôi”, “tới”, “tối”, nhận buổi cho từng mốc giờ, xử lý phút, giới hạn mở và giá bị phủ định. Cache chuẩn hóa v12.
+- `55b9e103` giữ khoảng giá và đơn vị đang chờ khi đổi quận hoặc ưu tiên giá thấp, tránh áp trần “rẻ hơn” khi có phủ định.
+- `db450d71` sửa biểu tượng gửi và tùy chọn. Thêm phép kiểm tra độ tương phản ở vùng giữa biểu tượng và lưu bốn ảnh layout từ gói thử A54.
+- Gemini thật đạt 10/10 câu diễn giải trước và sau sửa. Cả phép thử khóa phụ và vòng thiết bị từng gặp HTTP 503. Đã ghi nhận dự phòng trên máy, kiểm tra lại khóa phụ và chạy lại trọn vòng G1/S1/G2/S2 đạt 4/4 tới ViewModel. Deno đạt 842/842 gồm admin-integration trên Supabase local riêng. A54 qua 3/3 test cô lập. APK chính giữ 20/20 sau bốn lượt DIRECT, đã khôi phục chế độ chủ sân.
+- Xem [bảng đối chiếu và giới hạn](../../specs/121-dubai-ai-v2/validation.md#kiem-tra-1812). Giữ T020, T030, T051 và T052 mở. Không có kết quả từ năm người dùng mới.
+- Android CI cục bộ đạt 1.903/1.903 unit test, assembleDebug thành công. Lint có 0 lỗi và 931 cảnh báo toàn ứng dụng.

@@ -47,6 +47,12 @@ bash scripts/qa/dubai-device.sh
 
 Lệnh đầu chạy trực tiếp handler Deno với Firestore và xác thực trong bộ nhớ. Không khởi động Supabase hoặc mở cổng. Lệnh thứ hai cần đúng một máy ADB, người dùng Android chính và apkanalyzer trong PATH. Lệnh tạo bản adminlocal không có launcher, dùng ViewModel, hướng dẫn thật và dịch vụ giả. Nó kiểm tra ba câu ban đầu, sau đó gỡ hai gói vừa cài. Chạy lại `./gradlew assembleDebug` để tạo APK thường sau kiểm thử.
 
+### Kiểm tra layout trên thiết bị
+
+Chọn thiết bị bằng `ANDROID_SERIAL` khi có nhiều máy. Chạy `bash scripts/qa/dubai-device.sh screens /tmp/dubai-screens` với đường dẫn chưa tồn tại. Bộ thử từ chối cài đè gói thử có sẵn. Nó kiểm tra phục hồi, đổi tài khoản và giao diện, xuất bốn ảnh PNG của layout trống dùng số lượt giả trước khi dọn hai APK thử. Xem trực tiếp biểu tượng gửi, tùy chọn và đóng ở cả hai nền. Phép đo độ tương phản ở giữa nút giúp phát hiện biểu tượng không hiện. Vẫn cần kiểm tra TalkBack, bàn phím và các trạng thái khác trên màn hình thật.
+
+Kiểm tra thêm chuỗi `Tim san Q12 tu 80k den 120k/gio` → `Doi sang Tan Binh` → `Gia re nhat` trong `AssistantConversationTest`. Cả ba lượt phải xử lý trực tiếp, giữ khoảng 80.000–120.000 đồng/giờ khi đổi quận và sắp xếp giá tăng dần.
+
 ### Kiểm tra Android với backend thử
 
 Cần Firebase CLI chạy được với Java 21+, Deno, openssl, adb, apkanalyzer và một thiết bị đang mở khóa. Kiểm tra các cổng 18180, 19199 và 18423 đang trống. Chạy lần lượt, kiểm tra kết quả mô phỏng trước khi dùng hạn mức Gemini.
@@ -97,6 +103,14 @@ Ghi phiên bản, môi trường, mã thử ẩn danh, kết quả kỳ vọng/t
 
 Mỗi câu dùng hội thoại mới và tài khoản thử đủ ngân sách. Kiểm tra trước trên dữ liệu thử rằng câu đi qua nhánh cần diễn giải và chưa có cache. Giữ đường xử lý thông thường, không thêm cờ ép sinh vào ứng dụng. Mỗi lượt phải có localId và supportId khớp, một lần đếm, một lần sinh mới, VALIDATE đạt, GENERATED và MODEL đúng nội dung trên màn hình. Cần bốn supportId khác nhau trong hai vòng liên tiếp. Nếu câu được xử lý trực tiếp, phát lại, đọc cache, dự phòng hoặc không đủ bằng chứng, ghi trượt và xác minh lại cả hai vòng sau khi xử lý nguyên nhân. Không đổi câu giữa chừng. Không dùng CHECK_ONLY hoặc CHECK_FLOW thay thế.
 
+Để kiểm tra riêng 10 câu GEMINI công khai, sau khi chạy fake, dùng lệnh sau với khóa local của DuBai. Không truyền khóa trên dòng lệnh.
+
+```bash
+env -u GEMINI_API_KEY deno run --no-prompt --allow-env=FIREBASE_PROJECT_ID,GEMINI_API_KEY --env-file=supabase/.env.dubai-local --allow-net=generativelanguage.googleapis.com:443 scripts/qa/dubai-interpret.ts live
+```
+
+Đối chiếu cả hai mốc ở availability13 (19:00–21:00 ngày mai), quận và PRICE_ASC ở search24. Với câu thiếu buổi như “Tôi muốn đánh hai tiếng, xong lúc chín giờ”, phải hỏi lại giờ. Kiểm tra `assistant-common-questions.test.ts` và `assistant-handler.test.ts` trước khi chạy live.
+
 ## 6. Mẫu đo SC-004
 
 Chạy `bash scripts/qa/dubai-connected.sh wifi` khi máy tính và điện thoại cùng mạng Wi-Fi 192.168.x.x. Nếu đang kết nối cả máy ảo, chọn đúng điện thoại qua ANDROID_SERIAL. Kịch bản dùng chứng chỉ TLS riêng cho phiên thử, kiểm tra địa chỉ máy khách và chỉ mở cổng 18423 cho handler dữ liệu thử. Không mở Auth Emulator hay Firestore Emulator lên mạng. Đọc kết quả qua `adb logcat -d -s DuBaiQA:I` và đối chiếu PID, mã lượt với log backend. Không đưa mã phiên, chứng chỉ hoặc khóa vào báo cáo.
@@ -134,3 +148,19 @@ Mỗi nhóm có ít nhất một câu cho từng nhãn phụ gồm không dấu,
 ## 8. Kiểm tra giao diện
 
 Kiểm tra điện thoại và w600dp, mỗi loại ở chế độ sáng và tối. Xác minh đủ bốn trạng thái, thông báo tiếng Việt từ resource, nội dung không bị bàn phím che, mô tả icon, vùng chạm ít nhất 48dp và thứ tự đọc bằng TalkBack. Trên 4G, danh sách và lưới giờ phải tải dưới 3 giây, luồng đặt sân tối đa 5 bước. Dùng dữ liệu giả để chụp minh chứng đã lọc. Kiểm tra riêng cả trường hợp hết hạn và nút thử lại.
+
+## 9. Đối chiếu trước khi đóng mốc
+
+Dùng [kết quả ngày 18/12](validation.md#kiem-tra-1812) để phân biệt bản local và v45.
+
+| Mốc | Phần cần đối chiếu |
+|---|---|
+| SC-001 | Ghép từng lỗi với lần phục hồi, kiểm tra phản hồi và nút trên UI. Một lượt 503 có dự phòng chỉ chứng minh nhánh đó. |
+| SC-002 | Ghép bốn mã của vòng thành công và kiểm tra nội dung thật trên màn hình. Đối chiếu ba câu trực tiếp và hồi quy 022. |
+| SC-003 | So 14 ca có dữ liệu với thao tác thủ công trên cùng dữ liệu, kiểm tra 7 ca mất mạng. |
+| SC-004 | Tách số đo ViewModel cũ khỏi thời điểm vẽ xong. Dùng Wi-Fi bình thường theo mục 6. |
+| SC-005 | Giữ nguyên 150 câu và báo kết quả theo lớp. Không cộng số test đơn vị thành số lượt đầu cuối. |
+| SC-006 | Đối chiếu 20 hội thoại và 15 ca thẻ với đúng người, đúng sân và không ghi giao dịch. |
+| SC-007 | Ghi thời gian từng người từ lúc bắt đầu đến khi tự hoàn thành cả ba việc. Ghi riêng trường hợp phải trợ giúp. |
+
+Nếu thiếu bằng chứng hoặc có lỗi, giữ mốc tương ứng mở. Khi có sự cố cấu hình đã xác nhận, người có quyền dừng riêng 023, kiểm tra lại 022 và dùng CHECK_ONLY sau khi sửa. Chỉ bật lại bằng CHECK_ENABLE khi được phép. Với 503 đơn lẻ, kiểm tra dự phòng và giữ nguyên cấu hình. Sau phát hành, đối chiếu log theo mục 4.
