@@ -4,15 +4,18 @@ package com.example.booking_app.feature.assistant.domain
 object AssistantFollowUp {
     private val change = Regex("""(?:doi sang|chuyen sang|doi qua|chuyen qua) (?:quan |huyen )?([a-z0-9 ]+)""")
     private val namedPrice = Regex("""(.+) ((?:duoi|tren|tu|toi da) \d+.*)""")
-    private const val day = "(hom nay|hnay|bua nay|(?:sang|chieu|toi) (?:nay|mai)|ngay mai|mai|tuan nay)"
+    private const val day = "(hom nay|hnay|bua nay|(?:sang|chieu|toi) (?:nay|mai)|ngay mai|mai|tuan nay|tuan sau|cuoi tuan nay)"
     private const val owner = "(?:(?:toi|minh|tui) )?"
     private const val schedule = "(?:co dat san nao chua|co keo nao|co lich(?: nao| danh cau| dat san)?|da dat san nao(?: roi)?|dat san nao|co don nao)"
     private val dayFirst = Regex("$day $owner$schedule(?: khong| hong| ko)?")
     private val dayLast = Regex("(?:$owner$schedule|(?:cho (?:toi|minh) )?xem cac don|(?:xem )?lich(?: dat san| dat| cua toi| cua minh)?) $day(?: khong| hong| ko)?")
 
+    private val calendarDate = Regex("""(?:xem )?lich(?: dat san| dat| cua toi| cua minh)? ngay (\d{1,2}) (\d{1,2}) (\d{4})""")
+    fun asksCalendarDate(text: String) = calendarDate.matches(AssistantSearchHints.normalize(text))
+
     fun bookingPeriod(text: String): String? {
         val n = AssistantSearchHints.normalize(text)
-        val date = Regex("""(?:xem )?lich(?: dat| cua toi| cua minh)? ngay (\d{1,2}) (\d{1,2}) (\d{4})""").matchEntire(n)
+        val date = calendarDate.matchEntire(n)
         if (date != null) {
             val (dd, mm, yyyy) = date.destructured
             return runCatching { java.time.LocalDate.of(yyyy.toInt(), mm.toInt(), dd.toInt()).toString() }.getOrNull()
@@ -22,6 +25,10 @@ object AssistantFollowUp {
             "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi",
             "lich gan nhat cua toi", "lich gan nhat cua toi la gi", "lich dat gan nhat" -> "UPCOMING"
             "xem lai don dat san gan nhat", "don dat san gan nhat", "don gan nhat cua toi" -> "RECENT"
+            "don da huy", "xem don da huy", "don da huy cua toi", "cac don da huy" -> "CANCELLED"
+            "don cho xac nhan", "don dang cho xac nhan", "xem don cho xac nhan" -> "PENDING"
+            "don da xac nhan", "xem don da xac nhan" -> "CONFIRMED"
+            "don da hoan thanh", "xem don da hoan thanh" -> "COMPLETED"
             "check lich dat san tuan nay cua minh" -> "THIS_WEEK"
             else -> when ((dayFirst.matchEntire(n) ?: dayLast.matchEntire(n))?.groupValues?.get(1)) {
                 "hom nay", "hnay", "bua nay" -> "TODAY"
@@ -33,6 +40,8 @@ object AssistantFollowUp {
                 "toi mai" -> "TOMORROW_EVENING"
                 "mai", "ngay mai" -> "TOMORROW"
                 "tuan nay" -> "THIS_WEEK"
+                "tuan sau" -> "NEXT_WEEK"
+                "cuoi tuan nay" -> "THIS_WEEKEND"
                 else -> null
             }
         }

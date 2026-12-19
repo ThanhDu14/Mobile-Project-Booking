@@ -85,4 +85,18 @@ class AssistantBookingPeriodTest {
             listOf(order("far", 99999), order("recent", 10000).copy(createdAtMillis = monday + 1)), null)
         assertEquals("recent", reader().myBookings("RECENT").cards.single().action?.bookingId)
     }
+
+    @Test fun statusAndWeekBoundariesAreIndependentOfTab() = runTest {
+        val day = 86400000L
+        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(listOf(
+            order("fri", 5*day-1), order("sat", 5*day).copy(status = RefundPolicy.Status.PENDING),
+            order("sun", 7*day-1), order("next", 7*day),
+            order("later", 14*day).copy(status = RefundPolicy.Status.CANCELLED)), null)
+        for ((query, expected) in mapOf("Lịch cuối tuần này" to listOf("sat","sun"),
+            "Tuần sau mình có lịch không?" to listOf("next"), "Đơn chờ xác nhận" to listOf("sat"),
+            "Xem đơn đã hủy" to listOf("later"), "Đơn đã hoàn thành" to emptyList())) {
+            val period = requireNotNull(com.example.booking_app.feature.assistant.domain.AssistantFollowUp.bookingPeriod(query))
+            assertEquals(query, expected, reader().myBookings(period).cards.map { it.action?.bookingId })
+        }
+    }
 }

@@ -164,6 +164,14 @@ class AssistantInteractionV21Test {
         assertTrue(api.calls.isEmpty())
         assertEquals("1800", calls.last().startTime)
         assertEquals("2000", calls.last().endTime)
+        assertTrue("Sớm hơn 30 phút" in vm.uiState.value.suggestions)
+        val before = calls.last()
+        vm.send("Sớm hơn 30 phút")
+        runCurrent()
+        assertEquals(before.copy(startTime = "1730", endTime = "1930"), calls.last())
+        vm.send("Muộn hơn 30 phút")
+        runCurrent()
+        assertEquals(before, calls.last())
         vm.send("Dưới 200k")
         runCurrent()
         assertEquals(listOf("Mỗi giờ", "Cả buổi"), vm.uiState.value.suggestions)
@@ -193,5 +201,47 @@ class AssistantInteractionV21Test {
         advanceTimeBy(1001)
         runCurrent()
         assertEquals(1, api.polls.size)
+    }
+
+    @Test fun shiftNeverRollsOverToAnotherDay() {
+        assertNull(AssistantWindowQuery.shift("0000", "0100", -30))
+        assertNull(AssistantWindowQuery.shift("2300", "2400", 30))
+        assertEquals("2300" to "2400", AssistantWindowQuery.shift("2230", "2330", 30))
+    }
+
+    @Test fun cheaperThanSecondCardRequiresAnExplicitReferenceAndKeepsDistrict() = runTest {
+        val calls = mutableListOf<AssistantPatch>()
+        val basic = AssistantViewModelGuideTest.Reader()
+        val reader = object : AssistantReader by basic {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                calls += patch
+                val first = basic.search(AssistantPatch(sort = "RATING"), options).cards.single()
+                return AssistantPresentation.create("Kết quả", listOf(first.copy(hourlyPrice = 90000),
+                    first.copy(title = "B", action = first.action!!.copy(venueId = "v2"), hourlyPrice = 75000)), sourceVersion = "020")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        vm.send("Tìm sân Q12")
+        runCurrent()
+        vm.send("Rẻ hơn")
+        runCurrent()
+        assertEquals(1, calls.size)
+        assertTrue(vm.uiState.value.messages.last().text.contains("so với sân nào"))
+        vm.send("Rẻ hơn sân thứ hai")
+        runCurrent()
+        assertTrue(api.calls.isEmpty())
+        assertEquals(74999L, calls.last().priceMax)
+        assertEquals("q12", calls.last().districtId)
+        assertEquals("PRICE_ASC", calls.last().sort)
+    }
+
+    @Test fun invalidCalendarDateIsClarifiedLocally() = runTest {
+        val (vm, api) = AssistantViewModelGuideTest().setup()
+        runCurrent()
+        vm.send("Lịch đặt sân ngày 31/02/2027")
+        runCurrent()
+        assertTrue(api.calls.isEmpty())
+        assertTrue(vm.uiState.value.messages.last().text.contains("không hợp lệ"))
     }
 }

@@ -231,6 +231,10 @@ class AssistantViewModel @Inject constructor(
                 return
             }
             val period = AssistantFollowUp.bookingPeriod(text)
+            if (period == null && AssistantFollowUp.asksCalendarDate(text)) {
+                accept(current, AssistantPresentation.create("Ngày xem lịch không hợp lệ. Bạn kiểm tra lại ngày nhé.", sourceVersion = "060"))
+                return
+            }
             if (period != null) {
                 val result = reader.myBookings(period)
                 operations.ifCurrent(current) {
@@ -260,8 +264,42 @@ class AssistantViewModel @Inject constructor(
                 (requestContext.pendingField == "priceUnit" && selectedCard != null &&
                     (base.date == null || base.startTime == null || base.endTime == null)))
             val suggested = searching && requestContext.pendingField == null && previousCards.isNotEmpty() && base.date == null
-            val continuation = if (awaitingWindow || suggested) AssistantWindowQuery.continuation(text, base, requestContext.dayPart) else null
-            val filters = continuation?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
+            val continuation = if (awaitingWindow || suggested || (searching && base.date != null)) AssistantWindowQuery.continuation(text, base, requestContext.dayPart) else null
+            val normalized = AssistantSearchHints.normalize(text)
+            val shift = when (normalized) {
+                "som hon 30 phut" -> -30
+                "muon hon 30 phut", "tre hon 30 phut" -> 30
+                else -> null
+            }
+            val comparison = Regex("""(?:tim san |co san nao )?re hon(?: (san .+?))?(?: khong)?""").matchEntire(normalized)
+            val refinement = when {
+                searching && shift != null -> {
+                    val range = AssistantWindowQuery.shift(base.startTime, base.endTime, shift)
+                    if (range == null || base.date == null) {
+                        accept(current, AssistantPresentation.create("Bạn nhập ngày và giờ bắt đầu, kết thúc trong cùng ngày nhé.", sourceVersion = "040"))
+                        return
+                    }
+                    base.copy(startTime = range.first, endTime = range.second)
+                }
+                searching && comparison != null && (comparison.groupValues[1].isEmpty() ||
+                    AssistantSearchHints.isOrdinalSelection(comparison.groupValues[1])) -> {
+                    val reference = comparison.groupValues[1]
+                    val card = if (reference.isEmpty()) previousCards.singleOrNull()
+                        else AssistantSearchHints.ordinalCardIndex(reference, previousCards.size)?.let(previousCards::get)
+                    val cheaper = AssistantFollowUp.verifiedMerge(base, AssistantPatch(), text, card?.hourlyPrice)
+                    if (cheaper == null) {
+                        val prompt = if (reference.isEmpty() && previousCards.size > 1 && base.priceUnit != AssistantPriceUnit.TOTAL)
+                            "Bạn muốn so với sân nào? Ví dụ “Rẻ hơn sân thứ hai”."
+                        else "Mình chưa có mốc giá giờ phù hợp để so sánh. Bạn cho mình giới hạn giá và đơn vị nhé."
+                        accept(current, AssistantPresentation.create(prompt, cards = previousCards, sourceVersion = "020"))
+                        return
+                    }
+                    cheaper.copy(venueQuery = null, courtLabel = null)
+                }
+                else -> null
+            }
+            val filters = refinement?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
+                ?: continuation?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
                 ?: AssistantFollowUp.filters(text, requestContext, base, reader)
             if (filters != null) {
                 if (filters.invalidPrice) {
@@ -270,7 +308,7 @@ class AssistantViewModel @Inject constructor(
                     return
                 }
                 val criteria = filters.patch
-                val checkingWindow = criteria.priceUnit == AssistantPriceUnit.TOTAL ||
+                val checkingWindow = shift != null || criteria.priceUnit == AssistantPriceUnit.TOTAL ||
                     ((awaitingWindow || continuation != null) && criteria.venueQuery == base.venueQuery &&
                         criteria.districtId == base.districtId)
                 val pending = when {
@@ -482,7 +520,12 @@ class AssistantViewModel @Inject constructor(
                     if (!turn.current.accepts(reply)) throw AssistantFailure("REQUEST_CONFLICT")
                     usageVersion++
                     state.update { it.copy(usage = reply.usage, usageKnown = true) }
-                    deliver(turn, reply)
+                    try {
+                        deliver(turn, reply)
+                    } catch (e: Exception) {
+                        if (revision == sendRevision && valid(turn.current)) pendingTurn = turn
+                        throw e
+                    }
                     true
                 }
                 if (done == null) throw AssistantFailure("MODEL_TIMEOUT")

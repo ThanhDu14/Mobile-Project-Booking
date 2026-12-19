@@ -179,4 +179,20 @@ class AssistantDomainReaderTest {
         assertEquals("cheap", cheapest.cards.single().action?.venueId)
         assertEquals(3, batches)
     }
+
+    @Test fun nearbyWithBudgetKeepsStrictLimitAndDoesNotClaimDistance() = runTest {
+        every { search.search(match { it.priceMax == 79999L && it.sort == CourtSearchSort.RATING }, null) } returns
+            flowOf(CourtSearchPage(listOf(HomeVenue("v1", "A", "Q1", null, 70000, 4.0, 1)), true, false))
+        val result = reader().search(AssistantPatch(sort = "NEAREST", priceMax = 79999, priceUnit = AssistantPriceUnit.HOUR))
+        assertEquals("v1", result.cards.single().action?.venueId)
+        assertTrue(result.text.contains("chưa xếp theo khoảng cách"))
+        assertTrue(result.actions.single().nearest)
+    }
+
+    @Test fun expiredWindowsAreNotReportedAsSoldOutOrSentToLocationSearch() = runTest {
+        val result = reader().search(AssistantPatch(date = "2026-12-04", startTime = "1700", endTime = "1900", sort = "NEAREST"))
+        assertTrue(result.text.contains("30 ngày"))
+        assertTrue(result.actions.isEmpty())
+        verify(exactly = 0) { search.search(any(), any()) }
+    }
 }

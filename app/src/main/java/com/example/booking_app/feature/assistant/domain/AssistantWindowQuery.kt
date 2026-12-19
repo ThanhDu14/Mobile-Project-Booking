@@ -1,12 +1,21 @@
 package com.example.booking_app.feature.assistant.domain
 
 import com.example.booking_app.core.schedule.SlotMath
+import com.example.booking_app.core.schedule.TimeOfDay
 import java.time.LocalDate
 import java.util.Locale
 import java.time.ZoneId
 
 /** An explicit, read-only availability question. Ambiguous hours stay in the clarification flow. */
 object AssistantWindowQuery {
+    fun shift(start: String?, end: String?, delta: Int): Pair<String, String>? {
+        val from = TimeOfDay.parse(start)?.minutes ?: return null
+        val until = TimeOfDay.parseEnd(end)?.minutes ?: return null
+        if (delta !in setOf(-30, 30) || from + delta < 0 || until + delta > TimeOfDay.END_OF_DAY ||
+            until - from !in 60..SlotMath.MAX_SINGLE_MINUTES || from % 30 != 0 || until % 30 != 0) return null
+        return TimeOfDay(from + delta).toHhmm() to TimeOfDay(until + delta).toHhmm()
+    }
+
     private val pattern = Regex(
         """(?:sân|san) (\d{1,3}) (?:tại |tai |ở |o )?((?:cơ sở|co so|clb) [\p{L}\d .-]{1,60}?) (?:ngày|ngay) (\d{1,2})/(\d{1,2})/(\d{4}) (?:từ|tu) (\d{1,2})[h:](00|30)?(?: (sáng|sang|tối|toi|chiều|chieu))? (?:đến|den|-) (\d{1,2})[h:](00|30)?(?: (sáng|sang|tối|toi|chiều|chieu))? (?:còn trống không|con trong khong)\??""",
         RegexOption.IGNORE_CASE,

@@ -17,6 +17,10 @@ object AssistantSuggestions {
                 if (context.priceMin != null || context.priceMax != null) add("Bỏ lọc giá")
                 if (context.districtId != null) add("Bỏ lọc quận")
                 if (!context.amenityIds.isNullOrEmpty()) add("Bỏ lọc tiện ích")
+                if (context.date != null) {
+                    if (AssistantWindowQuery.shift(context.startTime, context.endTime, -30) != null) add("Sớm hơn 30 phút")
+                    if (AssistantWindowQuery.shift(context.startTime, context.endTime, 30) != null) add("Muộn hơn 30 phút")
+                }
                 if (context.startTime != null) add("Bỏ lọc giờ")
                 if (result.cards.isNotEmpty()) add(if (context.sort == "PRICE_ASC") "Ưu tiên đánh giá cao" else "Giá rẻ nhất")
             }

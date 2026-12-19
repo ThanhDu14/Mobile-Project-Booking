@@ -52,9 +52,6 @@ class DomainAssistantReader @Inject constructor(
                 "Để tính tổng tiền sân, bạn muốn chơi ngày nào, từ mấy giờ đến mấy giờ?",
                 actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
         }
-        if (patch.sort == "NEAREST") return@withTimeout AssistantPresentation.create(
-            "Nhấn Tìm sân gần tôi để xếp sân theo khoảng cách. Nếu không muốn chia sẻ vị trí, bạn có thể nhập tên quận.",
-            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH, nearest = true)), sourceVersion = "021")
         val date = patch.date?.replace("-", "")
         val window = BookingSearchWindow.parse(date, patch.startTime, patch.endTime)
         if ((patch.date != null || patch.startTime != null || patch.endTime != null) && window == null) {
@@ -63,10 +60,20 @@ class DomainAssistantReader @Inject constructor(
         if (window != null && window.end.minutes - window.start.minutes > com.example.booking_app.core.schedule.SlotMath.MAX_SINGLE_MINUTES) {
             return@withTimeout AssistantPresentation.create("Mỗi sân đặt tối đa 4 giờ liên tục. Bạn chọn khung giờ ngắn hơn nhé.", sourceVersion = "040")
         }
+        if (window != null && !window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(com.example.booking_app.core.schedule.BookingWindow.ZONE))) {
+            return@withTimeout AssistantPresentation.create(
+                "Chọn giờ sắp tới trong vòng 30 ngày, từ 1 đến 4 giờ liên tục theo mốc 30 phút nhé.", sourceVersion = "040")
+        }
+        val nearest = patch.sort == "NEAREST"
+        val nearby = AssistantAction(AssistantActionKind.OPEN_SEARCH, nearest = true)
+        if (nearest && patch.districtId == null && patch.venueQuery == null && patch.amenityIds.isNullOrEmpty() &&
+            patch.priceMin == null && patch.priceMax == null && window == null) return@withTimeout AssistantPresentation.create(
+            "Nhấn Tìm sân gần tôi để xếp sân theo khoảng cách. Nếu không muốn chia sẻ vị trí, bạn có thể nhập tên quận.",
+            actions = listOf(nearby), sourceVersion = "021")
         val criteria = CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
             requestedCourt = patch.courtLabel.takeIf { window != null },
             priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
-            sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true, totalBudget = totalBudget)
+            sort = if (nearest) CourtSearchSort.RATING else runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true, totalBudget = totalBudget)
         fun eligible(venue: com.example.booking_app.feature.search.domain.model.HomeVenue): Boolean =
             venue.id !in options.excludeVenueIds && (!totalBudget || criteria.acceptsPrice(venue.windowTotal)) &&
                 (window == null || (venue.window == window && (patch.courtLabel == null || patch.venueQuery == null ||
@@ -103,12 +110,16 @@ class DomainAssistantReader @Inject constructor(
                 else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
-            if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận, bỏ lọc giá hoặc chọn giờ khác."
+            if (nearest) {
+                val summary = if (cards.isEmpty()) "Chưa thấy sân phù hợp trong phần đã kiểm tra."
+                    else "Có ${cards.size} gợi ý theo bộ lọc, chưa xếp theo khoảng cách."
+                "$summary Nút Tìm sân gần tôi mở tìm kiếm riêng theo vị trí, bạn cần chọn lại bộ lọc."
+            } else if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận, bỏ lọc giá hoặc chọn giờ khác."
             else if (options.randomPick) "Mình chọn ngẫu nhiên một cơ sở trong danh sách đã tải. Bạn có thể mở xem giờ trống hoặc nhắn “sân khác”."
             else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
                 (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +
                 (if (window == null && patch.districtId != null) "Bạn muốn chơi ngày nào, lúc mấy giờ?" else if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),
-            cards = cards, actions = if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
+            cards = cards, actions = if (nearest) listOf(nearby) else if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
             checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
     }
     /** A partial summary must stay bounded, even if a cursor repeats during a status change. */
@@ -145,14 +156,24 @@ class DomainAssistantReader @Inject constructor(
         val range = if (part == null) period else period?.substringBefore('_')
         val active = setOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED)
         val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val requestedStatus = when (range) {
+            "CANCELLED" -> RefundPolicy.Status.CANCELLED to "đã hủy"
+            "PENDING" -> RefundPolicy.Status.PENDING to "chờ xác nhận"
+            "CONFIRMED" -> RefundPolicy.Status.CONFIRMED to "đã xác nhận"
+            "COMPLETED" -> RefundPolicy.Status.COMPLETED to "đã hoàn thành"
+            else -> null
+        }
         val loaded = pages.flatMap { it.bookings }.groupBy { it.bookingId }.values.map { versions -> versions.maxBy { it.updatedAtMillis } }.filter { booking ->
             val start = Instant.ofEpochMilli(booking.startAtMillis).atZone(zone)
             if (part != null && (start.hour !in part.first || booking.status !in active)) return@filter false
             val day = start.toLocalDate()
+            if (requestedStatus != null) return@filter booking.status == requestedStatus.first
             if (exactDay != null) return@filter day == exactDay
             when (range) {
                 "TODAY" -> day == today
                 "TOMORROW" -> day == today.plusDays(1)
+                "NEXT_WEEK" -> day >= week.plusDays(7) && day < week.plusDays(14)
+                "THIS_WEEKEND" -> day >= week.plusDays(5) && day < week.plusDays(7)
                 "THIS_WEEK" -> day >= week && day < week.plusDays(7)
                 "UPCOMING" -> booking.startAtMillis >= now && booking.status in active
                 else -> true
@@ -160,7 +181,7 @@ class DomainAssistantReader @Inject constructor(
         }.let { rows ->
             when (range) {
                 "RECENT" -> listOfNotNull(rows.maxByOrNull { it.createdAtMillis })
-                "UPCOMING", "TODAY", "TOMORROW" -> rows.sortedBy { it.startAtMillis }
+                "UPCOMING", "TODAY", "TOMORROW", "NEXT_WEEK", "THIS_WEEKEND" -> rows.sortedBy { it.startAtMillis }
                 else -> rows.sortedByDescending { it.startAtMillis }
             }
         }
@@ -170,8 +191,10 @@ class DomainAssistantReader @Inject constructor(
             "TODAY" -> "hôm nay"
             "TOMORROW" -> "ngày mai"
             "THIS_WEEK" -> "tuần này"
+            "NEXT_WEEK" -> "tuần sau"
+            "THIS_WEEKEND" -> "thứ Bảy và Chủ nhật tuần này"
             "UPCOMING" -> "sắp tới"
-            else -> "phù hợp"
+            else -> requestedStatus?.second ?: "phù hợp"
         }
         val complete = pages.all { it.nextCursor == null }
         val cards = loaded.take(3).map { booking -> AssistantCard(
