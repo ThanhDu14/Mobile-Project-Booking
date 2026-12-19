@@ -28,6 +28,7 @@ import com.example.booking_app.core.assistant.AssistantNavigator
 import com.example.booking_app.core.session.AuthNavigator
 import com.example.booking_app.databinding.FragmentAssistantBinding
 import com.example.booking_app.feature.assistant.domain.AssistantPhase
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -63,6 +64,28 @@ class AssistantFragment : DialogFragment() {
         val adapter = AssistantMessageAdapter(vm::open)
         b.messages.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
         b.messages.adapter = adapter
+        val guideCount = b.topics.childCount
+        var shownReplies = emptyList<String>()
+        var showingCheck = false
+        fun updateReplies(replies: List<String>, check: Boolean) {
+            if (shownReplies == replies && showingCheck == check) return
+            shownReplies = replies
+            showingCheck = check
+            if (b.topics.childCount > guideCount) b.topics.removeViews(0, b.topics.childCount - guideCount)
+            val labels = if (check) listOf(getString(R.string.assistant_check_pending)) else replies
+            labels.forEachIndexed { index, label ->
+                val chip = Chip(requireContext()).apply {
+                    text = label
+                    isCheckable = false
+                    setEnsureMinTouchTargetSize(true)
+                    setOnClickListener {
+                        if (check) vm.checkPending() else vm.send(label)
+                    }
+                }
+                b.topics.addView(chip, index)
+            }
+            b.topicScroll.scrollTo(0, 0)
+        }
         b.close.setOnClickListener { dismiss() }
         b.options.setOnClickListener {
             PopupMenu(requireContext(), b.options).apply {
@@ -121,7 +144,16 @@ class AssistantFragment : DialogFragment() {
                         val scroll = newest != lastMessageId
                         lastMessageId = newest
                         adapter.submitList(state.messages) { if (scroll && adapter.itemCount > 0) b.messages.scrollToPosition(adapter.itemCount - 1) }
-                        b.usage.text = if (state.usage.serviceAvailable) getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit) else getString(R.string.assistant_unavailable)
+                        val until = state.usage.lockedUntil ?: 0L
+                        val unlocked = until <= System.currentTimeMillis()
+                        b.usage.text = when {
+                            !unlocked -> getString(R.string.assistant_locked_time, android.text.format.DateFormat.getTimeFormat(requireContext()).format(java.util.Date(until)))
+                            !state.usageKnown && state.usageUnavailable -> getString(R.string.assistant_usage_unknown)
+                            !state.usageKnown -> getString(R.string.assistant_usage_loading)
+                            state.usage.serviceAvailable -> getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit)
+                            else -> getString(R.string.assistant_unavailable)
+                        }
+                        updateReplies(state.suggestions.takeIf { unlocked && !state.guest }.orEmpty(), state.canCheckPending)
                         b.loadingRow.isVisible = state.clearing || state.phase == AssistantPhase.SUBMITTING || state.phase == AssistantPhase.READING
                         b.loadingText.setText(if (state.phase == AssistantPhase.READING) R.string.assistant_reading else R.string.assistant_loading)
                         b.error.isVisible = state.error != null || state.notice != null
@@ -131,10 +163,10 @@ class AssistantFragment : DialogFragment() {
                         b.retryQuestion.isEnabled = state.retryEnabled
                         b.retryClear.isVisible = state.clearFailed
                         b.guestRow.isVisible = state.guest; b.composer.isVisible = !state.guest
-                        val unlocked = (state.usage.lockedUntil ?: 0) <= System.currentTimeMillis()
                         b.input.isEnabled = !state.guest && !state.clearing && !state.clearFailed && !state.historyFailed && unlocked
                         b.send.isEnabled = b.input.isEnabled && !b.loadingRow.isVisible
-                        for (i in 0 until b.topics.childCount) b.topics.getChildAt(i).isEnabled = state.guidesReady && !b.loadingRow.isVisible
+                        for (i in 0 until b.topics.childCount) b.topics.getChildAt(i).isEnabled =
+                            (i < b.topics.childCount - guideCount || state.guidesReady) && !b.loadingRow.isVisible
                         b.options.isEnabled = !state.clearing
                     }
                 }

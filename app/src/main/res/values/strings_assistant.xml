@@ -59,4 +59,8 @@
     <string name="assistant_grid_price_changed">Giá đã thay đổi. %1$s · %2$s · %3$s–%4$s hiện có tổng tiền %5$s. Bạn muốn chọn theo giá mới không?</string>
     <string name="assistant_grid_select">Chọn giờ trên lưới</string>
     <string name="assistant_grid_stale">Lịch hoặc lựa chọn đã thay đổi. Hãy kiểm tra lại trên lưới.</string>
+    <string name="assistant_check_pending">Kiểm tra kết quả</string>
+    <string name="assistant_usage_loading">Đang kiểm tra lượt AI…</string>
+    <string name="assistant_locked_time">Ô nhập tạm khóa đến %1$s. Bạn vẫn có thể dùng hướng dẫn.</string>
+    <string name="assistant_usage_unknown">Chưa tải được số lượt AI còn lại.</string>
 </resources>

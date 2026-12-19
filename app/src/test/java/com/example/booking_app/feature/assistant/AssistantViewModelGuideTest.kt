@@ -22,6 +22,13 @@ class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
     internal class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
+        val polls = mutableListOf<String>()
+        override suspend fun poll(correlation: AssistantCorrelation): AssistantReply {
+            polls += correlation.requestId
+            return AssistantReply(requestId = correlation.requestId, conversationId = correlation.conversationId,
+                contextRevision = correlation.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH,
+                patch = AssistantPatch(districtId = "q12"), usage = AssistantUsage(serviceAvailable = true))
+        }
         var usageCalls = 0
         var charged = 0
         override suspend fun parse(request: AssistantRequest): AssistantReply = CompletableDeferred<AssistantReply>().also { calls += request to it }.await()

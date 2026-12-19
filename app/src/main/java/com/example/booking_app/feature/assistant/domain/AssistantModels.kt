@@ -29,6 +29,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val date: String? = null, val startTime: String? = null, val endTime: String? = null,
     val priceMin: Long? = null, val priceMax: Long? = null, val priceUnit: AssistantPriceUnit? = null,
     val bookingMode: AssistantBookingMode? = null, val amenityIds: List<String>? = null, val sort: String? = null, val period: String? = null, val guideTopic: String? = null,
+    @kotlinx.serialization.Transient val dayPart: String? = null,
 ) {
     companion object {
         fun of(intent: AssistantIntent, pending: String?, p: AssistantPatch) = AssistantContext(intent, pending,

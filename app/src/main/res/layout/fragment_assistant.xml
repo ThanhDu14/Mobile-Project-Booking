@@ -44,7 +44,7 @@
     </LinearLayout>
     <com.google.android.material.button.MaterialButton android:id="@+id/retryQuestion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_question" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
-    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
+    <HorizontalScrollView android:id="@+id/topicScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
         <com.google.android.material.chip.ChipGroup android:id="@+id/topics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" app:singleLine="true" app:chipSpacingHorizontal="8dp">
             <com.google.android.material.chip.Chip android:id="@+id/guideBooking" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_booking" android:checkable="false" app:ensureMinTouchTargetSize="true" />
             <com.google.android.material.chip.Chip android:id="@+id/guideQr" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_qr" android:checkable="false" app:ensureMinTouchTargetSize="true" />

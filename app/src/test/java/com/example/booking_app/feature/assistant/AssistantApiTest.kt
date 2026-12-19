@@ -80,4 +80,16 @@ class AssistantApiTest {
             assertFalse(error.toString().contains("private"))
         }
     }
+    @Test fun pollUsesOnlyRequestIdAndRejectsStaleResults() = runTest {
+        val c = AssistantCorrelation("player", "conversation", 1, 2, "id")
+        val api = SupabaseAssistantApi(AssistantTransport { body ->
+            assertEquals(setOf("action", "requestId"), body.keys)
+            assertEquals("ASSISTANT_USAGE", body.getValue("action").jsonPrimitive.content)
+            assertEquals("id", body.getValue("requestId").jsonPrimitive.content)
+            """{"requestId":"id","conversationId":"conversation","contextRevision":2,"intent":"SEARCH","status":"PARSED"}"""
+        })
+        assertTrue(c.accepts(api.poll(c)))
+        assertEquals("REQUEST_CONFLICT", (runCatching { api.poll(c.copy(contextRevision = 3)) }
+            .exceptionOrNull() as AssistantFailure).code)
+    }
 }

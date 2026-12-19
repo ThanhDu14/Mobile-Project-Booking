@@ -80,6 +80,14 @@ class SupabaseAssistantApi @Inject constructor(private val transport: AssistantT
         }
         reply
     }
+    override suspend fun poll(correlation: AssistantCorrelation): AssistantReply = withTimeout(8_000) {
+        val result = call(buildJsonObject {
+            put("action", "ASSISTANT_USAGE")
+            put("requestId", correlation.requestId)
+        })
+        if (!correlation.accepts(result)) throw AssistantFailure("REQUEST_CONFLICT")
+        result
+    }
     override suspend fun usage(requestId: String?): AssistantUsage = withTimeout(9_000) {
         call(buildJsonObject { put("action", "ASSISTANT_USAGE"); requestId?.let { put("requestId", it) } }).usage
     }

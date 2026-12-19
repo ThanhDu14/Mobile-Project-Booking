@@ -5,6 +5,7 @@ import com.example.booking_app.core.testing.MainDispatcherRule
 import com.example.booking_app.feature.assistant.domain.*
 import java.time.ZonedDateTime
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Rule
@@ -135,5 +136,62 @@ class AssistantBudgetV21Test {
         assertEquals(199999L, verified?.priceMax)
         assertEquals(AssistantPriceUnit.TOTAL, verified?.priceUnit)
         assertNull(AssistantFollowUp.verifiedMerge(AssistantPatch(), patch, "Dưới 80k/h hoặc tổng dưới 200k", null))
+    }
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class AssistantInteractionV21Test {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test fun quickRepliesDoNotGuessPeriodWithoutAnExplicitHint() = runTest {
+        val calls = mutableListOf<AssistantPatch>()
+        val basic = AssistantViewModelGuideTest.Reader()
+        val reader = object : AssistantReader by basic {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                calls += patch
+                return basic.search(patch, options)
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        vm.send("Tìm sân Q12")
+        runCurrent()
+        assertTrue("Sân khác" in vm.uiState.value.suggestions)
+        vm.send("Tối mai")
+        runCurrent()
+        vm.send("6 tới 8")
+        runCurrent()
+        assertTrue(api.calls.isEmpty())
+        assertEquals("1800", calls.last().startTime)
+        assertEquals("2000", calls.last().endTime)
+        vm.send("Dưới 200k")
+        runCurrent()
+        assertEquals(listOf("Mỗi giờ", "Cả buổi"), vm.uiState.value.suggestions)
+        vm.newConversation()
+        runCurrent()
+        assertTrue(vm.uiState.value.suggestions.isEmpty())
+    }
+
+    @Test fun checkingPendingUsesOriginalCorrelationOnlyOnceAndClearsButton() = runTest {
+        val (vm, api) = AssistantViewModelGuideTest().setup()
+        runCurrent()
+        vm.send("Tìm sân Q12 có chỗ gửi xe")
+        runCurrent()
+        val (r, deferred) = api.calls.single()
+        deferred.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId,
+            contextRevision = r.contextRevision, status = "PENDING", usage = AssistantUsage(serviceAvailable = true)))
+        runCurrent()
+        assertTrue(vm.uiState.value.canCheckPending)
+        vm.checkPending()
+        advanceTimeBy(1001)
+        runCurrent()
+        assertEquals(listOf(r.requestId), api.polls)
+        assertEquals(1, api.calls.size)
+        assertFalse(vm.uiState.value.canCheckPending)
+        assertEquals("q12", vm.uiState.value.messages.last().text)
+        vm.checkPending()
+        advanceTimeBy(1001)
+        runCurrent()
+        assertEquals(1, api.polls.size)
     }
 }

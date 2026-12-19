@@ -61,7 +61,22 @@ object AssistantWindowQuery {
     private val dateOnly = Regex(relative, RegexOption.IGNORE_CASE)
 
     /** Parse only the entire reply. Preserve punctuation so that a time range cannot become a price. */
-    fun continuation(text: String, previous: AssistantPatch): AssistantPatch? {
+    private val partDay = Regex("""(sang|chieu|toi) (nay|mai)""")
+    private val plainHours = Regex("""(\d{1,2})h? *(?:toi|den|-) *(\d{1,2})h?""")
+    fun dayPart(text: String) = partDay.matchEntire(AssistantSearchHints.normalize(text))?.groupValues?.get(1)
+
+    fun continuation(text: String, previous: AssistantPatch, hint: String? = null): AssistantPatch? {
+        val n = AssistantSearchHints.normalize(text)
+        val part = partDay.matchEntire(n)
+        if (part != null) {
+            val day = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(if (part.groupValues[2] == "mai") 1L else 0L)
+            return previous.copy(date = day.toString(), startTime = null, endTime = null)
+        }
+        val simple = plainHours.matchEntire(text.trim().lowercase(Locale.ROOT).replace("tới", "toi").replace("đến", "den"))
+        if (simple != null && hint != null && simple.groupValues.drop(1).all { it.toInt() in 1..11 }) {
+            val (from, to) = simple.destructured
+            return continuation("${from}h $hint đến ${to}h $hint", previous)
+        }
         val input = text.trim().trimEnd('.', '?', '!').replace(Regex("""\s+"""), " ")
         val window = shortWindow.matchEntire(input)
         val day = if (window == null) dateOnly.matchEntire(input)?.value ?: return null else {
