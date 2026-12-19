@@ -68,6 +68,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 64 | 2026-12-19 | Rà soát hội thoại DuBai, lọc lịch theo buổi, giữ sân khi hỏi tiếp và hướng dẫn giao dịch | 02, 04, 05, 06, 07 |
 | 65 | 2026-12-19 | DuBai V2.1, sửa bốn lỗi P0, thêm 150 câu và kiểm thử Android 14 | 02, 04, 05, 06, 07 |
 | 66 | 2026-12-19 | DuBai V2.1 trên Galaxy A54, 8 lượt Gemini thật, 10 lượt trực tiếp và lỗi gợi ý S1 | 02, 04, 06, 07 |
+| 67 | 2026-12-19 | Sửa S1, kiểm tra xếp hạng, ngày và giờ nối tiếp với Gemini thật trên Galaxy A54 | 02, 04 |
 
 
 
@@ -2902,3 +2903,50 @@ Sau ba câu hướng dẫn, nhập “Tim san Q12” → “Ngay mai 18h-20h” 
 - Từ 19:11 đến 19:17, ghi nhận 18 lượt gồm 8 phản hồi sinh mới của Gemini và 10 lượt trực tiếp. Bộ đếm từ 20/20 xuống 12/20. Sáu lượt Gemini cho kết quả phù hợp, hai lượt cùng câu S1 chưa đạt. Không có lượt trả từ cache hoặc dự phòng trong mẫu này.
 - Chỉ xem kết quả và hướng dẫn. Không tạo đơn, thanh toán, gửi đánh giá hoặc xóa lịch sử. Đã đưa ứng dụng về chế độ chủ sân ban đầu.
 - Chưa đóng T020. Bốn câu đầu dùng chung hội thoại và được nhập không dấu, S1 chưa đạt, chưa đối chiếu log máy chủ và hồi quy 022 đủ quy trình. Mẫu này chưa thay thế 50 lượt Wi-Fi theo T030 hoặc các bước T051, T052. Không suy ra thời gian phản hồi từ khoảng cách giữa các log vì có thời gian nhập và đọc giao diện.
+
+<a id="mp67"></a>
+## Mục 67: Sửa S1 và kiểm tra lại DuBai trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai và Tìm sân, 04 – Đặt sân |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Sửa lỗi S1, bổ sung kiểm thử, thử lại với Gemini thật trên điện thoại, cập nhật AI-log-2 và PR #92.
+
+### Chẩn đoán và thay đổi
+
+- Mục 66 ghi nhận hai lần S1 chỉ hỏi ngày giờ. Máy chủ có thể trả ngày hôm nay cho từ “nay”. Android coi ngày đứng riêng là khung giờ không hợp lệ, nên dừng trước khi tìm cơ sở. Kiểm thử tái hiện lỗi ở lớp đọc dữ liệu trước khi sửa.
+- Với yêu cầu gợi ý có ngày hợp lệ, ứng dụng liệt kê sân và ghi rõ chưa kiểm tra chỗ trống. Ngày được giữ cho lượt nhập giờ kế tiếp. Nút mở cơ sở chỉ truyền khung khi đã có cả ngày và giờ. Yêu cầu đặt sân, hỏi còn trống, chỉ định sân con hoặc tính tổng tiền vẫn cần giờ.
+- Bản sửa đầu tiên lúc 19:22:52 trả ba sân nhưng hiển thị “Đang ưu tiên giá thấp” dù câu hỏi yêu cầu chỗ được khen nhiều. Lượt này có `source=GENERATED`, `localId=445d17c2-ac40-476c-b9cc-bc69c5db8337`, `supportId=c90e3473-f1be-4152-8178-7965f31199de`. Không tính lượt này là đạt S1.
+- Hai bài kiểm thử thất bại khi mô phỏng phản hồi trả `PRICE_ASC` trái với câu gốc. Bản sửa tiếp theo đối chiếu ưu tiên đánh giá với câu người chơi nhập, giữ các bộ lọc khác và tránh tự ghi đè khi có phủ định hoặc ưu tiên khác. Không thay đổi backend v47, không triển khai lại Supabase.
+
+### Kiểm tra bản sửa cuối `64f7a456`
+
+Cập nhật APK debug trên Galaxy A54 (Android 14) qua ADB USB, giữ đăng nhập, dùng Wi-Fi với Supabase v47. Nhập nguyên câu không dấu “Nay danh dau cho vui uu tien cho duoc khen nhieu” như hai lần lỗi ở mục 66. Đối chiếu giao diện, log DuBai và bộ đếm.
+
+| Giờ Việt Nam | Ca | Nguồn và kết quả |
+|---|---|---|
+| 19:28:29 | S1 ở hội thoại mới | GENERATED, MODEL. Ba thẻ ưu tiên đánh giá. Ghi rõ chưa kiểm tra chỗ trống ngày 19/12/2026 và hỏi thêm giờ. |
+| 19:28:49 | 20h-22h | DIRECT. Giữ ngày 19/12/2026, kiểm tra 20:00–22:00. Ba mức tổng là 200.000, 200.000 và 152.000 đ. Bộ đếm giữ 10/20. |
+| 19:29:17 | Den san roi thi dua gi de ho biet minh da dat | GENERATED, MODEL. Mở hội thoại mới và nhận hướng dẫn vào Lịch đặt để lấy mã check-in. |
+| 19:29:38 | S1 ngay sau hướng dẫn check-in | GENERATED, MODEL. Hiện đúng ba thẻ theo đánh giá như lượt 19:28:29. Còn 8/20 lượt AI. |
+
+Hai lần S1 trên bản cuối đều hiện Trường Chinh 909 (5,0/5), PAM Badminton (4,5/5), Minh Tâm CN1 (4,5/5) theo thứ tự này. Sân giá thấp hơn đứng sau sân được đánh giá cao hơn. Kết quả chỉ phản ánh thời điểm thử. Tổng cộng dùng bốn lượt AI từ 12/20 xuống 8/20, gồm một lượt ở bản trung gian. Đã chuyển lại chế độ chủ sân, không tạo giao dịch.
+
+| Ca | localId | supportId |
+|---|---|---|
+| S1 riêng | `d00a1364-386e-4f47-bc94-dc64aa602401` | `ac1f706b-b5f4-49fb-bac9-dde95d67dec7` |
+| G1 | `122180d5-94b8-4b76-8d6c-432311d83b99` | `aaf7759d-b406-4406-ab23-cdb0fc6ec50b` |
+| S1 sau G1 | `d35c27dd-2fe6-4cc5-bdf0-0fb394ef048b` | `41c76bde-f1bb-4dc2-beec-4c5e18d17748` |
+
+### Kiểm thử và giới hạn
+
+- Thêm bốn bài về ngày thiếu giờ, ngày sai và khung thiếu, hai cách nhập S1 kèm câu nối tiếp, ưu tiên đánh giá và phủ định. Cập nhật một kỳ vọng cũ từ sắp xếp mặc định sang RATING khi người chơi yêu cầu đánh giá tốt. Vẫn kiểm tra xóa bộ lọc giá cũ và giữ quận mới.
+- Chạy `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2`. Đạt 1.940/1.940 bài, gồm 118 bài trợ lý, 0 bỏ qua. APK debug build thành công. Lint toàn ứng dụng có 0 lỗi, 932 cảnh báo (tăng một so với mục 65). Báo cáo không ghi cảnh báo tại bảy tệp Kotlin đã sửa.
+- Chưa đối chiếu độc lập log máy chủ, chưa chạy lại toàn bộ G1/S1/G2/S2 đúng quy trình, 022 và mẫu 50 lượt Wi-Fi. Không đóng T020, T030, T051, T052 dựa trên lần thử S1 này.
