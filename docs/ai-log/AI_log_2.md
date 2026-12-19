@@ -65,6 +65,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 59 | 2026-11-18 | Bố cục máy tính bảng cho tìm sân và bản đồ (021 T074) | 02 |
 | 60 | 2026-11-19 | Bật 3 cron job trên Supabase sau khi có CRON_SECRET | 04, 06 |
 | 63 | 2026-12-18 | Triển khai DuBai v2 lên Supabase v46, kiểm tra sáu câu nối tiếp và thẻ giờ trên Galaxy A54 | 02, 04 |
+| 64 | 2026-12-19 | Rà soát hội thoại DuBai, lọc lịch theo buổi, giữ sân khi hỏi tiếp và hướng dẫn giao dịch | 02, 04, 05, 06, 07 |
 
 
 
@@ -2765,3 +2766,31 @@ Android nhập không dấu bằng ADB qua USB, lưu lượng ứng dụng qua W
 Đã chạy 152/152 test ai-search-parse với Firebase Emulator và 1.907/1.907 unit test Android, gồm 86 test nhóm trợ lý. Xem [chi tiết kiểm chứng v46](../../specs/121-dubai-ai-v2/validation.md#v46). Giữ T020, T030, T051 và T052 mở vì còn thiếu bằng chứng UI, thời gian hiển thị, TalkBack, thử với năm người mới và đối chiếu vận hành sau phát hành.
 
 Khi thử lại trên APK cuối, sân thứ hai của danh sách Quận 12 là Minh Tâm CN1 thay cho PAM. DuBai đọc đúng thẻ mới và giữ ngày 19/12/2026, 19:30–21:00. Đã trả máy về chế độ chủ sân. assembleDebug và lint thành công, 0 lỗi và 931 cảnh báo lint toàn app.
+
+## Mục 64: Rà soát cách người chơi hỏi DuBai và xử lý câu trả lời ngắn
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19 |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai, 04 – Đặt sân, 05 – Thanh toán, 06 – Lịch đặt, 07 – Đánh giá |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Nghiên cứu các câu người chơi có thể nhắn, rà soát các tình huống dễ trả lời sai và cải thiện DuBai.
+
+### Phần đã áp dụng
+
+- Tham khảo luồng tìm và đặt sân công khai của ALOBO và ONTO. Viết các tình huống giả lập riêng, không sử dụng nội dung chat riêng tư. Giữ nguyên 150 câu chuẩn. [Bảng kiểm tra 14 tình huống và nguồn tham khảo](../../specs/121-dubai-ai-v2/validation.md#2026-12-19--rà-soát-câu-hỏi-người-chơi-và-hội-thoại-nhiều-lượt).
+- Trước sửa, “tối nay” lấy cả ngày và “đơn gần nhất” có thể chọn đơn có ngày chơi xa nhất. Lọc theo giờ bắt đầu ở Việt Nam và hiển thị rõ khoảng giờ, chọn đơn mới tạo theo thời điểm tạo trong phần đã tải.
+- Xử lý câu trả lời ngắn khi đang hỏi khu vực, đơn vị tiền, ngày hoặc giờ. Giữ đúng cơ sở qua nhiều lượt và so mã khi đọc lại. Nếu chỉ nói “6h-8h”, yêu cầu ghi rõ buổi. Khi người chơi vừa muốn rẻ hơn vừa đặt trần giá, áp dụng cả hai điều kiện.
+- Tách QR thanh toán với QR nhận sân. Dùng hướng dẫn trong ứng dụng cho câu hỏi chuyển tiền, hủy và hoàn tiền, liên hệ, đặt cố định, đánh giá và đặt lại. Các nút chỉ mở màn hình để người chơi tự thao tác.
+
+### Kiểm chứng và giới hạn
+
+- Trước sửa có 8 kiểm thử thất bại trong lượt đầu gồm 93 bài. Đây là các ca hồi quy chủ đích, không dùng số này để suy ra tỷ lệ trả lời đúng trong thực tế.
+- Deno cho `ai-search-parse` đạt 148 ca khi chưa bật emulator. Chạy lại với Auth và Firestore Emulator riêng đạt đủ 152/152, gồm bốn ca tích hợp.
+- Chưa có điện thoại trong `adb devices`. Chưa kiểm tra lại Wi-Fi thật, TalkBack, nhóm năm người dùng hay tỷ lệ trả lời của Gemini. Giữ 48/52 task, chờ T020, T030, T051 và T052. Không đổi backend, không triển khai Supabase hoặc Firebase.
+- Sau `ca326364` và `5b64bf33`, chạy `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2`. Đạt 1.917/1.917 unit test, gồm 95 bài trong gói trợ lý. Không bỏ qua bài nào. Build APK debug thành công. Lint toàn dự án có 0 lỗi và 931 cảnh báo.

@@ -260,3 +260,34 @@ Trước sửa, Android chưa xử lý trực tiếp yêu cầu kiểm tra lịc
 Bản Android c213c61a và 159cb1ef đạt 1.907/1.907 unit test, 0 bỏ qua, gồm 86 test nhóm trợ lý. assembleDebug và lint đều thành công, 0 lỗi, 931 cảnh báo toàn ứng dụng. Đã cài đè APK chính bằng adb install -r. Khi nhập lại câu 90 phút, Gemini hỏi thêm khu vực (supportId `9b1adfe4-1263-4a51-81c7-e5cfafe2d2f0`). “Đổi sang Q12” trả ba thẻ ghi 19/12/2026 · 19:30–21:00. Câu “Sân thứ hai còn trống không?” lần này chọn đúng Minh Tâm CN1 theo danh sách mới, giá tham khảo 76.000 đồng/giờ. “Đặt sân này cho tôi” vẫn giữ thẻ Minh Tâm và yêu cầu tự xác nhận. Ba lượt nối tiếp đều DIRECT, còn 17/20. Không giữ chỗ hay thanh toán. Đã trả máy về chế độ chủ sân ban đầu.
 
 Nhật ký thành viên 2 ở [mục 63](../../docs/ai-log/AI_log_2.md).
+
+## 2026-12-19 · Rà soát câu hỏi người chơi và hội thoại nhiều lượt
+
+[Hướng dẫn đặt sân của ALOBO](https://www.alobo.vn/cach-dat-san-cau-long-online-vo-cung-don-gian-qua-ung-dung-alobo/) gợi ý các tình huống kiểm tra giờ trống, xem giá và hủy lịch. [ONTO](https://onto.vn/) gợi ý nhu cầu tìm sân theo vị trí và theo dõi lịch. Các câu dưới đây là tình huống tự xây dựng, không phải thống kê từ chat người dùng. Chính sách, trạng thái và thao tác đều đối chiếu theo SmashNow. Giữ nguyên bộ 150 câu SC-005 để so sánh về sau.
+
+### Các câu nên thử thêm trên điện thoại
+
+Mỗi dòng là một hội thoại mới. Dấu → phân cách các lượt. Khi thử thẻ sân, cần có ít nhất hai kết quả và ghi lại thứ tự trước khi chọn.
+
+| Câu nhập hoặc điều kiện | Kết quả cần kiểm tra |
+|---|---|
+| Tối nay tôi có lịch không? | Chỉ lấy đơn chờ xác nhận hoặc đã xác nhận bắt đầu từ 18 giờ đến trước nửa đêm giờ Việt Nam. Không hiển thị đơn hủy. |
+| Chiều nay có kèo nào ko? / Xem lịch sáng mai | Tính theo giờ bắt đầu, 12 giờ thuộc chiều, 18 giờ thuộc tối. Sáng kết thúc trước 12 giờ. |
+| Xem lại đơn đặt sân gần nhất | Trả một đơn tạo mới nhất trong dữ liệu đã tải, kể cả khi ngày chơi của đơn khác xa hơn. |
+| Tìm sân Q12 → Mai 18h–20h | Tìm lại theo khung giờ, không tự chọn một sân. |
+| Tìm sân Q12 dưới 100k/h → Sân thứ hai còn trống không? → Ngày mai → 6h-8h → từ 19:30 đến 21:00 | Hỏi lại giờ mơ hồ. Giữ quận, ngày và trần 99.999 đ/giờ. Chỉ trả thẻ có đúng mã cơ sở đã chọn khi kiểm tra lại. |
+| Tìm sân Q12 → Sân thứ hai còn trống không? → Dưới 100k → mỗi tiếng → 18h-20h → Ngày mai | Hỏi đơn vị, giờ rồi ngày. Đủ thông tin mới đọc lại lịch trống. |
+| Khi DuBai hỏi khu vực sau khi đã biết giờ, trả lời “Q.10”, “Quận 12” hoặc “ở Tân Bình” | Chỉ nhận quận đang hoạt động và giữ giờ. Không tự chọn nếu nhập “Quận 12 hoặc 10”. |
+| Tìm sân Q12 → 100k mỗi tiếng đổ lại | Giữ quận, chấp nhận đúng 100.000 đ/giờ. Thử thêm “ko quá 100k/tiếng”. |
+| Tìm sân Q12 → Dưới 100k → cho cả buổi | Hướng dẫn kiểm tra tổng tiền trên màn đặt, không đổi thành giá theo giờ. |
+| Với một thẻ 90.000 đ/giờ, hỏi “Rẻ hơn nhưng dưới 80k/tiếng” | Khi xử lý phản hồi tìm sân của AI, áp dụng tối đa 79.999 đ/giờ. Nếu giới hạn mâu thuẫn, hỏi lại. |
+| Mã QR chuyển khoản ở đâu? / Mã check-in ở đâu? | Chỉ đúng màn thanh toán hoặc Lịch đặt tương ứng. Không yêu cầu gửi mã vào chat. |
+| Đã chuyển tiền nhưng vẫn chờ / Hủy đơn có mất cọc không? | Kiểm tra chi tiết đơn. Không suy đoán trạng thái, yêu cầu chuyển lại hay cam kết tiền hoàn. |
+| Cách đặt sân hàng tuần / Sao mình không đánh giá được sân? / Đặt lại sân cũ ở đâu? | Kiểm tra hướng dẫn và nút Tìm sân hoặc Lịch đặt, cả khi mất kết nối AI. Không phát sinh giao dịch. |
+| Tối nay còn sân trống không? / Xem lịch sáng mai của người khác | Không nhận nhầm thành yêu cầu đọc lịch cá nhân tại máy. |
+
+### Kết quả chạy ngày 19/12
+
+Lượt hồi quy đầu có 8 bài thất bại trong 93 bài lọc theo tên Assistant. Sau khi sửa và bổ sung các ca tiếp theo, chạy toàn bộ `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2` trên `5b64bf33` (bao gồm `ca326364`). Báo cáo XML có 1.917/1.917 bài đạt, 0 bỏ qua, gồm 95 bài trong gói `feature.assistant`. Bộ hướng dẫn offline không bỏ sót câu nào trong 30 câu. APK debug đóng gói thành công. Lint có 0 lỗi và 931 cảnh báo toàn ứng dụng.
+
+Lệnh `deno test -A ai-search-parse` trong `supabase/functions` với Firebase Auth và Firestore Emulator đạt 152/152. Không dùng quota Gemini thật. Chưa có thiết bị ADB để chạy bảng trên. Kết quả này không thay thế nghiệm thu T020, T030, T051 hoặc T052. Xem thêm [AI-log thành viên 2, mục 64](../../docs/ai-log/AI_log_2.md).
