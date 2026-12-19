@@ -28,11 +28,11 @@ class AssistantGuideTest {
         val map = guides.offline("Muốn xem vị trí các sân trên bản đồ thì làm thế nào?")
         assertEquals("OPEN_SEARCH", map?.actions?.single()?.kind?.name)
     }
-    @Test fun `fifty reviewed examples use fixed versioned guides and unknown is not invented`() {
+    @Test fun `reviewed examples use fixed versioned guides and unknown is not invented`() {
         val file = File("src/main/assets/assistant/guides.vi.json")
         val catalog = JsonAssistantGuideCatalog(file.readText())
         val useCase = GuideAssistantUseCase(catalog)
-        assertEquals(50, catalog.examples.size)
+        assertEquals(65, catalog.examples.size)
         for ((question, topic) in catalog.examples) {
             val reply = useCase.forText(question)
             assertNotNull(question, reply)

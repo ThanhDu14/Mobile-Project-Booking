@@ -1,6 +1,6 @@
 {
   "version": "assistant-guide-2",
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-19",
   "guides": [
     {
       "topic": "BOOKING",
@@ -75,7 +75,7 @@
     },
     {
       "topic": "PAYMENT",
-      "text": "Mở chi tiết đơn để xem số tiền và trạng thái mới nhất. Với chuyển khoản, dùng đúng số tiền và nội dung trên màn thanh toán. Nếu app hiển thị sandbox/mô phỏng, làm theo hướng dẫn thử nghiệm trên màn đó. Không chuyển lại tiền chỉ vì chat chưa có kết quả; kiểm tra đơn trước.",
+      "text": "Nếu cơ sở hỗ trợ, chọn Chuyển khoản trên màn thanh toán để xem QR chuyển khoản. Mở chi tiết đơn để xem số tiền và trạng thái mới nhất. Với chuyển khoản, dùng đúng số tiền và nội dung trên màn thanh toán. Nếu app hiển thị sandbox/mô phỏng, làm theo hướng dẫn thử nghiệm trên màn đó. Không chuyển lại tiền chỉ vì chat chưa có kết quả; kiểm tra đơn trước.",
       "examples": [
         "Tiền trong đơn chưa cập nhật",
         "Thanh toán như thế nào",
@@ -174,6 +174,58 @@
       ],
       "sources": [
         "feature 023"
+      ]
+    },
+    {
+      "topic": "RECURRING",
+      "text": "Mở Tìm sân, chọn cơ sở rồi bấm Đặt sân. Nếu cơ sở hỗ trợ, chọn Đặt cố định theo tuần. Chọn thứ, giờ chơi (1–3 giờ mỗi buổi) và số tuần, rồi bấm Kiểm tra khả dụng trước khi xác nhận.",
+      "examples": [
+        "Cách đặt sân cố định",
+        "Làm thế nào để đặt sân cố định theo tuần",
+        "Đặt sân hàng tuần ở đâu",
+        "Sân nào hỗ trợ đặt cố định thì xem ở đâu",
+        "Hướng dẫn đặt sân theo tuần"
+      ],
+      "actions": [
+        "OPEN_SEARCH"
+      ],
+      "sources": [
+        "feature 041"
+      ]
+    },
+    {
+      "topic": "REVIEW",
+      "text": "Vào Lịch đặt, tìm đơn đã hoàn thành và bấm Đánh giá. Bạn chỉ có thể đánh giá buổi đã tham gia. Nếu không gửi được, kiểm tra xem đơn đã được đánh giá hoặc đã hết hạn chưa.",
+      "examples": [
+        "Cách đánh giá sân",
+        "Sao tôi không đánh giá được sân",
+        "Đánh giá sân ở đâu",
+        "Làm sao để đánh giá sân",
+        "Đánh giá buổi đã chơi như thế nào"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 060",
+        "feature 070"
+      ]
+    },
+    {
+      "topic": "REBOOK",
+      "text": "Mở Lịch đặt, tìm đơn đã hoàn thành và bấm Đặt lại sân này. Chọn ngày, giờ mới rồi kiểm tra giá và chỗ trống trước khi xác nhận.",
+      "examples": [
+        "Cách đặt lại sân đã chơi",
+        "Đặt lại sân cũ ở đâu",
+        "Làm sao để đặt lại sân cũ",
+        "Đặt lại sân đã chơi như thế nào",
+        "Hướng dẫn đặt lại sân cũ"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 060"
       ]
     }
   ]

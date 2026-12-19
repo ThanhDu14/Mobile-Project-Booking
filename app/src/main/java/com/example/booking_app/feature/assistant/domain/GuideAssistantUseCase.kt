@@ -16,17 +16,9 @@ class GuideAssistantUseCase(private val catalog: AssistantGuideCatalog) {
             cancellation.matches(n) -> topic("CANCEL")
             checkIn.matches(n) -> topic("QR")
             contact.matches(n) -> topic("CHAT")
-            recurring.matches(n) -> AssistantPresentation.create(
-                "Mở Tìm sân, chọn cơ sở rồi bấm Đặt sân. Nếu cơ sở hỗ trợ, chọn Đặt cố định theo tuần. " +
-                    "Chọn thứ, giờ chơi (1–3 giờ mỗi buổi) và số tuần, rồi bấm Kiểm tra khả dụng trước khi xác nhận.",
-                actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "041", complete = true)
-            review.matches(n) -> AssistantPresentation.create(
-                "Vào Lịch đặt, tìm đơn đã hoàn thành và bấm Đánh giá. Bạn chỉ có thể đánh giá buổi đã tham gia. " +
-                    "Nếu không gửi được, kiểm tra xem đơn đã được đánh giá hoặc đã hết hạn chưa.",
-                actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "060, 070", complete = true)
-            rebook.matches(n) -> AssistantPresentation.create(
-                "Mở Lịch đặt, tìm đơn đã hoàn thành và bấm Đặt lại sân này. Chọn ngày, giờ mới rồi kiểm tra giá và chỗ trống trước khi xác nhận.",
-                actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "060", complete = true)
+            recurring.matches(n) -> topic("RECURRING")
+            review.matches(n) -> topic("REVIEW")
+            rebook.matches(n) -> topic("REBOOK")
             else -> null
         }
     }

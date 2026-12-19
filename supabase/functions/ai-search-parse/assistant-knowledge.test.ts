@@ -72,3 +72,15 @@ Deno.test("public guide benchmark selects correct topic and navigation for at le
   console.log("guide ranking", 30 - misses.length, "/30, misses", misses);
   assert(misses.length <= 3);
 });
+
+Deno.test("V2.1: weekly bookings, reviews, rebooking and payment QR have distinct evidence", () => {
+  for (const [question, topic] of [
+    ["Làm thế nào để đặt sân cố định theo tuần?", "RECURRING"],
+    ["Sao tôi không đánh giá được sân?", "REVIEW"],
+    ["Cách đặt lại sân đã chơi", "REBOOK"],
+    ["Quét mã QR chuyển khoản ở đâu?", "PAYMENT"],
+    ["Mã QR nhận sân ở đâu?", "QR"],
+  ]) {
+    assertEquals(retrieveAppKnowledge(question).chunks[0]?.topic, topic, question);
+  }
+});

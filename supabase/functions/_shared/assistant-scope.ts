@@ -58,6 +58,19 @@ export function scope(
       /\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)
     ) return { kind: "TASK" };
   }
+  if (/\bqr (?:chuyen khoan|thanh toan)\b/.test(n)) {
+    return { kind: "GUIDE", topic: "PAYMENT" };
+  }
+  const asksHow = /\b(?:cach|huong dan|lam sao|the nao|ra sao|o dau|tai sao|sao toi|sao minh)\b/.test(n);
+  if (asksHow && !/\b(?:tim|kiem|goi y) san\b/.test(n)) {
+    if (/\bdat lai san\b/.test(n)) return { kind: "GUIDE", topic: "REBOOK" };
+    if (/\bdat san (?:co dinh|hang tuan|theo tuan)\b/.test(n)) {
+      return { kind: "GUIDE", topic: "RECURRING" };
+    }
+    if (/\bdanh gia (?:duoc )?(?:san|buoi da choi)\b/.test(n)) {
+      return { kind: "GUIDE", topic: "REVIEW" };
+    }
+  }
   const bookingHow =
     /\bcach dat\b|\bhuong dan[^.!?]*\bdat san\b|\bdat san[^.!?]*\b(?:nhu the nao|phai lam gi|bat dau tu dau)\b/
       .test(n);
