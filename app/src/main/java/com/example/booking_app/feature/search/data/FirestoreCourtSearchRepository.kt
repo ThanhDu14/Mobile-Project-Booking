@@ -73,7 +73,9 @@ class FirestoreCourtSearchRepository @Inject constructor(
             Candidate(venue.copy(distanceMeters = distance), data["openTime"] as? String, data["closeTime"] as? String)
         }
         val capped = !browseAll && snapshots.size > MAX_VENUES
-        val comparator = comparator(criteria.sort)
+        val comparator = if (criteria.totalBudget && criteria.sort == CourtSearchSort.PRICE_ASC)
+            compareBy<HomeVenue> { it.windowTotal ?: Long.MAX_VALUE }.then(VenueOrder.byRating)
+        else comparator(criteria.sort)
         val window = criteria.window
         if (window == null) {
             emit(CourtSearchPage(candidates.map { it.venue }.filter { criteria.acceptsPrice(it.minPricePerHour) }
@@ -118,7 +120,7 @@ class FirestoreCourtSearchRepository @Inject constructor(
         val prices = rules.await().documents.mapNotNull { doc -> PriceRuleMapper.fromFirestore(doc.id, doc.data.orEmpty()) }
         val total = SlotPricing.priceForWindow(prices, window.date, window.start, window.end) ?: return@coroutineScope null
         val perHour = SlotPricing.perHour(total, window.start, window.end)
-        if (!criteria.acceptsPrice(perHour)) return@coroutineScope null
+        if (!criteria.acceptsWindowPrice(perHour, total)) return@coroutineScope null
         val active = courts.await().documents
         val label = criteria.requestedCourt
         val courtIds = if (label == null) active.mapTo(mutableSetOf()) { it.id } else {
@@ -135,7 +137,7 @@ class FirestoreCourtSearchRepository @Inject constructor(
             OccupiedSlot(courtId, start, status, (doc.get("holdExpiresAt") as? Timestamp)?.toDate()?.time)
         }
         if (!hasContinuousCourt(courtIds, window, occupied, clock.now())) return@coroutineScope null
-        candidate.venue.copy(windowPricePerHour = perHour, window = window,
+        candidate.venue.copy(windowPricePerHour = perHour, windowTotal = total, window = window,
             matchedCourtId = if (label != null) courtIds.singleOrNull() else null)
     }
 

@@ -101,3 +101,39 @@ class AssistantV21Test {
         assertEquals("q12", vm.uiState.value.messages.last().text)
     }
 }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class AssistantBudgetV21Test {
+    @get:Rule val main = MainDispatcherRule()
+    @Test fun totalBudgetWaitsForWindowAndSurvivesLocationEdits() = runTest {
+        val calls = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                calls += patch
+                return AssistantPresentation.create("Sân", sourceVersion = "020")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        for (turn in listOf("Tìm sân Q12 dưới 200k cho cả buổi", "Đổi sang Q10", "Ngày mai", "18h-20h")) {
+            vm.send(turn)
+            runCurrent()
+            assertTrue(turn, api.calls.isEmpty())
+        }
+        val result = calls.single()
+        assertEquals(199999L, result.priceMax)
+        assertEquals(AssistantPriceUnit.TOTAL, result.priceUnit)
+        assertEquals("q10", result.districtId)
+        assertEquals("1800", result.startTime)
+        assertEquals("2000", result.endTime)
+    }
+
+    @Test fun naturalPriceBoundUsesOriginalUnitWithoutGuessingDuration() {
+        val patch = AssistantPatch(districtId = "q12", priceMax = 200000)
+        val verified = AssistantFollowUp.verifiedMerge(AssistantPatch(), patch,
+            "Tìm sân Q12 tối mai từ 18h đến 20h, tổng dưới 200k", null)
+        assertEquals(199999L, verified?.priceMax)
+        assertEquals(AssistantPriceUnit.TOTAL, verified?.priceUnit)
+        assertNull(AssistantFollowUp.verifiedMerge(AssistantPatch(), patch, "Dưới 80k/h hoặc tổng dưới 200k", null))
+    }
+}

@@ -35,6 +35,7 @@ object AssistantFollowUp {
 
     // Recover closed VND bounds only from the original utterance, never from the model's rounded price.
     private val explicitPrice = Regex("""\b(duoi|toi da|tren|tu) \d+ *(?:nghin|ngan|dong|k|d)? *(?:moi |mot )?(?:gio|h)\b""")
+    private val totalPrice = Regex("""\b(?:tong (?:tien )?(?:duoi|toi da|tren|tu) \d+ *(?:k|ngan|nghin|dong|d)|(?:duoi|toi da|tren|tu) \d+ *(?:k|ngan|nghin|dong|d) (?:cho )?ca buoi)\b""")
     fun verifiedMerge(base: AssistantPatch, update: AssistantPatch, text: String, lastHourly: Long?): AssistantPatch? {
         val n = AssistantLocalSearch.normalizeBudget(text)
         val changedArea = update.districtId != null && update.districtId != base.districtId
@@ -51,7 +52,15 @@ object AssistantFollowUp {
             // "từ 18h đến 20h" is a time window, not a lower price bound.
             it.value.matches(Regex("""tu \d{1,2} *(?:gio|h)"""))
         }.toList()
-        val verified = if (matches.isNotEmpty()) {
+        val total = totalPrice.find(n)
+        val verified = if (total != null) {
+            if (cheaper || matches.isNotEmpty() || Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text) ||
+                Regex("""\d *(?:k|ngan|nghin|dong|d|trieu)\b""").findAll(n).count() != 1 ||
+                Regex("""\b(?:gio|h)\b""").containsMatchIn(n.substring(total.range.last + 1).trim().substringBefore(" "))) return null
+            val price = AssistantLocalSearch.parse(total.value) ?: return null
+            if (!price.total || price.emptyRange) return null
+            merged.copy(priceMin = price.min, priceMax = price.max, priceUnit = AssistantPriceUnit.TOTAL)
+        } else if (matches.isNotEmpty()) {
             if (matches.size != 1 || Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text) || Regex("""\b(?:ca buoi|tong)\b""").containsMatchIn(n)) return null
             val price = AssistantLocalSearch.parse(matches.single().value) ?: return null
             if (price.askUnit || price.emptyRange) return null
@@ -94,6 +103,10 @@ object AssistantFollowUp {
                 }
                 "bo loc gia", "bo gioi han gia", "khong gioi han gia" ->
                     return Filter(previous.copy(priceMin = null, priceMax = null, priceUnit = null))
+                "bo loc tien ich", "bo tat ca tien ich", "khong can tien ich" ->
+                    return Filter(previous.copy(amenityIds = null), needsUnit = context.pendingField == "priceUnit")
+                "bo loc gio", "bo khung gio", "khong gioi han gio" ->
+                    return Filter(previous.copy(date = null, startTime = null, endTime = null), needsUnit = context.pendingField == "priceUnit")
                 "bo loc quan", "tat ca cac quan" ->
                     return Filter(previous.copy(districtId = null, courtLabel = null, venueQuery = null))
                 "gia re nhat", "uu tien gia re", "sap xep theo gia", "gia mem", "tiet kiem nhat",
@@ -127,9 +140,10 @@ object AssistantFollowUp {
         }
         if (price.emptyRange) return Filter(AssistantPatch(), invalidPrice = true)
         val budgetOnly = Regex("""(?:duoi|tren|tu|toi da) \d+.*""").matches(AssistantLocalSearch.normalizeBudget(text))
-        val base = if (searching && budgetOnly) previous else AssistantPatch()
+        val base = if (searching && (budgetOnly || (price.total && district == null))) previous else AssistantPatch()
         val criteria = base.copy(districtId = district ?: base.districtId, priceMin = price.min, priceMax = price.max,
             priceUnit = when {
+                price.total -> AssistantPriceUnit.TOTAL
                 price.askUnit -> AssistantPriceUnit.UNKNOWN
                 price.min != null || price.max != null -> AssistantPriceUnit.HOUR
                 else -> null

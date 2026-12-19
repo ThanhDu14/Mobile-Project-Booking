@@ -242,15 +242,16 @@ class AssistantViewModel @Inject constructor(
                     return
                 }
                 val criteria = filters.patch
-                val checkingWindow = (awaitingWindow || continuation != null) &&
-                    criteria.venueQuery == base.venueQuery && criteria.districtId == base.districtId
+                val checkingWindow = criteria.priceUnit == AssistantPriceUnit.TOTAL ||
+                    ((awaitingWindow || continuation != null) && criteria.venueQuery == base.venueQuery &&
+                        criteria.districtId == base.districtId)
                 val pending = when {
                     filters.needsUnit -> "priceUnit"
                     checkingWindow && (criteria.startTime == null || criteria.endTime == null) -> "time"
                     checkingWindow && criteria.date == null -> "date"
                     else -> null
                 }
-                val chosen = selectedCard?.takeIf { checkingWindow }
+                val chosen = selectedCard?.takeIf { checkingWindow && it.title == criteria.venueQuery }
                 val result = when {
                     pending != null -> AssistantPresentation.create(question(pending), cards = listOfNotNull(chosen), sourceVersion = "023")
                     chosen != null -> checkChosenVenue(criteria, chosen)
@@ -403,8 +404,14 @@ class AssistantViewModel @Inject constructor(
                     it.copy(sort = "RATING")
                 } else it
             }
-            val result = if (reply.missingField != null) {
-                AssistantPresentation.create(question(reply.missingField), sourceVersion = "023")
+            val pending = when {
+                !isSearch || merged.priceUnit != AssistantPriceUnit.TOTAL -> reply.missingField
+                merged.startTime == null || merged.endTime == null -> "time"
+                merged.date == null -> "date"
+                else -> reply.missingField?.takeUnless { it == "priceUnit" }
+            }
+            val result = if (pending != null) {
+                AssistantPresentation.create(question(pending), sourceVersion = "023")
             } else when (reply.intent) {
                 AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback(text)
                 AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> reader.search(merged, searchOptions)
@@ -414,7 +421,7 @@ class AssistantViewModel @Inject constructor(
                 AssistantIntent.UNCLEAR -> fallback(text)
             }
             if (!valid(current)) return
-            operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, reply.missingField, merged).copy(guideTopic = reply.guideTopic) } }
+            operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, pending, merged).copy(guideTopic = reply.guideTopic) } }
             accept(current, result)
         } catch (timeout: TimeoutCancellationException) {
             displayed = "ERROR"

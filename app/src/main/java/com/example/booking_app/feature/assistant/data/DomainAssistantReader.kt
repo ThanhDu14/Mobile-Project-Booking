@@ -45,9 +45,11 @@ class DomainAssistantReader @Inject constructor(
         }?.id
 
     override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
-        if ((patch.priceMin != null || patch.priceMax != null) && patch.priceUnit != AssistantPriceUnit.HOUR) {
+        val totalBudget = patch.priceUnit == AssistantPriceUnit.TOTAL
+        if ((patch.priceMin != null || patch.priceMax != null) && patch.priceUnit != AssistantPriceUnit.HOUR &&
+            (!totalBudget || patch.date == null || patch.startTime == null || patch.endTime == null)) {
             return@withTimeout AssistantPresentation.create(
-                "Ngân sách tổng buổi cần được kiểm tra theo sân và khung giờ trên màn đặt sân. Bạn có thể mở Tìm sân để xem và chọn điều kiện.",
+                "Để tính tổng tiền sân, bạn muốn chơi ngày nào, từ mấy giờ đến mấy giờ?",
                 actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
         }
         if (patch.sort == "NEAREST") return@withTimeout AssistantPresentation.create(
@@ -61,14 +63,21 @@ class DomainAssistantReader @Inject constructor(
         if (window != null && window.end.minutes - window.start.minutes > com.example.booking_app.core.schedule.SlotMath.MAX_SINGLE_MINUTES) {
             return@withTimeout AssistantPresentation.create("Mỗi sân đặt tối đa 4 giờ liên tục. Bạn chọn khung giờ ngắn hơn nhé.", sourceVersion = "040")
         }
-        val page = searches.search(CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
+        val criteria = CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
             requestedCourt = patch.courtLabel.takeIf { window != null },
             priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
-            sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true), null).first { it.complete }
-        val candidates = page.venues.filterNot { it.id in options.excludeVenueIds }.filter {
-            window == null || (it.window == window && (patch.courtLabel == null || patch.venueQuery == null ||
-                normalizedSearchText(it.name) == normalizedSearchText(patch.venueQuery)))
+            sort = runCatching { CourtSearchSort.valueOf(patch.sort ?: "RATING") }.getOrDefault(CourtSearchSort.RATING), boundedCandidates = true, totalBudget = totalBudget)
+        fun eligible(venue: com.example.booking_app.feature.search.domain.model.HomeVenue): Boolean =
+            venue.id !in options.excludeVenueIds && (!totalBudget || criteria.acceptsPrice(venue.windowTotal)) &&
+                (window == null || (venue.window == window && (patch.courtLabel == null || patch.venueQuery == null ||
+                    normalizedSearchText(venue.name) == normalizedSearchText(patch.venueQuery))))
+        // Rating batches arrive in final order. Cancel remaining reads only for broad top-N searches.
+        val early = criteria.sort == CourtSearchSort.RATING && window != null && patch.venueQuery == null &&
+            patch.courtLabel == null && !options.randomPick
+        val page = searches.search(criteria, null).first {
+            it.complete || (early && it.venues.count(::eligible) >= options.limit)
         }
+        val candidates = page.venues.filter(::eligible)
         val selected = if (options.randomPick) listOfNotNull(candidates.randomOrNull()) else candidates.take(options.limit)
         val windowLabel = window?.let {
             val day = it.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
@@ -85,15 +94,16 @@ class DomainAssistantReader @Inject constructor(
             }
             val hourly = if (window != null) venue.windowPricePerHour else venue.minPricePerHour
             val price = hourly?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
+            val total = venue.windowTotal?.takeIf { window != null }?.let { "\nTổng tiền sân: ${AssistantDisplay.money(it)}" }.orEmpty()
             val rating = if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0)
                 "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
-            AssistantCard(venue.name, (venue.districtName ?: "") + price + rating +
+            AssistantCard(venue.name, (venue.districtName ?: "") + price + total + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
                 (if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
                 else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
-            if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận hoặc mức giá."
+            if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận, bỏ lọc giá hoặc chọn giờ khác."
             else if (options.randomPick) "Mình chọn ngẫu nhiên một cơ sở trong danh sách đã tải. Bạn có thể mở xem giờ trống hoặc nhắn “sân khác”."
             else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
                 (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +

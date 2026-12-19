@@ -7,6 +7,7 @@ data class AssistantLocalSearch(
     val max: Long? = null,
     val emptyRange: Boolean = false,
     val askUnit: Boolean = false,
+    val total: Boolean = false,
 ) {
     companion object {
         private val query = Regex(
@@ -34,14 +35,19 @@ data class AssistantLocalSearch(
         fun parse(text: String): AssistantLocalSearch? {
             // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
             if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
-            val normalized = normalizeBudget(text)
+            val budget = normalizeBudget(text)
+            val normalized = budget.replace(Regex(""" (?:cho )?ca buoi$"""), "")
+                .replace(Regex("""\btong (?:tien )?(?=duoi |toi da |tu |tren )"""), "")
+            val total = budget != normalized
+            if (total && (!Regex("""\d *(?:k|ngan|nghin|d|dong)\b""").containsMatchIn(normalized) ||
+                    Regex("""\b(?:gio|h)\b""").containsMatchIn(normalized))) return null
             range.matchEntire(normalized)?.let {
                 val (district, low, lowScale, high, highScale, unit) = it.destructured
                 val area = district.ifEmpty { null }
                 val min = amount(low, lowScale)
                 val max = amount(high, highScale)
                 if (min == null || max == null || min > max) return AssistantLocalSearch(area, emptyRange = true)
-                return AssistantLocalSearch(area, min, max, askUnit = unit.isEmpty())
+                return AssistantLocalSearch(area, min, max, askUnit = !total && unit.isEmpty(), total = total)
             }
             val match = query.matchEntire(normalized)
                 ?: query.matchEntire("san $normalized")?.takeIf { it.groupValues[2].isNotEmpty() && it.groupValues[1].isEmpty() }
@@ -59,7 +65,7 @@ data class AssistantLocalSearch(
                 district = area,
                 min = if (lower) price + if (op == "tren") 1 else 0 else null,
                 max = if (!lower) price - if (op == "duoi") 1 else 0 else null,
-                askUnit = unit.isEmpty(),
+                askUnit = !total && unit.isEmpty(), total = total,
             )
         }
     }
