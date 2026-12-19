@@ -69,6 +69,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 65 | 2026-12-19 | DuBai V2.1, sửa bốn lỗi P0, thêm 150 câu và kiểm thử Android 14 | 02, 04, 05, 06, 07 |
 | 66 | 2026-12-19 | DuBai V2.1 trên Galaxy A54, 8 lượt Gemini thật, 10 lượt trực tiếp và lỗi gợi ý S1 | 02, 04, 06, 07 |
 | 67 | 2026-12-19 | Sửa S1, kiểm tra xếp hạng, ngày và giờ nối tiếp với Gemini thật trên Galaxy A54 | 02, 04 |
+| 68 | 2026-12-19 | Nghiệm thu DuBai V2.1 trên A54, đo Wi-Fi và rà soát bốn task SpecKit | 02, 04, 06 |
 
 
 
@@ -2950,3 +2951,31 @@ Hai lần S1 trên bản cuối đều hiện Trường Chinh 909 (5,0/5), PAM B
 - Thêm bốn bài về ngày thiếu giờ, ngày sai và khung thiếu, hai cách nhập S1 kèm câu nối tiếp, ưu tiên đánh giá và phủ định. Cập nhật một kỳ vọng cũ từ sắp xếp mặc định sang RATING khi người chơi yêu cầu đánh giá tốt. Vẫn kiểm tra xóa bộ lọc giá cũ và giữ quận mới.
 - Chạy `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2`. Đạt 1.940/1.940 bài, gồm 118 bài trợ lý, 0 bỏ qua. APK debug build thành công. Lint toàn ứng dụng có 0 lỗi, 932 cảnh báo (tăng một so với mục 65). Báo cáo không ghi cảnh báo tại bảy tệp Kotlin đã sửa.
 - Chưa đối chiếu độc lập log máy chủ, chưa chạy lại toàn bộ G1/S1/G2/S2 đúng quy trình, 022 và mẫu 50 lượt Wi-Fi. Không đóng T020, T030, T051, T052 dựa trên lần thử S1 này.
+
+<a id="mp68"></a>
+## Mục 68. Kiểm tra bốn task SpecKit của DuBai V2.1
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai, 04 – Đặt sân, 06 – Quản lý lịch đặt |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Ưu tiên T020, tiếp tục T030, T051, T052, thử Gemini thật trên điện thoại và ghi AI-log-2. Chưa có dữ liệu năm người mới, tiếp tục phần tự động và ghi rõ phần còn thiếu.
+
+### Thay đổi và kết quả
+
+- Thêm màn hình kiểm thử dùng layout và adapter DuBai, đo từ nhấn Gửi đến khung hình có kết quả, đối chiếu mã Android với handler. Dùng ba cơ sở giả có thứ tự đánh giá và giá sát 100.000 đ. Kiểm tra cả thẻ, tiêu chí, hướng dẫn và đích mở. Tách hàm hiển thị trạng thái của Fragment để kiểm tra thông báo, nút thử lại và đường dẫn thủ công.
+- **T020 đạt** trên Galaxy A54 Android 14, APK riêng, Gemini thật qua Deno, Auth và Firestore Emulator. Lần đầu G1 hết giờ khi đếm. Chạy lại từ đầu theo thứ tự G1, S1, G2, S2 đạt 4/4 sinh mới, lần lượt 4.135, 2.919, 2.294, 2.438 ms đến khung hình. Deno đạt 153/153 trước và sau, gồm hồi quy 022. [Bảng mã và bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21-1912).
+- Kiểm tra độc lập 10/10 câu GEMINI qua `dubai-interpret.ts live` đạt. Ví dụ search24 giữ Quận 10 và giá tăng dần, availability13 giữ Quận 12, ngày mai và 19:00–21:00. Năm bài Python kiểm tra công cụ đối chiếu đạt. Không thay đổi thời hạn, khóa hay cấu hình production.
+- **T030 còn mở**. Mẫu [Wi-Fi thật 50 lượt](../../specs/121-dubai-ai-v2/evidence/v21/a54/wifi.md) đạt 49/50 đúng nguồn, nội dung và thời gian. Trực tiếp 15/15, nối tiếp 5/5, dự phòng chủ đích 10/10, Gemini tìm sân 10/10, Gemini hướng dẫn 9/10. Lượt 31 hết hạn COUNT và chuyển dự phòng, thiếu số đo khung hình. Các lần bị ngắt ghi riêng trong validation, không ghép mẫu. Lần bổ sung đo được hai G1 dự phòng do COUNT và GENERATE ở 2.557 và 6.131 ms. Còn đối chiếu 14 ca qua thao tác thủ công.
+- **T051 còn mở**. Kiểm thử thiết bị đạt 3/3 sau khi dựng sạch do hai tiến trình Gradle trước đó xung đột. [16 ảnh A54 và biên bản](../../specs/121-dubai-ai-v2/evidence/v21/a54/README.md) có bốn trạng thái × hai chiều rộng × sáng/tối. Chưa có số liệu năm người mới, TalkBack, bàn phím, 4G hay số bước thực tế.
+- **T052 còn mở**. Đã rà 150 câu, tiêu chí SC-001–007 và hướng dẫn dừng, phục hồi. PR #92 tại 7679a980 có ba kiểm tra thành công, chưa review và merge. Chưa có đủ log vận hành 022/023 sau phát hành. Không triển khai hay công bố đã phục hồi.
+
+### Hồi quy cuối
+
+`./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` thành công. Đạt 1.941/1.941 bài, gồm 119 bài trợ lý, không bỏ qua. Đã kiểm tra 21 ca dự phòng, 8 lỗi và phục hồi, 20 hội thoại và 15 ca an toàn thẻ. Lint toàn ứng dụng có 0 lỗi, 933 cảnh báo, tăng một so với mục 67. Báo cáo không liệt kê cảnh báo tại các tệp Kotlin đã chỉnh. Đã gỡ hai gói QA của phiên này và dựng lại APK debug và AndroidTest thông thường. Tiến độ SpecKit 49/52.

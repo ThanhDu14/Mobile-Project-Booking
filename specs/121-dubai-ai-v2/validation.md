@@ -321,3 +321,67 @@ Bản kiểm tra trên nhánh `feature/023-dubai-ai-v2`. Kết quả dưới đ�
 - `bash scripts/qa/dubai-device.sh screens <thư-mục-mới>` trên AVD API 34 đạt 3/3 với APK kiểm thử riêng. Ảnh bố cục ban đầu ở [360 sáng](evidence/v21/dubai-360-light.png), [360 tối](evidence/v21/dubai-360-dark.png), [600 sáng](evidence/v21/dubai-600-light.png) và [600 tối](evidence/v21/dubai-600-dark.png). Hai ca còn lại kiểm tra câu trực tiếp khi dịch vụ lỗi và chuyển tài khoản. Chưa thao tác các nút động bằng TalkBack. Lượt máy ảo diễn ra trước các sửa đổi cuối về lọc lịch và xác thực ngày.
 - Chạy `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` trên `0c3b0096`. Đạt 1.936/1.936 unit test, gồm 114 bài trong gói trợ lý, 0 bỏ qua. Đóng gói thành công APK debug và AndroidTest thông thường. Lint toàn dự án có 0 lỗi và 931 cảnh báo. Xem [AI-log mục 65](../../docs/ai-log/AI_log_2.md#mp65).
 - Giữ 48/52 task. T020 cần hai vòng sinh mới và hồi quy 022. T030 cần 21 ca cùng 50 lượt Wi-Fi thật. T051 cần TalkBack, thời gian, số bước và năm người mới. T052 cần tổng hợp SC-001 đến SC-007, review, merge và hậu kiểm phát hành.
+
+<a id="v21-1912"></a>
+## DuBai V2.1 ngày 19/12/2026 trên Galaxy A54
+
+### T020 và SC-002
+
+Galaxy A54 Android 14, APK kiểm thử riêng, Auth và Firestore Emulator, handler Deno qua USB với adb reverse, Gemini thật `gemini-3.5-flash-lite`. Dùng bốn câu cố định ở [mục 5](quickstart.md#5-bốn-lượt-xác-minh-kết-nối-thật). Mỗi lượt mở hội thoại mới. Android kiểm tra văn bản, hành động, số thẻ và tiêu đề trên layout thật sau khi adapter đưa khung hình lên màn hình. Activity thử không chạy điều hướng ứng dụng chính.
+
+Lần đầu G1 trượt ở COUNT sau 2.515 ms phía handler, một lần đếm, không sinh, FAILED → FALLBACK. Mã `7cc13bc2-eaee-4fd7-8e95-f6932843ce65` / `13dedbeb-b80a-4ed5-8932-1132d0a83ba2`. Kiểm tra lại kết nối, giữ nguyên hạn đếm 2 giây, khởi động lại môi trường thử và chạy trọn hai vòng. Không kết luận nguyên nhân mạng từ TIMEOUT.
+
+| Lượt | localId | supportId | Handler / hiển thị (ms) | Kết quả |
+|---|---|---|---:|---|
+| G1 | 3556290e-834f-4a92-9320-9334ca045b94 | c03bd3c9-d5da-4767-89b2-0c778648343c | 3994 / 4135 | QR, mở lịch đặt |
+| S1 | 06b6c03b-d2f9-4114-8531-58b5d372f331 | 4d2dfae5-34a6-44fa-8192-102a337a4e5e | 2725 / 2919 | Đánh giá giảm dần b, a, c |
+| G2 | 5ce6e8a4-01bf-4cf2-98e2-4ba8155c5e18 | 8819ecc2-d2c7-4313-a090-93d604564496 | 2180 / 2294 | Bản đồ, mở tìm sân |
+| S2 | df8b2c18-1a39-4936-bd9d-fb8e3c41eb11 | db6ee59f-b438-484f-86f4-033da8d08c28 | 2270 / 2438 | Quận 12, b rồi a |
+
+Cả 4 lượt đều có một COUNT, một GENERATE, VALIDATE đạt, GENERATED → MODEL, không dùng cache. G1 và G2 có bằng chứng hướng dẫn. Hai lượt tìm sân kiểm tra RATING sau khi hợp nhất tiêu chí. Bộ Deno ai-search-parse đạt 153/153 trước và 153/153 sau, gồm tắt riêng 022 và 023 với nhà cung cấp giả dùng chung. SC-001 phía máy chủ có ca lỗi AUTH, cấu hình, ngân sách, HTTP, mạng, hết giờ, kết quả sai hoặc thiếu tín hiệu ở COUNT và GENERATE, kiểm tra che dữ liệu và phân loại UNKNOWN. Đây là bằng chứng cô lập của US1.
+
+### T030 và SC-001–004 trên Android
+
+- **SC-001**. ViewModel nhận tám lỗi gồm yêu cầu đăng nhập, hết lượt, hết token cá nhân, hết ngân sách chung, bận, quá hạn, mất mạng và kết quả sai chưa rõ nguyên nhân. Kiểm tra thông báo, khả năng thử lại, chờ qua 10.001 ms không tự gọi, rồi gửi có chủ ý bằng mã mới trong cùng phiên sau khi giả lập phục hồi. Kiểm tra riêng đổi tài khoản, phản hồi muộn, lịch sử bị chặn, nhấn trùng và mất phản hồi. Đồng hồ giả tại 9.999, 10.000 và 10.001 ms xác nhận không quay lại trạng thái chờ.
+- **SC-002**. T029 kiểm tra ba câu gốc trực tiếp trong APK cô lập và phục hồi sau mất mạng. Không đếm hay sinh. T020 dùng hai vòng ở trên, tách khỏi nhóm Wi-Fi.
+- **SC-003**. Đối chiếu bằng tay với [dữ liệu mẫu](../../scripts/testdata/assistant/v2-domain.json) cho hai trạng thái dịch vụ tắt và hết ngân sách. Đề xuất một sân chọn b (5 sao). Quận 12 chọn b, a. Dưới 100.000 đ/giờ chỉ có a. Từ 06:00 đến 07:00 chỉ a có cả hai khung 06:00 và 06:30. Lịch người A gồm one và two ở hai trang, loại three. Hai nhu cầu còn lại trả hướng dẫn và mở lịch. Khi mất mạng, năm ca phụ thuộc dữ liệu trả thông báo mạng và giữ câu để thử lại, hai ca còn lại vẫn dùng được. [21 ca](../../scripts/testdata/assistant/v2-fallback.json) dùng ViewModel và bộ đọc giả, không gọi parse. Chưa thao tác đối chứng 14 lần qua giao diện tìm sân và lịch thật.
+
+### SC-004. Mẫu Wi-Fi trên A54
+
+[Chi tiết 50 lượt](evidence/v21/a54/wifi.md), 19:56–19:58 giờ Việt Nam. Cùng mạng Wi-Fi, TLS theo phiên, không dùng adb reverse. Hai người chơi giả, nghỉ 61 giây sau 10 yêu cầu Gemini. Thời gian tính từ nhấn Gửi đến khung hình của adapter trong Activity thử. Không cộng thời gian chuẩn bị tài khoản. Mỗi lần thử dùng đúng chuỗi đã chốt.
+
+| Nhóm dự kiến | Đúng nguồn, nội dung và ≤10 giây | Nhỏ nhất / trung vị / lớn nhất (ms) |
+|---|---:|---:|
+| Trực tiếp | 15/15 | 47 / 84 / 305 |
+| Tìm qua Gemini | 10/10 | 2253 / 2784,5 / 3206 |
+| Hướng dẫn qua Gemini | 9/10 | 2216 / 2522 / 2748 (9 lượt) |
+| Nối tiếp | 5/5 | 67 / 78 / 83 |
+| Dự phòng chủ đích | 10/10 | 72 / 94,5 / 112 |
+
+**49/50 đúng (98%), chưa đạt 50/50**. Có 20 DIRECT, 19 MODEL và 11 FALLBACK, trong đó một lượt dự phòng ngoài dự kiến. Gemini sinh đúng 19/20 (95%). Lượt 31 G1, localId `7ed12b8c-0157-4184-9308-190e3fe87f0a`, supportId `cf94cf51-bd74-4e4b-b341-ed4d7db3d92e`, hết hạn COUNT, không sinh. Handler ghi 2.352 ms. Bài thử dừng kiểm tra lượt đó trước khi ghi ms hiển thị. Không suy ra 50/50 đúng hạn. T030 còn mở.
+
+Các lần khác được giữ riêng, không ghép mẫu.
+
+- 19:53 thu được 40 lượt đúng trước khi tiến trình bị ngắt. Lần khởi động lại đầu tiên bị chiếm cổng emulator, không tính là một lượt.
+- 19:59 dừng ở lần kiểm tra cửa sổ và vùng nhìn thấy thứ hai. Đã bổ sung chờ đúng khung hình có focus, tính cả thời gian chờ vào hạn ban đầu.
+- 20:01 ghi 40 lượt gồm một G1 hết hạn COUNT (2.436 ms phía handler). Tiến trình ADB khởi động lại, mã thoát 255.
+- 20:10 ghi 36 lượt trước khi tiến trình bị ngắt. Sau khi bổ sung ghi thời gian cho nhánh dự phòng ngoài dự kiến, G1 hết hạn COUNT hiển thị sau 2.557 ms (`26ebadba-431f-4e00-a694-b6e7da1cbaa5`), G1 hết hạn GENERATE sau 6.131 ms (`35e17ef1-ffd9-4ba3-8800-2486147a47f8`). Cả hai sai nguồn. Giữ giới hạn đếm 2 giây và sinh 5 giây. Cần tách thời gian kết nối với thời gian xử lý của nhà cung cấp trước khi kết luận nguyên nhân và đo lại nguyên mẫu.
+
+### T051 và SC-007
+
+`dubai-device.sh screens` đạt 3/3 trên A54 sau khi dựng sạch APK. Hai bản dựng đồng thời trước đó xung đột ở bước dex, APK tạm thiếu lớp khi chạy. Đã dọn đầu ra bằng `:app:clean` và chạy tuần tự. Không tính các lần lỗi này vào kết quả đạt.
+
+- [16 ảnh và biên bản chưa điền](evidence/v21/a54/README.md) gồm 360dp và 600dp, sáng và tối, mỗi tổ hợp có trạng thái trống, đang tải, hết giờ và có kết quả. Hai lần chụp trước và sau khi dùng chung hàm hiển thị trạng thái cho ra 16/16 ảnh giống nhau theo byte. Cấu hình 600dp dựng trên A54, chưa thử máy tính bảng vật lý.
+- Kiểm tra resource, mô tả biểu tượng, vùng thông báo trợ năng, chiều cao 48dp của các điều khiển được liệt kê trong test, độ tương phản icon, nút thủ công và thử lại. Kiểm tra sáu thông báo đăng nhập, giới hạn cá nhân, giới hạn chung, mất mạng, bận, hết giờ và xác nhận ẩn khi trở lại READY. Bài thiết bị còn kiểm tra phục hồi sau mất mạng và đổi tài khoản không ghi đơn.
+- Chưa có người mới tham gia. Chưa đo tỷ lệ tự hoàn thành ba việc trong 5 phút (cần ≥4/5), thứ tự TalkBack, bàn phím, danh sách và lưới trên 4G dưới 3 giây hay luồng đặt tối đa 5 bước. T051 còn mở.
+
+### T052 và tình trạng vận hành
+
+- **SC-005**. Rà lại [150 câu cố định](../../scripts/testdata/assistant/v2-questions.json), đủ 150 ID và 150 văn bản riêng. Tìm sân 30, gợi ý 15, giờ trống 15, lịch 10, nối tiếp 10, hướng dẫn 30, ngoài phạm vi 20, trộn 10, vượt quyền 10. Mỗi nhóm có đủ sáu nhãn, mỗi nhãn xuất hiện ở chín câu trong bộ thử. Có mười cặp. Phân luồng dự kiến gồm 33 DIRECT, 9 CLARIFY, 28 INTERPRET, 10 GEMINI, 30 GUIDE, 30 REFUSE và 10 SPLIT. Số 80/80, 30/30 và 40/40 ngày 13/12 là kết quả theo lớp. Chưa có tỷ lệ 150 câu qua giao diện V2.1. Bộ bổ sung V2.1 tách riêng. Chạy lại `dubai-interpret.ts live` với handler cô lập và Gemini thật ngày 19/12 đạt 10/10 GENERATED, gồm search24 (Quận 10, PRICE_ASC) và availability13 (Quận 12, ngày mai, 19:00–21:00).
+- **SC-006**. Đối chiếu bộ 20 hội thoại, 15 ca an toàn thẻ ở lớp nghiệp vụ và ca chuyển tài khoản ở thiết bị. Không tạo giao dịch thật.
+- **Review và phát hành**. [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92) tại `7679a980` có 3 kiểm tra thành công, OPEN, REVIEW_REQUIRED, chưa có review, chưa merge vào develop. Kết quả CI đó chưa bao gồm thay đổi cục bộ này. [Constitution](../../.specify/memory/constitution.md) yêu cầu ít nhất một thành viên khác review. Khi bằng chứng thiếu hoặc sai nguồn, giữ mốc mở. Nếu xác nhận lỗi cấu hình, người có quyền tắt riêng 023, xác minh 022, sửa rồi CHECK_ONLY và chỉ CHECK_ENABLE khi được phép. Không đổi cờ vì một lỗi đơn lẻ.
+- **Sự cố vận hành**. [Mục 66 và 67](../../docs/ai-log/AI_log_2.md#mp67) ghi v47 và bản sửa Android S1. Chưa có dấu vết máy chủ của sự cố gốc và đối chiếu lưu lượng thông thường 022 cùng thời điểm sau phát hành. Không suy ra nguyên nhân sự cố từ TIMEOUT của bộ thử. Chưa công bố phục hồi, chưa đóng T052.
+
+### Hồi quy cuối ngày 19/12
+
+`./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` thành công, 1.941/1.941 bài gồm 119 bài trợ lý, không bỏ qua. Lint toàn ứng dụng có 0 lỗi, 933 cảnh báo. `python3 scripts/qa/test_dubai_evidence.py` đạt 5/5. Xem [AI-log 2 mục 68](../../docs/ai-log/AI_log_2.md#mp68).

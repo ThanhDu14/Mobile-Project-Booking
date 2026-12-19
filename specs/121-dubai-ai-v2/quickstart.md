@@ -19,6 +19,7 @@ Kiểm tra FEATURE_DIR kết thúc bằng specs/121-dubai-ai-v2 trước khi ch�
 Trong môi trường sạch không có khóa Gemini thật, chạy:
 
 ```bash
+python3 scripts/qa/test_dubai_evidence.py
 ./gradlew testDebugUnitTest --tests '*Assistant*Test' --tests '*CourtSearch*Test' assembleDebug
 (cd supabase/functions && deno test -A ai-search-parse)
 ```
@@ -49,7 +50,7 @@ Lệnh đầu chạy trực tiếp handler Deno với Firestore và xác thực 
 
 ### Kiểm tra layout trên thiết bị
 
-Chọn thiết bị bằng `ANDROID_SERIAL` khi có nhiều máy. Chạy `bash scripts/qa/dubai-device.sh screens /tmp/dubai-screens` với đường dẫn chưa tồn tại. Bộ thử từ chối cài đè gói thử có sẵn. Nó kiểm tra phục hồi, đổi tài khoản và giao diện, xuất bốn ảnh PNG của layout trống dùng số lượt giả trước khi dọn hai APK thử. Xem trực tiếp biểu tượng gửi, tùy chọn và đóng ở cả hai nền. Phép đo độ tương phản ở giữa nút giúp phát hiện biểu tượng không hiện. Vẫn cần kiểm tra TalkBack, bàn phím và các trạng thái khác trên màn hình thật.
+Chọn thiết bị bằng `ANDROID_SERIAL` khi có nhiều máy. Chạy `bash scripts/qa/dubai-device.sh screens /tmp/dubai-screens` với đường dẫn chưa tồn tại. Bộ thử từ chối cài đè gói thử có sẵn. Nó kiểm tra phục hồi, đổi tài khoản và giao diện, xuất 16 ảnh PNG với dữ liệu giả (trống, đang tải, hết giờ có nút thử lại, có kết quả) ở 360dp và 600dp trên hai nền trước khi dọn hai APK thử. Xem trực tiếp biểu tượng gửi, tùy chọn và đóng ở cả hai nền. Phép đo độ tương phản ở giữa nút giúp phát hiện biểu tượng không hiện. Vẫn cần kiểm tra TalkBack, bàn phím và các trạng thái khác trên màn hình thật.
 
 Kiểm tra thêm chuỗi `Tim san Q12 tu 80k den 120k/gio` → `Doi sang Tan Binh` → `Gia re nhat` trong `AssistantConversationTest`. Cả ba lượt phải xử lý trực tiếp, giữ khoảng 80.000–120.000 đồng/giờ khi đổi quận và sắp xếp giá tăng dần.
 
@@ -58,13 +59,18 @@ Kiểm tra thêm chuỗi `Tim san Q12 tu 80k den 120k/gio` → `Doi sang Tan Bin
 Cần Firebase CLI chạy được với Java 21+, Deno, openssl, adb, apkanalyzer và một thiết bị đang mở khóa. Kiểm tra các cổng 18180, 19199 và 18423 đang trống. Chạy lần lượt, kiểm tra kết quả mô phỏng trước khi dùng hạn mức Gemini.
 
 ```bash
-bash scripts/qa/dubai-connected.sh fake
-bash scripts/qa/dubai-connected.sh live
+set -eo pipefail
+umask 077
+logs=$(mktemp -d)
+for mode in fake live; do
+  bash scripts/qa/dubai-connected.sh "$mode" 2>&1 | tee "$logs/$mode"
+  python3 scripts/qa/dubai-evidence.py "$mode" "$logs/$mode"
+done
 ```
 
 Bộ chạy dùng hai tài khoản Auth Emulator và Firestore Emulator của demo-smashnow. Máy Android gọi qua adb reverse tới handler của Supabase chạy bằng Deno trên loopback. Server chỉ nhận đúng bốn câu theo thứ tự với mã phiên tạm, khóa Gemini chỉ được nạp trong tiến trình Deno ở chế độ live. Mỗi câu dùng một ViewModel mới, cách nhau ít nhất 1,1 giây để tuân thủ giới hạn kiểm tra lượt. Nếu có lỗi, đối chiếu mã supportId với log DuBai trên thiết bị. Mỗi lần chạy lại bắt đầu từ G1. Đo Wi-Fi trực tiếp riêng theo mục 6.
 
-Tài khoản do backend thử tạo và xác thực. Android dùng bộ đọc sân giả để xác minh tiêu chí gửi đến lớp dữ liệu. T004 đã chạy trên máy thật và máy ảo. T030 dùng phép đo Wi-Fi riêng. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
+Tài khoản do backend thử tạo và xác thực. Bộ đọc thử tải ba cơ sở giả từ Firestore Emulator qua cầu nối QA, áp dụng quận, giá và thứ tự đánh giá. Kiểm tra nội dung, đích mở và thẻ qua adapter thật trong Activity thử. Chạy bộ đối chiếu ngay khi kết thúc, trước khi logcat xoay vòng. Công cụ ghép PID, localId, supportId và từ chối mẫu thiếu, trùng, sai nguồn hoặc quá hạn. Không đưa log thô vào Git. T004 đã chạy trên máy thật và máy ảo. T030 dùng phép đo Wi-Fi riêng. Kiểm tra ứng dụng chính qua Wi-Fi được ghi riêng.
 
 ## 3. Nghiệm thu theo từng mốc
 
@@ -115,7 +121,15 @@ env -u GEMINI_API_KEY deno run --no-prompt --allow-env=FIREBASE_PROJECT_ID,GEMIN
 
 Chạy `bash scripts/qa/dubai-connected.sh wifi` khi máy tính và điện thoại cùng mạng Wi-Fi 192.168.x.x. Nếu đang kết nối cả máy ảo, chọn đúng điện thoại qua ANDROID_SERIAL. Kịch bản dùng chứng chỉ TLS riêng cho phiên thử, kiểm tra địa chỉ máy khách và chỉ mở cổng 18423 cho handler dữ liệu thử. Không mở Auth Emulator hay Firestore Emulator lên mạng. Đọc kết quả qua `adb logcat -d -s DuBaiQA:I` và đối chiếu PID, mã lượt với log backend. Không đưa mã phiên, chứng chỉ hoặc khóa vào báo cáo.
 
-Chế độ này gửi tối đa 20 yêu cầu sinh bằng Gemini thật với hai tài khoản giả. Sau 10 lượt đầu có khoảng nghỉ 61 giây. Nhóm trực tiếp và nối tiếp đọc dữ liệu sân thử qua TLS. Nhóm dự phòng mô phỏng dịch vụ bị tắt trong ViewModel. Thời gian đo kết thúc ở trạng thái ViewModel. Kiểm tra hiển thị giao diện riêng.
+Chế độ này gửi tối đa 20 yêu cầu sinh bằng Gemini thật với hai tài khoản giả. Sau 10 lượt đầu có khoảng nghỉ 61 giây. Nhóm trực tiếp và nối tiếp đọc dữ liệu sân thử qua TLS. Nhóm dự phòng mô phỏng dịch vụ bị tắt trong ViewModel. Đo bằng elapsedRealtime từ sự kiện nhấn Gửi đến callback xác nhận khung hình sau khi adapter cập nhật. Activity thử dùng layout thật, chưa bao gồm điều hướng Fragment và thao tác bàn phím. Chạy trong shell riêng để giữ cả kết quả khi bộ thử thất bại.
+
+```bash
+set -o pipefail
+umask 077
+log=$(mktemp)
+bash scripts/qa/dubai-connected.sh wifi 2>&1 | tee "$log" &&
+  python3 scripts/qa/dubai-evidence.py wifi "$log"
+```
 
 Chốt trước 50 lượt trên điện thoại qua Wi-Fi bình thường theo yêu cầu ngày 13/12/2026. Dùng cùng thiết bị và phiên bản, ghi thời gian đơn điệu từ nhấn gửi đến kết quả cuối, nguồn dự kiến và thực tế. Có thể dùng ADB không dây để điều khiển và đọc kết quả. Không tính adb reverse hoặc độ trễ mô phỏng vào mẫu mạng thật. Dùng tài khoản thử đủ ngân sách và backend thử đã xác thực. Không công khai cổng emulator hay gây lỗi trên production.
 
@@ -148,6 +162,8 @@ Mỗi nhóm có ít nhất một câu cho từng nhãn phụ gồm không dấu,
 ## 8. Kiểm tra giao diện
 
 Kiểm tra điện thoại và w600dp, mỗi loại ở chế độ sáng và tối. Xác minh đủ bốn trạng thái, thông báo tiếng Việt từ resource, nội dung không bị bàn phím che, mô tả icon, vùng chạm ít nhất 48dp và thứ tự đọc bằng TalkBack. Trên 4G, danh sách và lưới giờ phải tải dưới 3 giây, luồng đặt sân tối đa 5 bước. Dùng dữ liệu giả để chụp minh chứng đã lọc. Kiểm tra riêng cả trường hợp hết hạn và nút thử lại.
+
+Ghi kết quả thủ công vào [biên bản T051](evidence/v21/a54/README.md). Tính thời gian cả ba việc cùng lúc cho từng người, không cộng các lần thử lại từ người khác.
 
 ## 9. Đối chiếu trước khi đóng mốc
 

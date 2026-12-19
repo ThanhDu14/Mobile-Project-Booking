@@ -35,7 +35,7 @@ Mục tiêu FR-001–004, FR-007. Kiểm tra độc lập phần server SC-001 v
 - [X] T017 [US1] Bảo toàn sổ lượt trong supabase/functions/_shared/assistant-budget.ts với “20 lượt và 20.000 token cá nhân, 200 lượt và 200.000 token chung, tối đa 4.096 đầu vào và 384 đầu ra”, trần cấu hình thấp hơn thắng. Đối soát một lần kể cả khi thiết bị hết thời gian chờ.
 - [X] T018 [US1] Thực hiện kiểm chứng tách biệt và khóa theo phiên bản trong supabase/functions/ai-search-parse/assistant-admin.ts và supabase/functions/ai-search-parse/assistant-handler.ts. Bảo vệ ngân sách kiểm tra, quyền quản trị, trạng thái tắt chủ động và chỉ dừng 023 khi đủ bằng chứng. Tạo ngữ cảnh riêng cho CHECK_ONLY như contracts/gemini.md, giới hạn 60 giây dùng chung, không thay cờ đã lưu hoặc bỏ kiểm tra enabled của luồng thường trong supabase/functions/ai-search-parse/assistant-provider.ts.
 - [X] T019 [US1] Đọc trường lỗi an toàn và làm mới trạng thái có chủ đích tại app/src/main/java/com/example/booking_app/feature/assistant/data/SupabaseAssistantApi.kt và app/src/main/java/com/example/booking_app/feature/assistant/domain/AssistantFailure.kt. Không gửi lại sau timeout, chỉ làm mới xác thực trước xử lý với cùng mã. Gửi header v2 cho 023, liên kết localId với supportId nếu có. Ghi kết quả hiển thị riêng với nguồn server trong app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt và kiểm tra không hiển thị mã kỹ thuật.
-- [ ] T020 [US1] Nghiệm thu riêng US1 trong specs/121-dubai-ai-v2/validation.md theo mục 5 quickstart.md. Kiểm tra phần server SC-001, hai vòng G1/S1 và G2/S2 theo đúng thứ tự, bốn mã riêng có sinh mới, hiển thị đúng và hồi quy 022 trước/sau. Cache, dự phòng, thiếu bằng chứng hoặc đổi câu đều không đạt. Chỉ dùng bằng chứng của US1.
+- [X] T020 [US1] Nghiệm thu riêng US1 trong specs/121-dubai-ai-v2/validation.md theo mục 5 quickstart.md. Kiểm tra phần server SC-001, hai vòng G1/S1 và G2/S2 theo đúng thứ tự, bốn mã riêng có sinh mới, hiển thị đúng và hồi quy 022 trước/sau. Cache, dự phòng, thiếu bằng chứng hoặc đổi câu đều không đạt. Chỉ dùng bằng chứng của US1.
 
 ## Phase 4: User Story 2 — Dự phòng và thời gian chờ (P0)
 
@@ -122,3 +122,7 @@ Giữ 48/52 mục đã có bằng chứng. Xem [đợt kiểm tra bổ sung](val
 | T030 | Có 21 ca dự phòng và 50/50 Wi-Fi đến ViewModel ở bản trước. Cần T020, so sánh thủ công và thời gian đến khung hình cuối. |
 | T051 | Đã lưu bốn ảnh layout trống từ A54, kiểm tra vùng chạm và biểu tượng. Cần các trạng thái còn lại, TalkBack, bàn phím, lưới, số bước và thử với 5 người mới. |
 | T052 | Đã triển khai [v46](validation.md#v46), xác minh mã nguồn và ghi mã đối chiếu trên A54. Cần đối chiếu log server và hoạt động 022 sau phát hành, review và merge. |
+
+## Rà soát ngày 19/12/2026
+
+[49/52 mục đã đạt](validation.md#v21-1912). Đóng T020 sau hai vòng có sinh mới, hiển thị kết quả và kiểm tra 022 trước và sau. T030 còn sai nguồn ở lượt G1 trong mẫu Wi-Fi và thiếu đối chiếu thao tác thủ công. T051 có [16 ảnh trên A54](evidence/v21/a54/README.md), còn thử người mới, TalkBack, bàn phím, 4G và số bước. T052 đã rà bộ câu và tiêu chí, chờ review, merge và bằng chứng vận hành của 022 và 023.

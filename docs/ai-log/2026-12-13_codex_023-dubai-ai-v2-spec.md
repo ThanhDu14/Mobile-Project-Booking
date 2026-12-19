@@ -91,3 +91,7 @@ Người dùng yêu cầu kiểm tra lại giá rẻ, thời lượng, khả nă
 - Gemini thật đạt 10/10 câu diễn giải trước và sau sửa. Cả phép thử khóa phụ và vòng thiết bị từng gặp HTTP 503. Đã ghi nhận dự phòng trên máy, kiểm tra lại khóa phụ và chạy lại trọn vòng G1/S1/G2/S2 đạt 4/4 tới ViewModel. Deno đạt 842/842 gồm admin-integration trên Supabase local riêng. A54 qua 3/3 test cô lập. APK chính giữ 20/20 sau bốn lượt DIRECT, đã khôi phục chế độ chủ sân.
 - Xem [bảng đối chiếu và giới hạn](../../specs/121-dubai-ai-v2/validation.md#kiem-tra-1812). Giữ T020, T030, T051 và T052 mở. Không có kết quả từ năm người dùng mới.
 - Android CI cục bộ đạt 1.903/1.903 unit test, assembleDebug thành công. Lint có 0 lỗi và 931 cảnh báo toàn ứng dụng.
+
+## Ngày 19/12/2026 – kiểm tra V2.1 trên Galaxy A54
+
+Đã đóng T020 với bốn mã riêng và hồi quy 022 đạt trước và sau. T030 giữ mở do G1 chuyển sang hướng dẫn dự phòng khi COUNT hết giờ qua Wi-Fi. T051 có 16 ảnh dữ liệu giả, thiếu đo thủ công và năm người mới. T052 đã đối chiếu 150 câu và SC-001–007. PR #92 chưa có review từ thành viên khác và chưa merge. Chưa xác nhận sự cố vận hành đã phục hồi. Xem [bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21-1912) và [AI-log 2, mục 68](AI_log_2.md#mp68).
