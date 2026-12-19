@@ -15,10 +15,18 @@ for pkg in "$app" "$testapp"; do
     exit 1
   fi
 done
-./gradlew -PadminLocalAppId=true -PassistantStorageDeviceTest=true \
-  -PadminTestRunner="$runner" assembleDebug assembleDebugAndroidTest --max-workers=2 --console=plain
 apk=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# A prebuilt pair lets constrained machines finish Gradle before starting Firebase.
+# Pin both files and still check package IDs and isolation before installation.
+if [[ -n ${DUBAI_QA_APK_PAIR:-} ]]; then
+  [[ $DUBAI_QA_APK_PAIR =~ ^[0-9a-f]{64}$ ]]
+  actual=$(sha256sum "$apk" "$tests" | sha256sum | cut -d' ' -f1)
+  [[ $actual == "$DUBAI_QA_APK_PAIR" ]] || { echo "DuBai QA APK pair changed" >&2; exit 1; }
+else
+  ./gradlew -PadminLocalAppId=true -PassistantStorageDeviceTest=true \
+    -PadminTestRunner="$runner" assembleDebug assembleDebugAndroidTest --max-workers=1 --console=plain
+fi
 [[ $(apkanalyzer manifest application-id "$apk") == "$app" ]]
 [[ $(apkanalyzer manifest application-id "$tests") == "$testapp" ]]
 manifest=$(apkanalyzer manifest print "$apk")

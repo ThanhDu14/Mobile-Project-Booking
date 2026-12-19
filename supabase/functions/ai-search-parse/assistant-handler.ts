@@ -78,6 +78,7 @@ export interface AssistantDeps {
     deadline?: number,
     slot?: Slot,
   ): {
+    prepareConnection?(): Promise<void>;
     count(payload: Doc): Promise<number>;
     generate(payload: Doc, counted: number): Promise<Generation>;
   };
@@ -241,6 +242,19 @@ export async function handleAssistant(
   const clock = deps.monotonicMs ?? (() => performance.now());
   const started = clock();
   const calls = { count: 0, generate: 0 };
+  // Include rejected calls and body reads. Omit stages that were never dispatched.
+  const timings: { connectMs?: number; countMs?: number; generateMs?: number } = {};
+  async function measure<T>(
+    stage: keyof typeof timings,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const start = clock();
+    try {
+      return await operation();
+    } finally {
+      timings[stage] = Math.max(0, Math.round(clock() - start));
+    }
+  }
   let outcome = "INTERNAL",
     uid = "",
     id = "",
@@ -501,11 +515,15 @@ export async function handleAssistant(
       );
       // Freeze the serialized payload so count/generate cannot observe different contents.
       const frozen: Doc = deepFreeze(JSON.parse(JSON.stringify(payload)));
+      if (provider.prepareConnection) {
+        await measure("connectMs", () => provider.prepareConnection!());
+        alive();
+      }
       await ledger.markCounting(uid, id, Number(reserved.fence));
       alive();
       stage = "COUNT";
       calls.count++;
-      const counted = await provider.count(frozen);
+      const counted = await measure("countMs", () => provider.count(frozen));
       alive();
       stage = "BUDGET";
       await ledger.counted(uid, id, counted, Number(reserved.fence));
@@ -514,7 +532,10 @@ export async function handleAssistant(
       alive();
       stage = "GENERATE";
       calls.generate++;
-      const generated = await provider.generate(frozen, counted);
+      const generated = await measure(
+        "generateMs",
+        () => provider.generate(frozen, counted),
+      );
       generationUsage = generated.usage;
       stage = "VALIDATE";
       const parsed = validateGrounding(
@@ -777,6 +798,7 @@ export async function handleAssistant(
       diagnostic,
       httpStatus: providerError?.httpStatus,
       tokens: generationUsage ?? undefined,
+      ...timings,
     });
     if (timedOut) {
       const runtime = (globalThis as unknown as {

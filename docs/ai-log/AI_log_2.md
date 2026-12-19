@@ -70,6 +70,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 66 | 2026-12-19 | DuBai V2.1 trên Galaxy A54, 8 lượt Gemini thật, 10 lượt trực tiếp và lỗi gợi ý S1 | 02, 04, 06, 07 |
 | 67 | 2026-12-19 | Sửa S1, kiểm tra xếp hạng, ngày và giờ nối tiếp với Gemini thật trên Galaxy A54 | 02, 04 |
 | 68 | 2026-12-19 | Nghiệm thu DuBai V2.1 trên A54, đo Wi-Fi và rà soát bốn task SpecKit | 02, 04, 06 |
+| 69 | 2026-12-19 | DuBai V2.1 T030, chuẩn bị kết nối Gemini và đo Wi-Fi trên A54 | 02, 04, 06 |
 
 
 
@@ -2979,3 +2980,28 @@ Hai lần S1 trên bản cuối đều hiện Trường Chinh 909 (5,0/5), PAM B
 ### Hồi quy cuối
 
 `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` thành công. Đạt 1.941/1.941 bài, gồm 119 bài trợ lý, không bỏ qua. Đã kiểm tra 21 ca dự phòng, 8 lỗi và phục hồi, 20 hội thoại và 15 ca an toàn thẻ. Lint toàn ứng dụng có 0 lỗi, 933 cảnh báo, tăng một so với mục 67. Báo cáo không liệt kê cảnh báo tại các tệp Kotlin đã chỉnh. Đã gỡ hai gói QA của phiên này và dựng lại APK debug và AndroidTest thông thường. Tiến độ SpecKit 49/52.
+
+<a id="mp69"></a>
+## Mục 69. Triển khai T030 cho DuBai V2.1
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai, 04 – Đặt sân, 06 – Quản lý lịch đặt |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Triển khai T030, kiểm tra CPU trước Gradle và báo khi cần giải phóng tài nguyên để tránh treo máy.
+
+### Thay đổi và kết quả
+
+- Hoãn build lúc CPU bão hòa. Trước ba lần chạy Gradle, CPU nhàn trung bình lần lượt 71%, 71%, 67%, RAM khả dụng 6.961, 6.414 và 6.450 MiB, không ghi swap trong các khoảng đo. Dùng một worker, một lõi, ưu tiên thấp, JVM dùng một lần. Đã báo khi swap đầy trong lúc build. Không dừng ứng dụng khác.
+- Đo riêng thời gian kết nối, đếm và sinh. Khi cần, 023 chuẩn bị kết nối bằng HEAD công khai sau bước xác thực, kiểm tra cache và giữ ngân sách. Không gửi khóa hay câu hỏi ở bước này. Không tự gọi lại COUNT hoặc GENERATE. Giữ nguyên các hạn 2, 5, 8 và 10 giây. Thêm kiểm thử cho các giai đoạn lỗi, cache, hạn xử lý và dùng chung kết nối.
+- Tách build khỏi lúc chạy Firebase bằng cách kiểm tra mã băm của cả hai APK. Công cụ đối chiếu chỉ xuất báo cáo đạt sau khi kiểm tra đủ mã, nguồn, thời gian, khung hình và kết quả instrumentation. [Bằng chứng và các lần đo bị ngắt](../../specs/121-dubai-ai-v2/validation.md#t030-1912).
+- G1, S1, G2, S2 trên A54 qua USB đạt 4/4 với Gemini thật. Phiên Wi-Fi C đạt 49/50 do S2 gặp HTTP 503 khi sinh. Ba S2 sau đó đều thành công. Đã thêm ca hồi quy thông báo bận và chỉ gửi lại khi người chơi yêu cầu.
+- Đạt 21/21 ca dự phòng, gồm đối chiếu 14 câu với bộ lọc và lịch ở tầng ViewModel, 7 câu mất mạng. Không có phiên chạm thủ công 14 lần trong ứng dụng chính. Gradle đạt 1.943/1.943 bài, gồm 121 bài trợ lý, dựng lại APK debug và AndroidTest thông thường. Deno đạt 157/157 trước và sau, Python đạt 7/7. Không chạy lại lint, không triển khai Supabase.
+- Sau khi A54 chuyển sang dữ liệu di động, sửa riêng APK thử để chọn Wi-Fi cho từng kết nối tới máy chủ thử và hiện nhắc nghỉ 61 giây. Dựng APK thử trong thư mục riêng. Đầu phiên cuối, Wi-Fi đã trở lại mặc định, chưa tái hiện việc đổi mạng giữa phiên sau sửa.
+- **T030 đạt về kỹ thuật**. [Phiên F trên Wi-Fi](../../specs/121-dubai-ai-v2/evidence/v21/a54/wifi-t030.md) đạt 50/50, gồm 15 trực tiếp, 5 nối tiếp, 10 dự phòng chủ đích và 20 lượt sinh mới qua Gemini. Chậm nhất 4.700 ms. Không ghép mẫu. Đã gỡ hai gói thử, Gradle tự thoát. Tiến độ 50/52, còn T051 và T052.

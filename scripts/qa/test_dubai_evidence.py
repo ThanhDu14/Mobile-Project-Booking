@@ -3,6 +3,7 @@ import contextlib
 import io
 import runpy
 import unittest
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -36,6 +37,20 @@ class EvidenceTest(unittest.TestCase):
     def test_complete_at_deadline_and_ignore_unrelated_process(self):
         self.device.append(("18", dict(failed="0")))
         self.check()
+
+    def test_report_is_redacted_and_only_written_after_all_checks(self):
+        self.server[0].update(connectMs=240, countMs=75, generateMs=123, extra="private")
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            report = Path(tmp) / "evidence.md"
+            with self.assertRaises(SystemExit):
+                verify("live", self.server, self.device, False, report)
+            self.assertFalse(report.exists())
+            verify("live", self.server, self.device, True, report)
+            content = report.read_text()
+            self.assertIn("| 240 | 75 | 123 | 500 | 10000 |", content)
+            self.assertNotIn("private", content)
+            with self.assertRaises(FileExistsError):
+                verify("live", self.server, self.device, True, report)
 
     def test_wrong_source_or_incomplete_frame(self):
         for field, value in [("frame", "false"), ("correct", "false"), ("ms", "10001"),
@@ -71,6 +86,19 @@ class EvidenceTest(unittest.TestCase):
             device[0][1]["display"] = "FALLBACK"
             with self.assertRaises(SystemExit):
                 verify("wifi", server, device, True)
+
+    def test_failure_reports_actual_fallback_without_borrowing_a_later_frame(self):
+        self.device[0][1].update(display="FALLBACK", source="FAILED")
+        self.device[1][1].update(correct="false", ms="2557")
+        del self.device[1][1]["support"]
+        self.device.insert(2, ("17", dict(failed="0")))
+        with contextlib.redirect_stdout(io.StringIO()) as log, self.assertRaises(SystemExit):
+            verify("live", self.server, self.device, False)
+        self.assertIn("display FALLBACK frame_ms 2557", log.getvalue())
+        del self.device[1]
+        with contextlib.redirect_stdout(io.StringIO()) as log, self.assertRaises(SystemExit):
+            verify("live", self.server, self.device, False)
+        self.assertIn("display FALLBACK frame_ms None", log.getvalue())
 
     def test_mixed_processes_and_duplicate_turns(self):
         self.device[-1] = ("18", self.device[-1][1])

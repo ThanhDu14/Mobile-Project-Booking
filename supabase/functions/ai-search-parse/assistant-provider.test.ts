@@ -193,3 +193,48 @@ Deno.test("023 uses a dedicated key without consulting 022 when configured", () 
     );
   }
 });
+
+Deno.test("023 cold connection coalesces HEAD without a model path, body, cookies or key", async () => {
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  const calls: string[] = [];
+  let head: RequestInit | undefined;
+  const transport: typeof fetch = async (url, init) => {
+    calls.push(String(url));
+    if (init?.method === "HEAD") {
+      head = init;
+      return new Response(null, { status: 404 });
+    }
+    return Response.json({ totalTokens: 117 });
+  };
+  const first = new AssistantProvider(cfg, "first", transport);
+  const second = new AssistantProvider(cfg, "second", transport);
+  await Promise.all([first.prepareConnection(), second.prepareConnection()]);
+  await second.prepareConnection();
+  assertEquals(calls, ["https://generativelanguage.googleapis.com/"]);
+  assertEquals(head?.headers, undefined);
+  assertEquals(head?.body, undefined);
+  assertEquals(head?.credentials, "omit");
+  assertEquals(head?.redirect, "error");
+  assertEquals(await first.count({}), 117);
+  assertEquals(calls.length, 2);
+  assertEquals(calls[1].endsWith(":countTokens"), true);
+});
+
+Deno.test("023 skips preparation for missing credentials, disabled model or short budget and never retries COUNT", async () => {
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  const calls: string[] = [];
+  const transport: typeof fetch = async (_, init) => {
+    calls.push(init!.method!);
+    throw new TypeError("offline");
+  };
+  await new AssistantProvider(cfg, "", transport).prepareConnection();
+  await new AssistantProvider({ ...cfg, enabled: false }, "key", transport)
+    .prepareConnection();
+  await new AssistantProvider(cfg, "key", transport, performance.now() + 4900)
+    .prepareConnection();
+  assertEquals(calls, []);
+  const provider = new AssistantProvider(cfg, "key", transport);
+  await provider.prepareConnection();
+  await assertRejects(() => provider.count({}));
+  assertEquals(calls, ["HEAD", "POST"]);
+});

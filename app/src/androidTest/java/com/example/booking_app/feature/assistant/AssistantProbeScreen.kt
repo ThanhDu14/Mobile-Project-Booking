@@ -44,6 +44,18 @@ internal class AssistantProbeScreen : AutoCloseable {
         instrumentation.waitForIdleSync()
     }
 
+    suspend fun waitForQuotaWindow() {
+        withContext(Dispatchers.Main) {
+            binding.send.isEnabled = false
+            binding.input.setText("Đang nghỉ 61 giây, vui lòng giữ màn hình thử")
+        }
+        delay(61_000)
+        withContext(Dispatchers.Main) {
+            binding.input.text?.clear()
+            binding.send.isEnabled = true
+        }
+    }
+
     suspend fun send(vm: AssistantViewModel, question: String): Pair<AssistantMessage, Long> =
         withContext(Dispatchers.Main) {
             val count = vm.uiState.value.messages.size

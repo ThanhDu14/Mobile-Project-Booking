@@ -788,3 +788,77 @@ Deno.test("90 minutes before 9pm tomorrow and ambiguous nine o'clock stay distin
     }
   }
 });
+
+Deno.test("023 measures count and generation separately, including timeout, without exposing timings to players", async () => {
+  for (const failure of ["COUNT", "GENERATE", "NONE"]) {
+    const h = setup();
+    let ms = 0;
+    let trace: Record<string, unknown> = {};
+    h.deps.monotonicMs = () => ms;
+    h.deps.metric = (_, _duration, _calls, event) => trace = { ...event };
+    h.deps.provider = () => ({
+      count: async () => {
+        ms += 137;
+        if (failure === "COUNT") throw new ProviderFailure("COUNT", "TIMEOUT");
+        return 100;
+      },
+      generate: async () => {
+        ms += 1234;
+        if (failure === "GENERATE") {
+          throw new ProviderFailure("GENERATE", "TIMEOUT");
+        }
+        return {
+          output: { intent: "SEARCH", patch: { districtId: "q10" } },
+          usage: 120,
+          finishReason: "STOP",
+        };
+      },
+    });
+    const response = await handleAssistant(
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      message(),
+      h.deps,
+    );
+    const result = await response.json();
+    assertEquals(trace.countMs, 137);
+    assertEquals(trace.generateMs, failure === "COUNT" ? undefined : 1234);
+    assertEquals(response.ok, failure === "NONE");
+    if (!response.ok) assertEquals(result.error.reason, "TIMEOUT");
+    assert(!/countMs|generateMs/.test(JSON.stringify(result)));
+  }
+});
+
+Deno.test("023 charges connection preparation to the same deadline and never prepares a cache hit", async () => {
+  for (const elapsed of [500, 8000]) {
+    const h = setup();
+    let ms = 0, prepared = 0;
+    const make = h.deps.provider!;
+    h.deps.monotonicMs = () => ms;
+    h.deps.provider = (cfg) => ({
+      ...make(cfg),
+      prepareConnection: async () => {
+        prepared++;
+        ms += elapsed;
+      },
+    });
+    const fixed = await h.send({ ...message(), text: "Cách đăng nhập" });
+    await fixed.body?.cancel();
+    assertEquals(prepared, 0);
+    const first = message();
+    const result = await (await h.send(first)).json();
+    if (elapsed === 8000) {
+      assertEquals(result.error.code, "MODEL_TIMEOUT");
+      assertEquals(h.calls(), { count: 0, generate: 0 });
+      assertEquals(h.fake.read("users/a/assistantUsage/20261205")?.reservedTokens, 0);
+    } else {
+      assertEquals(result.intent, "SEARCH");
+      const cached = await h.send({ ...first, requestId: crypto.randomUUID(), contextRevision: 2 });
+      assertEquals((await cached.json()).intent, "SEARCH");
+      assertEquals(h.calls(), { count: 1, generate: 1 });
+    }
+    assertEquals(prepared, 1);
+  }
+});

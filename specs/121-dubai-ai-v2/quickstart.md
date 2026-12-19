@@ -54,6 +54,28 @@ Chọn thiết bị bằng `ANDROID_SERIAL` khi có nhiều máy. Chạy `bash s
 
 Kiểm tra thêm chuỗi `Tim san Q12 tu 80k den 120k/gio` → `Doi sang Tan Binh` → `Gia re nhat` trong `AssistantConversationTest`. Cả ba lượt phải xử lý trực tiếp, giữ khoảng 80.000–120.000 đồng/giờ khi đổi quận và sắp xếp giá tăng dần.
 
+### Đối chiếu dự phòng SC-003
+
+Chạy `testDebugUnitTest` với `--tests '*AssistantViewModelGuideTest' --tests '*AssistantFallbackParityTest'` nếu cần kiểm tra riêng. Bài đầu đọc 21 dòng trong [v2-fallback.json](../../scripts/testdata/assistant/v2-fallback.json), gồm 7 ca mất mạng. Bài sau dùng [v2-domain.json](../../scripts/testdata/assistant/v2-domain.json) và đồng hồ cố định để so 14 câu có dữ liệu với các thao tác chọn bộ lọc, tab lịch và đích mở. Các thao tác chạy tự động qua ViewModel. Có thể đối chiếu riêng từng kết quả theo [bảng T030](validation.md#t030-1912). Chú ý thanh giá làm tròn đến nghìn đồng nên phải loại đúng 100.000 đ khi câu hỏi dùng “dưới”.
+
+### Chạy trên máy ít tài nguyên
+
+Kiểm tra `vmstat 1 7`, `free -h` và các tiến trình đang chạy trước khi mở Gradle. Nếu CPU liên tục bão hòa, bộ nhớ khả dụng thấp hoặc đang ghi swap liên tục, hoãn build. Tránh chạy nhiều Gradle trên cùng thư mục. Có thể build một lần trước khi mở emulator và dùng lại đúng cặp APK trong cùng shell.
+
+```bash
+set -eo pipefail
+runner=com.example.booking_app.feature.assistant.AssistantStorageTestRunner
+nice -n 17 ./gradlew --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process \
+  -PadminLocalAppId=true -PassistantStorageDeviceTest=true -PadminTestRunner="$runner" \
+  assembleDebug assembleDebugAndroidTest
+apk=app/build/outputs/apk/debug/app-debug.apk
+tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+DUBAI_QA_APK_PAIR=$(sha256sum "$apk" "$tests" | sha256sum | cut -d' ' -f1)
+export DUBAI_QA_APK_PAIR
+```
+
+Bộ chạy kiểm tra mã băm, tên gói, launcher và FirebaseInitProvider. Nếu đổi mã Android, bỏ biến bằng `unset DUBAI_QA_APK_PAIR` và build lại trước khi đo. Không dùng APK kiểm thử cho ứng dụng chính.
+
 ### Kiểm tra Android với backend thử
 
 Cần Firebase CLI chạy được với Java 21+, Deno, openssl, adb, apkanalyzer và một thiết bị đang mở khóa. Kiểm tra các cổng 18180, 19199 và 18423 đang trống. Chạy lần lượt, kiểm tra kết quả mô phỏng trước khi dùng hạn mức Gemini.
@@ -119,17 +141,19 @@ env -u GEMINI_API_KEY deno run --no-prompt --allow-env=FIREBASE_PROJECT_ID,GEMIN
 
 ## 6. Mẫu đo SC-004
 
-Chạy `bash scripts/qa/dubai-connected.sh wifi` khi máy tính và điện thoại cùng mạng Wi-Fi 192.168.x.x. Nếu đang kết nối cả máy ảo, chọn đúng điện thoại qua ANDROID_SERIAL. Kịch bản dùng chứng chỉ TLS riêng cho phiên thử, kiểm tra địa chỉ máy khách và chỉ mở cổng 18423 cho handler dữ liệu thử. Không mở Auth Emulator hay Firestore Emulator lên mạng. Đọc kết quả qua `adb logcat -d -s DuBaiQA:I` và đối chiếu PID, mã lượt với log backend. Không đưa mã phiên, chứng chỉ hoặc khóa vào báo cáo.
+Chạy `bash scripts/qa/dubai-connected.sh wifi` khi máy tính và điện thoại cùng mạng Wi-Fi 192.168.x.x. Nếu đang kết nối cả máy ảo, chọn đúng điện thoại qua ANDROID_SERIAL. Kịch bản dùng chứng chỉ TLS riêng cho phiên thử, kiểm tra địa chỉ máy khách và chỉ mở cổng 18423 cho handler dữ liệu thử. APK thử chọn mạng Wi-Fi trên wlan0 cho từng kết nối tới cầu nối, kể cả khi Android ưu tiên dữ liệu di động. Nếu không xác định được duy nhất một mạng Wi-Fi phù hợp, dừng và kiểm tra kết nối. Không mở Auth Emulator hay Firestore Emulator lên mạng. Đọc kết quả qua `adb logcat -d -s DuBaiQA:I` và đối chiếu PID, mã lượt với log backend. Không đưa mã phiên, chứng chỉ hoặc khóa vào báo cáo.
 
-Chế độ này gửi tối đa 20 yêu cầu sinh bằng Gemini thật với hai tài khoản giả. Sau 10 lượt đầu có khoảng nghỉ 61 giây. Nhóm trực tiếp và nối tiếp đọc dữ liệu sân thử qua TLS. Nhóm dự phòng mô phỏng dịch vụ bị tắt trong ViewModel. Đo bằng elapsedRealtime từ sự kiện nhấn Gửi đến callback xác nhận khung hình sau khi adapter cập nhật. Activity thử dùng layout thật, chưa bao gồm điều hướng Fragment và thao tác bàn phím. Chạy trong shell riêng để giữ cả kết quả khi bộ thử thất bại.
+Chế độ này gửi tối đa 20 yêu cầu sinh bằng Gemini thật với hai tài khoản giả. Sau 10 lượt Gemini đầu có khoảng nghỉ 61 giây. Giữ màn hình thử ở phía trước cả lúc nghỉ. Nếu chuyển ứng dụng làm thiếu khung hình, lưu riêng lần bị gián đoạn và đo lại từ đầu. Nhóm trực tiếp và nối tiếp đọc dữ liệu sân thử qua TLS. Nhóm dự phòng mô phỏng dịch vụ bị tắt trong ViewModel. Đo bằng elapsedRealtime từ sự kiện nhấn Gửi đến callback xác nhận khung hình sau khi adapter cập nhật. Activity thử dùng layout thật, chưa bao gồm điều hướng Fragment và thao tác bàn phím. Chạy trong shell riêng để giữ cả kết quả khi bộ thử thất bại.
 
 ```bash
 set -o pipefail
 umask 077
 log=$(mktemp)
 bash scripts/qa/dubai-connected.sh wifi 2>&1 | tee "$log" &&
-  python3 scripts/qa/dubai-evidence.py wifi "$log"
+  python3 scripts/qa/dubai-evidence.py wifi "$log" --report "$log.md"
 ```
+
+Báo cáo chỉ được tạo khi đủ mẫu và mọi lượt khớp. Nếu đo trượt, vẫn giữ log riêng cho từng lần, chạy lại lệnh đối chiếu trên log đó ngay để ghi nhận nguyên nhân. Cột kết nối là thời gian chuẩn bị kết nối HTTP, có thể gồm chờ thao tác chung của yêu cầu khác. COUNT và GENERATE đo riêng từng lệnh gọi kể cả đọc body. Cả ba đã nằm trong thời gian handler. Không cộng lại với thời gian hiển thị.
 
 Chốt trước 50 lượt trên điện thoại qua Wi-Fi bình thường theo yêu cầu ngày 13/12/2026. Dùng cùng thiết bị và phiên bản, ghi thời gian đơn điệu từ nhấn gửi đến kết quả cuối, nguồn dự kiến và thực tế. Có thể dùng ADB không dây để điều khiển và đọc kết quả. Không tính adb reverse hoặc độ trễ mô phỏng vào mẫu mạng thật. Dùng tài khoản thử đủ ngân sách và backend thử đã xác thực. Không công khai cổng emulator hay gây lỗi trên production.
 

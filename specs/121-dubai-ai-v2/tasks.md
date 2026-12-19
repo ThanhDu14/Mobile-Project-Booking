@@ -50,7 +50,7 @@ Mục tiêu FR-005–007. Kiểm tra độc lập SC-003–004 bằng bộ dữ 
 - [X] T027 [US2] Thực hiện “Hạn chờ 10.000 ms từ nhấn gửi” trong app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt. Chặn chờ mạng ở 9 giây, xuất kết quả cuối đúng một lần, chống phản hồi cũ, giữ câu đã nhập và đồng bộ lượt đúng phiên. Gắn kết quả cuối cùng với mã T019, không gán nhãn sinh mới cho kết quả dự phòng.
 - [X] T028 [US2] Hiển thị trạng thái tải, rỗng, lỗi, nút thử lại và lối đi thủ công tại app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantFragment.kt và app/src/main/res/layout/fragment_assistant.xml. Phân biệt giới hạn cá nhân, dịch vụ, đăng nhập và mất mạng. Cảnh báo phí lượt khi cần. Đặt chuỗi tiếng Việt, màu và kích thước ở app/src/main/res/values/strings.xml, colors.xml và dimens.xml, hỗ trợ DayNight, mô tả icon và vùng chạm tối thiểu 48dp.
 - [X] T029 [US2] Bổ sung kiểm tra ba câu ban đầu, luồng dự phòng, lỗi chỉ trên một máy và phục hồi cùng phiên bằng app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantV2Test.kt. Đối chiếu không gọi thêm Gemini và không ghi dữ liệu đặt sân. Đây là phần trực tiếp của SC-002, cả ba câu đều phải đúng với số lần đếm và sinh bằng 0.
-- [ ] T030 [US2] Ghi 21 ca, 50 lượt Wi-Fi thật, tỷ lệ theo từng nguồn, ca biên thời gian và kết quả kiểm tra lại US1 vào specs/121-dubai-ai-v2/validation.md. Không thay số liệu bằng adb reverse. Chạy đúng mẫu mục 6 quickstart.md gồm 15 trực tiếp, 10 tìm sân qua Gemini, 10 hướng dẫn qua Gemini, 5 nối tiếp, 10 dự phòng. Ghi mọi sai lệch và kiểm tra SC-001 phía thiết bị, chỉ đóng mốc kỹ thuật sau T020 và T029.
+- [X] T030 [US2] Ghi 21 ca, 50 lượt Wi-Fi thật, tỷ lệ theo từng nguồn, ca biên thời gian và kết quả kiểm tra lại US1 vào specs/121-dubai-ai-v2/validation.md. Không thay số liệu bằng adb reverse. Chạy đúng mẫu mục 6 quickstart.md gồm 15 trực tiếp, 10 tìm sân qua Gemini, 10 hướng dẫn qua Gemini, 5 nối tiếp, 10 dự phòng. Ghi mọi sai lệch và kiểm tra SC-001 phía thiết bị, chỉ đóng mốc kỹ thuật sau T020 và T029.
 
 ## Phase 5: User Story 3 — Hội thoại và tiêu chí (P1)
 
@@ -123,6 +123,10 @@ Giữ 48/52 mục đã có bằng chứng. Xem [đợt kiểm tra bổ sung](val
 | T051 | Đã lưu bốn ảnh layout trống từ A54, kiểm tra vùng chạm và biểu tượng. Cần các trạng thái còn lại, TalkBack, bàn phím, lưới, số bước và thử với 5 người mới. |
 | T052 | Đã triển khai [v46](validation.md#v46), xác minh mã nguồn và ghi mã đối chiếu trên A54. Cần đối chiếu log server và hoạt động 022 sau phát hành, review và merge. |
 
-## Rà soát ngày 19/12/2026
+## Rà soát ngày 19/12/2026 trước khi kiểm tra lại T030
 
 [49/52 mục đã đạt](validation.md#v21-1912). Đóng T020 sau hai vòng có sinh mới, hiển thị kết quả và kiểm tra 022 trước và sau. T030 còn sai nguồn ở lượt G1 trong mẫu Wi-Fi và thiếu đối chiếu thao tác thủ công. T051 có [16 ảnh trên A54](evidence/v21/a54/README.md), còn thử người mới, TalkBack, bàn phím, 4G và số bước. T052 đã rà bộ câu và tiêu chí, chờ review, merge và bằng chứng vận hành của 022 và 023.
+
+## Kết quả sau T030 ngày 19/12/2026
+
+[50/52 mục đã đạt](validation.md#t030-1912). T030 đạt 21/21 ca dự phòng, đối chiếu 14 ca có dữ liệu ở tầng ViewModel và 50/50 lượt Wi-Fi đến khung hình trên A54. Xem cả mẫu 49/50 có lỗi 503 và các lần đo bị ngắt. Còn T051 và T052.

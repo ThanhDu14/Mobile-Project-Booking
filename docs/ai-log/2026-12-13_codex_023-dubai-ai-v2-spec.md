@@ -95,3 +95,7 @@ Người dùng yêu cầu kiểm tra lại giá rẻ, thời lượng, khả nă
 ## Ngày 19/12/2026 – kiểm tra V2.1 trên Galaxy A54
 
 Đã đóng T020 với bốn mã riêng và hồi quy 022 đạt trước và sau. T030 giữ mở do G1 chuyển sang hướng dẫn dự phòng khi COUNT hết giờ qua Wi-Fi. T051 có 16 ảnh dữ liệu giả, thiếu đo thủ công và năm người mới. T052 đã đối chiếu 150 câu và SC-001–007. PR #92 chưa có review từ thành viên khác và chưa merge. Chưa xác nhận sự cố vận hành đã phục hồi. Xem [bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21-1912) và [AI-log 2, mục 68](AI_log_2.md#mp68).
+
+### 19/12/2026 · Kiểm tra lại T030
+
+Đã đóng T030 về kỹ thuật sau khi đo đủ [50/50 lượt Wi-Fi trên A54](../../specs/121-dubai-ai-v2/validation.md#t030-1912) và kiểm tra 21 ca dự phòng. Đối chiếu 14 ca có dữ liệu ở tầng ViewModel. Phiên trước có một lỗi 503 khi sinh câu trả lời S2. Bản sửa kết nối chưa triển khai lên Supabase. Còn T051 về khả năng sử dụng và T052 về review, tích hợp và hậu kiểm phát hành. Xem [AI-log 2, mục 69](AI_log_2.md#mp69).

@@ -115,7 +115,7 @@ class AssistantV2Test {
         var errors = 0
         repeat(20) { index ->
             // Two players, each limited to five generations per minute.
-            if (index == 10) delay(61_000)
+            if (index == 10) requireNotNull(screen).waitForQuotaWindow()
             delay(1200)
             val api = AssistantLocalModule()
             try {

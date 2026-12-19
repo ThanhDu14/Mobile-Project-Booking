@@ -385,3 +385,73 @@ Các lần khác được giữ riêng, không ghép mẫu.
 ### Hồi quy cuối ngày 19/12
 
 `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` thành công, 1.941/1.941 bài gồm 119 bài trợ lý, không bỏ qua. Lint toàn ứng dụng có 0 lỗi, 933 cảnh báo. `python3 scripts/qa/test_dubai_evidence.py` đạt 5/5. Xem [AI-log 2 mục 68](../../docs/ai-log/AI_log_2.md#mp68).
+
+<a id="t030-1912"></a>
+## T030 · kiểm tra lại ngày 19/12/2026
+
+### Chẩn đoán và kiểm tra lại US1
+
+Trên handler local với Gemini thật, lần gọi G1 từ tiến trình mới hết hạn khi đếm ở 2.005 ms. Khi chỉ cho phép HTTP/1.1, COUNT cũng hết hạn ở 2.007 ms. Một phép đo riêng với HEAD công khai trên cùng máy chủ mất 2.333 ms, sau đó COUNT mất 1.010 ms và GENERATE mất 1.860 ms. Dữ liệu này cho thấy chi phí thiết lập kết nối có thể góp phần gây trượt. HEAD bao gồm cả thời gian phản hồi HTTP, không tách riêng DNS, TCP, TLS và xử lý phía Google.
+
+Sau khi sửa, handler 023 chuẩn bị kết nối khi cần sau khi kiểm tra quyền, cache, cấu hình và giữ ngân sách. HEAD không mang khóa hoặc nội dung. Giới hạn 8 giây trên server bao gồm thời gian chuẩn bị. Giữ nguyên COUNT tối đa 2 giây, GENERATE tối đa 5 giây, thời hạn Android 10 giây, không gửi lại. Không sửa 022, không triển khai production.
+
+Chạy lại G1 → S1 → G2 → S2 qua handler local đạt 4/4 với Gemini thật. Chạy riêng trên A54 với APK cô lập qua USB đạt 4/4 với nhà cung cấp giả rồi 4/4 sinh mới với Gemini thật. Sau đây là thời gian tính bằng ms trên A54, các cột trước khung hình nằm trong tổng thời gian hiển thị.
+
+| Lượt | localId | supportId | Chuẩn bị | COUNT | GENERATE | Handler | Khung hình |
+|---|---|---|---:|---:|---:|---:|---:|
+| G1 | e051b57b-3cb4-4ab6-be34-f11a7fca758f | cc7fc200-4b90-4b46-b7b4-70c8b11fcdf8 | 2480 | 1014 | 1214 | 5275 | 5417 |
+| S1 | 50c18a51-2500-40cb-8d42-3f587f8407ef | 3debe2ed-d189-41f0-8f79-18f982e975d8 | 0 | 649 | 1109 | 2106 | 2325 |
+| G2 | ee1d411a-1f5b-4552-9f0b-7ff65992ccad | bfeec634-9ad8-48f0-80fc-4d86e409ec65 | 0 | 634 | 1209 | 2148 | 2287 |
+| S2 | d7911ee3-1601-4559-b4fb-06e9a7b32366 | 33a79212-2aff-4738-9835-92d93e637d3e | 0 | 603 | 1239 | 2133 | 2301 |
+
+### Mẫu Wi-Fi SC-004 và các lần bị ngắt
+
+Galaxy A54 Android 14 dùng APK thử riêng. Cầu nối TLS qua Wi-Fi xác thực tài khoản thử với Firebase Emulator, gọi handler 023 trên máy phát triển và Gemini thật. Không dùng `adb reverse` cho mẫu này. Đo từ nhấn Gửi tới khung hình đã hiển thị câu trả lời và thẻ trong Activity thử. Tách khỏi bốn lượt USB ở trên. Không đo thời gian gõ hoặc chuyển Fragment.
+
+Giữ nguyên [mẫu 49/50 cũ](evidence/v21/a54/wifi.md). Sau thay đổi, hai lượt chạy đầu đều có 30 kết quả nội bộ và 10 kết quả Gemini đúng trước khi bị ngắt trong khoảng nghỉ 61 giây. Ở lần A, Android ghi nhận Activity thử đã rời tiền cảnh, 10 lần nhấn sau không gửi được câu hỏi. Ở lần B, ADB khởi động lại, phiên instrumentation thoát mã 255. Công cụ từ chối cả hai mẫu vì thiếu lượt. Không ghép số liệu và không tính lần chưa gửi là lỗi Gemini.
+
+[Phiên C, 49/50](evidence/v21/a54/wifi-t030-503.md) có 20 DIRECT, 10 FALLBACK chủ đích, 19 MODEL và 1 ERROR. Hướng dẫn Gemini đạt 10/10, tìm sân Gemini 9/10, tổng sinh mới thành công 95%. Lượt 38, S2, localId `fcf30ade-0440-4edf-ac9d-b4ba91f78eaa` và supportId `d18f7110-0e6e-43fd-acce-8797117cd04d`, gặp HTTP 503 tại GENERATE. COUNT 776 ms, GENERATE 1.253 ms, handler 2.271 ms, chẩn đoán SERVICE_DOWN. Màn hình thử dừng trước khi đo khung hình lỗi, nên không dùng thời gian handler thay cho số đo hiển thị. Ba lượt S2 tiếp theo trong lịch đo đều thành công. Không tự gửi lại lượt lỗi. Đây là lỗi khác với COUNT ở G1 trước bản sửa.
+
+Phiên D bắt đầu lại từ đầu sau khi S2 đã hoạt động. Android ghi nhận Activity rời tiền cảnh ngay trước khi kết thúc khoảng nghỉ. Có 40 lượt đúng và thiếu 10 lượt, không dùng mẫu này cho SC-004. Bộ thử chỉ gửi khi màn hình hiển thị.
+
+Phiên E có 40 lượt đúng rồi bị ngắt. Mười lần tiếp theo hết thời gian trước khi gửi được câu hỏi. Handler chỉ nhận 10 yêu cầu sinh. Màn hình thử vẫn ở tiền cảnh, điện thoại còn kết nối Wi-Fi nhưng đường tới máy chủ thử mặc định đi qua giao diện di động. Kiểm tra từ điện thoại không nhận phản hồi qua đường mặc định, trong khi chỉ định wlan0 nhận 2/2 phản hồi. Đã sửa riêng AssistantLocalModule để dùng Network của wlan0 cho từng kết nối đến cầu nối Wi-Fi và hiển thị thông báo khi nghỉ giữa hai đợt. Giữ nguyên TLS, kiểm tra địa chỉ máy khách và thời gian chờ. Không đổi mạng mặc định của điện thoại.
+
+### Kết quả SC-004 sau sửa bộ thử
+
+[Phiên F, đủ 50 lượt liên tục](evidence/v21/a54/wifi-t030.md) đạt **50/50 (100%)** đúng nội dung, nguồn và hạn 10.000 ms. Không ghép với các phiên trước. Lúc bắt đầu, Wi-Fi đã là mạng mặc định. Chưa kiểm chứng lại việc hệ điều hành chuyển sang mạng di động giữa phiên sau bản sửa. Các thời gian dưới đây tính bằng ms tới khung hình hiển thị.
+
+| Nhóm | Hiển thị | Đạt | Thấp nhất | Trung vị | Cao nhất |
+|---|---|---:|---:|---:|---:|
+| Trực tiếp | DIRECT | 15/15 | 116 | 151 | 234 |
+| Tìm sân qua Gemini | MODEL | 10/10 | 2.324 | 2.882 | 3.301 |
+| Hướng dẫn qua Gemini | MODEL | 10/10 | 2.282 | 2.536,5 | 4.700 |
+| Nối tiếp | DIRECT | 5/5 | 95 | 140 | 152 |
+| Dự phòng chủ đích | FALLBACK | 10/10 | 77 | 105 | 116 |
+
+Tổng theo hiển thị thực tế gồm 20 DIRECT (40%), 20 MODEL (40%) và 10 FALLBACK (20%). Sinh mới thành công 20/20, không dùng cache hay dự phòng ngoài dự kiến. Mỗi lượt MODEL có đúng một COUNT, một GENERATE và một supportId duy nhất. Không gọi Gemini cho 30 lượt còn lại. G1 đầu tiên ở lượt 31 mất 2.000 ms chuẩn bị kết nối, 612 ms đếm, 1.282 ms sinh, 4.487 ms ở handler và 4.700 ms đến khung hình. Sau nghỉ, lượt 41 đạt 3.045 ms. Tỷ lệ trên mô tả riêng phiên F. Phiên C và các phiên thiếu mẫu được ghi riêng ở trên.
+
+### SC-003 · 21 ca dự phòng
+
+Đối chiếu từng hàng của [bộ câu](../../scripts/testdata/assistant/v2-fallback.json) với [dữ liệu thử](../../scripts/testdata/assistant/v2-domain.json) của player-a. Đồng hồ cố định tại 10:00 ngày 19/12 giờ Việt Nam. Hai cột giữa là hai lần chạy độc lập khi còn mạng. Cột cuối là bảy ca ngoại tuyến.
+
+| Thao tác đối chứng | Gemini gián đoạn | Hết ngân sách chung | Mất mạng |
+|---|---|---|---|
+| Sắp theo đánh giá rồi lấy một sân | b (5 sao) | b | Báo mạng, giữ câu |
+| Chọn Quận 12 | b, a | b, a | Báo mạng, giữ câu |
+| Đặt trần 100.000 đ/giờ, loại giá đúng bằng trần | a (99.999 đ) | a | Báo mạng, giữ câu |
+| Tìm Cơ sở A, 20/12/2026 06:00–07:00, chọn Sân 1 | a, court-1 | a, court-1 | Báo mạng, giữ câu |
+| Mở Lịch đặt, xem Sắp tới và Đã hủy | one, two | one, two | Báo mạng, giữ câu |
+| Xem HELP và hai nút Tìm sân, Lịch đặt | Đúng cả hai | Đúng cả hai | Hướng dẫn có sẵn |
+| Chọn Lịch đặt | OPEN_MY_BOOKINGS | OPEN_MY_BOOKINGS | Vẫn có nút mở lịch |
+
+Kiểm tra riêng các điểm dễ nhầm. Thanh giá của Tìm sân làm tròn theo nghìn đồng, b bằng đúng 100.000 đ nên phải loại. Cơ sở c trùng tên nhưng thiếu cả hai khung nửa giờ. Đơn three thuộc người khác. Đối chiếu bằng tay các giá trị này trên dữ liệu mẫu và chạy lại các thao tác qua [AssistantFallbackParityTest](../../app/src/test/java/com/example/booking_app/feature/assistant/AssistantFallbackParityTest.kt). Bài kiểm thử gọi trực tiếp CourtSearchViewModel, MyBookingsViewModel, danh mục hướng dẫn và kiểm tra sự kiện mở lịch. DuBai dùng DomainAssistantReader với cùng kho dữ liệu thử. Đây là đối chiếu ở tầng ViewModel, chưa có phiên người dùng chạm 14 lần trên giao diện ứng dụng chính.
+
+Kết quả đạt 14/14 ca có dữ liệu và 7/7 ca mất mạng. Năm ca ngoại tuyến phụ thuộc dữ liệu giữ câu hỏi và có thông báo mất mạng. Không gọi parse ở cả 21 ca. Không tạo giao dịch.
+
+### Kiểm tra lại SC-001, SC-002 và thời hạn
+
+- T020 đạt lại 4/4 như bảng USB. T029 đã đạt trên A54, ba câu trực tiếp tiếp tục đúng ở cả năm vòng của phiên C. Không có COUNT hoặc GENERATE ở nhóm trực tiếp, nối tiếp và dự phòng. Deno với Firebase Auth và Firestore Emulator đạt 157/157 trước và sau thử thiết bị, bao gồm kiểm tra 022 và 023 bật tắt độc lập. Bảy bài Python về đối chiếu bằng chứng đều qua.
+- Android kiểm tra lại tám nhánh lỗi và phục hồi trong cùng phiên như [đợt trước](#v21-1912). Kiểm tra riêng lỗi sớm, mất phản hồi, đổi tài khoản, bấm trùng, phản hồi cũ và các mốc 9.999, 10.000, 10.001 ms bằng đồng hồ giả. Không tự gửi lại, không hiển thị đè kết quả. Ca bổ sung mô phỏng S2 gặp SERVICE_DOWN, ứng dụng báo bận, giữ câu, chờ qua 10.001 ms không gửi thêm. Lần gửi có chủ ý mang mã mới và nhận đúng Quận 12.
+- Gradle `testDebugUnitTest assembleDebug assembleDebugAndroidTest` thành công, 1.943/1.943 bài, gồm 121 bài trợ lý, không bỏ qua. Đã dựng lại hai APK thông thường. Không chạy lại lint trong đợt này.
+
+**Kết luận kỹ thuật**. Đóng T030 sau T020 và T029. Đã đối chiếu kết quả của luồng thao tác thủ công trên cùng dữ liệu ở tầng ViewModel theo T022. Thử người mới và trợ năng thuộc T051. T052 vẫn cần review, merge và hậu kiểm sau phát hành. Kết quả trên backend thử không xác nhận sự cố production đã phục hồi.

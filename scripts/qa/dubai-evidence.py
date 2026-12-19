@@ -14,7 +14,7 @@ def require(condition, description):
         raise SystemExit("FAIL: " + description)
 
 
-def verify(mode, server, device, completed):
+def verify(mode, server, device, completed, report=None):
     expected = ["G1", "S1", "G2", "S2"] * (5 if mode == "wifi" else 1)
     usage = [row for row in server if row.get("probe") == "USAGE"]
     require(all(row["count"] == row["generate"] == 0 for row in usage), "generation during usage check")
@@ -25,23 +25,41 @@ def verify(mode, server, device, completed):
     pids = {pid for pid, data in device if data.get("support") in ids}
     require(len(pids) == 1, "missing or ambiguous instrumentation PID")
     rows = [data for pid, data in device if pid in pids]
+    turns = [item for item in rows if "local" in item]
+    frames = [item for item in rows if "group" in item]
     failures = [item["failed"] for item in rows if "failed" in item]
     if failures:
         print("Failed provider probes (zero-based):", ", ".join(failures))
+        # The QA host sends one turn at a time. A failed frame may omit the
+        # support ID, so only use its immediately preceding correlated turn.
+        adjacent = {
+            turn["support"]: frame for turn, frame in zip(rows, rows[1:])
+            if "local" in turn and "group" in frame and frame.get("frame") == "true"
+            and frame.get("support", turn["support"]) == turn["support"]
+        }
         for i, event in enumerate(events):
             if str(i) in failures:
-                print(event["probe"], event.get("stage"), event.get("diagnostic"), event.get("ms"), "ms")
+                support = event["supportId"]
+                turn = next((t for t in turns if t.get("support") == support), {})
+                frame = adjacent.get(support, {})
+                print(event["probe"], event.get("stage"), event.get("diagnostic"),
+                      "handler_ms", event.get("ms"), "display", turn.get("display"),
+                      "frame_ms", frame.get("ms"))
+        print("observed displays", dict(Counter(t["display"] for t in turns)))
         raise SystemExit("FAIL: failed device probe")
     require(completed, "missing instrumentation result")
-    frames = [item for item in rows if "group" in item]
-    turns = [item for item in rows if "local" in item]
     groups = (["direct"] * 3 + ["follow", "fallback", "fallback"]) * 5 if mode == "wifi" else []
     groups.extend("GUIDE" if probe.startswith("G") else "SEARCH" for probe in expected)
     require([item["group"] for item in frames] == groups, "unexpected frame sequence")
     require(len(turns) == len(frames) == len({item["local"] for item in turns}), "turn mismatch")
     results = []
     sequence = iter(events)
-    for turn, frame in zip(turns, frames):
+    table = [
+        "| STT | Nhóm | Nguồn / hiển thị | Kết nối | COUNT | GENERATE | Handler | Khung hình | supportId |",
+        "|---:|---|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for index, (turn, frame) in enumerate(zip(turns, frames), 1):
+        event = {}
         group = frame["group"]
         elapsed = int(frame["ms"])
         require(UUID(turn["local"]).version == 4, "bad localId")
@@ -59,6 +77,15 @@ def verify(mode, server, device, completed):
             display = "FALLBACK" if group == "fallback" else "DIRECT"
             require(turn["support"] == "null" and turn["source"] == "DIRECT" and
                     turn["display"] == display, "unexpected local routing")
+        if report:
+            timing = [event.get(k) for k in ("connectMs", "countMs", "generateMs", "ms")]
+            require(all(t is None or (type(t) is int and t >= 0) for t in timing), "bad timing")
+            cells = " | ".join("—" if t is None else str(t) for t in timing)
+            table.append(f"| {index} | {group} | {turn['source']} / {turn['display']} | "
+                         f"{cells} | {elapsed} | {event.get('supportId', '—')} |")
+    if report:
+        with report.open("x", encoding="utf-8") as output:
+            output.write("# DuBai V2.1 · " + mode + " (ms)\n\n" + "\n".join(table) + "\n")
     print("mode", mode, "verified", len(turns), dict(Counter(groups)))
     for group in dict.fromkeys(groups):
         times = [int(row["ms"]) for row in frames if row["group"] == group]
@@ -71,6 +98,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["fake", "live", "wifi"])
     parser.add_argument("log", type=Path)
+    parser.add_argument("--report", type=Path, help="New Markdown file for a fully verified run")
     args = parser.parse_args()
     lines = args.log.read_text().splitlines()
     server = [json.loads(line) for line in lines if line.startswith('{"live":')]
@@ -81,4 +109,4 @@ if __name__ == "__main__":
         match = re.search(r"\s(\d+)\s+\d+\s+[DI]\s+DuBai(?:QA)?\s*:\s+(.*)", line)
         if match:
             device.append((match[1], dict(re.findall(r"(\w+)=([^ ]+)", match[2]))))
-    verify(args.mode, server, device, any(line.strip() == "OK (1 test)" for line in lines))
+    verify(args.mode, server, device, any(line.strip() == "OK (1 test)" for line in lines), args.report)

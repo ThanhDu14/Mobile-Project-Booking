@@ -10,6 +10,9 @@ export function assistantMetric(
     diagnostic: string;
     httpStatus?: number;
     tokens?: number;
+    connectMs?: number;
+    countMs?: number;
+    generateMs?: number;
   },
 ): void {
   console.info(

@@ -207,6 +207,14 @@ async function boundedJson(response: Response): Promise<Doc> {
     throw new AssistantError("INVALID_MODEL_RESULT", 502);
   }
 }
+// One pool per transport. Keep only timestamps and the in-flight public HEAD,
+// never a key, prompt, response, user identifier or a model result.
+const connections = new WeakMap<typeof fetch, {
+  lastResponse: number;
+  pending?: Promise<void>;
+}>();
+const origin = "https://generativelanguage.googleapis.com";
+
 export class AssistantProvider {
   constructor(
     private cfg: Config,
@@ -214,6 +222,34 @@ export class AssistantProvider {
     private fetcher: typeof fetch = fetch,
     private deadline = Infinity,
   ) {}
+  /** Called only after a player request has reserved budget. Keep the TLS
+   * handshake inside the overall deadline but outside the two-second POST.
+   * HEAD has no body, credentials or model path. Its status cannot validate
+   * a model, consume a generation, or change provider configuration. */
+  async prepareConnection(): Promise<void> {
+    const remaining = Math.floor(this.deadline - performance.now());
+    if (!this.cfg.enabled || !this.apiKey.trim() || remaining <= 5000) return;
+    const pool = connections.get(this.fetcher) ?? { lastResponse: -Infinity };
+    if (performance.now() - pool.lastResponse < 45_000) return;
+    if (!pool.pending) {
+      connections.set(this.fetcher, pool);
+      pool.pending = this.fetcher(origin + "/", {
+        method: "HEAD",
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(Math.min(2500, remaining - 5000)),
+      }).then((response) => {
+        pool.lastResponse = performance.now();
+        return response.body?.cancel();
+      }).catch(() => {
+        // Best effort only. The normal count request is still sent at most once.
+      }).finally(() => {
+        pool.pending = undefined;
+      });
+    }
+    await pool.pending;
+  }
+
   private async call(method: string, body: Doc, timeout: number): Promise<Doc> {
     const stage = method === "countTokens" ? "COUNT" : "GENERATE";
     if (!this.cfg.enabled) throw new ProviderFailure(stage, "CONFIG_OFF");
@@ -225,7 +261,7 @@ export class AssistantProvider {
     const signal = AbortSignal.timeout(remaining);
     try {
       const response = await this.fetcher(
-        `https://generativelanguage.googleapis.com/v1beta/models/${
+        `${origin}/v1beta/models/${
           encodeURIComponent(this.cfg.model)
         }:${method}`,
         {
@@ -239,6 +275,8 @@ export class AssistantProvider {
           signal,
         },
       );
+      const pool = connections.get(this.fetcher);
+      if (pool) pool.lastResponse = performance.now();
       if (!response.ok) {
         const body = await boundedJson(response).catch(() => null);
         const header = response.headers.get("retry-after") ?? "";

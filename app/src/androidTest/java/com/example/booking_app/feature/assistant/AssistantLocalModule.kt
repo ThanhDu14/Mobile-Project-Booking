@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.assistant
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.booking_app.feature.assistant.data.AssistantTransport
 import com.example.booking_app.feature.assistant.data.SupabaseAssistantApi
@@ -20,6 +22,19 @@ internal class AssistantLocalModule : AssistantApi {
     }
     private val args = InstrumentationRegistry.getArguments()
     private val host = args.getString("dubaiWifi")
+    // A54 can switch the default route to mobile data during the 61 s quota pause.
+    // Select only the Wi-Fi interface the bridge paired with, scoped to this connection.
+    @Suppress("DEPRECATION")
+    private fun wifiNetwork(): android.net.Network {
+        val manager = checkNotNull(isolatedFixtureContext().getSystemService(ConnectivityManager::class.java))
+        return checkNotNull(manager.allNetworks.singleOrNull { network ->
+            val caps = manager.getNetworkCapabilities(network)
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
+                manager.getLinkProperties(network)?.interfaceName == "wlan0"
+        }) { "No unique Wi-Fi network for the isolated test" }
+    }
+
     private val tls = host?.let {
         require(it.matches(Regex("""192[.]168[.][0-9]{1,3}[.][0-9]{1,3}""")))
         val der = android.util.Base64.decode(requireNotNull(args.getString("dubaiCert")), android.util.Base64.DEFAULT)
@@ -35,7 +50,8 @@ internal class AssistantLocalModule : AssistantApi {
         withContext(Dispatchers.IO) {
             val origin = if (host == null) "http://127.0.0.1" else "https://$host"
             val url = URL("$origin:18423/functions/v1/ai-search-parse")
-            val connection = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            val connection = (if (host == null) url.openConnection(Proxy.NO_PROXY)
+                else wifiNetwork().openConnection(url, Proxy.NO_PROXY)) as HttpURLConnection
             try {
                 if (connection is javax.net.ssl.HttpsURLConnection) connection.sslSocketFactory = requireNotNull(tls)
                 connection.instanceFollowRedirects = false

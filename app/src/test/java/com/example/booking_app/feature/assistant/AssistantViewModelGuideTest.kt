@@ -369,6 +369,35 @@ class AssistantViewModelGuideTest {
         assertEquals(1, api.calls.size)
     }
 
+    @Test fun `S2 service down preserves the question until a deliberate new send`() = runTest {
+        val catalog = com.example.booking_app.feature.assistant.data.JsonAssistantGuideCatalog(
+            java.io.File("src/main/assets/assistant/guides.vi.json").readText()
+        )
+        val question = "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?"
+        val (vm, api, _) = setup(catalog = catalog)
+        runCurrent()
+        assertTrue(vm.send(question))
+        runCurrent()
+        val first = api.calls.single()
+        first.second.completeExceptionally(AssistantFailure("MODEL_UNAVAILABLE", "BUSY"))
+        runCurrent()
+        val failed = vm.uiState.value
+        assertEquals(com.example.booking_app.R.string.assistant_busy_v2, failed.notice)
+        assertEquals(question, failed.retryText)
+        assertTrue(failed.retryEnabled)
+        advanceTimeBy(10_001)
+        runCurrent()
+        assertEquals(1, api.calls.size)
+        assertTrue(vm.send(question))
+        runCurrent()
+        assertEquals(2, api.calls.size)
+        assertNotEquals(first.first.requestId, api.calls.last().first.requestId)
+        api.finish(1, "q12")
+        runCurrent()
+        assertEquals("q12", vm.uiState.value.messages.last().text)
+        assertNull(vm.uiState.value.retryText)
+    }
+
     @Test fun `a failed generation reconciles quota once without replaying text`() = runTest {
         val (vm, api, _) = setup(); runCurrent()
         vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
