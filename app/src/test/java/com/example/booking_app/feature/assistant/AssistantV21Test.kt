@@ -244,4 +244,61 @@ class AssistantInteractionV21Test {
         assertTrue(api.calls.isEmpty())
         assertTrue(vm.uiState.value.messages.last().text.contains("không hợp lệ"))
     }
+
+    @Test fun s1KeepsTheDayForTimeOnlyFollowUpAndRequiresHoursForAvailability() = runTest {
+        val calls = mutableListOf<AssistantPatch>()
+        val basic = AssistantViewModelGuideTest.Reader()
+        val reader = object : AssistantReader by basic {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                calls += patch
+                return basic.search(patch, options)
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        val day = AssistantPatch(date = "2026-12-19", sort = "RATING")
+        fun answer(text: String, intent: AssistantIntent, missing: String? = null) {
+            vm.newConversation()
+            runCurrent()
+            vm.send(text)
+            runCurrent()
+            val (req, response) = api.calls.last()
+            assertEquals(text, req.text)
+            response.complete(AssistantReply(requestId = req.requestId, conversationId = req.conversationId,
+                contextRevision = req.contextRevision, status = "PARSED", intent = intent, patch = day.copy(sort = "PRICE_ASC"),
+                source = "GENERATED", missingField = missing, usage = AssistantUsage(serviceAvailable = true)))
+            runCurrent()
+        }
+        for (text in listOf("Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?",
+            "Nay danh dau cho vui uu tien cho duoc khen nhieu")) {
+            answer(text, AssistantIntent.SEARCH)
+            assertTrue(vm.uiState.value.messages.last().cards.isNotEmpty())
+            vm.send("20h-22h")
+            runCurrent()
+            assertEquals(day.copy(startTime = "2000", endTime = "2200"), calls.last())
+        }
+        assertEquals(2, api.calls.size)
+        for ((q, intent) in listOf("Hôm nay còn sân trống không?" to AssistantIntent.SEARCH,
+            "Muốn đặt sân để chơi hôm nay" to AssistantIntent.PREPARE_BOOKING)) {
+            answer(q, intent)
+            assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
+            assertTrue(vm.uiState.value.messages.last().text.contains("mấy giờ"))
+        }
+        answer("Tìm sân chơi lúc 6h hôm nay", AssistantIntent.SEARCH, "time")
+        assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
+    }
+
+    @Test fun explicitRatingWinsWithoutChangingConflictingOrNegatedRequests() {
+        val price = AssistantPatch(sort = "PRICE_ASC", districtId = "q12", date = "2026-12-19")
+        fun merge(text: String) = AssistantFollowUp.verifiedMerge(AssistantPatch(), price, text, null)
+        for (q in listOf("Ưu tiên chỗ được khen nhiều", "Tìm sân nhiều sao", "Chỗ nào đánh giá cao?")) {
+            assertEquals(q, price.copy(sort = "RATING"), merge(q))
+        }
+        for (q in listOf("Không cần chỗ được khen nhiều", "Đánh giá cao nhưng ưu tiên giá thấp",
+            "Tìm sân giá rẻ nhiều sao", "Tìm sân được khen nhiều gần tôi")) {
+            assertEquals(q, price, merge(q))
+        }
+        assertFalse(AssistantSearchHints.asksAvailability("Gợi ý sân trong nhà hôm nay"))
+        assertTrue(AssistantSearchHints.asksAvailability("Hôm nay sân nào còn trống?"))
+    }
 }

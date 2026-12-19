@@ -37,6 +37,19 @@ object AssistantSearchHints {
     private val ordinalSelection = Regex(
         """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai) ($order))(?: ay| do)?"""
     )
+    private const val rating = "(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)"
+    private val rated = Regex("""\b$rating\b""")
+    private val negatedRating = Regex("""\b(?:khong|ko|dung|bo qua)(?: can| phai| muon| uu tien| chon| tim)?(?: cho| san| noi)?(?: duoc)? $rating\b""")
+    private val otherPriority = Regex("""\b(?:re|tiet kiem|it ton tien|gia (?:thap|mem)|gan (?:toi|minh|day|nhat)|quanh day|khoang cach)\b""")
+
+    // Keep ranking independent from budget and location filters, including cached replies.
+    fun prefersRating(text: String): Boolean {
+        val n = normalize(text)
+        return rated.containsMatchIn(n) && !negatedRating.containsMatchIn(n) && !otherPriority.containsMatchIn(n)
+    }
+
+    private val availability = Regex("""\b(?:con (?:san|cho|trong)|san (?:nao )?trong(?! nha| khu| quan)|gio trong|kiem tra lich trong|slot|available|availability)\b""")
+    fun asksAvailability(text: String) = availability.containsMatchIn(normalize(text))
     private val availabilitySuffix = Regex(""" con (?:trong|cho)(?: khong| hong| ko)?$""")
     fun asksOrdinalAvailability(text: String) = availabilitySuffix.containsMatchIn(normalize(text)) && isOrdinalSelection(text)
     private fun ordinalMatch(text: String) = ordinalSelection.matchEntire(normalize(text).replace(availabilitySuffix, ""))

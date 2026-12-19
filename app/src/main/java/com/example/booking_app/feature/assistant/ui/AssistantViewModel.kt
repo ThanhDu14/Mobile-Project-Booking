@@ -573,6 +573,10 @@ class AssistantViewModel @Inject constructor(
             } else it
         }
         val pending = when {
+            isSearch && reply.missingField == null && merged.date != null &&
+                merged.startTime == null && merged.endTime == null &&
+                (reply.intent == AssistantIntent.PREPARE_BOOKING || merged.courtLabel != null ||
+                    AssistantSearchHints.asksAvailability(text)) -> "time"
             !isSearch || merged.priceUnit != AssistantPriceUnit.TOTAL -> reply.missingField
             merged.startTime == null || merged.endTime == null -> "time"
             merged.date == null -> "date"

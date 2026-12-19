@@ -3,6 +3,7 @@ package com.example.booking_app.feature.assistant.data
 import com.example.booking_app.core.assistant.*
 import com.example.booking_app.feature.account.domain.DistrictRepository
 import com.example.booking_app.core.schedule.BookingSearchWindow
+import com.example.booking_app.core.schedule.BookingWindow
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.domain.*
@@ -54,13 +55,18 @@ class DomainAssistantReader @Inject constructor(
         }
         val date = patch.date?.replace("-", "")
         val window = BookingSearchWindow.parse(date, patch.startTime, patch.endTime)
-        if ((patch.date != null || patch.startTime != null || patch.endTime != null) && window == null) {
+        // A day can scope a later availability check without blocking today's recommendations.
+        val browseDay = if (patch.startTime == null && patch.endTime == null && patch.courtLabel == null && !totalBudget)
+            BookingSearchWindow.parseDate(date) else null
+        if (window == null && browseDay == null && (patch.date != null || patch.startTime != null || patch.endTime != null)) {
             return@withTimeout AssistantPresentation.create("Bạn hãy cho biết ngày và giờ bắt đầu/kết thúc đầy đủ để tìm đúng khung giờ.", sourceVersion = "020")
         }
         if (window != null && window.end.minutes - window.start.minutes > com.example.booking_app.core.schedule.SlotMath.MAX_SINGLE_MINUTES) {
             return@withTimeout AssistantPresentation.create("Mỗi sân đặt tối đa 4 giờ liên tục. Bạn chọn khung giờ ngắn hơn nhé.", sourceVersion = "040")
         }
-        if (window != null && !window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(com.example.booking_app.core.schedule.BookingWindow.ZONE))) {
+        val now = Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE)
+        if ((window != null && !window.isBookableAt(now)) ||
+            (browseDay != null && !BookingWindow.isDateAllowed(browseDay, now.toLocalDate()))) {
             return@withTimeout AssistantPresentation.create(
                 "Chọn giờ sắp tới trong vòng 30 ngày, từ 1 đến 4 giờ liên tục theo mốc 30 phút nhé.", sourceVersion = "040")
         }
@@ -86,6 +92,7 @@ class DomainAssistantReader @Inject constructor(
         }
         val candidates = page.venues.filter(::eligible)
         val selected = if (options.randomPick) listOfNotNull(candidates.randomOrNull()) else candidates.take(options.limit)
+        val dayLabel = browseDay?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
         val windowLabel = window?.let {
             val day = it.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
             "$day · ${it.start.format()}–${it.end.format()}"
@@ -97,7 +104,8 @@ class DomainAssistantReader @Inject constructor(
                     date = date, startTime = patch.startTime, endTime = patch.endTime,
                     courtId = venue.matchedCourtId, matchedCourtName = patch.courtLabel,
                     matchedVenueName = venue.name, quotedHourly = venue.windowPricePerHour)
-                else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id, date = date, startTime = patch.startTime, endTime = patch.endTime)
+                else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id,
+                    date = window?.dateKey(), startTime = window?.start?.toHhmm(), endTime = window?.end?.toHhmm())
             }
             val hourly = if (window != null) venue.windowPricePerHour else venue.minPricePerHour
             val price = hourly?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
@@ -106,7 +114,8 @@ class DomainAssistantReader @Inject constructor(
                 "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
             AssistantCard(venue.name, (venue.districtName ?: "") + price + total + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
-                (if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
+                (if (dayLabel != null) "\nChưa kiểm tra chỗ trống ngày $dayLabel."
+                else if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
                 else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
@@ -118,7 +127,8 @@ class DomainAssistantReader @Inject constructor(
             else if (options.randomPick) "Mình chọn ngẫu nhiên một cơ sở trong danh sách đã tải. Bạn có thể mở xem giờ trống hoặc nhắn “sân khác”."
             else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
                 (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +
-                (if (window == null && patch.districtId != null) "Bạn muốn chơi ngày nào, lúc mấy giờ?" else if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),
+                (if (dayLabel != null) "Bạn muốn chơi từ mấy giờ đến mấy giờ ngày $dayLabel để mình kiểm tra sân trống?"
+                else if (window == null && patch.districtId != null) "Bạn muốn chơi ngày nào, lúc mấy giờ?" else if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),
             cards = cards, actions = if (nearest) listOf(nearby) else if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
             checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
     }

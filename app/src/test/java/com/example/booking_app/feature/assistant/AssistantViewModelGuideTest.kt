@@ -317,7 +317,7 @@ class AssistantViewModelGuideTest {
         vm.send("Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?"); runCurrent()
         assertEquals(AssistantContext(), api.calls.single().first.context)
         api.finish(0, "q12"); runCurrent()
-        assertEquals(AssistantPatch(districtId = "q12"), seen.last())
+        assertEquals(AssistantPatch(districtId = "q12", sort = "RATING"), seen.last())
         vm.send("Sân khác"); runCurrent()
         assertEquals(3, seen.size)
         assertEquals(seen[1], seen[2])

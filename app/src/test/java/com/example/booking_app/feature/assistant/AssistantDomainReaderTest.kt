@@ -195,4 +195,28 @@ class AssistantDomainReaderTest {
         assertTrue(result.actions.isEmpty())
         verify(exactly = 0) { search.search(any(), any()) }
     }
+
+    @Test fun s1DateWithoutHoursListsRatedVenuesWithoutClaimingAvailability() = runTest {
+        val venue = HomeVenue("v1", "A", "Quận 12", null, 40000, 4.5, 2)
+        every { search.search(match { it.sort == CourtSearchSort.RATING && it.window == null }, null) } returns
+            flowOf(CourtSearchPage(listOf(venue), true, false))
+        val result = reader().search(AssistantPatch(date = "2026-12-05", sort = "RATING"))
+        assertEquals(1, result.cards.size)
+        val card = result.cards.single()
+        assertTrue(result.text.contains("đánh giá"))
+        assertTrue(result.text.contains("05/12/2026"))
+        assertFalse(card.detail.contains("Còn trống"))
+        assertNull(card.action?.date)
+        assertEquals(AssistantActionKind.OPEN_VENUE, card.action?.kind)
+    }
+
+    @Test fun invalidOrIncompleteWindowNeverBroadensIntoVenueRecommendations() = runTest {
+        val day = AssistantPatch(date = "2026-12-05", sort = "RATING")
+        for (patch in listOf(day.copy(date = "2026-02-31"), day.copy(startTime = "1800"),
+            day.copy(endTime = "2000"), day.copy(courtLabel = "Sân 2"),
+            day.copy(priceUnit = AssistantPriceUnit.TOTAL, priceMax = 150000))) {
+            assertTrue(reader().search(patch).cards.isEmpty())
+        }
+        verify(exactly = 0) { search.search(any(), any()) }
+    }
 }

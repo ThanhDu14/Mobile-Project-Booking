@@ -60,7 +60,11 @@ object AssistantFollowUp {
             else -> base
         }
         val negated = Regex("""\b(?:khong(?: can| muon| phai| uu tien)?|dung (?:chon|tim|lay)|bo qua) (?:san |noi |cho )?(?:gia )?re hon\b""").containsMatchIn(n)
-        val merged = compatible.merge(if (negated && update.sort == "PRICE_ASC") update.copy(sort = null) else update)
+        val merged = compatible.merge(when {
+            AssistantSearchHints.prefersRating(text) -> update.copy(sort = "RATING")
+            negated && update.sort == "PRICE_ASC" -> update.copy(sort = null)
+            else -> update
+        })
         val cheaper = !negated && Regex("""\bre hon\b""").containsMatchIn(n)
         val matches = explicitPrice.findAll(n).filterNot {
             // "từ 18h đến 20h" is a time window, not a lower price bound.
