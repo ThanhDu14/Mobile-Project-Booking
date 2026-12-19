@@ -25,12 +25,16 @@ data class AssistantLocalSearch(
             return digits.toLongOrNull()?.takeIf { it <= 1_000_000_000L / factor }?.times(factor)
         }
 
+        internal fun normalizeBudget(text: String): String = AssistantSearchHints.normalize(text)
+            .replace(Regex("""\b(?:khong|ko) (?:qua|vuot qua|hon)\b"""), "toi da")
+            .replace(Regex("""\btieng\b"""), "gio")
+            .replace(Regex("""\b(\d+ *(?:k|nghin|ngan|dong|d)(?: (?:mot |moi )?(?:gio|h))?) (?:do lai|tro xuong)\b"""), "toi da $1")
+            .replace(Regex("""\bgia (?=tu |duoi |tren |toi da )"""), "")
+
         fun parse(text: String): AssistantLocalSearch? {
             // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
             if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
-            val normalized = AssistantSearchHints.normalize(text)
-                .replace(Regex("""\bkhong (?:qua|vuot qua)\b"""), "toi da")
-                .replace(Regex("""\bgia (?=tu |duoi |tren |toi da )"""), "")
+            val normalized = normalizeBudget(text)
             range.matchEntire(normalized)?.let {
                 val (district, low, lowScale, high, highScale, unit) = it.destructured
                 val area = district.ifEmpty { null }

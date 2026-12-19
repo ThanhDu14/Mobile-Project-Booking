@@ -87,7 +87,7 @@ class AssistantCommonPlayerPhrasesTest {
             com.example.booking_app.core.assistant.AssistantActionKind.OPEN_MY_BOOKINGS,
             AssistantLocalCommands.action("Tôi đã đặt bao nhiêu sân?"),
         )
-        assertEquals("TODAY", AssistantFollowUp.bookingPeriod("Tối nay tôi có lịch không?"))
+        assertEquals("TODAY_EVENING", AssistantFollowUp.bookingPeriod("Tối nay tôi có lịch không?"))
         assertEquals("UPCOMING", AssistantFollowUp.bookingPeriod("Lịch gần nhất của tôi là gì?"))
         assertEquals("RECENT", AssistantFollowUp.bookingPeriod("Xem lại đơn đặt sân gần nhất"))
         assertTrue(AssistantSearchHints.isOrdinalSelection("Tôi chọn sân thứ hai."))

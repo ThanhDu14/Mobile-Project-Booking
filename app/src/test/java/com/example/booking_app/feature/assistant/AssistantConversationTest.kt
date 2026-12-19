@@ -213,4 +213,139 @@ class AssistantConversationTest {
         assertEquals("2026-12-15", afterMidnight.date)
         assertEquals("1900", afterMidnight.startTime)
     }
+
+    @Test fun personalScheduleAcceptsReversedOrderAndShortForms() {
+        for ((q, period) in mapOf("Tối mai mình có lịch không?" to "TOMORROW_EVENING",
+            "Xem lịch sáng mai" to "TOMORROW_MORNING", "Chiều nay có kèo nào ko?" to "TODAY_AFTERNOON",
+            "Tôi có lịch nào tối nay không?" to "TODAY_EVENING", "mai tui co lich ko" to "TOMORROW")) {
+            assertEquals(q, period, AssistantFollowUp.bookingPeriod(q))
+        }
+        assertNull(AssistantFollowUp.bookingPeriod("Tối nay còn sân trống không?"))
+        assertNull(AssistantFollowUp.bookingPeriod("Xem lịch sáng mai của người khác"))
+    }
+
+    @Test fun shortDistrictAndUnitAnswersKeepOtherConstraints() = runTest {
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun namedDistrictId(name: String) = if (name == "tan binh") "tb" else null
+        }
+        val prior = AssistantPatch(date = "2026-12-21", startTime = "1930", endTime = "2100",
+            priceMax = 99999, priceUnit = AssistantPriceUnit.HOUR)
+        val ctx = AssistantContext(intent = AssistantIntent.SEARCH, pendingField = "location")
+        for ((turn, id) in mapOf("Quận 12" to "q12", "Q.10" to "q10", "ở Tân Bình" to "tb")) {
+            assertEquals(turn, prior.copy(districtId = id), AssistantFollowUp.filters(turn, ctx, prior, reader)?.patch)
+        }
+        assertNull(AssistantFollowUp.filters("Q.10", AssistantContext(), prior, reader))
+        assertNull(AssistantFollowUp.filters("Quận 12 hoặc 10", ctx, prior, reader))
+        for (turn in listOf("một tiếng", "mỗi tiếng", "theo tiếng")) {
+            assertEquals(prior, AssistantFollowUp.filters(turn, ctx.copy(pendingField = "priceUnit"),
+                prior.copy(priceUnit = AssistantPriceUnit.UNKNOWN), reader)?.patch)
+        }
+        assertEquals(AssistantPriceUnit.TOTAL, AssistantFollowUp.filters("cho cả buổi",
+            ctx.copy(pendingField = "priceUnit"), prior.copy(priceUnit = AssistantPriceUnit.UNKNOWN), reader)?.patch?.priceUnit)
+    }
+
+    @Test fun colloquialBudgetAndComparisonRespectAllBounds() = runTest {
+        val prior = AssistantPatch(districtId = "q12", priceMin = 70000, priceUnit = AssistantPriceUnit.HOUR)
+        for (q in listOf("ko quá 100k/tiếng", "100k mỗi tiếng đổ lại", "100k trở xuống mỗi giờ")) {
+            val price = AssistantFollowUp.filters(q, AssistantContext(intent = AssistantIntent.SEARCH),
+                prior, AssistantViewModelGuideTest.Reader())?.patch
+            assertEquals(q, 100000L, price?.priceMax)
+            assertEquals("q12", price?.districtId)
+            assertEquals(AssistantPriceUnit.HOUR, price?.priceUnit)
+        }
+        fun cheaper(q: String) = AssistantFollowUp.verifiedMerge(prior, AssistantPatch(priceMax = 90000), q, 90000)
+        assertEquals(79999L, cheaper("Rẻ hơn nhưng dưới 80k/tiếng")?.priceMax)
+        assertNull(cheaper("Rẻ hơn nhưng dưới 70k/h"))
+        assertNull(cheaper("Rẻ hơn nhưng dưới 80k"))
+        assertNull(cheaper("Rẻ hơn nhưng trên 90k/h"))
+        assertNull(AssistantLocalSearch.parse("100k/giờ đổ lại và có gửi xe"))
+    }
+
+    @Test fun incompleteOrdinalRequestKeepsTheChosenVenueAcrossTurns() = runTest {
+        val cards = listOf("A", "B").map { AssistantCard(it, "Q12",
+            AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = it)) }
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                val results = if (seen.size == 3) listOf(cards.first().copy(title = "B")) else cards
+                return AssistantPresentation.create("Danh sách", results, sourceVersion = "020")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        fun ask(text: String): AssistantMessage {
+            vm.send(text)
+            runCurrent()
+            assertTrue(text, api.calls.isEmpty())
+            return vm.uiState.value.messages.last()
+        }
+        ask("Tìm sân Q12 dưới 100k/h")
+        ask("Sân thứ hai còn trống không?")
+        assertTrue(ask("Ngày mai").text.contains("giờ"))
+        assertTrue(ask("6h-8h").text.contains("sáng"))
+        assertEquals(1, seen.size)
+        assertEquals("B", ask("từ 19:30 đến 21:00").cards.single().action?.venueId)
+        assertEquals("1930", seen.last().startTime)
+        assertEquals("2100", seen.last().endTime)
+        assertEquals(99999L, seen.last().priceMax)
+        assertEquals("q12", seen.last().districtId)
+        assertTrue(ask("Sân đầu tiên còn trống không?").cards.isEmpty())
+    }
+}
+
+class AssistantShortWindowTest {
+    @Test fun relativeDatesAndMinuteGridRequireAnUnambiguousWindow() {
+        val base = AssistantPatch(venueQuery = "B", districtId = "q1")
+        val tomorrow = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1).toString()
+        val expected = base.copy(date = tomorrow, startTime = "1800", endTime = "2000")
+        for (text in listOf("mai 18h–20h", "Ngày mai từ 6h tối đến 8h tối", "ngay mai 18:00-20:00")) {
+            assertEquals(text, expected, AssistantWindowQuery.continuation(text, base))
+        }
+        val hours = requireNotNull(AssistantWindowQuery.continuation("18h-20h", base))
+        assertNull(hours.date)
+        assertEquals(expected, AssistantWindowQuery.continuation("Mai", hours))
+        for (text in listOf("18h15-20h", "18h-18h30", "22h-1h", "20h-18h", "6h-8h")) {
+            assertEquals(text, base, AssistantWindowQuery.continuation(text, base))
+        }
+        assertNull(AssistantWindowQuery.continuation("mai 18h-20h hoặc 21h", base))
+    }
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class AssistantAvailabilityReplyTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test fun dateAfterSuggestionsAndBudgetDuringSelectionKeepTheirOwnScope() = runTest {
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                val cards = listOf("A", "B").map { AssistantCard(it, "Q12",
+                    AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = it)) }
+                return AssistantPresentation.create("Bạn muốn chơi ngày nào, lúc mấy giờ?", cards, sourceVersion = "020")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        fun ask(text: String): AssistantMessage {
+            vm.send(text)
+            runCurrent()
+            assertTrue(text, api.calls.isEmpty())
+            return vm.uiState.value.messages.last()
+        }
+        ask("Tìm sân Q12")
+        assertEquals(2, ask("Mai 18h–20h").cards.size)
+        assertNull(seen.last().venueQuery)
+        assertEquals("1800", seen.last().startTime)
+        ask("Tìm sân Q12")
+        ask("Sân thứ hai còn trống không?")
+        ask("Dưới 100k")
+        assertTrue(ask("mỗi tiếng").text.contains("giờ"))
+        assertEquals(3, seen.size)
+        assertTrue(ask("18h-20h").text.contains("ngày"))
+        assertEquals("B", ask("Ngày mai").cards.single().action?.venueId)
+        assertEquals(4, seen.size)
+        assertEquals(99999L, seen.last().priceMax)
+    }
 }

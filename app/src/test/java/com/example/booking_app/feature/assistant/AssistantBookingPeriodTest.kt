@@ -59,4 +59,22 @@ class AssistantBookingPeriodTest {
         }
         assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
     }
+
+    @Test fun dayPartsUseVietnamStartTimesAndExcludeCancelledSessions() = runTest {
+        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(emptyList(), null)
+        val hour = 3600000L
+        coEvery { repo.getPage(BookingTab.UPCOMING, null, 10) } returns BookingPage(
+            listOf(order("am", 12*hour-1), order("pm", 12*hour), order("night", 18*hour),
+                order("tomorrow", 24*hour), order("cancelled", 19*hour).copy(status = RefundPolicy.Status.CANCELLED)), null)
+        for ((period, id) in mapOf("TODAY_MORNING" to "am", "TODAY_AFTERNOON" to "pm",
+            "TODAY_EVENING" to "night", "TOMORROW_MORNING" to "tomorrow")) {
+            assertEquals(id, reader().myBookings(period).cards.single().action?.bookingId)
+        }
+    }
+
+    @Test fun recentUsesCreationTimeAndReturnsOnlyOneOrder() = runTest {
+        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
+            listOf(order("far", 99999), order("recent", 10000).copy(createdAtMillis = monday + 1)), null)
+        assertEquals("recent", reader().myBookings("RECENT").cards.single().action?.bookingId)
+    }
 }

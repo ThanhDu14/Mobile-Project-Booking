@@ -2,6 +2,7 @@ package com.example.booking_app.feature.assistant.domain
 
 import java.time.LocalDate
 import java.util.Locale
+import java.time.ZoneId
 
 /** An explicit, read-only availability question. Ambiguous hours stay in the clarification flow. */
 object AssistantWindowQuery {
@@ -25,6 +26,12 @@ object AssistantWindowQuery {
     fun parse(text: String): AssistantPatch? {
         val values = pattern.matchEntire(text.trim().replace(Regex("""\s+"""), " "))?.groupValues ?: return null
         val day = runCatching { LocalDate.of(values[5].toInt(), values[4].toInt(), values[3].toInt()) }.getOrNull() ?: return null
+        val (start, end) = interval(values, 6) ?: return null
+        return AssistantPatch(venueQuery = values[2], courtLabel = "Sân " + values[1],
+            date = day.toString(), startTime = start, endTime = end)
+    }
+
+    private fun interval(values: List<String>, offset: Int): Pair<String, String>? {
         fun minutes(index: Int): Int? {
             val hour = values[index].toInt()
             val adjusted = when (AssistantSearchHints.normalize(values[index + 2])) {
@@ -32,13 +39,37 @@ object AssistantWindowQuery {
                 "toi", "chieu" -> hour.takeIf { it in 1..11 }?.plus(12)
                 else -> hour.takeIf { it == 0 || it in 12..23 }
             } ?: return null
-            return adjusted * 60 + (values[index + 1].toIntOrNull() ?: 0)
+            val minute = values[index + 1].toIntOrNull() ?: 0
+            if (minute != 0 && minute != 30) return null
+            return adjusted * 60 + minute
         }
-        val start = minutes(6) ?: return null
-        val end = minutes(9) ?: return null
+        val start = minutes(offset) ?: return null
+        val end = minutes(offset + 3) ?: return null
         if (end - start < 60) return null
         fun hhmm(min: Int) = String.format(Locale.ROOT, "%02d%02d", min / 60, min % 60)
-        return AssistantPatch(venueQuery = values[2], courtLabel = "Sân " + values[1],
-            date = day.toString(), startTime = hhmm(start), endTime = hhmm(end))
+        return hhmm(start) to hhmm(end)
+    }
+
+    private const val relative = "(hôm nay|hom nay|nay|ngày mai|ngay mai|mai|ngày kia|ngay kia)"
+    private const val time = """(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))?"""
+    private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|-|–) *$time""", RegexOption.IGNORE_CASE)
+    private val dateOnly = Regex(relative, RegexOption.IGNORE_CASE)
+
+    /** Parse only the entire reply. Preserve punctuation so that a time range cannot become a price. */
+    fun continuation(text: String, previous: AssistantPatch): AssistantPatch? {
+        val input = text.trim().trimEnd('.', '?', '!').replace(Regex("""\s+"""), " ")
+        val window = shortWindow.matchEntire(input)
+        val day = window?.groupValues?.get(1) ?: dateOnly.matchEntire(input)?.value ?: return null
+        val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
+        val dated = previous.copy(date = when (AssistantSearchHints.normalize(day)) {
+            "" -> previous.date
+            "ngay mai", "mai" -> today.plusDays(1).toString()
+            "ngay kia" -> today.plusDays(2).toString()
+            else -> today.toString()
+        })
+        if (window == null) return dated
+        val values = window.groupValues
+        val times = interval(values, 2)
+        return dated.copy(startTime = times?.first, endTime = times?.second)
     }
 }

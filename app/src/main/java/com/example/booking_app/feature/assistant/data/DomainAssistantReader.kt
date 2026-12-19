@@ -120,22 +120,37 @@ class DomainAssistantReader @Inject constructor(
         val pages = coroutineScope { BookingTab.entries.map { tab -> async { readTab(uid, tab) } }.awaitAll() }
         check(session.currentUid() == uid)
         val now = clock.now()
-        val today = Instant.ofEpochMilli(now).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
+        val zone = ZoneId.of("Asia/Ho_Chi_Minh")
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val part = when (period?.substringAfter('_')) {
+            "MORNING" -> 0..11 to "buổi sáng (00:00–12:00)"
+            "AFTERNOON" -> 12..17 to "buổi chiều (12:00–18:00)"
+            "EVENING" -> 18..23 to "buổi tối (18:00–24:00)"
+            else -> null
+        }
+        val range = if (part == null) period else period?.substringBefore('_')
+        val active = setOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED)
         val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val loaded = pages.flatMap { it.bookings }.groupBy { it.bookingId }.values.map { versions -> versions.maxBy { it.updatedAtMillis } }.filter { booking ->
-            val day = Instant.ofEpochMilli(booking.startAtMillis).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
-            when (period) {
+            val start = Instant.ofEpochMilli(booking.startAtMillis).atZone(zone)
+            if (part != null && (start.hour !in part.first || booking.status !in active)) return@filter false
+            val day = start.toLocalDate()
+            when (range) {
                 "TODAY" -> day == today
                 "TOMORROW" -> day == today.plusDays(1)
                 "THIS_WEEK" -> day >= week && day < week.plusDays(7)
-                "UPCOMING" -> booking.startAtMillis >= now && booking.status in setOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED)
+                "UPCOMING" -> booking.startAtMillis >= now && booking.status in active
                 else -> true
             }
         }.let { rows ->
-            if (period in setOf("UPCOMING", "TODAY", "TOMORROW")) rows.sortedBy { it.startAtMillis }
-            else rows.sortedByDescending { it.startAtMillis }
+            when (range) {
+                "RECENT" -> listOfNotNull(rows.maxByOrNull { it.createdAtMillis })
+                "UPCOMING", "TODAY", "TOMORROW" -> rows.sortedBy { it.startAtMillis }
+                else -> rows.sortedByDescending { it.startAtMillis }
+            }
         }
-        val scope = when (period) {
+        val scope = (part?.let { "chờ xác nhận hoặc đã xác nhận, bắt đầu vào ${it.second} " } ?: "") + when (range) {
+            "RECENT" -> "được tạo gần nhất"
             "TODAY" -> "hôm nay"
             "TOMORROW" -> "ngày mai"
             "THIS_WEEK" -> "tuần này"

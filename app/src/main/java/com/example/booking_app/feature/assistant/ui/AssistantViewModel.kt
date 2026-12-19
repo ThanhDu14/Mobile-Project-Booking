@@ -208,26 +208,6 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result)
                 return
             }
-            val filters = AssistantFollowUp.filters(text, requestContext, base, reader)
-            if (filters != null) {
-                if (filters.invalidPrice) {
-                    accept(current, AssistantPresentation.create("Không có giá phù hợp với khoảng này. Bạn thử mức giá khác nhé.",
-                        actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020"))
-                    return
-                }
-                val criteria = filters.patch
-                val pending = if (filters.needsUnit) "priceUnit" else null
-                val result = if (pending != null) AssistantPresentation.create(question(pending), sourceVersion = "023")
-                    else reader.search(criteria, searchOptions)
-                operations.ifCurrent(current) {
-                    if (valid(current)) {
-                        patch = criteria
-                        context = AssistantContext.of(AssistantIntent.SEARCH, pending, criteria)
-                    }
-                }
-                accept(current, result)
-                return
-            }
             val previousCards = state.value.messages.asSequence()
                 .filter { !it.fromUser && it.conversationId == current.conversationId }
                 .lastOrNull()?.cards.orEmpty()
@@ -239,6 +219,46 @@ class AssistantViewModel @Inject constructor(
                     }
                 }
                 .orEmpty()
+            val searching = requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)
+            val selectedCard = previousCards.singleOrNull()?.takeIf { it.title == base.venueQuery }
+            // A venue list also asks for a window, even without a server missingField.
+            val awaitingWindow = searching && (requestContext.pendingField in setOf("time", "date") ||
+                (requestContext.pendingField == "priceUnit" && selectedCard != null &&
+                    (base.date == null || base.startTime == null || base.endTime == null)))
+            val suggested = searching && requestContext.pendingField == null && previousCards.isNotEmpty() && base.date == null
+            val continuation = if (awaitingWindow || suggested) AssistantWindowQuery.continuation(text, base) else null
+            val filters = continuation?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
+                ?: AssistantFollowUp.filters(text, requestContext, base, reader)
+            if (filters != null) {
+                if (filters.invalidPrice) {
+                    accept(current, AssistantPresentation.create("Không có giá phù hợp với khoảng này. Bạn thử mức giá khác nhé.",
+                        actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020"))
+                    return
+                }
+                val criteria = filters.patch
+                val checkingWindow = (awaitingWindow || continuation != null) &&
+                    criteria.venueQuery == base.venueQuery && criteria.districtId == base.districtId
+                val pending = when {
+                    filters.needsUnit -> "priceUnit"
+                    checkingWindow && (criteria.startTime == null || criteria.endTime == null) -> "time"
+                    checkingWindow && criteria.date == null -> "date"
+                    else -> null
+                }
+                val chosen = selectedCard?.takeIf { checkingWindow }
+                val result = when {
+                    pending != null -> AssistantPresentation.create(question(pending), cards = listOfNotNull(chosen), sourceVersion = "023")
+                    chosen != null -> checkChosenVenue(criteria, chosen)
+                    else -> reader.search(criteria, searchOptions)
+                }
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        patch = criteria
+                        context = AssistantContext.of(AssistantIntent.SEARCH, pending, criteria)
+                    }
+                }
+                accept(current, result)
+                return
+            }
             if (AssistantSearchHints.isOrdinalSelection(text)) {
                 val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
                 val result = if (idx != null) {
@@ -258,13 +278,7 @@ class AssistantViewModel @Inject constructor(
                         }
                     }
                     if (availability && missing == null) {
-                        val fresh = reader.search(selected, AssistantSearchOptions())
-                        val match = fresh.cards.singleOrNull { it.action?.venueId == chosen.action?.venueId }
-                        if (match == null) AssistantPresentation.create(
-                            "Mình chưa xác nhận được giờ trống ở ${chosen.title}. Bạn thử đổi khung giờ nhé.",
-                            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
-                        else AssistantPresentation.create("Mình vừa kiểm tra khung giờ bạn chọn tại ${chosen.title}.",
-                            cards = listOf(match), sourceVersion = "020", checkedAtMillis = fresh.checkedAtMillis, complete = fresh.complete)
+                        checkChosenVenue(selected, chosen)
                     } else {
                         val prompt = when {
                             !availability -> "Bạn đã chọn ${chosen.title}. Bấm Xem cơ sở bên dưới để kiểm tra giá, khung giờ và tự xác nhận đặt sân."
@@ -531,8 +545,18 @@ class AssistantViewModel @Inject constructor(
             sourceVersion = "023",
         )
     }
+    private suspend fun checkChosenVenue(criteria: AssistantPatch, chosen: AssistantCard): AssistantPresentation {
+        val fresh = reader.search(criteria, AssistantSearchOptions())
+        val match = fresh.cards.singleOrNull { it.action?.venueId == chosen.action?.venueId }
+        return if (match == null) AssistantPresentation.create(
+            "Mình chưa xác nhận được giờ trống ở ${chosen.title}. Bạn thử đổi khung giờ nhé.",
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
+        else AssistantPresentation.create("Mình vừa kiểm tra khung giờ bạn chọn tại ${chosen.title}.",
+            cards = listOf(match), sourceVersion = "020", checkedAtMillis = fresh.checkedAtMillis, complete = fresh.complete)
+    }
+
     private fun question(field: String) = when (field) {
-        "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Hãy ghi rõ sáng hoặc tối."
+        "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Ghi rõ sáng hoặc tối, hoặc dùng giờ 24 tiếng như 18h–20h. Chọn ít nhất 60 phút, theo mốc 30 phút."
         "priceUnit" -> "Ngân sách bạn nói là cho mỗi giờ hay tổng cả buổi?"; "location" -> "Bạn muốn tìm sân ở quận hoặc khu vực nào?"
         "venue" -> "Bạn muốn chọn cơ sở nào?"
         "court" -> "Bạn muốn chọn sân số mấy trong cơ sở?"; else -> "Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?"
