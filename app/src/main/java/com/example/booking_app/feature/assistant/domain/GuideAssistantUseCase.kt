@@ -4,7 +4,44 @@ import com.example.booking_app.core.assistant.AssistantAction
 import com.example.booking_app.core.assistant.AssistantActionKind
 
 class GuideAssistantUseCase(private val catalog: AssistantGuideCatalog) {
-    fun forText(text: String): AssistantPresentation? = catalog.match(text)?.let(::render)
+    fun forText(text: String): AssistantPresentation? {
+        catalog.match(text)?.let { return render(it) }
+        val n = AssistantSearchHints.normalize(text).removePrefix("cho minh hoi ")
+        return when {
+            transferQr.matches(n) -> topic("PAYMENT")?.let { guide -> AssistantPresentation.create(text =
+                "Ở màn thanh toán, chọn Chuyển khoản nếu cơ sở hỗ trợ để xem mã QR. Mã này khác mã check-in nhận sân. " +
+                    "Nếu đã chuyển tiền, hãy kiểm tra trạng thái trong Lịch đặt trước, đừng chuyển lại khi đơn vẫn đang chờ.",
+                actions = guide.actions, sourceVersion = guide.sourceVersion, complete = true) }
+            transferPending.matches(n) -> topic("PAYMENT")
+            cancellation.matches(n) -> topic("CANCEL")
+            checkIn.matches(n) -> topic("QR")
+            contact.matches(n) -> topic("CHAT")
+            recurring.matches(n) -> AssistantPresentation.create(
+                "Mở Tìm sân, chọn cơ sở rồi bấm Đặt sân. Nếu cơ sở hỗ trợ, chọn Đặt cố định theo tuần. " +
+                    "Chọn thứ, giờ chơi (1–3 giờ mỗi buổi) và số tuần, rồi bấm Kiểm tra khả dụng trước khi xác nhận.",
+                actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "041", complete = true)
+            review.matches(n) -> AssistantPresentation.create(
+                "Vào Lịch đặt, tìm đơn đã hoàn thành và bấm Đánh giá. Bạn chỉ có thể đánh giá buổi đã tham gia. " +
+                    "Nếu không gửi được, kiểm tra xem đơn đã được đánh giá hoặc đã hết hạn chưa.",
+                actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "060, 070", complete = true)
+            rebook.matches(n) -> AssistantPresentation.create(
+                "Mở Lịch đặt, tìm đơn đã hoàn thành và bấm Đặt lại sân này. Chọn ngày, giờ mới rồi kiểm tra giá và chỗ trống trước khi xác nhận.",
+                actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "060", complete = true)
+            else -> null
+        }
+    }
+
+    private companion object {
+        private const val how = "(?:cach|lam sao de|lam the nao de)"
+        val recurring = Regex("""(?:$how dat san (?:co dinh|hang tuan|theo tuan)|dat san (?:co dinh|hang tuan|theo tuan) (?:nhu the nao|the nao|ra sao|o dau))""")
+        val review = Regex("""(?:$how danh gia san|danh gia san (?:o dau|the nao|nhu the nao)|(?:tai sao|sao) (?:(?:minh|toi) )?khong danh gia duoc san)""")
+        val rebook = Regex("""(?:$how dat lai san (?:cu|da choi)|dat lai san (?:cu|da choi) (?:o dau|the nao|nhu the nao))""")
+        val transferQr = Regex("""(?:xem |quet |lay )?(?:ma )?qr (?:chuyen khoan|thanh toan) (?:nam )?o dau""")
+        val transferPending = Regex("""(?:(?:minh|toi|tui) )?(?:da )?(?:chuyen tien|chuyen khoan|bi tru tien|thanh toan)(?: roi)? (?:nhung (?:don )?van (?:dang )?cho(?: xac nhan)?|co can chuyen lai khong)""")
+        val cancellation = Regex("""huy (?:dat san|san|don|lich) (?:co (?:duoc )?hoan tien|co mat coc|co mat tien coc) khong""")
+        val checkIn = Regex("""(?:xem |lay )?(?:ma )?(?:qr )?(?:check in|checkin|nhan san) o dau""")
+        val contact = Regex("""(?:lam sao de |cach )?(?:nhan tin cho|lien he voi|chat voi) chu san(?: nhu the nao)?""")
+    }
     fun topic(topic: String): AssistantPresentation? = catalog.get(topic)?.let(::render)
     /** Only for outages. Do not infer a payment state, refund or availability from the question. */
     fun offline(text: String): AssistantPresentation? {
