@@ -18,6 +18,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
     internal class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
@@ -130,7 +131,14 @@ class AssistantViewModelGuideTest {
     @Test fun `seven local needs across three outages bypass generation`() = runTest {
         val input = java.io.File("../scripts/testdata/assistant/v2-fallback.json").readText()
         val rows = Json.parseToJsonElement(input).jsonArray
+        val data = Json.parseToJsonElement(java.io.File("../scripts/testdata/assistant/v2-domain.json").readText()).jsonObject
+        val venues = data.getValue("venues").jsonArray.map { it.jsonObject }
+        val orders = data.getValue("orders").jsonArray.map { it.jsonObject }
+        val player = "player-a"
+        val expectedIds = mapOf("recommend" to "b", "district" to "b,a", "price" to "a",
+            "window" to "a", "own" to "one,two")
         assertEquals(21, rows.size)
+        assertEquals(21, rows.map { it.jsonArray.take(2) }.distinct().size)
         for (row in rows) {
             val (mode, case, text, expected) = row.jsonArray.map { it.jsonPrimitive.content }
             val reader = object : AssistantReader by Reader() {
@@ -144,11 +152,21 @@ class AssistantViewModelGuideTest {
                         patch.courtLabel != null -> "${patch.courtLabel} ${patch.startTime} ${patch.endTime}"
                         else -> patch.districtId ?: "search"
                     }
-                    return AssistantPresentation.create(result, sourceVersion = "020", complete = true)
+                    val ids = venues.filter { venue ->
+                        (patch.districtId == null || venue.getValue("districtId").jsonPrimitive.content == patch.districtId) &&
+                            (patch.priceMax == null || venue.getValue("price").jsonPrimitive.long <= patch.priceMax) &&
+                            (patch.courtLabel == null || venue.getValue("slots").jsonArray
+                                .map { it.jsonPrimitive.content }.containsAll(listOf("0600", "0630")))
+                    }.sortedByDescending { it.getValue("rating").jsonPrimitive.int }.take(options.limit)
+                    val cards = ids.map { AssistantCard(it.getValue("id").jsonPrimitive.content, "020") }
+                    return AssistantPresentation.create(result, cards, sourceVersion = "020", complete = true)
                 }
                 override suspend fun myBookings(period: String?): AssistantPresentation {
                     online()
-                    return Reader().myBookings(period)
+                    val ids = orders.filter { it.getValue("owner").jsonPrimitive.content == player }
+                        .sortedBy { it.getValue("page").jsonPrimitive.int }
+                    val cards = ids.map { AssistantCard(it.getValue("id").jsonPrimitive.content, "060") }
+                    return AssistantPresentation.create("own bookings", cards, sourceVersion = "060", complete = true)
                 }
             }
             val usage = CompletableDeferred<AssistantUsage>()
@@ -157,7 +175,8 @@ class AssistantViewModelGuideTest {
                 "offline" -> usage.completeExceptionally(com.example.booking_app.core.network.AppError.Network)
                 else -> usage.complete(AssistantUsage(serviceAvailable = false))
             }
-            val (vm, api, _) = setup(reader = reader, usagePending = usage)
+            val (vm, api, _) = setup(reader = reader, usagePending = usage,
+                states = MutableStateFlow(SessionState.SignedIn(player, AppRole.PLAYER, true)))
             runCurrent()
             vm.send(text); runCurrent()
             val state = vm.uiState.value
@@ -169,6 +188,9 @@ class AssistantViewModelGuideTest {
             } else {
                 assertEquals(AssistantPhase.READY, state.phase)
                 val answer = state.messages.last()
+                expectedIds[case]?.let { ids ->
+                    assertEquals("$mode $case", ids, answer.cards.joinToString(",") { it.title })
+                }
                 assertEquals("$mode $case", expected, if (case == "open") answer.actions.single().kind.name else answer.text)
             }
         }
@@ -425,5 +447,50 @@ class AssistantViewModelGuideTest {
         assertFalse(vm.uiState.value.clearFailed)
         vm.send("tìm sân q3 có chỗ giữ xe"); runCurrent(); assertEquals(1, api.calls.size)
         api.finish(0, "q3"); runCurrent()
+    }
+
+    @Test fun failureNoticesAndManualRecoveryStayInSameSession() = runTest {
+        val prompt = "Tìm sân Q10 có chỗ giữ xe"
+        val failures = listOf(
+            AssistantFailure("UNAUTHENTICATED", "AUTH_REQUIRED") to com.example.booking_app.R.string.assistant_auth_v2,
+            AssistantFailure("DAILY_TURN_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_personal_limit,
+            AssistantFailure("TOKEN_BUDGET_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_personal_limit,
+            AssistantFailure("SERVICE_BUDGET_LIMIT", "SERVICE_LIMIT") to com.example.booking_app.R.string.assistant_service_limit,
+            AssistantFailure("MODEL_UNAVAILABLE", "BUSY") to com.example.booking_app.R.string.assistant_busy_v2,
+            AssistantFailure("MODEL_TIMEOUT", "TIMEOUT") to com.example.booking_app.R.string.assistant_timeout_v2,
+            com.example.booking_app.core.network.AppError.Network to com.example.booking_app.R.string.assistant_network_v2,
+            AssistantFailure("INVALID_MODEL_RESULT", "UNKNOWN") to null,
+        )
+        for ((failure, notice) in failures) {
+            val (vm, api, _) = setup()
+            runCurrent()
+            val generation = vm.uiState.value.sessionGeneration
+            vm.send(prompt)
+            runCurrent()
+            api.calls.single().second.completeExceptionally(failure)
+            runCurrent()
+            val failed = vm.uiState.value
+            assertEquals(AssistantPhase.FAILED, failed.phase)
+            assertEquals(notice, failed.notice)
+            if (notice == null) assertTrue(failed.error?.contains("Chưa thể xử lý") == true)
+            val blocked = failure is AssistantFailure && failure.reason in
+                setOf("AUTH_REQUIRED", "PERSONAL_LIMIT", "SERVICE_LIMIT")
+            assertEquals(if (blocked) null else prompt, failed.retryText)
+            advanceTimeBy(10_001)
+            runCurrent()
+            assertEquals(1, api.calls.size)
+            // Simulate restored auth/network/quota. Only a new user action may submit again.
+            assertTrue(vm.send(prompt))
+            runCurrent()
+            assertEquals(2, api.calls.size)
+            assertNotEquals(api.calls.first().first.requestId, api.calls.last().first.requestId)
+            api.finish(1, "q10")
+            runCurrent()
+            assertEquals(generation, vm.uiState.value.sessionGeneration)
+            assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+            assertEquals("q10", vm.uiState.value.messages.last().text)
+            assertNull(vm.uiState.value.notice)
+            assertNull(vm.uiState.value.error)
+        }
     }
 }

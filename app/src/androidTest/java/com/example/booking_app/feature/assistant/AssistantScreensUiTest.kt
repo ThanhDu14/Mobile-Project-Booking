@@ -12,6 +12,14 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.booking_app.databinding.FragmentAssistantBinding
+import com.example.booking_app.feature.assistant.domain.AssistantMessage
+import com.example.booking_app.feature.assistant.ui.AssistantMessageAdapter
+import com.example.booking_app.feature.assistant.domain.AssistantPhase
+import com.example.booking_app.feature.assistant.ui.AssistantUiState
+import com.example.booking_app.feature.assistant.ui.renderAssistantStatus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.booking_app.R
@@ -101,16 +109,59 @@ class AssistantScreensUiTest {
                     assertTrue("Invisible ${themed.resources.getResourceEntryName(id)} at ${widthDp}dp dark=$dark",
                         (high + 0.05f) / (low + 0.05f) >= 3f)
                 }
-                if (InstrumentationRegistry.getArguments().getString("dubaiCapture") == "true") {
+                // Exercise layout constraints separately from Fragment state transitions.
+                val b = FragmentAssistantBinding.bind(assistantView)
+                fun snapshot(suffix: String) {
+                    assistantView.measure(widthSpec, heightSpec)
+                    assistantView.layout(0, 0, assistantView.measuredWidth, assistantView.measuredHeight)
+                    assertTrue(b.messages.height > 0 && b.composer.bottom <= assistantView.height)
+                    if (InstrumentationRegistry.getArguments().getString("dubaiCapture") != "true") return
                     check(baseContext.packageName == "com.example.booking_app.adminlocal")
                     val bitmap = Bitmap.createBitmap(assistantView.width, assistantView.height, Bitmap.Config.ARGB_8888)
                     assistantView.draw(Canvas(bitmap))
                     val mode = if (dark) "dark" else "light"
-                    baseContext.openFileOutput("dubai-$widthDp-$mode.png", Context.MODE_PRIVATE).use {
+                    baseContext.openFileOutput("dubai-$widthDp-$mode$suffix.png", Context.MODE_PRIVATE).use {
                         check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
                     }
                     bitmap.recycle()
                 }
+                snapshot("")
+                b.empty.isVisible = false
+                b.messages.layoutManager = LinearLayoutManager(themed)
+                fun showMessage(fromUser: Boolean, text: String) {
+                    val adapter = AssistantMessageAdapter { error("Layout test only") }
+                    b.messages.adapter = adapter
+                    adapter.submitList(listOf(AssistantMessage(conversationId = "demo", fromUser = fromUser, text = text)))
+                }
+                showMessage(true, "Tìm sân ở Quận 12")
+                val player = AssistantUiState(guest = false)
+                b.renderAssistantStatus(player.copy(phase = AssistantPhase.SUBMITTING))
+                b.send.isEnabled = false
+                snapshot("-loading")
+                assertTrue(b.loadingText.height > 0 && b.loadingText.text.isNotBlank())
+                b.send.isEnabled = true
+                val blocked = setOf(R.string.assistant_auth_v2, R.string.assistant_service_limit,
+                    R.string.assistant_personal_limit)
+                for (notice in blocked + listOf(R.string.assistant_network_v2, R.string.assistant_busy_v2,
+                    R.string.assistant_timeout_v2)) {
+                    val retry = notice !in blocked
+                    b.renderAssistantStatus(player.copy(phase = AssistantPhase.FAILED, notice = notice,
+                        retryText = if (retry) "Tìm sân ở Quận 12" else null))
+                    assertEquals(themed.getString(notice), b.error.text.toString())
+                    assertTrue(b.error.isVisible && b.manualActions.isVisible && !b.loadingRow.isVisible)
+                    assertEquals(retry, b.retryQuestion.isVisible)
+                    if (notice == R.string.assistant_timeout_v2) {
+                        snapshot("-timeout")
+                        assertTrue(b.retryQuestion.height >= dp(themed, 48))
+                        assertTrue(b.error.height > 0 && b.error.bottom <= b.manualActions.top)
+                    }
+                    b.renderAssistantStatus(player.copy(phase = AssistantPhase.READY))
+                    assertFalse(b.error.isVisible || b.manualActions.isVisible || b.retryQuestion.isVisible)
+                }
+                showMessage(false, "Tìm thấy hai cơ sở ở Quận 12.")
+                snapshot("-result")
+                assertEquals(1, b.messages.childCount)
+                assertTrue(b.messages.getChildAt(0).bottom <= b.messages.height)
             }
 
             val minTouchPx = dp(themed, 48)

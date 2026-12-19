@@ -39,7 +39,7 @@ if [[ ${1:-} == screens ]]; then
     -e class "$suite.AssistantScreensUiTest,$suite.AssistantV2Test#directQuestionsSurviveAnOutage,$suite.AssistantV2Test#switchingAccountPreventsCrossUserBookingsAndWritesNothing" "$testapp/$runner")
   echo "$result"
   grep -Fq 'OK (3 tests)' <<<"$result"
-  for name in dubai-{360,600}-{light,dark}.png; do
+  for name in dubai-{360,600}-{light,dark}{,-loading,-timeout,-result}.png; do
     adb exec-out run-as "$app" cat "files/$name" >"$dir/$name"
     test -s "$dir/$name"
   done

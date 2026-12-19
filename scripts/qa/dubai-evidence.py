@@ -1,0 +1,84 @@
+"""Join only the instrumented run's public correlation IDs, never dump the device log."""
+import argparse
+import json
+import re
+import statistics
+import subprocess
+from collections import Counter
+from pathlib import Path
+from uuid import UUID
+
+
+def require(condition, description):
+    if not condition:
+        raise SystemExit("FAIL: " + description)
+
+
+def verify(mode, server, device, completed):
+    expected = ["G1", "S1", "G2", "S2"] * (5 if mode == "wifi" else 1)
+    usage = [row for row in server if row.get("probe") == "USAGE"]
+    require(all(row["count"] == row["generate"] == 0 for row in usage), "generation during usage check")
+    events = [row for row in server if row.get("probe") != "USAGE"]
+    require([row["probe"] for row in events] == expected, "incomplete or reordered probes")
+    ids = {row["supportId"] for row in events}
+    require(len(ids) == len(expected), "duplicate supportId")
+    pids = {pid for pid, data in device if data.get("support") in ids}
+    require(len(pids) == 1, "missing or ambiguous instrumentation PID")
+    rows = [data for pid, data in device if pid in pids]
+    failures = [item["failed"] for item in rows if "failed" in item]
+    if failures:
+        print("Failed provider probes (zero-based):", ", ".join(failures))
+        for i, event in enumerate(events):
+            if str(i) in failures:
+                print(event["probe"], event.get("stage"), event.get("diagnostic"), event.get("ms"), "ms")
+        raise SystemExit("FAIL: failed device probe")
+    require(completed, "missing instrumentation result")
+    frames = [item for item in rows if "group" in item]
+    turns = [item for item in rows if "local" in item]
+    groups = (["direct"] * 3 + ["follow", "fallback", "fallback"]) * 5 if mode == "wifi" else []
+    groups.extend("GUIDE" if probe.startswith("G") else "SEARCH" for probe in expected)
+    require([item["group"] for item in frames] == groups, "unexpected frame sequence")
+    require(len(turns) == len(frames) == len({item["local"] for item in turns}), "turn mismatch")
+    results = []
+    sequence = iter(events)
+    for turn, frame in zip(turns, frames):
+        group = frame["group"]
+        elapsed = int(frame["ms"])
+        require(UUID(turn["local"]).version == 4, "bad localId")
+        require(frame["correct"] == "true" and 0 < elapsed <= 10000, "wrong result or deadline")
+        require(frame.get("frame") == "true", "no committed frame")
+        if group in ("SEARCH", "GUIDE"):
+            event = next(sequence)
+            support = event["supportId"]
+            require(UUID(support).version == 4 and frame["support"] == turn["support"] == support, "correlation")
+            require(event["live"] == (mode != "fake") and event["stage"] == "VALIDATE", "stage")
+            require(event["count"] == event["generate"] == 1 and event["outcome"] == group, "provider")
+            require(event["source"] == turn["source"] == "GENERATED" and turn["display"] == "MODEL", "source")
+            results.append((event["probe"], turn["local"], support, event["ms"], elapsed))
+        else:
+            display = "FALLBACK" if group == "fallback" else "DIRECT"
+            require(turn["support"] == "null" and turn["source"] == "DIRECT" and
+                    turn["display"] == display, "unexpected local routing")
+    print("mode", mode, "verified", len(turns), dict(Counter(groups)))
+    for group in dict.fromkeys(groups):
+        times = [int(row["ms"]) for row in frames if row["group"] == group]
+        print(group, "min/median/max ms", min(times), statistics.median(times), max(times))
+    for row in results:
+        print(*row)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["fake", "live", "wifi"])
+    parser.add_argument("log", type=Path)
+    args = parser.parse_args()
+    lines = args.log.read_text().splitlines()
+    server = [json.loads(line) for line in lines if line.startswith('{"live":')]
+    raw = subprocess.check_output(["adb", "logcat", "-d", "-v", "threadtime", "-s", "DuBai:D", "DuBaiQA:I"],
+                                  text=True, errors="replace")
+    device = []
+    for line in raw.splitlines():
+        match = re.search(r"\s(\d+)\s+\d+\s+[DI]\s+DuBai(?:QA)?\s*:\s+(.*)", line)
+        if match:
+            device.append((match[1], dict(re.findall(r"(\w+)=([^ ]+)", match[2]))))
+    verify(args.mode, server, device, any(line.strip() == "OK (1 test)" for line in lines))

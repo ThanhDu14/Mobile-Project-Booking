@@ -55,12 +55,18 @@ internal class AssistantLocalModule : AssistantApi {
         }
     }
     private val api = SupabaseAssistantApi(transport)
-    suspend fun candidates(district: String?, max: Long?): List<String> {
+    suspend fun candidates(district: String?, max: Long?): List<AssistantCard> {
         val result = transport.exchange(buildJsonObject { put("action", "TEST_VENUES") })
         return Json.parseToJsonElement(result).jsonArray.map { it.jsonObject }.filter {
             (district == null || it.getValue("districtId").jsonPrimitive.content == district) &&
                 (max == null || it.getValue("price").jsonPrimitive.long <= max)
-        }.map { it.getValue("id").jsonPrimitive.content }
+        }.sortedByDescending { it.getValue("rating").jsonPrimitive.int }.map {
+            val id = it.getValue("id").jsonPrimitive.content
+            AssistantCard(it.getValue("name").jsonPrimitive.content,
+                "${it.getValue("rating").jsonPrimitive.int}/5 · ${AssistantDisplay.money(it.getValue("price").jsonPrimitive.long)}/giờ",
+                com.example.booking_app.core.assistant.AssistantAction(
+                    com.example.booking_app.core.assistant.AssistantActionKind.OPEN_VENUE, venueId = id))
+        }
     }
     var last: AssistantReply? = null
     override suspend fun usage(requestId: String?) = api.usage(requestId)

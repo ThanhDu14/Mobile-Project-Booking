@@ -18,6 +18,16 @@ import org.junit.runner.RunWith
 /** Real Android main dispatcher and guide assets, no production API or user history. */
 @RunWith(AndroidJUnit4::class)
 class AssistantV2Test {
+    private var screen: AssistantProbeScreen? = null
+
+    @org.junit.Before fun openScreen() {
+        if (androidx.test.platform.app.InstrumentationRegistry.getArguments().containsKey("dubaiSession")) {
+            screen = AssistantProbeScreen()
+        }
+    }
+
+    @org.junit.After fun closeScreen() { screen?.close() }
+
     @Test fun directQuestionsSurviveAnOutage() = runBlocking {
         org.junit.Assume.assumeTrue(isolatedFixtureContext().packageName == "com.example.booking_app.adminlocal")
         exercise(null)
@@ -147,15 +157,22 @@ class AssistantV2Test {
         val reader = object : AssistantReader {
             override suspend fun activeDistrictId(number: String) = if (number == "12") "q12" else null
             override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
-                if (wifi != null) {
-                    val ids = wifi.candidates(patch.districtId, patch.priceMax)
+                val network = wifi ?: remote
+                if (network != null) {
+                    val rows = network.candidates(patch.districtId, patch.priceMax)
                     val expected = when {
                         patch.districtId == "q12" && patch.priceMax == 99999L -> listOf("a")
-                        patch.districtId == "q12" -> listOf("a", "b")
-                        patch.districtId == null -> listOf("a", "b", "c")
+                        patch.districtId == "q12" -> listOf("b", "a")
+                        patch.districtId == null -> listOf("b", "a", "c")
                         else -> error("Unexpected district")
                     }
-                    check(ids == expected)
+                    check(rows.map { it.action?.venueId } == expected)
+                    if (remote != null) {
+                        check(patch.sort == "RATING" && patch.startTime == null && patch.endTime == null)
+                        check(patch.priceMin == null && patch.priceMax == null && patch.venueQuery == null)
+                    }
+                    return AssistantPresentation.create("Gợi ý theo đánh giá", cards = rows.take(options.limit),
+                        sourceVersion = "020", complete = true)
                 }
                 if (offline) throw com.example.booking_app.core.network.AppError.Network
                 return AssistantPresentation.create("${patch.districtId ?: "all"}-${options.limit}", sourceVersion = "020", complete = true)
@@ -168,26 +185,21 @@ class AssistantV2Test {
             withTimeout(if (wifi != null && remote == null) 320_000L else 10_000L) {
                 vm.uiState.first { it.guidesReady && it.usageKnown && !it.guest }
                 suspend fun sample(group: String, question: String, expected: String) {
-                    val size = vm.uiState.value.messages.size
-                    val start = android.os.SystemClock.elapsedRealtime()
-                    withContext(Dispatchers.Main) { vm.send(question) }
-                    val final = withTimeout(10500) { vm.uiState.first { it.messages.size >= size + 2 || it.retryText != null } }
-                    val elapsed = android.os.SystemClock.elapsedRealtime() - start
-                    val answer = final.messages.last()
+                    val (answer, elapsed) = requireNotNull(screen).send(vm, question)
                     val ok = when {
-                        group != "fallback" -> answer.text == expected
+                        group != "fallback" -> answer.cards.joinToString("") { it.action!!.venueId!! } == expected
                         question.startsWith("Đến sân") -> answer.actions.singleOrNull()?.kind?.name == "OPEN_MY_BOOKINGS"
                         else -> answer.actions.size == 2 && answer.text.contains("hướng dẫn có sẵn")
                     }
-                    android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=$ok")
+                    android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=$ok frame=true")
                     check(ok && elapsed <= 10000)
                 }
                 if (wifi != null && remote == null) {
                     repeat(5) {
-                        sample("direct", "Đề xuất 1 sân cho tôi đánh", "all-1")
-                        sample("direct", "Đề xuất 1 sân cho tôi đánh đi", "all-1")
-                        sample("direct", "Tìm sân ở Quận 12", "q12-3")
-                        sample("follow", "Dưới 100k/giờ", "q12-3")
+                        sample("direct", "Đề xuất 1 sân cho tôi đánh", "b")
+                        sample("direct", "Đề xuất 1 sân cho tôi đánh đi", "b")
+                        sample("direct", "Tìm sân ở Quận 12", "ba")
+                        sample("follow", "Dưới 100k/giờ", "a")
                         sample("fallback", "Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?", "")
                         sample("fallback", "Đến sân rồi thì đưa gì để họ biết mình đã đặt?", "")
                         // Keep each round independent of the prior district and message cap.
@@ -206,27 +218,29 @@ class AssistantV2Test {
                         "Muốn xem vị trí các sân trên bản đồ thì làm thế nào?",
                         "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?",
                     )[index]
-                    val start = android.os.SystemClock.elapsedRealtime()
-                    withContext(Dispatchers.Main) { vm.send(text) }
-                    val final = vm.uiState.first { it.messages.size >= 2 || it.retryText != null }
-                    val elapsed = android.os.SystemClock.elapsedRealtime() - start
-                    val reply = checkNotNull(remote.last) { "No provider reply for probe $index" }
+                    val (answer, elapsed) = requireNotNull(screen).send(vm, text)
+                    val reply = checkNotNull(remote.last) {
+                        // Record the actual frame even when an offline guide replaced the expected model reply.
+                        val group = if (index % 2 == 0) "GUIDE" else "SEARCH"
+                        android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=false frame=true")
+                        "No provider reply for probe $index"
+                    }
                     assertEquals("GENERATED", reply.source)
                     assertNull(reply.missingField)
-                    val answer = final.messages.last()
                     assertFalse(answer.fromUser)
                     if (index % 2 == 0) {
+                        assertEquals(AssistantIntent.GUIDE, reply.intent)
                         assertEquals(if (index == 0) "QR" else "MAP", reply.guideTopic)
+                        assertTrue(reply.evidenceIds.isNotEmpty())
+                        assertEquals(if (index == 0) AssistantActionKind.OPEN_MY_BOOKINGS else AssistantActionKind.OPEN_SEARCH,
+                            answer.actions.single().kind)
                         assertTrue(!reply.answerText.isNullOrBlank() && answer.text == reply.answerText)
                     } else {
-                        assertEquals("RATING", reply.patch.sort)
-                        assertEquals(if (index == 1) "all-3" else "q12-3", answer.text)
+                        assertEquals(AssistantIntent.SEARCH, reply.intent)
+                        assertEquals(if (index == 1) "bac" else "ba", answer.cards.joinToString("") { it.action!!.venueId!! })
                     }
-                    if (wifi != null) {
-                        android.util.Log.i("DuBaiQA", "group=" + reply.intent + " ms=$elapsed correct=true")
-                        check(elapsed <= 10000)
-                    }
-                    println("probe=$index support=${reply.supportId} source=${reply.source}")
+                    android.util.Log.i("DuBaiQA", "group=${reply.intent} ms=$elapsed correct=true support=${reply.supportId} frame=true")
+                    check(elapsed <= 10000)
                     return@withTimeout
                 }
                 for ((text, expected) in listOf(

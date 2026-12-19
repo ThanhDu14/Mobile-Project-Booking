@@ -92,7 +92,7 @@ Deno.serve({
       Number(req.headers.get("content-length")) <= 4096)
   ) return deny();
   const body = await req.json().catch(() => null);
-  if (wifi && body?.action === "TEST_VENUES") {
+  if (body?.action === "TEST_VENUES") {
     const rows = await Promise.all(
       domain.venues.map((v) => fs.get("venues/" + v.id)),
     );
@@ -101,6 +101,8 @@ Deno.serve({
         id: row!.id,
         districtId: row!.districtId,
         price: row!.price,
+        rating: row!.rating,
+        name: row!.name,
       })),
     );
   }

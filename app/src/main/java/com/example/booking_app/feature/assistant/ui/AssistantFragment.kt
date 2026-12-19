@@ -154,14 +154,7 @@ class AssistantFragment : DialogFragment() {
                             else -> getString(R.string.assistant_unavailable)
                         }
                         updateReplies(state.suggestions.takeIf { unlocked && !state.guest }.orEmpty(), state.canCheckPending)
-                        b.loadingRow.isVisible = state.clearing || state.phase == AssistantPhase.SUBMITTING || state.phase == AssistantPhase.READING
-                        b.loadingText.setText(if (state.phase == AssistantPhase.READING) R.string.assistant_reading else R.string.assistant_loading)
-                        b.error.isVisible = state.error != null || state.notice != null
-                        b.error.text = state.notice?.let { getString(it) } ?: state.error
-                        b.manualActions.isVisible = state.phase == AssistantPhase.FAILED && !state.guest && !state.clearing
-                        b.retryQuestion.isVisible = state.retryText != null && !state.guest
-                        b.retryQuestion.isEnabled = state.retryEnabled
-                        b.retryClear.isVisible = state.clearFailed
+                        b.renderAssistantStatus(state)
                         b.guestRow.isVisible = state.guest; b.composer.isVisible = !state.guest
                         b.input.isEnabled = !state.guest && !state.clearing && !state.clearFailed && !state.historyFailed && unlocked
                         b.send.isEnabled = b.input.isEnabled && !b.loadingRow.isVisible
@@ -191,4 +184,16 @@ class AssistantFragment : DialogFragment() {
         binding = null; super.onDestroyView()
     }
     companion object { const val TAG = "dubai-assistant" }
+}
+
+
+internal fun FragmentAssistantBinding.renderAssistantStatus(state: AssistantUiState) {
+    loadingRow.isVisible = state.clearing || state.phase == AssistantPhase.SUBMITTING || state.phase == AssistantPhase.READING
+    loadingText.setText(if (state.phase == AssistantPhase.READING) R.string.assistant_reading else R.string.assistant_loading)
+    error.isVisible = state.error != null || state.notice != null
+    error.text = state.notice?.let { root.context.getString(it) } ?: state.error
+    manualActions.isVisible = state.phase == AssistantPhase.FAILED && !state.guest && !state.clearing
+    retryQuestion.isVisible = state.retryText != null && !state.guest
+    retryQuestion.isEnabled = state.retryEnabled
+    retryClear.isVisible = state.clearFailed
 }
