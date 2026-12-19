@@ -30,13 +30,14 @@ object AssistantSearchHints {
     fun districtCandidate(text: String) = district.matchEntire(normalize(text))?.groupValues?.get(1)
     private val simplePick = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:goi y|de xuat|chon|kiem|tim|recommend|chot)(?: (?:giup|ho|cho))?(?: (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui)(?: danh)?)?""")
     fun isGenericSuggestion(text: String) = normalize(text).let { it in generic || simplePick.matches(it) }
-    private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong)?""")
+    private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?""")
     fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
+    private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]"
     private val ordinalSelection = Regex(
-        """^(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai )?san (dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]|[123])$|^san (dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung)$"""
+        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai) ($order))(?: ay| do)?"""
     )
-    private val availabilitySuffix = Regex(""" con (?:trong|cho)(?: khong)?$""")
+    private val availabilitySuffix = Regex(""" con (?:trong|cho)(?: khong| hong| ko)?$""")
     fun asksOrdinalAvailability(text: String) = availabilitySuffix.containsMatchIn(normalize(text)) && isOrdinalSelection(text)
     private fun ordinalMatch(text: String) = ordinalSelection.matchEntire(normalize(text).replace(availabilitySuffix, ""))
     fun isOrdinalSelection(text: String) = ordinalMatch(text) != null

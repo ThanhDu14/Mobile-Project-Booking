@@ -6,12 +6,17 @@ object AssistantFollowUp {
     private val namedPrice = Regex("""(.+) ((?:duoi|tren|tu|toi da) \d+.*)""")
     private const val day = "(hom nay|hnay|bua nay|(?:sang|chieu|toi) (?:nay|mai)|ngay mai|mai|tuan nay)"
     private const val owner = "(?:(?:toi|minh|tui) )?"
-    private const val schedule = "(?:co keo nao|co lich(?: nao| danh cau| dat san)?|da dat san nao(?: roi)?|dat san nao|co don nao)"
+    private const val schedule = "(?:co dat san nao chua|co keo nao|co lich(?: nao| danh cau| dat san)?|da dat san nao(?: roi)?|dat san nao|co don nao)"
     private val dayFirst = Regex("$day $owner$schedule(?: khong| hong| ko)?")
-    private val dayLast = Regex("(?:$owner$schedule|(?:xem )?lich(?: dat san| dat| cua toi| cua minh)?) $day(?: khong| hong| ko)?")
+    private val dayLast = Regex("(?:$owner$schedule|(?:cho (?:toi|minh) )?xem cac don|(?:xem )?lich(?: dat san| dat| cua toi| cua minh)?) $day(?: khong| hong| ko)?")
 
     fun bookingPeriod(text: String): String? {
         val n = AssistantSearchHints.normalize(text)
+        val date = Regex("""(?:xem )?lich(?: dat| cua toi| cua minh)? ngay (\d{1,2}) (\d{1,2}) (\d{4})""").matchEntire(n)
+        if (date != null) {
+            val (dd, mm, yyyy) = date.destructured
+            return runCatching { java.time.LocalDate.of(yyyy.toInt(), mm.toInt(), dd.toInt()).toString() }.getOrNull()
+        }
         return when (n) {
             "lich sap toi", "lich sap toi cua minh", "lich sap toi cua toi", "xem lich sap toi",
             "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi",

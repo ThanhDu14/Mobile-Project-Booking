@@ -57,14 +57,19 @@ object AssistantWindowQuery {
 
     private const val relative = "(hôm nay|hom nay|nay|ngày mai|ngay mai|mai|ngày kia|ngay kia)"
     private const val time = """(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))?"""
-    private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|-|–) *$time""", RegexOption.IGNORE_CASE)
+    private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|-|–) *$time(?: $relative)?""", RegexOption.IGNORE_CASE)
     private val dateOnly = Regex(relative, RegexOption.IGNORE_CASE)
 
     /** Parse only the entire reply. Preserve punctuation so that a time range cannot become a price. */
     fun continuation(text: String, previous: AssistantPatch): AssistantPatch? {
         val input = text.trim().trimEnd('.', '?', '!').replace(Regex("""\s+"""), " ")
         val window = shortWindow.matchEntire(input)
-        val day = window?.groupValues?.get(1) ?: dateOnly.matchEntire(input)?.value ?: return null
+        val day = if (window == null) dateOnly.matchEntire(input)?.value ?: return null else {
+            val prefix = window.groupValues[1]
+            val suffix = window.groupValues[8]
+            if (prefix.isNotEmpty() && suffix.isNotEmpty()) return null
+            prefix.ifEmpty { suffix }
+        }
         val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
         val dated = previous.copy(date = when (AssistantSearchHints.normalize(day)) {
             "" -> previous.date
