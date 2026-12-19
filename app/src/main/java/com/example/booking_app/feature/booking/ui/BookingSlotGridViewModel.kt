@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
 import java.time.LocalDate
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -123,6 +124,29 @@ class BookingSlotGridViewModel @Inject constructor(
     fun requestedStartFor(date: LocalDate): String? = requestedWindow
         ?.takeIf { it.date == date && savedStateHandle.get<Boolean>("searchWindowShown") != true }
         ?.start?.toHhmm()
+
+    private val assistantUser = if (savedStateHandle.get<String>("assistantCourtId") != null) sessionManager.currentUid() else null
+
+    internal fun currentProposal(): AssistantGridProposal? {
+        val window = requestedWindow ?: return null
+        if (assistantUser == null || assistantUser != sessionManager.currentUid() ||
+            selectionState.selectedSlots.isNotEmpty() || savedStateHandle.contains("pending_selected_slot_ids") ||
+            !window.isBookableAt(Instant.ofEpochMilli(serverTime.now()).atZone(BookingWindow.ZONE))) return null
+        val hourly = savedStateHandle.get<Long>("assistantHourly")?.takeIf { it >= 0 } ?: return null
+        return uiState.value.assistantProposal(window, savedStateHandle["assistantCourtId"], hourly)
+    }
+
+    internal fun confirmProposal(proposal: AssistantGridProposal): Boolean {
+        if (currentProposal() != proposal) return false
+        val all = uiState.value.matrixRows.flatMap { it.slots }
+        val checked = proposal.slots.fold(selectionState) { state, slot ->
+            validateSlotSelectionUseCase(state, slot, all)
+        }
+        if (checked.errorMessage != null || checked.selectedSlots.map { it.slotId } != proposal.slots.map { it.slotId }) return false
+        // Reuse the grid's selection logic only. Holding still requires the normal Continue action.
+        proposal.slots.forEach(::onSlotClicked)
+        return true
+    }
 
     fun markRequestedWindowShown() {
         savedStateHandle["searchWindowShown"] = true

@@ -1,6 +1,6 @@
 {
-  "version": "assistant-guide-1",
-  "updatedAt": "2026-12-05",
+  "version": "assistant-guide-2",
+  "updatedAt": "2026-12-19",
   "guides": [
     {
       "topic": "BOOKING",
@@ -8,7 +8,9 @@
       "examples": [
         "Cách đặt sân",
         "Đặt sân như thế nào",
-        "Làm sao để đặt sân"
+        "Làm sao để đặt sân",
+        "Đặt sân lần đầu",
+        "Đặt sân cầu lông bằng app ra sao"
       ],
       "actions": [
         "OPEN_SEARCH"
@@ -26,7 +28,9 @@
       "examples": [
         "Xem mã QR ở đâu",
         "Cách check-in",
-        "Tôi tìm mã check-in ở đâu"
+        "Tôi tìm mã check-in ở đâu",
+        "Mở mã nhận sân",
+        "Chỗ nào hiển thị mã vào sân"
       ],
       "actions": [
         "OPEN_MY_BOOKINGS"
@@ -41,7 +45,9 @@
       "examples": [
         "Tôi không đăng nhập được",
         "Quên mật khẩu thì làm sao",
-        "Cách đăng nhập"
+        "Cách đăng nhập",
+        "Khôi phục mật khẩu",
+        "Không vào được tài khoản"
       ],
       "actions": [],
       "sources": [
@@ -51,11 +57,13 @@
     },
     {
       "topic": "MAP",
-      "text": "Chuyển sang bản đồ ở màn tìm sân và chọn marker để xem cơ sở. Nếu bản đồ chưa tải, kiểm tra kết nối rồi thử lại. Quyền vị trí phục vụ chức năng gần nhất; không cần gửi vị trí cho trợ lý. Chưa thể kết luận nguyên nhân chỉ từ câu hỏi.",
+      "text": "Mở Tìm sân, chuyển sang bản đồ và chạm vào dấu ghim để xem cơ sở. Nếu bản đồ trống, kiểm tra kết nối và thử lại. Muốn xếp theo khoảng cách, chọn Gần nhất và cấp quyền vị trí. Bạn cũng có thể tìm theo quận.",
       "examples": [
         "Bản đồ không tải",
         "Xem sân trên bản đồ",
-        "Marker bản đồ dùng thế nào"
+        "Marker bản đồ dùng thế nào",
+        "Mở bản đồ sân",
+        "Cách xem ghim vị trí"
       ],
       "actions": [
         "OPEN_SEARCH"
@@ -67,11 +75,13 @@
     },
     {
       "topic": "PAYMENT",
-      "text": "Mở chi tiết đơn để xem số tiền và trạng thái mới nhất. Với chuyển khoản, dùng đúng số tiền và nội dung trên màn thanh toán. Nếu app hiển thị sandbox/mô phỏng, làm theo hướng dẫn thử nghiệm trên màn đó. Không chuyển lại tiền chỉ vì chat chưa có kết quả; kiểm tra đơn trước.",
+      "text": "Nếu cơ sở hỗ trợ, chọn Chuyển khoản trên màn thanh toán để xem QR chuyển khoản. Mở chi tiết đơn để xem số tiền và trạng thái mới nhất. Với chuyển khoản, dùng đúng số tiền và nội dung trên màn thanh toán. Nếu app hiển thị sandbox/mô phỏng, làm theo hướng dẫn thử nghiệm trên màn đó. Không chuyển lại tiền chỉ vì chat chưa có kết quả; kiểm tra đơn trước.",
       "examples": [
         "Tiền trong đơn chưa cập nhật",
         "Thanh toán như thế nào",
-        "Chuyển khoản chưa xác nhận"
+        "Chuyển khoản chưa xác nhận",
+        "Đã chuyển khoản nhưng đơn vẫn chờ",
+        "Đã trả tiền mà trạng thái chưa đổi"
       ],
       "actions": [
         "OPEN_MY_BOOKINGS"
@@ -83,11 +93,13 @@
     },
     {
       "topic": "CANCEL",
-      "text": "Mở chi tiết đơn, chọn Hủy đặt sân nếu chức năng còn khả dụng. Xem điều kiện, số tiền ước tính và lý do trước khi xác nhận. Quyền hủy và tiền hoàn phụ thuộc đơn, thời điểm và chính sách hiện tại; trợ lý không tự hủy hoặc cam kết số tiền hoàn.",
+      "text": "Mở chi tiết đơn, chọn Hủy đặt sân nếu chức năng còn khả dụng. Xem điều kiện, số tiền ước tính và lý do trước khi xác nhận. Quyền hủy và tiền hoàn phụ thuộc đơn, thời điểm và chính sách hiện tại. Trợ lý không tự hủy hoặc cam kết số tiền hoàn.",
       "examples": [
         "Cách hủy đơn",
         "Tôi muốn biết điều kiện hoàn tiền",
-        "Hủy sân ở đâu"
+        "Hủy sân ở đâu",
+        "Hủy lịch đã đặt",
+        "Xem chính sách hoàn cọc"
       ],
       "actions": [
         "OPEN_MY_BOOKINGS"
@@ -102,7 +114,9 @@
       "examples": [
         "Cách nhắn tin chủ sân",
         "Liên hệ chủ sân ở đâu",
-        "Tôi muốn hỏi chủ sân"
+        "Tôi muốn hỏi chủ sân",
+        "Gửi tin nhắn cho chủ sân",
+        "Tìm chỗ liên hệ cơ sở"
       ],
       "actions": [
         "OPEN_SEARCH"
@@ -114,11 +128,13 @@
     },
     {
       "topic": "VOUCHER",
-      "text": "Ở bước thanh toán, mở mục mã giảm giá và chọn mã đủ điều kiện. Xem lại tổng tiền sau giảm trước khi xác nhận. Điều kiện mã, hạn dùng và lượt sử dụng được kiểm tra khi thanh toán; trợ lý không bảo đảm mã vẫn còn hiệu lực.",
+      "text": "Ở bước thanh toán, mở mục mã giảm giá và chọn mã đủ điều kiện. Xem lại tổng tiền sau giảm trước khi xác nhận. Điều kiện mã, hạn dùng và lượt sử dụng được kiểm tra khi thanh toán. Trợ lý không bảo đảm mã vẫn còn hiệu lực.",
       "examples": [
         "Dùng voucher thế nào",
         "Nhập mã giảm giá ở đâu",
-        "Voucher không áp dụng được"
+        "Voucher không áp dụng được",
+        "Cách thêm mã ưu đãi",
+        "Áp dụng khuyến mãi"
       ],
       "actions": [
         "OPEN_MY_BOOKINGS"
@@ -133,7 +149,9 @@
       "examples": [
         "Cách sửa hồ sơ",
         "Đổi thông tin tài khoản ở đâu",
-        "Chủ sân dùng trợ lý thế nào"
+        "Chủ sân dùng trợ lý thế nào",
+        "Chỉnh hồ sơ cá nhân",
+        "Cập nhật tài khoản"
       ],
       "actions": [],
       "sources": [
@@ -142,11 +160,13 @@
     },
     {
       "topic": "HELP",
-      "text": "Mình là DuBai, hỗ trợ cách dùng SmashNow, tìm sân, chuẩn bị đặt sân và xem lịch đặt của chính bạn. Chọn một chủ đề để bắt đầu. Đăng nhập để nhập câu hỏi và xem dữ liệu cá nhân. Bạn tự xác nhận các thao tác đặt sân, thanh toán và hủy đơn.",
+      "text": "Bạn có thể hỏi “Tìm sân Quận 12 dưới 100k/giờ”, sau đó nhắn “Đổi sang Tân Bình” để giữ mức giá. Muốn xem đơn của bạn, hãy đăng nhập và hỏi “Lịch sắp tới của mình”. Bạn tự xác nhận khi đặt sân, thanh toán hoặc hủy đơn.",
       "examples": [
         "Xin chào",
         "Trợ lý giúp được gì",
-        "Cách dùng trợ lý"
+        "Cách dùng trợ lý",
+        "DuBai có thể làm gì",
+        "Chào DuBai"
       ],
       "actions": [
         "OPEN_SEARCH",
@@ -154,6 +174,58 @@
       ],
       "sources": [
         "feature 023"
+      ]
+    },
+    {
+      "topic": "RECURRING",
+      "text": "Mở Tìm sân, chọn cơ sở rồi bấm Đặt sân. Nếu cơ sở hỗ trợ, chọn Đặt cố định theo tuần. Chọn thứ, giờ chơi (1–3 giờ mỗi buổi) và số tuần, rồi bấm Kiểm tra khả dụng trước khi xác nhận.",
+      "examples": [
+        "Cách đặt sân cố định",
+        "Làm thế nào để đặt sân cố định theo tuần",
+        "Đặt sân hàng tuần ở đâu",
+        "Sân nào hỗ trợ đặt cố định thì xem ở đâu",
+        "Hướng dẫn đặt sân theo tuần"
+      ],
+      "actions": [
+        "OPEN_SEARCH"
+      ],
+      "sources": [
+        "feature 041"
+      ]
+    },
+    {
+      "topic": "REVIEW",
+      "text": "Vào Lịch đặt, tìm đơn đã hoàn thành và bấm Đánh giá. Bạn chỉ có thể đánh giá buổi đã tham gia. Nếu không gửi được, kiểm tra xem đơn đã được đánh giá hoặc đã hết hạn chưa.",
+      "examples": [
+        "Cách đánh giá sân",
+        "Sao tôi không đánh giá được sân",
+        "Đánh giá sân ở đâu",
+        "Làm sao để đánh giá sân",
+        "Đánh giá buổi đã chơi như thế nào"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 060",
+        "feature 070"
+      ]
+    },
+    {
+      "topic": "REBOOK",
+      "text": "Mở Lịch đặt, tìm đơn đã hoàn thành và bấm Đặt lại sân này. Chọn ngày, giờ mới rồi kiểm tra giá và chỗ trống trước khi xác nhận.",
+      "examples": [
+        "Cách đặt lại sân đã chơi",
+        "Đặt lại sân cũ ở đâu",
+        "Làm sao để đặt lại sân cũ",
+        "Đặt lại sân đã chơi như thế nào",
+        "Hướng dẫn đặt lại sân cũ"
+      ],
+      "actions": [
+        "OPEN_MY_BOOKINGS"
+      ],
+      "sources": [
+        "feature 060"
       ]
     }
   ]

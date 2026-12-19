@@ -38,7 +38,7 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
         }
         for (action in message.actions.take((3 - buttons).coerceAtLeast(0))) {
             val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-            button.setText(label(action.kind)); button.setOnClickListener { onAction(action) }
+            button.setText(if (action.kind == AssistantActionKind.OPEN_SEARCH && action.nearest) R.string.assistant_nearest else label(action.kind)); button.setOnClickListener { onAction(action) }
             b.actions.addView(button, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }

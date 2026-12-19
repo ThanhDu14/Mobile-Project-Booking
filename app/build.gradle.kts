@@ -49,6 +49,7 @@ android {
         buildConfig = true
     }
     if (providers.gradleProperty("assistantStorageDeviceTest").orNull == "true") {
+        sourceSets.getByName("debug").res.srcDir("src/assistantStorageDeviceTest/res")
         sourceSets.getByName("debug").manifest.srcFile("src/assistantStorageDeviceTest/AndroidManifest.xml")
     }
     testOptions {

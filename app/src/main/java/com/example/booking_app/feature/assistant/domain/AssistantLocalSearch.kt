@@ -1,0 +1,72 @@
+package com.example.booking_app.feature.assistant.domain
+
+/** Only fully understood queries can skip the model. A trailing condition must never be dropped. */
+data class AssistantLocalSearch(
+    val district: String?,
+    val min: Long? = null,
+    val max: Long? = null,
+    val emptyRange: Boolean = false,
+    val askUnit: Boolean = false,
+    val total: Boolean = false,
+) {
+    companion object {
+        private val query = Regex(
+            """(?:tim|kiem|goi y|de xuat|co)?\s*(?:giup (?:minh|toi) )?(?:1 |mot )?san(?: cau long)?(?: nao)?""" +
+                """(?: (?:o |tai )?(?:quan|q)\s*([1-9]|1[0-2]))?""" +
+                """(?: (duoi|toi da|tren|tu) (\d+)\s*(k|nghin|ngan|d|dong)?(?: (?:mot |moi )?(gio|h))?)?(?: khong)?"""
+        )
+
+        private val range = Regex(
+            """(?:(?:(?:tim|kiem|co|goi y) )?san(?: cau long)?(?: (?:o |tai )?(?:quan|q)\s*([1-9]|1[0-2]))? )?""" +
+                """tu (\d+) *(k|nghin|ngan|dong|d) (?:den|toi) (\d+) *(k|nghin|ngan|dong|d)(?: (?:mot |moi )?(gio|h))?"""
+        )
+
+        private fun amount(digits: String, scale: String): Long? {
+            val factor = if (scale in setOf("k", "nghin", "ngan")) 1000L else 1L
+            return digits.toLongOrNull()?.takeIf { it <= 1_000_000_000L / factor }?.times(factor)
+        }
+
+        internal fun normalizeBudget(text: String): String = AssistantSearchHints.normalize(text)
+            .replace(Regex("""\b(?:khong|ko) (?:qua|vuot qua|hon)\b"""), "toi da")
+            .replace(Regex("""\btieng\b"""), "gio")
+            .replace(Regex("""\b(\d+ *(?:k|nghin|ngan|dong|d)(?: (?:mot |moi )?(?:gio|h))?) (?:do lai|tro xuong)\b"""), "toi da $1")
+            .replace(Regex("""\bgia (?=tu |duoi |tren |toi da )"""), "")
+
+        fun parse(text: String): AssistantLocalSearch? {
+            // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
+            if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
+            val budget = normalizeBudget(text)
+            val normalized = budget.replace(Regex(""" (?:cho )?ca buoi$"""), "")
+                .replace(Regex("""\btong (?:tien )?(?=duoi |toi da |tu |tren )"""), "")
+            val total = budget != normalized
+            if (total && (!Regex("""\d *(?:k|ngan|nghin|d|dong)\b""").containsMatchIn(normalized) ||
+                    Regex("""\b(?:gio|h)\b""").containsMatchIn(normalized))) return null
+            range.matchEntire(normalized)?.let {
+                val (district, low, lowScale, high, highScale, unit) = it.destructured
+                val area = district.ifEmpty { null }
+                val min = amount(low, lowScale)
+                val max = amount(high, highScale)
+                if (min == null || max == null || min > max) return AssistantLocalSearch(area, emptyRange = true)
+                return AssistantLocalSearch(area, min, max, askUnit = !total && unit.isEmpty(), total = total)
+            }
+            val match = query.matchEntire(normalized)
+                ?: query.matchEntire("san $normalized")?.takeIf { it.groupValues[2].isNotEmpty() && it.groupValues[1].isEmpty() }
+                ?: return null
+            val (district, op, digits, scale, unit) = match.destructured
+            val area = district.ifEmpty { null }
+            if (digits.isEmpty()) return area?.let { AssistantLocalSearch(it) }
+            if (op == "tu" && scale.isEmpty() && digits.length <= 2 && unit.isNotEmpty()) return null
+            val price = amount(digits, scale) ?: return AssistantLocalSearch(area, emptyRange = true)
+            if (price == 0L && op == "duoi" || price == 1_000_000_000L && op == "tren") {
+                return AssistantLocalSearch(area, emptyRange = true)
+            }
+            val lower = op == "tren" || op == "tu"
+            return AssistantLocalSearch(
+                district = area,
+                min = if (lower) price + if (op == "tren") 1 else 0 else null,
+                max = if (!lower) price - if (op == "duoi") 1 else 0 else null,
+                askUnit = !total && unit.isEmpty(), total = total,
+            )
+        }
+    }
+}

@@ -132,3 +132,17 @@ Deno.test("RAG: switching from a venue task to app help does not send or invalid
   await response.body?.cancel();
   assert(!JSON.stringify(h.payloads).includes("Sentinel"));
 });
+
+Deno.test("RAG refuses fabricated guarantees even when a real policy ID is cited", async () => {
+  const h = setup({
+    ...answer,
+    guideTopic: "CANCEL",
+    evidenceIds: ["guide:CANCEL"],
+    answerText: "Bạn luôn được hoàn toàn bộ tiền khi hủy sân.",
+  });
+  const response = await h.send(
+    "Nếu tôi hủy đơn sau khi chuyển tiền thì có được hoàn không?",
+  );
+  assertEquals(response.status, 502);
+  await response.body?.cancel();
+});

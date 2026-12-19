@@ -4,6 +4,7 @@ import com.example.booking_app.core.assistant.AssistantAction
 
 interface AssistantApi {
     suspend fun parse(request: AssistantRequest): AssistantReply
+    suspend fun poll(correlation: AssistantCorrelation): AssistantReply = throw AssistantFailure("SERVICE_UNAVAILABLE")
     suspend fun usage(requestId: String? = null): AssistantUsage
 }
 interface AssistantHistory {
@@ -12,6 +13,8 @@ interface AssistantHistory {
     suspend fun clear(uid: String)
 }
 interface AssistantReader {
+    suspend fun namedDistrictId(name: String): String? = null
+    suspend fun activeDistrictId(number: String): String? = null
     suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions = AssistantSearchOptions()): AssistantPresentation
     suspend fun myBookings(period: String?): AssistantPresentation
     suspend fun validateAction(action: AssistantAction): Boolean

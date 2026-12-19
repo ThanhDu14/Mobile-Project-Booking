@@ -1,0 +1,10 @@
+.git
+.gradle
+**/build
+**/node_modules
+**/.env*
+**/local.properties
+**/google-services.json
+**/*service-account*.json
+**/*.log
+**/coverage

@@ -29,6 +29,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val date: String? = null, val startTime: String? = null, val endTime: String? = null,
     val priceMin: Long? = null, val priceMax: Long? = null, val priceUnit: AssistantPriceUnit? = null,
     val bookingMode: AssistantBookingMode? = null, val amenityIds: List<String>? = null, val sort: String? = null, val period: String? = null, val guideTopic: String? = null,
+    @kotlinx.serialization.Transient val dayPart: String? = null,
 ) {
     companion object {
         fun of(intent: AssistantIntent, pending: String?, p: AssistantPatch) = AssistantContext(intent, pending,
@@ -39,7 +40,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
 @Serializable data class AssistantRequest(
     val action: String = "ASSISTANT_PARSE", val requestId: String, val conversationId: String,
     val contextRevision: Long, val text: String, val context: AssistantContext,
-    val recentTaskMessages: List<String> = emptyList(), val knowledgeVersion: String = "assistant-guide-1",
+    val recentTaskMessages: List<String> = emptyList(), val knowledgeVersion: String = "assistant-guide-2",
 )
 @Serializable data class AssistantUsage(
     val turnsUsed: Int = 0, val reservedTurns: Int = 0, val turnLimit: Int = 20,
@@ -55,6 +56,7 @@ enum class AssistantPhase { IDLE, SUBMITTING, READING, READY, FAILED }
     val guideTopic: String? = null, val templateId: String? = null,
     val answerText: String? = null, val evidenceIds: List<String> = emptyList(),
     val usage: AssistantUsage = AssistantUsage(), val serverNow: String? = null,
+    val supportId: String? = null, val source: String? = null,
 )
 data class AssistantCorrelation(val uid: String, val conversationId: String, val epoch: Long, val contextRevision: Long, val requestId: String) {
     fun matches(other: AssistantCorrelation?) = this == other
@@ -68,7 +70,8 @@ object AssistantInput {
     fun redact(value: String): String = truncate(redactContacts(value)
         .replace(Regex("(?i)(otp|password|mật khẩu|token|api key|qr)\\s*[:=]?\\s*\\S+"), "[private]"), 1000)
 }
-@Serializable data class AssistantCard(val title: String, val detail: String, val action: AssistantAction? = null)
+@Serializable data class AssistantCard(val title: String, val detail: String, val action: AssistantAction? = null,
+    @kotlinx.serialization.Transient val hourlyPrice: Long? = null)
 @Serializable data class AssistantMessage(
     val id: String = UUID.randomUUID().toString(), val conversationId: String,
     val fromUser: Boolean, val text: String, val createdAt: Long = System.currentTimeMillis(),

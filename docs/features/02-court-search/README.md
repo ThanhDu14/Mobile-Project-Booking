@@ -8,7 +8,7 @@
 | App tham khảo | Alobo |
 | Trạng thái | 🟨 Đang làm (020, 021, 022 có phần chính; 021 chờ thử trên máy) |
 | Nhánh Git | `feature/020-021-022-complete` |
-| Spec (Spec Kit) | [020 Tìm kiếm sân](../../specs/020-court-search/spec.md) · [021 Bản đồ sân](../../specs/021-court-map/spec.md) · [022 Tìm sân bằng AI](../../specs/022-ai-court-search/spec.md) |
+| Spec (Spec Kit) | [020 Tìm kiếm sân](../../../specs/020-court-search/spec.md) · [021 Bản đồ sân](../../../specs/021-court-map/spec.md) · [022 Tìm sân bằng AI](../../../specs/022-ai-court-search/spec.md) |
 
 ## Phạm vi chức năng
 
@@ -45,8 +45,14 @@ Lưu ở [`screenshots/`](screenshots/) và đặt tên theo dạng `02_court-se
 - [ ] Có kịch bản kiểm thử và ảnh/video minh chứng
 - [ ] Có log AI (nếu dùng AI) trong [`docs/ai-log/`](../../ai-log/)
 
-## Feature 023 — Trợ lý AI xuyên suốt app (đang thiết kế)
+## Feature 023 — Trợ lý DuBai cho người chơi
 
-Nhánh `feature/023-ai-chatbot`: [spec](../../../specs/023-ai-chatbot/spec.md), [plan](../../../specs/023-ai-chatbot/plan.md), [hợp đồng điều hướng](../../../specs/023-ai-chatbot/contracts/navigation-and-ui.md). Hội thoại hướng dẫn, tìm/chuẩn bị đặt sân và tra lịch cá nhân; tách khỏi ô tìm AI022 và chat091. Đã hoàn tất clarify, thiết kế và [danh sách tasks](../../../specs/023-ai-chatbot/tasks.md), **chưa triển khai**.
+Bản đầu đã tích hợp trên main. Xem [đặc tả](../../../specs/023-ai-chatbot/spec.md), [kế hoạch](../../../specs/023-ai-chatbot/plan.md), [điều hướng](../../../specs/023-ai-chatbot/contracts/navigation-and-ui.md), [công việc](../../../specs/023-ai-chatbot/tasks.md) và [kết quả kiểm chứng](../../../specs/023-ai-chatbot/validation.md).
 
-Đã xử lý 4 phát hiện analyze trong tài liệu; xem [báo cáo rà soát](../../../specs/023-ai-chatbot/analysis-review.md). Tasks hiện có 81 task, tất cả chưa triển khai; không coi độ phủ tài liệu là kết quả kiểm thử.
+[DuBai v2](../../../specs/121-dubai-ai-v2/spec.md) trên nhánh `feature/023-dubai-ai-v2` đã hoàn thiện [kế hoạch](../../../specs/121-dubai-ai-v2/plan.md), [danh sách công việc](../../../specs/121-dubai-ai-v2/tasks.md) và [hướng dẫn kiểm chứng](../../../specs/121-dubai-ai-v2/quickstart.md). Ngày 18/12/2026 đã triển khai riêng ai-search-parse v46, giữ nguyên cấu hình khóa. [Sáu câu kiểm tra trên Galaxy A54](../../../specs/121-dubai-ai-v2/validation.md#v46) gồm diễn giải thời lượng, hỏi lại giờ, đổi ngày, ưu tiên đánh giá, kiểm tra cơ sở thứ hai và yêu cầu đặt sân. Kết quả 80/80 câu người chơi, 40/40 câu ngoài phạm vi hoặc trộn ý và 30/30 hướng dẫn ngày 13/12 được tổng hợp từ nhiều lớp kiểm thử. Xem [lịch sử kiểm thử](../../../specs/121-dubai-ai-v2/validation.md).
+
+### DuBai V2.1 trên nhánh phát triển
+
+[Kiểm tra ngày 19/12](../../../specs/121-dubai-ai-v2/validation.md#v21-1912) xác nhận bốn phản hồi Gemini mới trên A54 với dữ liệu thử (T020). [T030](../../../specs/121-dubai-ai-v2/validation.md#t030-1912) đạt 21/21 ca dự phòng và 50/50 lượt Wi-Fi trên backend thử sau khi bổ sung bước chuẩn bị kết nối. Một phiên trước gặp lỗi 503 tại S2. Bản sửa chưa triển khai lên Supabase. Cần kiểm tra TalkBack, 4G và năm người mới. [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92) đang chờ review. Chưa xác nhận sự cố trên hệ thống vận hành đã phục hồi.
+
+DuBai có thể hỏi tiếp ngày, giờ và đơn vị giá, kiểm tra tổng tiền theo khung, so giá với một thẻ và đổi giờ 30 phút. Ví dụ, thử “Tìm sân Q12” → “Tối mai” → “6 tới 8” → “Sớm hơn 30 phút”. Nút **Kiểm tra kết quả** dùng lại mã của yêu cầu đang chờ. Hướng dẫn mới về đặt cố định, đánh giá và đặt lại đã có trong app. Ngày 19/12 đã triển khai `ai-search-parse` v47 và kiểm tra mã 20/20 tệp. Bản sửa S1 nằm ở Android. Xem [kịch bản và giới hạn kiểm chứng V2.1](../../../specs/121-dubai-ai-v2/validation.md#v21).
