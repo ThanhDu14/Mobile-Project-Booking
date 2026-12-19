@@ -67,6 +67,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 63 | 2026-12-18 | Triển khai DuBai v2 lên Supabase v46, kiểm tra sáu câu nối tiếp và thẻ giờ trên Galaxy A54 | 02, 04 |
 | 64 | 2026-12-19 | Rà soát hội thoại DuBai, lọc lịch theo buổi, giữ sân khi hỏi tiếp và hướng dẫn giao dịch | 02, 04, 05, 06, 07 |
 | 65 | 2026-12-19 | DuBai V2.1, sửa bốn lỗi P0, thêm 150 câu và kiểm thử Android 14 | 02, 04, 05, 06, 07 |
+| 66 | 2026-12-19 | DuBai V2.1 trên Galaxy A54, 8 lượt Gemini thật, 10 lượt trực tiếp và lỗi gợi ý S1 | 02, 04, 06, 07 |
 
 
 
@@ -2825,3 +2826,79 @@ Triển khai DuBai V2.1 theo lộ trình đã đề xuất, ưu tiên P0, bổ s
 - Chạy `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` trên `0c3b0096`. Đạt 1.936/1.936 unit test, gồm 114 bài trong gói trợ lý, 0 bỏ qua. Đóng gói thành công APK debug và AndroidTest thông thường. Lint toàn dự án có 0 lỗi và 931 cảnh báo.
 - Deno đạt 153/153 với Auth và Firestore Emulator. Trên máy ảo Android 14, APK kiểm thử tách riêng đạt 3/3, gồm kiểm tra bốn bố cục, mất dịch vụ và chuyển tài khoản. Xem [kịch bản, ảnh và phạm vi bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21).
 - Chưa triển khai `ai-search-parse` mới, chưa thay đổi Firebase trên môi trường thật. Chưa đo Gemini thật, chi phí đọc hoặc thời gian phản hồi Wi-Fi thực tế. Giữ 48/52 task, còn T020, T030, T051 và T052.
+
+<a id="mp66"></a>
+## Mục 66: Kiểm tra DuBai V2.1 với Gemini thật trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai và Tìm sân, 04 – Đặt sân, 06 – Lịch đặt, 07 – Đánh giá |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Kiểm tra lại kết nối ADB, thử DuBai V2.1 với Gemini thật trên điện thoại và ghi kết quả vào AI-log-2.
+
+### Môi trường và cách kiểm tra
+
+- Galaxy A54 (SM-A546E), Android 14. ADB qua USB, mạng Wi-Fi của điện thoại, không dùng adb reverse. Cập nhật APK debug V2.1 bằng `adb install -r -t`, giữ phiên đăng nhập, chuyển từ chủ sân sang người chơi. Mã nguồn tại `a75424e3`, bản build trên `0c3b0096`. Commit tiếp theo chỉ cập nhật tài liệu và bằng chứng.
+- Supabase production `smashnow`, `ai-search-parse` v47. Sau deploy, trạng thái ACTIVE, giữ `verify_jwt=false` và xác thực trong handler. Mã tải về khớp 20/20 tệp. Kiểm tra warmup 204, ba yêu cầu thiếu đăng nhập trả 401, GET trả 405. Deno với Auth và Firestore Emulator đạt 153/153, xếp hạng hướng dẫn 30/30. Các bài này tách riêng với số lượt trên điện thoại.
+- Nhập câu không dấu qua ADB. Đối chiếu câu trả lời hiển thị, bộ đếm và log DuBai. `source=GENERATED display=MODEL` là phản hồi sinh mới theo thông tin máy chủ trả cho app. `DIRECT` là xử lý trực tiếp, có thể đọc dữ liệu sân. Chưa đối chiếu độc lập từng mã với log máy chủ.
+
+### Bốn câu đầu trong cùng một cuộc trò chuyện mới
+
+| Câu đã nhập | Kết quả trên điện thoại |
+|---|---|
+| Den san roi thi dua gi de ho biet minh da dat | Gemini hướng dẫn mở Lịch đặt, chọn đơn, đưa mã check-in trong thời gian quy định. |
+| Nay danh dau cho vui uu tien cho duoc khen nhieu | Chưa đạt kỳ vọng S1. Ứng dụng yêu cầu đủ ngày và giờ thay vì gợi ý sân theo đánh giá. |
+| Muon xem vi tri cac san tren ban do thi lam the nao | Gemini hướng dẫn mở Tìm sân, chuyển sang bản đồ rồi chạm ghim. |
+| Muon danh cau o Quan 12 cho nao duoc danh gia tot nhi | Trả ba thẻ Quận 12 gồm PAM Badminton, Minh Tâm CN1 và Gia Hân, cùng hiển thị 4,5/5. Giá lần lượt 50.000, 40.000 và 60.000 đ/giờ. |
+
+### Sáu lượt nối tiếp sau khi có ba thẻ Quận 12
+
+| Câu đã nhập | Kết quả trên điện thoại |
+|---|---|
+| Re hon san thu hai | Thẻ thứ hai có giá 40.000 đ/giờ. Ứng dụng báo chưa có gợi ý phù hợp trong phần đã kiểm tra, có nút bỏ lọc giá. Chưa xác minh độc lập toàn bộ giá trong quận. |
+| Bo loc gia | Hiện lại ba cơ sở Quận 12, giá tham khảo 40.000, 50.000 và 50.000 đ/giờ. |
+| Toi mai → 6 toi 8 | Hỏi giờ, rồi hiện ba kết quả Quận 12 cho 18:00–20:00 ngày 20/12/2026. |
+| Tong duoi 200k | Hiện các tổng 152.000, 180.000 và 180.000 đ. Cả ba đã dưới trần từ đầu nên riêng ca này chưa chứng minh việc loại giá bằng trần. |
+| Som hon 30 phut | Dịch sang 17:30–19:30 cùng ngày. Ba tổng tiền giữ nguyên. Nút bỏ lọc giá và quận vẫn hiển thị. |
+
+Cả sáu lượt đều có `source=DIRECT`, bộ đếm giữ ở 16/20. Giá và chỗ trống chỉ phản ánh thời điểm kiểm tra.
+
+### Thử lại S1 và ba hướng dẫn mới
+
+- Mở cuộc trò chuyện mới, nhập lại nguyên câu S1 không dấu. Gemini sinh phản hồi mới. Ứng dụng vẫn yêu cầu ngày và giờ, không hiện danh sách. Hiện tượng lặp lại 2/2 lần. Nên kiểm tra cách xử lý ngày đứng riêng trong tiêu chí tìm sân khi người dùng muốn xem gợi ý theo đánh giá. Chưa đủ bằng chứng kết luận lỗi ở mô hình hay ứng dụng.
+- Mở cuộc trò chuyện mới cho ba câu dưới đây. Cả ba phản hồi đều do Gemini sinh mới, nội dung hiển thị khớp hướng dẫn V2.1.
+
+| Câu đã nhập | Nội dung đã thấy |
+|---|---|
+| Minh muon dat san co dinh theo tuan thi phai lam sao | Mở Tìm sân, chọn cơ sở hỗ trợ đặt cố định theo tuần, chọn thứ, giờ và số tuần, kiểm tra khả dụng trước khi xác nhận. |
+| Toi da choi xong roi muon danh gia san thi vao muc nao | Tìm đơn đã hoàn thành trong Lịch đặt, kiểm tra điều kiện tham gia, đã đánh giá hoặc hết hạn. |
+| Minh muon dat lai san cu da choi thi tim o dau | Tìm đơn đã hoàn thành, bấm Đặt lại sân này, chọn ngày giờ và kiểm tra lại giá, chỗ trống. |
+
+### Kiểm tra biên giá và yêu cầu sân khác
+
+Sau ba câu hướng dẫn, nhập “Tim san Q12” → “Ngay mai 18h-20h” → “Tong duoi 180k” → “San khac”. Trước lọc có thẻ 180.000 đ. Sau lọc chỉ còn Minh Tâm CN1, 76.000 đ/giờ, tổng 152.000 đ cho 18:00–20:00 ngày 20/12. Lượt cuối báo chưa có gợi ý khác trong phần đã kiểm tra, giữ nút bỏ lọc giá, quận và đổi giờ. Không lặp lại thẻ trước trong phản hồi mới. Bốn lượt đều xử lý trực tiếp, còn 12/20 lượt AI.
+
+### Đối chiếu tám lượt sinh mới trên máy
+
+| Ca | Giờ Việt Nam | localId | supportId |
+|---|---|---|---|
+| G1 | 19:11:59 | `f209fd22-8b86-4744-9b80-71fd8b00589a` | `b89a8c0c-5bca-4240-bb6c-42728d53fbe3` |
+| S1 | 19:12:23 | `4b54f8b5-9fe8-4785-b88d-205d9a0cfa53` | `273131af-93fa-41ca-ab2e-4e3c0009a144` |
+| G2 | 19:12:44 | `478cb014-6f50-4181-8ff8-dd71bd7c7cff` | `f7f6f78b-5dcb-404e-b114-04cecf63ff82` |
+| S2 | 19:13:04 | `4d5e9c8a-5140-4f05-a0b9-c750f9525a92` | `eb14e559-d5e8-4b37-ba19-cd55164d01ec` |
+| S1 riêng | 19:15:10 | `446bbbef-77ca-40c0-9d73-6a58cf5c5b75` | `0d000555-593e-4a60-b065-9ba576397d54` |
+| Đặt cố định | 19:15:34 | `fd621309-8d4b-42f0-8509-c6b913d10aef` | `27dc668f-e982-4749-ba91-ea7c25497421` |
+| Đánh giá | 19:15:52 | `7de8d39b-bffc-42a1-99a5-f5352cb710e1` | `7805d849-8210-44ab-ab3f-ddd7e35fd434` |
+| Đặt lại | 19:16:10 | `edb48e8c-e96d-4932-8dad-2455feacfafd` | `096ea65e-3ba2-403c-bd16-c4e869e3ec0a` |
+
+### Kết luận và giới hạn
+
+- Từ 19:11 đến 19:17, ghi nhận 18 lượt gồm 8 phản hồi sinh mới của Gemini và 10 lượt trực tiếp. Bộ đếm từ 20/20 xuống 12/20. Sáu lượt Gemini cho kết quả phù hợp, hai lượt cùng câu S1 chưa đạt. Không có lượt trả từ cache hoặc dự phòng trong mẫu này.
+- Chỉ xem kết quả và hướng dẫn. Không tạo đơn, thanh toán, gửi đánh giá hoặc xóa lịch sử. Đã đưa ứng dụng về chế độ chủ sân ban đầu.
+- Chưa đóng T020. Bốn câu đầu dùng chung hội thoại và được nhập không dấu, S1 chưa đạt, chưa đối chiếu log máy chủ và hồi quy 022 đủ quy trình. Mẫu này chưa thay thế 50 lượt Wi-Fi theo T030 hoặc các bước T051, T052. Không suy ra thời gian phản hồi từ khoảng cách giữa các log vì có thời gian nhập và đọc giao diện.
