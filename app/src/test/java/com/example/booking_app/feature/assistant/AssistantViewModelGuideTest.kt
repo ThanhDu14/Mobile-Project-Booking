@@ -258,9 +258,10 @@ class AssistantViewModelGuideTest {
         vm.send("tìm sân"); runCurrent(); assertTrue(api.calls.isEmpty())
         vm.guide("HELP"); runCurrent(); assertEquals("Hướng dẫn", vm.uiState.value.messages.last().text)
     }
-    @Test fun `new revision accepts latest result and discards older response before reading or persisting`() = runTest {
+    @Test fun `new conversation discards older response before reading or persisting`() = runTest {
         val (vm, api, history) = setup(); runCurrent()
         vm.send("tìm sân q10 có chỗ giữ xe"); runCurrent()
+        vm.newConversation(); runCurrent()
         vm.send("tìm sân q3 có chỗ giữ xe"); runCurrent()
         assertEquals(2, api.calls.size)
         api.finish(1, "q3"); runCurrent()

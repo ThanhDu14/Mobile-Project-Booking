@@ -58,6 +58,9 @@ class DomainAssistantReader @Inject constructor(
         if ((patch.date != null || patch.startTime != null || patch.endTime != null) && window == null) {
             return@withTimeout AssistantPresentation.create("Bạn hãy cho biết ngày và giờ bắt đầu/kết thúc đầy đủ để tìm đúng khung giờ.", sourceVersion = "020")
         }
+        if (window != null && window.end.minutes - window.start.minutes > com.example.booking_app.core.schedule.SlotMath.MAX_SINGLE_MINUTES) {
+            return@withTimeout AssistantPresentation.create("Mỗi sân đặt tối đa 4 giờ liên tục. Bạn chọn khung giờ ngắn hơn nhé.", sourceVersion = "040")
+        }
         val page = searches.search(CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
             requestedCourt = patch.courtLabel.takeIf { window != null },
             priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
@@ -122,6 +125,7 @@ class DomainAssistantReader @Inject constructor(
         val now = clock.now()
         val zone = ZoneId.of("Asia/Ho_Chi_Minh")
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val exactDay = period?.takeIf { '-' in it }?.let { java.time.LocalDate.parse(it) }
         val part = when (period?.substringAfter('_')) {
             "MORNING" -> 0..11 to "buổi sáng (00:00–12:00)"
             "AFTERNOON" -> 12..17 to "buổi chiều (12:00–18:00)"
@@ -135,6 +139,7 @@ class DomainAssistantReader @Inject constructor(
             val start = Instant.ofEpochMilli(booking.startAtMillis).atZone(zone)
             if (part != null && (start.hour !in part.first || booking.status !in active)) return@filter false
             val day = start.toLocalDate()
+            if (exactDay != null) return@filter day == exactDay
             when (range) {
                 "TODAY" -> day == today
                 "TOMORROW" -> day == today.plusDays(1)
@@ -149,7 +154,8 @@ class DomainAssistantReader @Inject constructor(
                 else -> rows.sortedByDescending { it.startAtMillis }
             }
         }
-        val scope = (part?.let { "chờ xác nhận hoặc đã xác nhận, bắt đầu vào ${it.second} " } ?: "") + when (range) {
+        val scope = if (exactDay != null) "ngày " + exactDay.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
+            else (part?.let { "chờ xác nhận hoặc đã xác nhận, bắt đầu vào ${it.second} " } ?: "") + when (range) {
             "RECENT" -> "được tạo gần nhất"
             "TODAY" -> "hôm nay"
             "TOMORROW" -> "ngày mai"

@@ -1,0 +1,103 @@
+package com.example.booking_app.feature.assistant
+
+import com.example.booking_app.core.schedule.BookingSearchWindow
+import com.example.booking_app.core.testing.MainDispatcherRule
+import com.example.booking_app.feature.assistant.domain.*
+import java.time.ZonedDateTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class AssistantV21Test {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test fun alternativesReleaseSelectionButRetainBudgetAndLocation() = runTest {
+        val calls = mutableListOf<Pair<AssistantPatch, AssistantSearchOptions>>()
+        val basic = AssistantViewModelGuideTest.Reader()
+        val reader = object : AssistantReader by basic {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                calls += patch to options
+                return basic.search(patch, options)
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        for (turn in listOf("Tìm sân Q12 dưới 100k/h", "Chọn sân đầu tiên", "Còn sân nào khác không?")) {
+            vm.send(turn)
+            runCurrent()
+        }
+        assertTrue(api.calls.isEmpty())
+        val (criteria, options) = calls.last()
+        assertEquals(setOf("v1"), options.excludeVenueIds)
+        assertNull(criteria.venueQuery)
+        assertEquals("q12", criteria.districtId)
+        assertEquals(99999L, criteria.priceMax)
+        assertEquals("v2", vm.uiState.value.messages.last().cards.single().action?.venueId)
+    }
+
+    @Test fun modelBookingDateIsNotLostOrReplacedByAnUnboundedQuery() = runTest {
+        val periods = mutableListOf<String?>()
+        val reader = object : AssistantReader by AssistantViewModelGuideTest.Reader() {
+            override suspend fun myBookings(period: String?): AssistantPresentation {
+                periods += period
+                return AssistantPresentation.create("Lịch", sourceVersion = "060")
+            }
+        }
+        val (vm, api) = AssistantViewModelGuideTest().setup(reader = reader)
+        runCurrent()
+        for (date in listOf("2026-12-22", "2026-02-31")) {
+            vm.send("Kiểm tra giúp các lịch mình đặt vào ngày $date")
+            runCurrent()
+            val (request, response) = api.calls.last()
+            response.complete(AssistantReply(requestId = request.requestId, conversationId = request.conversationId,
+                contextRevision = request.contextRevision, intent = AssistantIntent.MY_BOOKINGS, status = "PARSED",
+                patch = AssistantPatch(date = date), usage = AssistantUsage(serviceAvailable = true)))
+            runCurrent()
+        }
+        assertEquals(listOf("2026-12-22"), periods)
+    }
+
+    @Test fun singleCourtWindowCannotExceedEightSlots() {
+        val now = ZonedDateTime.parse("2026-12-19T16:00:00+07:00")
+        fun allowed(end: String) = requireNotNull(BookingSearchWindow.parse("20261220", "1800", end)).isBookableAt(now)
+        assertTrue(allowed("2200"))
+        assertFalse(allowed("2230"))
+        assertFalse(allowed("2300"))
+        assertNull(AssistantWindowQuery.continuation("mai 18h-23h", AssistantPatch())?.startTime)
+    }
+
+    @Test fun secondSendCannotInvalidateAnActiveRequest() = runTest {
+        val (vm, api, history) = AssistantViewModelGuideTest().setup()
+        runCurrent()
+        vm.send("Tìm sân Q10 có chỗ giữ xe")
+        vm.send("Dưới 100k")
+        runCurrent()
+        assertEquals(1, history.saved.size)
+        api.finish(0, "q10")
+        runCurrent()
+        assertEquals("q10", vm.uiState.value.messages.last().text)
+        vm.send("Dưới 100k")
+        runCurrent()
+        assertTrue(vm.uiState.value.messages.last().text.contains("mỗi giờ"))
+    }
+
+    @Test fun pendingDoesNotDestroySearchContext() = runTest {
+        val (vm, api) = AssistantViewModelGuideTest().setup()
+        runCurrent()
+        vm.send("Tìm sân Q12")
+        runCurrent()
+        vm.send("Chỗ này có nhà tắm không?")
+        runCurrent()
+        val (r, response) = api.calls.single()
+        response.complete(AssistantReply(requestId = r.requestId, conversationId = r.conversationId,
+            contextRevision = r.contextRevision, status = "PENDING", usage = AssistantUsage(serviceAvailable = true)))
+        runCurrent()
+        vm.send("Giá rẻ nhất")
+        runCurrent()
+        assertEquals(1, api.calls.size)
+        assertEquals("q12", vm.uiState.value.messages.last().text)
+    }
+}

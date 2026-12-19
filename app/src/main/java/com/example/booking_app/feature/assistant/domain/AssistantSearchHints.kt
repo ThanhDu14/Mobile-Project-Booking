@@ -56,7 +56,7 @@ object AssistantSearchHints {
         val n = normalize(text)
         val count = Regex("\\b(1|mot|2|hai|3|ba) (?:san|co so|cho)\\b").find(n)?.groupValues?.get(1)
         val limit = when (count) { "1", "mot" -> 1; "2", "hai" -> 2; else -> 3 }
-        val other = Regex("\\b(?:san|co so|cho) khac\\b").containsMatchIn(n)
+        val other = isOtherSuggestion(text) || Regex("\\b(?:san|co so|cho) khac\\b").containsMatchIn(n)
         return AssistantSearchOptions(limit, if (other) previousVenueIds.take(150).toSet() else emptySet())
     }
 }

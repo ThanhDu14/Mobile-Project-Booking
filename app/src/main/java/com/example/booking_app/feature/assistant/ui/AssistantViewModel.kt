@@ -67,7 +67,7 @@ class AssistantViewModel @Inject constructor(
                 val nextUid = (s as? SessionState.SignedIn)?.uid?.takeIf { available }
                 val oldUid = uid
                 usageJob?.cancel(); usageJob = null; usageVersion++
-                retryUntil = 0L; lastSubmitted = null
+                retryUntil = 0L; sendRevision++; sending = false
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
@@ -111,21 +111,21 @@ class AssistantViewModel @Inject constructor(
         }
     }
     private var retryUntil = 0L
-    private var lastSubmitted: String? = null
+    private var sending = false
     private var sendRevision = 0L
 
-    fun send(text: String) {
-        val account = uid ?: return
-        if (!state.value.available || state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
-        if (!AssistantInput.valid(text)) { state.update { it.copy(error = "Nhập từ 1 đến 1.000 ký tự.") }; return }
+    fun send(text: String): Boolean {
+        val account = uid ?: return false
+        if (!state.value.available || state.value.clearing || state.value.clearFailed || state.value.historyFailed) return false
+        if (!AssistantInput.valid(text)) { state.update { it.copy(error = "Nhập từ 1 đến 1.000 ký tự.") }; return false }
         if ((state.value.usage.lockedUntil ?: 0) > System.currentTimeMillis()) {
-            state.update { it.copy(error = "Ô nhập đang tạm khóa. Bạn vẫn dùng được các nút hướng dẫn.") }; return
+            state.update { it.copy(error = "Ô nhập đang tạm khóa. Bạn vẫn dùng được các nút hướng dẫn.") }; return false
         }
-        if (lastSubmitted == text) return
+        if (sending) return false
         val deadline = System.nanoTime() + 9_000_000_000L
         val generation = state.value.sessionGeneration
         val revision = ++sendRevision
-        lastSubmitted = text
+        sending = true
         viewModelScope.launch {
             var started: AssistantCorrelation? = null
             try {
@@ -147,9 +147,10 @@ class AssistantViewModel @Inject constructor(
                         retryEnabled = true, notice = R.string.assistant_timeout_v2) }
                 }
             } finally {
-                if (revision == sendRevision) lastSubmitted = null
+                if (revision == sendRevision) sending = false
             }
         }
+        return true
     }
 
     private suspend fun submit(current: AssistantCorrelation, text: String) {
@@ -177,7 +178,12 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result); return
             }
             if (AssistantSearchHints.isOtherSuggestion(text) && requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
-                val result = reader.search(base, searchOptions)
+                val alternatives = base.copy(venueQuery = null, courtLabel = null)
+                val result = reader.search(alternatives, searchOptions)
+                operations.ifCurrent(current) { if (valid(current)) {
+                    patch = alternatives
+                    context = AssistantContext.of(AssistantIntent.SEARCH, null, alternatives)
+                } }
                 accept(current, result); return
             }
             val windowQuery = AssistantWindowQuery.parse(text)
@@ -366,14 +372,26 @@ class AssistantViewModel @Inject constructor(
                 else -> "UNVERIFIED"
             }
             operations.ifCurrent(current) { if (valid(current)) { usageVersion++; state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } } }
-            reading = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING, AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS) && reply.missingField == null && reply.status != "PENDING"
+            if (reply.status == "PENDING") {
+                accept(current, AssistantPresentation.create(
+                    "Yêu cầu vẫn đang được xử lý. Không gửi lại ngay vì có thể dùng một lượt AI mới.", sourceVersion = "023"))
+                return
+            }
+            val bookingDate = reply.patch.date?.takeIf {
+                reply.intent in setOf(AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS)
+            }
+            if (bookingDate != null && runCatching { java.time.LocalDate.parse(bookingDate) }.isFailure) {
+                accept(current, AssistantPresentation.create("Ngày xem lịch không hợp lệ. Bạn kiểm tra lại ngày nhé.", sourceVersion = "060"))
+                return
+            }
+            reading = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING, AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS) && reply.missingField == null
             val isSearch = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)
             val lastHourly = if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
                 state.value.messages.lastOrNull { !it.fromUser && it.conversationId == current.conversationId }
                     ?.cards?.singleOrNull()?.hourlyPrice
             } else null
             val checked = if (isSearch) AssistantFollowUp.verifiedMerge(base, reply.patch, text, lastHourly)
-                else AssistantPatch(period = reply.patch.period)
+                else AssistantPatch(period = reply.patch.period, date = bookingDate)
             if (checked == null) {
                 accept(current, AssistantPresentation.create(
                     "Bạn muốn tìm sân ở mức giá nào? Hãy ghi rõ giới hạn theo giờ, ví dụ “dưới 100k/giờ”.",
@@ -385,14 +403,12 @@ class AssistantViewModel @Inject constructor(
                     it.copy(sort = "RATING")
                 } else it
             }
-            val result = if (reply.status == "PENDING") {
-                AssistantPresentation.create("Yêu cầu vẫn đang được xử lý. Không gửi lại ngay vì có thể dùng một lượt AI mới.", sourceVersion = "023")
-            } else if (reply.missingField != null) {
+            val result = if (reply.missingField != null) {
                 AssistantPresentation.create(question(reply.missingField), sourceVersion = "023")
             } else when (reply.intent) {
                 AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback(text)
                 AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> reader.search(merged, searchOptions)
-                AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> reader.myBookings(merged.period)
+                AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> reader.myBookings(bookingDate ?: merged.period)
                 AssistantIntent.POLICY -> guides?.topic("CANCEL") ?: fallback(text)
                 AssistantIntent.OFF_TOPIC -> AssistantPresentation.create("Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?", sourceVersion = "023")
                 AssistantIntent.UNCLEAR -> fallback(text)
@@ -465,6 +481,7 @@ class AssistantViewModel @Inject constructor(
         operations.ifCurrent(c) { if (valid(c)) state.update { it.copy(messages = (it.messages + message).takeLast(50), phase = AssistantPhase.READY, error = null, notice = null, retryText = null) } }
     }
     fun guide(topic: String) {
+        if (sending) return
         val result = guides?.topic(topic) ?: return
         if (!state.value.available) return
         viewModelScope.launch {
@@ -486,7 +503,7 @@ class AssistantViewModel @Inject constructor(
     fun newConversation() {
         if (state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
         sendRevision++
-        lastSubmitted = null
+        sending = false
         viewModelScope.launch {
             val fresh = uid?.let { operations.newConversation(it) }
             guestEpoch++; guestConversation = java.util.UUID.randomUUID().toString()
@@ -498,6 +515,7 @@ class AssistantViewModel @Inject constructor(
     fun clearHistory(expectedSessionGeneration: Long? = null) {
         if (!state.value.available || state.value.clearing || (expectedSessionGeneration != null && expectedSessionGeneration != state.value.sessionGeneration)) return
         val account = uid
+        sendRevision++; sending = false
         state.update { it.copy(clearing = true, error = null, notice = null, retryText = null) }
         viewModelScope.launch {
             try {
@@ -510,6 +528,7 @@ class AssistantViewModel @Inject constructor(
         }
     }
     fun open(action: AssistantAction) {
+        if (sending) return
         if (action.kind == AssistantActionKind.OPEN_GUIDE) { guide(action.guideTopic ?: "HELP"); return }
         if (!state.value.available || state.value.clearing) return
         viewModelScope.launch {
@@ -556,7 +575,7 @@ class AssistantViewModel @Inject constructor(
     }
 
     private fun question(field: String) = when (field) {
-        "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Ghi rõ sáng hoặc tối, hoặc dùng giờ 24 tiếng như 18h–20h. Chọn ít nhất 60 phút, theo mốc 30 phút."
+        "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Ghi rõ sáng hoặc tối, hoặc dùng giờ 24 tiếng như 18h–20h. Chọn từ 1 đến 4 giờ, theo mốc 30 phút."
         "priceUnit" -> "Ngân sách bạn nói là cho mỗi giờ hay tổng cả buổi?"; "location" -> "Bạn muốn tìm sân ở quận hoặc khu vực nào?"
         "venue" -> "Bạn muốn chọn cơ sở nào?"
         "court" -> "Bạn muốn chọn sân số mấy trong cơ sở?"; else -> "Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?"

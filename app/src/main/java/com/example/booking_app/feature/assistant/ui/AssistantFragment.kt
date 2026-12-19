@@ -27,7 +27,6 @@ import com.example.booking_app.core.assistant.AssistantActionKind
 import com.example.booking_app.core.assistant.AssistantNavigator
 import com.example.booking_app.core.session.AuthNavigator
 import com.example.booking_app.databinding.FragmentAssistantBinding
-import com.example.booking_app.feature.assistant.domain.AssistantInput
 import com.example.booking_app.feature.assistant.domain.AssistantPhase
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
@@ -93,8 +92,7 @@ class AssistantFragment : DialogFragment() {
             .forEach { (chip, topic) -> chip.setOnClickListener { vm.guide(topic) } }
         fun send() {
             val text = b.input.text?.toString().orEmpty()
-            vm.send(text)
-            if (AssistantInput.valid(text)) b.input.text?.clear()
+            if (vm.send(text)) b.input.text?.clear()
         }
         b.send.setOnClickListener { send() }
         b.retryQuestion.setOnClickListener {
@@ -135,8 +133,8 @@ class AssistantFragment : DialogFragment() {
                         b.guestRow.isVisible = state.guest; b.composer.isVisible = !state.guest
                         val unlocked = (state.usage.lockedUntil ?: 0) <= System.currentTimeMillis()
                         b.input.isEnabled = !state.guest && !state.clearing && !state.clearFailed && !state.historyFailed && unlocked
-                        b.send.isEnabled = b.input.isEnabled
-                        for (i in 0 until b.topics.childCount) b.topics.getChildAt(i).isEnabled = state.guidesReady && !state.clearing
+                        b.send.isEnabled = b.input.isEnabled && !b.loadingRow.isVisible
+                        for (i in 0 until b.topics.childCount) b.topics.getChildAt(i).isEnabled = state.guidesReady && !b.loadingRow.isVisible
                         b.options.isEnabled = !state.clearing
                     }
                 }

@@ -72,6 +72,14 @@ class AssistantBookingPeriodTest {
         }
     }
 
+    @Test fun exactDateUsesVietnamMidnight() = runTest {
+        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
+            listOf(order("before", 86399999), order("day", 86400000), order("after", 172800000)), null)
+        val result = reader().myBookings("2026-12-15")
+        assertEquals("day", result.cards.single().action?.bookingId)
+        assertTrue(result.text.contains("15/12/2026"))
+    }
+
     @Test fun recentUsesCreationTimeAndReturnsOnlyOneOrder() = runTest {
         coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
             listOf(order("far", 99999), order("recent", 10000).copy(createdAtMillis = monday + 1)), null)

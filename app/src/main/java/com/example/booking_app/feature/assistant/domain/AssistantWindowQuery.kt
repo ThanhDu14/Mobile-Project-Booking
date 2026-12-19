@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.assistant.domain
 
+import com.example.booking_app.core.schedule.SlotMath
 import java.time.LocalDate
 import java.util.Locale
 import java.time.ZoneId
@@ -20,7 +21,7 @@ object AssistantWindowQuery {
         if (listOf(6, 9).any { values[it].toInt() in 1..11 && values[it + 2].isEmpty() }) {
             return "Bạn muốn chơi buổi sáng hay buổi tối? Bạn có thể ghi rõ 6h sáng hoặc 18h."
         }
-        return if (parse(text) == null) "Hãy chọn giờ kết thúc sau giờ bắt đầu ít nhất 60 phút, theo từng khung 30 phút." else null
+        return if (parse(text) == null) "Chọn từ 60 phút đến 4 giờ liên tục, theo từng khung 30 phút." else null
     }
 
     fun parse(text: String): AssistantPatch? {
@@ -36,7 +37,11 @@ object AssistantWindowQuery {
             val hour = values[index].toInt()
             val adjusted = when (AssistantSearchHints.normalize(values[index + 2])) {
                 "sang" -> hour.takeIf { it in 0..11 }
-                "toi", "chieu" -> hour.takeIf { it in 1..11 }?.plus(12)
+                "toi", "chieu" -> when (hour) {
+                    in 1..11 -> hour + 12
+                    in 13..23 -> hour
+                    else -> null
+                }
                 else -> hour.takeIf { it == 0 || it in 12..23 }
             } ?: return null
             val minute = values[index + 1].toIntOrNull() ?: 0
@@ -45,7 +50,7 @@ object AssistantWindowQuery {
         }
         val start = minutes(offset) ?: return null
         val end = minutes(offset + 3) ?: return null
-        if (end - start < 60) return null
+        if (end - start !in 60..SlotMath.MAX_SINGLE_MINUTES) return null
         fun hhmm(min: Int) = String.format(Locale.ROOT, "%02d%02d", min / 60, min % 60)
         return hhmm(start) to hhmm(end)
     }
