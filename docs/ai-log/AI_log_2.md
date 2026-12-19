@@ -66,6 +66,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 60 | 2026-11-19 | Bật 3 cron job trên Supabase sau khi có CRON_SECRET | 04, 06 |
 | 63 | 2026-12-18 | Triển khai DuBai v2 lên Supabase v46, kiểm tra sáu câu nối tiếp và thẻ giờ trên Galaxy A54 | 02, 04 |
 | 64 | 2026-12-19 | Rà soát hội thoại DuBai, lọc lịch theo buổi, giữ sân khi hỏi tiếp và hướng dẫn giao dịch | 02, 04, 05, 06, 07 |
+| 65 | 2026-12-19 | DuBai V2.1, sửa bốn lỗi P0, thêm 150 câu và kiểm thử Android 14 | 02, 04, 05, 06, 07 |
 
 
 
@@ -2794,3 +2795,33 @@ Nghiên cứu các câu người chơi có thể nhắn, rà soát các tình hu
 - Deno cho `ai-search-parse` đạt 148 ca khi chưa bật emulator. Chạy lại với Auth và Firestore Emulator riêng đạt đủ 152/152, gồm bốn ca tích hợp.
 - Chưa có điện thoại trong `adb devices`. Chưa kiểm tra lại Wi-Fi thật, TalkBack, nhóm năm người dùng hay tỷ lệ trả lời của Gemini. Giữ 48/52 task, chờ T020, T030, T051 và T052. Không đổi backend, không triển khai Supabase hoặc Firebase.
 - Sau `ca326364` và `5b64bf33`, chạy `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2`. Đạt 1.917/1.917 unit test, gồm 95 bài trong gói trợ lý. Không bỏ qua bài nào. Build APK debug thành công. Lint toàn dự án có 0 lỗi và 931 cảnh báo.
+
+<a id="mp65"></a>
+## Mục 65: Triển khai DuBai V2.1 và kiểm thử hồi quy
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19 |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai và Tìm sân, 04 – Đặt sân, 05 – Thanh toán, 06 – Lịch đặt, 07 – Đánh giá |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Triển khai DuBai V2.1 theo lộ trình đã đề xuất, ưu tiên P0, bổ sung kiểm thử và cập nhật AI-log thành viên 2.
+
+### Phần đã áp dụng
+
+- `b737c265` xử lý bốn lỗi P0. Khi hỏi sân khác, bỏ lựa chọn cũ và loại các mã đã gợi ý. Giữ ngày cụ thể từ mô hình khi đọc lịch. Dùng chung giới hạn tám khung 30 phút cho một lần đặt. Chặn gửi lần hai khi đang xử lý và chỉ xóa ô nhập sau khi nhận câu.
+- `778afc14` đồng bộ 13 chủ đề trên Android và Supabase, thêm đặt cố định, đánh giá và đặt lại. Phân biệt mã thanh toán và mã nhận sân.
+- `72c75e93` lọc ngân sách cả buổi bằng tổng giá theo khung. Dừng sớm khi đã đủ gợi ý theo đánh giá trong truy vấn phù hợp, vẫn ghi rõ phạm vi đã tải.
+- `cee6ea7f` bổ sung 150 câu thuộc 10 nhóm. Giữ nguyên 150 câu V2. Lần chạy đầu của bộ mới phát hiện 15 câu chưa đạt. Đã bổ sung xử lý và chạy lại.
+- `bf637b24` thêm trả lời nhanh, giữ thông tin buổi khi người dùng trả lời giờ và kiểm tra yêu cầu đang chờ bằng mã cũ. Khi hết thời gian tạm khóa, ứng dụng cập nhật ô nhập.
+- `0c3b0096` cho phép đổi giờ 30 phút, so giá theo thẻ chỉ định và lọc lịch theo cuối tuần, tuần sau hoặc trạng thái. Khi yêu cầu gần tôi kèm bộ lọc, thẻ trong chat dùng bộ lọc và ghi rõ chưa xếp theo khoảng cách. Màn tìm theo vị trí vẫn cần chọn lại điều kiện.
+
+### Kiểm chứng và giới hạn
+
+- Chạy `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` trên `0c3b0096`. Đạt 1.936/1.936 unit test, gồm 114 bài trong gói trợ lý, 0 bỏ qua. Đóng gói thành công APK debug và AndroidTest thông thường. Lint toàn dự án có 0 lỗi và 931 cảnh báo.
+- Deno đạt 153/153 với Auth và Firestore Emulator. Trên máy ảo Android 14, APK kiểm thử tách riêng đạt 3/3, gồm kiểm tra bốn bố cục, mất dịch vụ và chuyển tài khoản. Xem [kịch bản, ảnh và phạm vi bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21).
+- Chưa triển khai `ai-search-parse` mới, chưa thay đổi Firebase trên môi trường thật. Chưa đo Gemini thật, chi phí đọc hoặc thời gian phản hồi Wi-Fi thực tế. Giữ 48/52 task, còn T020, T030, T051 và T052.

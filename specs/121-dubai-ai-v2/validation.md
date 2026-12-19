@@ -291,3 +291,33 @@ Mỗi dòng là một hội thoại mới. Dấu → phân cách các lượt. K
 Lượt hồi quy đầu có 8 bài thất bại trong 93 bài lọc theo tên Assistant. Sau khi sửa và bổ sung các ca tiếp theo, chạy toàn bộ `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2` trên `5b64bf33` (bao gồm `ca326364`). Báo cáo XML có 1.917/1.917 bài đạt, 0 bỏ qua, gồm 95 bài trong gói `feature.assistant`. Bộ hướng dẫn offline không bỏ sót câu nào trong 30 câu. APK debug đóng gói thành công. Lint có 0 lỗi và 931 cảnh báo toàn ứng dụng.
 
 Lệnh `deno test -A ai-search-parse` trong `supabase/functions` với Firebase Auth và Firestore Emulator đạt 152/152. Không dùng quota Gemini thật. Chưa có thiết bị ADB để chạy bảng trên. Kết quả này không thay thế nghiệm thu T020, T030, T051 hoặc T052. Xem thêm [AI-log thành viên 2, mục 64](../../docs/ai-log/AI_log_2.md).
+
+<a id="v21"></a>
+## 2026-12-19 — DuBai V2.1
+
+Bản kiểm tra trên nhánh `feature/023-dubai-ai-v2`. Kết quả dưới đây áp dụng cho mã nguồn cục bộ. Các ghi nhận về v46 và cách xử lý tổng tiền ở những đợt trước là mốc lịch sử.
+
+### Kịch bản hồi quy
+
+| Tin nhắn hoặc thao tác | Điều cần kiểm tra |
+|---|---|
+| Tìm sân Q12 dưới 100k/h → Chọn sân đầu tiên → Sân khác | Bỏ tên cơ sở và sân con, giữ quận cùng trần 99.999 đ/giờ. Loại các mã đã hiện trong hội thoại. |
+| Lịch đặt sân ngày 31/02/2027 hoặc ngày sai từ mô hình | Hỏi lại, không đọc lịch không giới hạn ngày. Với ngày hợp lệ, lọc đúng ngày bắt đầu theo giờ Việt Nam. |
+| Chọn 18h–22h rồi thử 18h–22h30 | Chấp nhận tối đa tám khung nửa giờ liên tục cho một lần đặt sân. Không trả danh sách trống thay cho lỗi giờ. |
+| Bấm gửi rồi bấm gửi trên bàn phím khi đang xử lý | Chỉ một yêu cầu được nhận. Giữ nội dung tiếp theo trong ô nhập. |
+| Tìm sân Q12 → Tối mai → 6 tới 8 → Sớm hơn 30 phút | Kiểm tra lại 17h30–19h30 cùng ngày và quận. Nếu thiếu buổi, hỏi lại. Không tự dời qua nửa đêm. |
+| Dưới 200k → Cả buổi → 18h–20h → Ngày mai | Dùng tổng các khung theo bảng giá, loại mức đúng 200.000 đ. Giá theo giờ hiển thị riêng. |
+| Rẻ hơn → Rẻ hơn sân thứ hai | Khi có nhiều thẻ, hỏi mốc so sánh. Nếu thẻ thứ hai có giá 75.000 đ/giờ, trần mới tối đa 74.999 đ/giờ. |
+| Lịch cuối tuần này / Lịch tuần sau / Xem đơn đã hủy | Lọc thứ Bảy và Chủ nhật hoặc tuần kế tiếp từ thứ Hai. Lọc trạng thái sau khi gộp phiên bản đơn. Chỉ dùng đơn của tài khoản hiện tại. |
+| Tìm sân gần tôi dưới 80k/giờ | Khi nhận đủ điều kiện, lọc trước theo giá, nói rõ chưa xếp theo khoảng cách. Màn vị trí riêng cần chọn lại bộ lọc. |
+| Máy chủ trả PENDING → Kiểm tra kết quả | Chỉ truy vấn trạng thái với mã cũ. Nút thuộc lượt đang chờ trong bộ nhớ, mất khi đổi tài khoản, tạo hội thoại mới hoặc gửi lượt mới. |
+| Đặt cố định / Viết đánh giá / Đặt lại sân cũ | Kiểm tra đúng chủ đề và điều hướng. Nội dung mới trong app có thể dùng offline. Truy xuất mới trên máy chủ cần triển khai riêng. |
+
+### Phạm vi bằng chứng
+
+- Giữ [150 câu V2](../../scripts/testdata/assistant/v2-questions.json), thêm [150 câu V2.1](../../scripts/testdata/assistant/v21-questions.json) không trùng văn bản với bộ cũ. Bộ mới gồm 30 câu nối tiếp, 20 chọn theo thứ tự, 20 hỏi giờ, 15 ngân sách, 15 sửa lọc, 15 lịch, 10 hướng dẫn, 10 đổi sân, 10 mất dịch vụ và 5 khách. Kiểm tra theo nhóm ở lớp xử lý câu, bộ đọc giả và ViewModel. Một bài JUnit chạy cả bộ mới. Chưa đo tỷ lệ trả lời Gemini trên 300 câu.
+- Với xếp hạng theo đánh giá và đủ kết quả phù hợp theo giờ, có thể dừng đọc các đợt tiếp theo. Kết quả chưa bao phủ hết được gắn nhãn. Xếp theo giá vẫn duyệt hết các đợt trong phạm vi truy vấn. Chưa đo chi phí hoặc độ trễ thực tế.
+- `deno test -A ai-search-parse` từ `supabase/functions` với Auth và Firestore Emulator đạt 153/153. Không gọi Gemini thật.
+- `bash scripts/qa/dubai-device.sh screens <thư-mục-mới>` trên AVD API 34 đạt 3/3 với APK kiểm thử riêng. Ảnh bố cục ban đầu ở [360 sáng](evidence/v21/dubai-360-light.png), [360 tối](evidence/v21/dubai-360-dark.png), [600 sáng](evidence/v21/dubai-600-light.png) và [600 tối](evidence/v21/dubai-600-dark.png). Hai ca còn lại kiểm tra câu trực tiếp khi dịch vụ lỗi và chuyển tài khoản. Chưa thao tác các nút động bằng TalkBack. Lượt máy ảo diễn ra trước các sửa đổi cuối về lọc lịch và xác thực ngày.
+- Chạy `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` trên `0c3b0096`. Đạt 1.936/1.936 unit test, gồm 114 bài trong gói trợ lý, 0 bỏ qua. Đóng gói thành công APK debug và AndroidTest thông thường. Lint toàn dự án có 0 lỗi và 931 cảnh báo. Xem [AI-log mục 65](../../docs/ai-log/AI_log_2.md#mp65).
+- Giữ 48/52 task. T020 cần hai vòng sinh mới và hồi quy 022. T030 cần 21 ca cùng 50 lượt Wi-Fi thật. T051 cần TalkBack, thời gian, số bước và năm người mới. T052 cần tổng hợp SC-001 đến SC-007, review, merge và hậu kiểm phát hành.
