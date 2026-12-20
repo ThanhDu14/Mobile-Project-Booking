@@ -1,9 +1,10 @@
-// Nạp dữ liệu mẫu (danh mục quận/tiện ích + 10 cơ sở cầu lông) vào Firestore. Xem README.md.
+// Nạp dữ liệu mẫu vào Firestore. Xem README.md.
 //
 //   node seed.mjs --emulator            # Firestore Emulator (127.0.0.1:8080)
+//   node seed.mjs --emulator --virtual-only  # chỉ nạp venues/demo-virtual-* và các sân con, dòng giá
 //   node seed.mjs --project=<id>        # project thật, dùng Application Default Credentials, hỏi xác nhận
 //   node seed.mjs --dry-run             # chỉ kiểm tra dữ liệu, không kết nối
-//   thêm --reset để xóa cơ sở có ID bắt đầu bằng "demo-" trước khi nạp
+//   thêm --reset để xóa các cơ sở thuộc nhóm đang nạp
 import fs from "node:fs";
 import readline from "node:readline/promises";
 import { parseArgs } from "node:util";
@@ -14,12 +15,14 @@ const DAY_CONVENTION = "ISO"; // "ISO": 1 = T2 … 7 = CN; "CALENDAR": 1 = CN, 2
 const DAY_ORDER = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const OWNER_ID = "demo-owner-1";
 const DEMO_PREFIX = "demo-";
+const VIRTUAL_PREFIX = "demo-virtual-";
 
 const { values: args } = parseArgs({
   options: {
     emulator: { type: "boolean", default: false },
     project: { type: "string" },
     reset: { type: "boolean", default: false },
+    "virtual-only": { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
   },
 });
@@ -46,6 +49,7 @@ function expandDays(spec) {
 }
 
 const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2));
+const isHalfHour = (hhmm) => /^(?:(?:[01]\d|2[0-3])(?:00|30)|2400)$/.test(hhmm);
 
 function label(days, pricePerHour, weekdayMax) {
   if (days.every((d) => d === "T7" || d === "CN")) return "WEEKEND";
@@ -89,21 +93,27 @@ function geohash(lat, lng, precision = 10) {
 }
 
 function buildVenue(v) {
+  const virtual = v.id.startsWith(VIRTUAL_PREFIX);
   const errors = [];
   const open = minutes(v.openTime);
   const close = minutes(v.closeTime);
   if (!catalog.districts.some((d) => d.id === v.districtId)) errors.push(`districtId ${v.districtId} không có trong catalog`);
   if (open >= close) errors.push("openTime phải nhỏ hơn closeTime");
+  if (virtual && (!isHalfHour(v.openTime) || !isHalfHour(v.closeTime))) errors.push("Giờ mở và đóng cửa phải theo mốc 30 phút");
 
   const rules = v.priceRules.map((r) => ({ ...r, dayCodes: expandDays(r.days) }));
   for (const r of rules) {
     const s = minutes(r.start), e = minutes(r.end);
-    if (s % 30 || e % 30) errors.push(`${r.days} ${r.start}-${r.end}: giờ không theo mốc 30 phút`);
+    if (!isHalfHour(r.start) || !isHalfHour(r.end)) errors.push(`${r.days} ${r.start}-${r.end}: giờ không theo mốc 30 phút`);
     if (s >= e) errors.push(`${r.days} ${r.start}-${r.end}: giờ bắt đầu phải nhỏ hơn giờ kết thúc`);
     if (s < open || e > close) errors.push(`${r.days} ${r.start}-${r.end}: nằm ngoài giờ mở cửa`);
     // Schema yêu cầu chia hết cho 2.000 (giá khung 30 phút = pricePerHour / 2). Giá thật có thể lẻ (65.000):
     // làm tròn lên, giữ giá gốc trong venues.json.
-    if (r.pricePerHour % 2000) {
+    if (virtual) {
+      if (!Number.isInteger(r.pricePerHour) || r.pricePerHour < 60_000 || r.pricePerHour > 180_000 || r.pricePerHour % 2_000) {
+        errors.push(`${r.days} ${r.start}-${r.end}: giá phải từ 60.000 đến 180.000 đồng và chia hết cho 2.000`);
+      }
+    } else if (r.pricePerHour % 2000) {
       const rounded = Math.ceil(r.pricePerHour / 2000) * 2000;
       console.warn(`  [làm tròn] ${v.id} ${r.days} ${r.start}-${r.end}: ${r.pricePerHour} -> ${rounded}`);
       r.pricePerHour = rounded;
@@ -111,8 +121,17 @@ function buildVenue(v) {
   }
   for (const day of DAY_ORDER) {
     const sameDay = rules.filter((r) => r.dayCodes.includes(day)).sort((a, b) => minutes(a.start) - minutes(b.start));
+    if (virtual && (sameDay[0]?.start !== v.openTime || sameDay.at(-1)?.end !== v.closeTime)) {
+      errors.push(`${day}: bảng giá phải bắt đầu lúc mở cửa và kết thúc lúc đóng cửa`);
+    }
     for (let i = 1; i < sameDay.length; i++) {
-      if (minutes(sameDay[i].start) < minutes(sameDay[i - 1].end)) errors.push(`${day}: ${sameDay[i - 1].start}-${sameDay[i - 1].end} chồng giờ với ${sameDay[i].start}-${sameDay[i].end}`);
+      const previous = sameDay[i - 1];
+      const current = sameDay[i];
+      if (minutes(current.start) < minutes(previous.end)) {
+        errors.push(`${day}: ${previous.start}-${previous.end} chồng giờ với ${current.start}-${current.end}`);
+      } else if (virtual && previous.end !== current.start) {
+        errors.push(`${day}: thiếu giá từ ${previous.end} đến ${current.start}`);
+      }
     }
   }
   if (!v.id.startsWith(DEMO_PREFIX)) errors.push(`ID phải bắt đầu bằng "${DEMO_PREFIX}"`);
@@ -154,7 +173,11 @@ function buildVenue(v) {
   return { id: v.id, venue, courts, priceRules };
 }
 
-const built = venues.map(buildVenue);
+const virtualOnly = args["virtual-only"];
+const selected = args["dry-run"] && !virtualOnly
+  ? venues
+  : venues.filter((v) => v.id.startsWith(VIRTUAL_PREFIX) === virtualOnly);
+const built = selected.map(buildVenue);
 console.log(`Dữ liệu hợp lệ: ${catalog.districts.length} quận, ${catalog.amenities.length} tiện ích, ${built.length} cơ sở, ` +
   `${built.reduce((n, b) => n + b.courts.length, 0)} sân con, ${built.reduce((n, b) => n + b.priceRules.length, 0)} dòng giá ` +
   `(daysOfWeek theo ${DAY_CONVENTION}).`);
@@ -164,6 +187,10 @@ if (args["dry-run"]) process.exit(0);
 
 if (args.emulator === Boolean(args.project)) {
   console.error("Chọn đúng một trong --emulator hoặc --project=<id> (hoặc --dry-run).");
+  process.exit(1);
+}
+if (virtualOnly && !args.emulator) {
+  console.error("--virtual-only cần chạy với --emulator.");
   process.exit(1);
 }
 if (args.emulator) process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
@@ -186,12 +213,14 @@ const db = getFirestore();
 const now = FieldValue.serverTimestamp();
 
 if (args.reset) {
+  const prefix = virtualOnly ? VIRTUAL_PREFIX : DEMO_PREFIX;
   const snap = await db.collection("venues")
-    .where(FieldPath.documentId(), ">=", DEMO_PREFIX)
-    .where(FieldPath.documentId(), "<", DEMO_PREFIX + "")
+    .where(FieldPath.documentId(), ">=", prefix)
+    .where(FieldPath.documentId(), "<", prefix + "")
     .get();
-  for (const doc of snap.docs) await db.recursiveDelete(doc.ref);
-  console.log(`--reset: đã xóa ${snap.size} cơ sở demo cũ.`);
+  const docs = snap.docs.filter((doc) => doc.id.startsWith(VIRTUAL_PREFIX) === virtualOnly);
+  for (const doc of docs) await db.recursiveDelete(doc.ref);
+  console.log(`--reset: đã xóa ${docs.length} cơ sở demo cũ.`);
 }
 
 // Danh mục: giữ createdAt nếu đã có.
@@ -206,8 +235,10 @@ async function upsertCatalog(collection, items, extra) {
   });
   await batch.commit();
 }
-await upsertCatalog("districts", catalog.districts, { cityName: "TP. Hồ Chí Minh" });
-await upsertCatalog("amenities", catalog.amenities, {});
+if (!virtualOnly) {
+  await upsertCatalog("districts", catalog.districts, { cityName: "TP. Hồ Chí Minh" });
+  await upsertCatalog("amenities", catalog.amenities, {});
+}
 
 for (const { id, venue, courts, priceRules } of built) {
   const ref = db.collection("venues").doc(id);
