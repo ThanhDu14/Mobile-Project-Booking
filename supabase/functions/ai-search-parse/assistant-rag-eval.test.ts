@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assertEquals } from "jsr:@std/assert@1";
 import { retrieveAppKnowledge } from "../_shared/assistant-knowledge.ts";
 import evalSet from "../../../scripts/testdata/assistant/rag-eval.json" with {
   type: "json",
@@ -15,11 +15,11 @@ Deno.test("DuBai RAG eval: paraphrases retrieve the right topic", () => {
     if (!chunks.some((c) => c.topic === topic)) top3Misses.push(question);
   }
   const top3 = cases.length - top3Misses.length;
-  // Target is top-1 >= 90% with no top-3 miss. PR #92's keyword retrieval measures
-  // top-1 22/36 (61%) and top-3 27/36 (75%); these floors only stop regressions.
-  // Raise them as retrieval improves; never lower them to make a change pass.
-  assert(top1 >= 22, `top-1 ${top1}/${cases.length}: ${top1Misses.join("; ")}`);
-  assert(top3 >= 27, `top-3 ${top3}/${cases.length}: ${top3Misses.join("; ")}`);
+  // Regression set: #92 was tuned on these 36, so every case must stay a top-1 hit.
+  // It does not measure unseen questions; that needs a separate held-out set.
+  assertEquals(cases.length, 36);
+  assertEquals(top1, cases.length, `top-1 misses: ${top1Misses.join("; ")}`);
+  assertEquals(top3, cases.length, `top-3 misses: ${top3Misses.join("; ")}`);
 });
 
 Deno.test("DuBai RAG eval: server knowledge and the app's offline guides are the same file", async () => {
