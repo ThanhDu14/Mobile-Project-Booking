@@ -465,7 +465,11 @@ export const CLEANUP_STEPS = [
 export type CleanupStep = typeof CLEANUP_STEPS[number] | "finalSweep";
 type StepResult = "DONE" | "SKIPPED";
 
-const SUBCOLLECTIONS = ["favorites", "searchHistory", "aiUsage", "notifications", "ownerRevocationCommands"];
+// assistant*: DuBai (023) ledger, daily quota and rate control; the delete screen promises they go too.
+const SUBCOLLECTIONS = [
+  "favorites", "searchHistory", "aiUsage", "notifications", "ownerRevocationCommands",
+  "assistantRequests", "assistantUsage", "assistantControl",
+];
 const BATCH = 400;
 
 const isUserNotFound = (e: unknown) => e instanceof Error && e.message.includes("USER_NOT_FOUND");

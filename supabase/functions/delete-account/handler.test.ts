@@ -181,6 +181,8 @@ test("X3: confirm đúng → 200 DELETED, đơn hủy, slot xóa, users/Auth/ả
   await seedBooking("b1", { userId: ctx.uid, status: "PENDING" });
   await seedBooking("b2", { userId: ctx.uid, status: "CONFIRMED", paymentStatus: "DEPOSITED", depositAmount: 60000 });
   await seedFavorites(ctx.uid, ["v1", "v2"]);
+  const assistantDocs = ["assistantRequests/r1", "assistantUsage/20261209", "assistantControl/current"];
+  await commit(assistantDocs.map((p) => createWrite(`users/${ctx.uid}/${p}`, { seeded: true })));
   const r = await confirm(ctx);
   assertEquals([r.status, r.body], [200, { status: "DELETED" }]);
   for (const id of ["b1", "b2"]) {
@@ -192,6 +194,7 @@ test("X3: confirm đúng → 200 DELETED, đơn hủy, slot xóa, users/Auth/ả
   assertEquals(await authState(ctx.email), "GONE");
   assertEquals([...ctx.storage.objects], ["nguoi-khac/avatar_1700000000000.jpg"]);
   assertEquals(await docsIn("favorites", `users/${ctx.uid}`), []);
+  for (const p of assistantDocs) assertEquals(await get(`users/${ctx.uid}/${p}`), null);
   const del = await get(`accountDeletions/${ctx.uid}`);
   assertEquals(del?.state, "DONE");
   assert(del?.completedAt instanceof Date);
