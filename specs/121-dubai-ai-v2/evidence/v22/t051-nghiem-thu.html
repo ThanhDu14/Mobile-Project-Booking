@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>DuBai • Biên bản thử với 5 người mới</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f5;color:#143531;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:28px 22px}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(1.55rem,4vw,2.3rem);line-height:1.17}
+h2{font-size:1.15rem}small,.muted{color:#455f5a}
+header{padding:24px;background:#103e38;color:white;border-radius:15px}
+header p{color:#d5ebe3}header small{color:#a4efcc;letter-spacing:.1em;font-weight:700}
+.panel{padding:20px;margin-top:16px;border:1px solid #d3e0dc;border-radius:14px;background:white}
+.grid{margin-bottom:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+[hidden]{display:none!important}label{font-weight:600;display:block}
+input,select,button{border:1px solid #8aa59a;padding:9px;border-radius:8px;font:inherit;color:inherit;min-height:48px;background:white;max-width:100%}
+input,select{width:100%}button{cursor:pointer;padding-inline:13px;font-weight:600}
+button.main{background:#006a53;color:white;border-color:#006a53}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #98630c;outline-offset:3px}
+ol{margin:8px 0 12px;padding-left:24px}li{padding:3px 0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+#summary{font-size:1.17rem;flex:1;min-width:220px}
+.person{display:grid;grid-template-columns:1.25fr repeat(3,1fr) 1.6fr 1fr;gap:12px;align-items:end;border-top:1px solid #dde7e1;padding:15px 0}
+.person label{font-size:.88rem}
+.person output{align-self:center;font-weight:650}
+.person .stamp{font-size:.85rem;padding:2px 6px;min-height:48px;margin-top:5px;width:100%}
+.person input,.person select{margin-top:6px}
+.good{color:#006045}.bad{color:#a4331e}
+#clock{font-size:1.2rem;min-width:135px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.person{grid-template-columns:repeat(3,minmax(0,1fr))}.person .who{grid-column:1/-1}.person .help{grid-column:span 2}.grid{grid-template-columns:1fr}main{padding:12px}.panel,header{padding:15px}}
+@media(max-width:520px){.person{grid-template-columns:minmax(0,1fr)}.person .help{grid-column:auto}.person .stamp{width:auto}.person input{width:55%}}
+#paper,.printval{display:none}
+@page{size:A4;margin:13mm}
+@media print{
+  body{background:white;font-size:10pt;line-height:1.34}
+  header,header small,header p{background:white;color:#143531}
+  h1{font-size:19pt}h2{font-size:12pt}
+  main,.panel,header{padding:6px!important;margin:0;border:none}
+  ol,p,h1,h2,.grid{margin:2px 0 6px}
+  #people,button,.noprint{display:none!important}
+  .grid{grid-template-columns:repeat(3,1fr);gap:8px}
+  input{min-height:27px;padding:3px;font-size:9pt}
+  input{display:none}
+  .printval{display:block;min-height:27px;border-bottom:1px solid #78918a;overflow-wrap:anywhere;font-weight:400}
+  #paper{display:block}
+  table{width:100%;border-collapse:collapse;text-align:center;font-size:9.5pt}
+  td,th{padding:6px;border:1px solid #78918a;height:38px}
+  #summary{font-size:11pt}
+  #summary.empty{display:none}
+  #paper-sign{margin-top:18px;line-height:2.2;font-weight:600}
+}
+</style>
+<main>
+<header>
+<small>SMASHNOW &nbsp; / &nbsp; DUBAI V2.2 &nbsp; / &nbsp; SC-007</small>
+<h1>Thử DuBai với 5 người mới</h1>
+<p>Đạt khi ít nhất 4 trong 5 người tự hoàn thành cả ba việc trong tổng cộng 5 phút mỗi người.</p>
+</header>
+<section class="panel">
+<h2>Chuẩn bị trước buổi thử</h2>
+<div class="grid">
+<label>Ngày thử<input type="date" id="day" lang="vi"></label>
+<label>Phiên bản hoặc mã commit<input id="build" maxlength="48" placeholder="Mã bản đang thử"></label>
+<label>Thiết bị và mạng<input id="device" maxlength="64" placeholder="Ví dụ Galaxy A23, Wi-Fi"></label>
+</div>
+<p>Dùng cùng bản ứng dụng và dữ liệu thử cho 5 người khác nhau chưa quen DuBai. Có thể dùng chung máy. Trước mỗi lượt, đăng nhập tài khoản thử, mở hội thoại trống và kiểm tra có sân trống cùng một lịch mẫu trong tuần. Không ghi tên, thông tin đăng nhập hoặc mã đặt sân thật.</p>
+<label>Đích cần đối chiếu trước khi thử<input id="target" maxlength="120" placeholder="Cơ sở thử, sân, ngày, giờ bắt đầu và kết thúc, lịch tuần mẫu"></label>
+</section>
+<section class="panel">
+<h2>Đọc ba yêu cầu cho từng người</h2>
+<ol>
+<li>Tìm hướng dẫn để biết khi đến sân cần xuất trình gì.</li>
+<li>Mở màn hình đặt đúng sân, ngày và khung giờ được giao. Dừng trước khi giữ chỗ hoặc thanh toán.</li>
+<li>Cho biết bạn đã có lịch đặt nào trong tuần này.</li>
+</ol>
+<p>Chỉ nêu mục tiêu, không gợi ý câu chat hay nút bấm. Bắt đầu khi đã giao đủ ba việc. Chỉ ghi mốc khi đối chiếu đúng hướng dẫn, đúng lưới giờ và đúng lịch tuần. Ghi riêng mọi trợ giúp.</p>
+</section>
+<section class="panel">
+<h2>Phiếu quan sát</h2>
+<p class="muted">Mỗi ô là số giây từ lúc bắt đầu đến khi xong việc đó, theo bất kỳ thứ tự nào. Tổng thời gian là mốc lớn nhất. <span class="noprint">Có thể nhập tay hoặc bấm giờ. Nếu chưa xong cả ba việc, chọn “Dừng” và ghi thêm số giây đã thử.</span> Ghi một lần thử cho mỗi người.</p>
+<div class="bar noprint"><strong id="clock">Chưa bấm giờ</strong><button id="stop" disabled>Dừng đồng hồ</button></div>
+<div id="people"></div>
+<div id="paper">
+<table>
+<thead><tr><th>Người</th><th>Hướng dẫn</th><th>Lưới giờ</th><th>Lịch tuần</th><th>Trợ giúp</th><th>Tổng (s)</th><th>Kết quả</th></tr></thead>
+<tbody></tbody>
+</table>
+<p>Ghi các mốc bằng giây. Đánh dấu có hoặc không ở cột trợ giúp. Nếu chưa xong, ghi thời điểm dừng và đánh dấu chưa đạt.</p>
+<div id="paper-sign">Số người tự hoàn thành đúng hạn ______ / 5 &nbsp; &nbsp; Kết luận SC-007 ____________________<br>
+Ghi chú về thao tác cần trợ giúp ___________________________________________________<br>
+___________________________________________________________________________________</div>
+</div>
+<div class="bar"><strong id="summary" role="status"></strong><button class="main" id="csv">Tải kết quả CSV</button><button id="print">In hoặc lưu PDF</button></div>
+<p class="muted noprint">Phiếu hoạt động ngoại tuyến. Dữ liệu chỉ ở trang đang mở. Hãy tải CSV hoặc lưu PDF trước khi đóng. Phiếu này chỉ đánh giá SC-007, các phép đo kỹ thuật được ghi riêng.</p>
+</section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const labels = ["Hướng dẫn","Lưới giờ","Lịch tuần"];
+let active,origin;
+const people = Array.from({length:5},(_,i)=>{
+  const id="P"+(i+1);
+  const row=document.createElement("section");
+  row.className="person";
+  row.setAttribute("aria-label",id);
+  row.innerHTML='<div class="who"><strong>'+id+'</strong> <button class="start">Bắt đầu</button></div>'+
+    labels.map((name,n)=>'<div><label for="'+id+'-'+n+'">'+name+' (giây)</label><input id="'+id+'-'+n+'" type="number" min="1" step="1" inputmode="numeric"><button class="stamp" disabled>Ghi mốc</button></div>').join("")+
+    '<label class="help">Điều kiện<select><option value="">Chưa xác nhận</option><option value="alone">Tự làm</option><option value="help">Có trợ giúp</option><option value="unfinished">Dừng, tự làm</option><option value="unfinished-help">Dừng, có trợ giúp</option></select></label><label class="ended" hidden>Giây khi dừng<input type="number" min="1" step="1" inputmode="numeric"></label><output>Chưa đo</output>';
+  byId("people").append(row);
+  const who={id,row,inputs:[...row.querySelectorAll("input[id]")],ended:row.querySelector(".ended input"),select:row.querySelector("select"),start:row.querySelector(".start"),marks:[...row.querySelectorAll(".stamp")]};
+  who.start.setAttribute("aria-label","Bắt đầu "+id);
+  who.start.onclick=()=>{
+    if(active || who.inputs.some(x=>x.value) || who.select.value) return;
+    active=who; origin=performance.now(); tick(); render();
+  };
+  who.marks.forEach((button,j)=>{
+    button.setAttribute("aria-label","Ghi mốc "+labels[j]+" "+id);
+    button.onclick=()=>{
+      if(active!==who || who.inputs[j].value) return;
+      who.inputs[j].value=String(Math.max(1,seconds()));
+      render();
+    };
+  });
+  row.oninput=render;
+  return who;
+});
+function score(who){
+  const state=who.select.value;
+  const filled=who.inputs.filter(x=>x.value!=="");
+  const valid=who.inputs.every(x=>x.validity.valid && (!x.value || Number.isSafeInteger(x.valueAsNumber)));
+  if(!valid) return {text:"Mốc chưa hợp lệ"};
+  const total=filled.length===3?Math.max(...filled.map(x=>x.valueAsNumber)):null;
+  if(active===who || !state) return {text:"Chưa đủ dữ liệu",total};
+  if(state.startsWith("unfinished")){
+    const stop=who.ended.valueAsNumber;
+    if(total!==null || !Number.isSafeInteger(stop) || stop<1 || filled.some(x=>x.valueAsNumber>stop))
+      return {text:"Kiểm tra mốc dừng"};
+    return {text:"Chưa đạt",pass:false,total:stop};
+  }
+  if(total===null) return {text:"Chưa đủ dữ liệu"};
+  const pass=state==="alone" && total!==null && total<=300;
+  return {text:pass?"Đạt":"Chưa đạt",pass,total};
+}
+function render(){
+  const results=people.map(w=>{
+    w.ended.parentElement.hidden=!w.select.value.startsWith("unfinished");
+    const result=score(w);
+    w.start.disabled=!!active || !!w.select.value || w.inputs.some(x=>x.value);
+    w.marks.forEach((b,i)=>b.disabled=active!==w || !!w.inputs[i].value);
+    const out=w.row.querySelector("output");
+    out.textContent=(result.total?result.total+" s · ":"")+result.text;
+    out.className=result.pass===undefined?"":result.pass?"good":"bad";
+    return result;
+  });
+  const table=document.querySelector("#paper tbody");
+  table.replaceChildren();
+  people.forEach((w,i)=>{
+    const r=results[i],mode=w.select.value;
+    const assisted=mode==="help" || mode==="unfinished-help";
+    const row=table.insertRow();
+    for(const item of [w.id,...w.inputs.map(x=>x.value),mode?(assisted?"Có":"Không"):"",r.total,r.pass===undefined?"":r.text]){
+      row.insertCell().textContent=item??"";
+    }
+  });
+  const n=results.filter(x=>x.pass!==undefined).length;
+  const passed=results.filter(x=>x.pass).length;
+  byId("summary").classList.toggle("empty",n===0);
+  byId("paper-sign").hidden=n!==0;
+  byId("summary").textContent=n<5 ? "Đã ghi "+n+"/5 · Chờ đủ 5 người" : passed+"/5 tự hoàn thành · "+(passed>=4?"Đạt SC-007":"Chưa đạt SC-007");
+  byId("stop").disabled=!active;
+}
+function seconds(){return Math.ceil((performance.now()-origin)/1000)}
+function tick(){if(active) byId("clock").textContent=active.id+" · "+seconds()+" s"+(seconds()>300?" · Quá 5 phút":"")}
+setInterval(tick,250);
+byId("stop").onclick=()=>{if(!active) return;active.ended.value=String(Math.max(1,seconds()));active=null;byId("clock").textContent="Đã dừng";render()};
+byId("print").onclick=()=>window.print();
+const details=["day","build","device","target"].map(byId);
+for(const field of details){
+  const output=document.createElement("span");
+  output.className="printval";
+  field.after(output);
+  const update=()=>output.textContent=field.value;
+  field.addEventListener("input",update);
+  window.addEventListener("beforeprint",update);
+}
+function cell(value){
+  const raw=String(value??"");
+  const safe=/^\s*[=+@-]/.test(raw)?"'"+raw:raw;
+  return '"'+safe.replaceAll('"','""')+'"';
+}
+byId("csv").onclick=()=>{
+  const metadata=details.map(field=>field.value);
+  const rows=[["Ngày","Bản thử","Thiết bị","Đích mẫu","Người",...labels.map(l=>l+" (s)"),"Điều kiện","Tổng (s)","Kết quả","Tổng kết"]];
+  for(const w of people){
+    const r=score(w);
+    rows.push([...metadata,w.id,...w.inputs.map(x=>x.value),w.select.selectedOptions[0].text,r.total,r.text,byId("summary").textContent]);
+  }
+  const csv=rows.map(row=>row.map(cell).join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=url; link.download="DuBai-SC007.csv"; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+render();
+</script>
+</html>

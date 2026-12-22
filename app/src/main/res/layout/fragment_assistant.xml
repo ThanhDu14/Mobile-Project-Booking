@@ -28,7 +28,7 @@
     </FrameLayout>
     <LinearLayout android:id="@+id/loadingRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:visibility="gone">
         <com.google.android.material.progressindicator.CircularProgressIndicator android:layout_width="24dp" android:layout_height="24dp" app:indicatorSize="20dp" app:trackThickness="2dp" android:indeterminate="true" />
-        <TextView android:id="@+id/loadingText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
+        <TextView android:id="@+id/loadingText" android:accessibilityLiveRegion="polite" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
     </LinearLayout>
     <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
     <LinearLayout android:id="@+id/manualActions" android:layout_width="match_parent"
@@ -60,7 +60,7 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/composer" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:gravity="bottom" android:background="@color/sn_surface_raised">
         <com.google.android.material.textfield.TextInputLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="@string/assistant_input_hint" app:boxCornerRadiusTopStart="24dp" app:boxCornerRadiusTopEnd="24dp" app:boxCornerRadiusBottomStart="24dp" app:boxCornerRadiusBottomEnd="24dp">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:maxLines="3" android:inputType="textCapSentences|textMultiLine" android:imeOptions="actionSend" android:saveEnabled="false" />
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input" android:nextFocusForward="@id/send" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:maxLines="3" android:inputType="textCapSentences|textMultiLine" android:imeOptions="actionSend" android:saveEnabled="false" />
         </com.google.android.material.textfield.TextInputLayout>
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/send"

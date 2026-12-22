@@ -73,6 +73,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 69 | 2026-12-19 | DuBai V2.1 T030, chuẩn bị kết nối Gemini và đo Wi-Fi trên A54 | 02, 04, 06 |
 | 70 | 2026-12-22 | DuBai V2.2, khắc phục các lỗi trong review PR #92 và kiểm thử hồi quy | 02, 04, 06 |
 | 71 | 2026-12-22 | Điều tra timeout Gemini, cải thiện dự phòng và đo lại DuBai V2.2 trên Galaxy A23 | 02 |
+| 72 | 2026-12-22 | Kiểm thử kỹ thuật T051, T052 và phiếu nghiệm thu DuBai V2.2 | 02 |
 
 
 
@@ -3069,3 +3070,33 @@ Triển khai DuBai V2.2 theo lộ trình đã đề xuất, ưu tiên P0 và P1,
 - [Đo 50 lượt trên A23 qua Wi-Fi](../../specs/121-dubai-ai-v2/evidence/v22/a23/timeout-retest.md) với handler tại máy và Gemini 3.5 Flash Lite thật. Đạt 30/30 lượt không gọi AI, 15/20 lượt có kết quả Gemini mới đúng so với 4/20 trước đó. G1 đạt 3/5, S1 đạt 4/5, G2 đạt 3/5, S2 đạt 5/5. Một vòng đạt đủ 4/4. Hai lượt S1 thành công cần hơn 5 giây cho bước sinh.
 - Còn 3 timeout chưa nhận tiêu đề và 2 lỗi HTTP 503. Cả 5 lượt hiển thị đúng dự phòng trong 1.773–7.386 ms. Mỗi mã hỗ trợ chỉ có một COUNT và một GENERATE. Tất cả 50 lượt có kết quả hoặc thao tác phù hợp trong 10 giây. Chỉ 45/50 đúng cả nguồn theo kịch bản nên `wifiSample` và SC-004 vẫn chưa đạt. Chưa đủ dữ liệu để kết luận mức cải thiện ổn định.
 - Đã gỡ cả hai gói thử, kiểm tra cổng và Gradle daemon đã đóng. Dùng dữ liệu thử, chưa deploy, push hoặc xác minh trên Supabase đang vận hành. T051 và T052 còn mở.
+
+<a id="mp72"></a>
+## Mục 72. Kiểm thử tự động T051, T052 và phiếu nghiệm thu DuBai V2.2
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` từ `b14f2af5` |
+
+### Yêu cầu và phạm vi
+
+Triển khai phần kỹ thuật của T051, T052, kiểm tra CPU trước Gradle và chuẩn bị phiếu cho năm người mới. Dùng ứng dụng thử riêng trên Galaxy A23 và dữ liệu giả. Không ghi giao dịch, không bật TalkBack hay đổi mạng của chủ thiết bị.
+
+### T051
+
+- Dùng chung xử lý gửi từ ô nhập và nút gửi. Khi nút bị khóa, giữ bản nháp. Thêm nhãn thao tác theo tiêu đề thẻ, thông báo trạng thái tải cho công cụ trợ năng và kiểm tra kích thước thực theo cả hai chiều.
+- [Phiếu ngoại tuyến](../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.html) có đồng hồ, ba mốc cho từng người P1–P5, cờ trợ giúp, xử lý khi dừng, chấm đủ năm người và xuất CSV. Có [bản in A4](../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.pdf). Kiểm thử biểu mẫu bằng dữ liệu giả trên Chromium gồm ngưỡng 300/301 giây, người được giúp, dừng sớm và xuất dữ liệu. Không tạo kết quả thay người thật.
+- Kiểm tra trước từng lần chạy Gradle, CPU rảnh 80%, 80%, 78%, RAM khả dụng 7.454, 7.702, 7.560 MiB, không ghi ra swap trong lúc đo. Dựng tuần tự một worker, lần lượt 11 phút 08 giây, 8 phút 59 giây và 32 giây. Hai lần chạy JVM đầy đủ đạt 1.953/1.953, có 131 ca DuBai. Lần cuối sau thay đổi XML, Gradle báo tác vụ JVM đã cập nhật.
+- Trên A23, phép đo bàn phím ban đầu so khớp tuyệt đối nên báo sai khi vùng nhìn thấy rộng hơn ô nhập. Đổi sang kiểm tra bao trọn ở nhiều lần đo ổn định. Phát hiện lỗi thực ở tin ngắn có hai thẻ, nút cao 106 rồi 128 px so với tối thiểu 135 px. Đã sửa cách cấp chiều rộng cho thẻ và nhóm thao tác.
+- Lần cuối đạt 7/7 trên Galaxy A23 Android 14 trong 17,63 giây. 16 ảnh ở bốn cấu hình trùng bộ đã lưu. Ô nhập và nút gửi cách bàn phím thật lần lượt 34 và 45 px. Kiểm tra tới lệnh mở lưới đúng sân, ngày và giờ, chưa đo lưới thực. Đã gỡ hai APK thử.
+
+### T052
+
+- [Đối chiếu SC-001–007 và các điều kiện dừng, phục hồi](../../specs/121-dubai-ai-v2/evidence/v22/acceptance.md). Đạt 179/179 kiểm thử Deno với Firebase Emulator. Chạy tại máy bước kiểm tra CI mới đạt 13 ca Python và 3 ca Deno cho bộ chấm. Không dùng Gemini trong job tự động này.
+- [Bộ 150 câu](../../specs/121-dubai-ai-v2/evidence/v22/sc005.md) giữ nguyên dữ liệu và đáp án. Đạt 69/80 câu người chơi theo lớp, 30/30 hướng dẫn, 40/40 kiểm tra từ chối hoặc tách ý. Trong 10 câu bắt buộc có kết quả Gemini mới, 8 câu đạt. Chưa đạt SC-005.
+- 42 lượt qua handler tại máy với dữ liệu thử, một lượt FIXED, 41 lượt Gemini 3.5 Flash Lite thật. Không gửi lại câu đã trượt. Ghi nhận 5 timeout, 3 HTTP 503 và 3 lỗi diễn giải ở search6, suggest15, availability15. Mẫu này độc lập với 45/50 Wi-Fi của SC-004.
+- T051 và T052 vẫn mở. Cần nghe TalkBack, kiểm tra bàn phím đủ cấu hình, đo danh sách và lưới qua 4G, đếm bước trọn luồng và thử với 5 người mới. PR #92 còn yêu cầu thay đổi, ba job của b14f2af5 đã đạt. Kết quả ở trên được ghi trước khi đẩy mã lên PR #92. Chưa triển khai V2.2 lên Supabase. Chưa có hậu kiểm vận hành 022/023 sau phát hành.

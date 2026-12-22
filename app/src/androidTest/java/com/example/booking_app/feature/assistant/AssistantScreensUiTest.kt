@@ -14,6 +14,10 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
+import com.example.booking_app.feature.assistant.domain.AssistantCard
+import com.example.booking_app.feature.assistant.ui.bindAssistantComposer
 import com.example.booking_app.databinding.FragmentAssistantBinding
 import com.example.booking_app.feature.assistant.domain.AssistantMessage
 import com.example.booking_app.feature.assistant.ui.AssistantMessageAdapter
@@ -111,7 +115,25 @@ class AssistantScreensUiTest {
                 }
                 // Exercise layout constraints separately from Fragment state transitions.
                 val b = FragmentAssistantBinding.bind(assistantView)
+                val minTouch = themed.resources.getDimensionPixelSize(R.dimen.touch_min)
+                assertTrue(minTouch >= dp(themed, 48))
+                fun checkTargets(vararg views: View) {
+                    for (view in views) {
+                        assertTrue("Target ${view.id} is ${view.width}x${view.height} at ${widthDp}dp, need $minTouch, view min ${view.minimumHeight}",
+                            view.isVisible && view.width >= minTouch && view.height >= minTouch)
+                    }
+                }
+                // Re-measure the same UI with 320dp occupied by an on-screen keyboard.
+                val shortHeight = dp(themed, 480)
                 fun snapshot(suffix: String) {
+                    assistantView.measure(widthSpec, View.MeasureSpec.makeMeasureSpec(shortHeight, View.MeasureSpec.EXACTLY))
+                    assistantView.layout(0, 0, assistantView.measuredWidth, shortHeight)
+                    assertTrue("Clipped composer $widthDp $suffix", b.composer.bottom <= shortHeight)
+                    checkTargets(b.input, b.send)
+                    if (b.manualActions.isVisible) {
+                        checkTargets(b.manualSearch, b.manualBookings, b.retryQuestion)
+                        assertTrue(b.retryQuestion.bottom <= b.topicScroll.top)
+                    }
                     assistantView.measure(widthSpec, heightSpec)
                     assistantView.layout(0, 0, assistantView.measuredWidth, assistantView.measuredHeight)
                     assertTrue(b.messages.height > 0 && b.composer.bottom <= assistantView.height)
@@ -126,6 +148,20 @@ class AssistantScreensUiTest {
                     bitmap.recycle()
                 }
                 snapshot("")
+                checkTargets(b.options, b.close, b.search, b.bookings, b.guideBooking, b.guideQr,
+                    b.guidePayment, b.guideMap, b.guideCancel, b.guideHelp)
+                assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, b.loadingText.accessibilityLiveRegion)
+                val sends = mutableListOf<String>()
+                b.bindAssistantComposer { sends.add(it) }
+                b.input.setText("Tìm sân")
+                b.send.isEnabled = false
+                b.input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
+                assertTrue(sends.isEmpty())
+                assertEquals("Tìm sân", b.input.text.toString())
+                b.send.isEnabled = true
+                b.input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
+                assertEquals(listOf("Tìm sân"), sends)
+                assertTrue(b.input.text.isNullOrEmpty())
                 b.empty.isVisible = false
                 b.messages.layoutManager = LinearLayoutManager(themed)
                 fun showMessage(fromUser: Boolean, text: String) {
@@ -162,6 +198,28 @@ class AssistantScreensUiTest {
                 snapshot("-result")
                 assertEquals(1, b.messages.childCount)
                 assertTrue(b.messages.getChildAt(0).bottom <= b.messages.height)
+                val clicks = mutableListOf<AssistantAction>()
+                val adapter = AssistantMessageAdapter { clicks.add(it) }
+                val cards = listOf("Cơ sở thử A", "Cơ sở thử B").mapIndexed { i, title ->
+                    AssistantCard(title, "Sân thử", AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = "v$i"))
+                }
+                val manual = AssistantAction(AssistantActionKind.OPEN_SEARCH)
+                adapter.submitList(listOf(AssistantMessage(conversationId = "demo", fromUser = false,
+                    text = "Kết quả tìm sân", cards = cards, actions = listOf(manual))))
+                val holder = adapter.createViewHolder(b.messages, 0)
+                adapter.bindViewHolder(holder, 0)
+                holder.itemView.measure(widthSpec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                holder.itemView.layout(0, 0, holder.itemView.measuredWidth, holder.itemView.measuredHeight)
+                for ((i, card) in cards.withIndex()) {
+                    val button = holder.binding.cards.getChildAt(i).findViewById<MaterialButton>(R.id.action)
+                    checkTargets(button)
+                    assertTrue(button.contentDescription.toString().contains(card.title))
+                    assertTrue(button.performClick())
+                }
+                val more = holder.binding.actions.getChildAt(0)
+                checkTargets(more)
+                assertTrue(more.performClick())
+                assertEquals(cards.map { it.action } + manual, clicks)
             }
 
             val minTouchPx = dp(themed, 48)

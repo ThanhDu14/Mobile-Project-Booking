@@ -199,7 +199,56 @@ Mỗi nhóm có ít nhất một câu cho từng nhãn phụ gồm không dấu,
 
 Kiểm tra điện thoại và w600dp, mỗi loại ở chế độ sáng và tối. Xác minh đủ bốn trạng thái, thông báo tiếng Việt từ resource, nội dung không bị bàn phím che, mô tả icon, vùng chạm ít nhất 48dp và thứ tự đọc bằng TalkBack. Trên 4G, danh sách và lưới giờ phải tải dưới 3 giây, luồng đặt sân tối đa 5 bước. Dùng dữ liệu giả để chụp minh chứng đã lọc. Kiểm tra riêng cả trường hợp hết hạn và nút thử lại.
 
-Ghi kết quả thủ công vào [biên bản T051](evidence/v21/a54/README.md). Tính thời gian cả ba việc cùng lúc cho từng người, không cộng các lần thử lại từ người khác.
+Ghi kết quả thủ công vào [biên bản T051 V2.2](evidence/v22/acceptance.md). Tính thời gian cả ba việc cùng lúc cho từng người, không cộng các lần thử lại từ người khác.
+
+### T051 · Giao diện và năm người mới
+
+Dùng cặp APK đã dựng ở mục “Chạy trên máy ít tài nguyên”. Nếu vừa sửa mã Android, kiểm tra CPU và bộ nhớ rồi dựng lại APK trước khi đặt `DUBAI_QA_APK_PAIR`. Chỉ chạy trên thiết bị thử đã mở khóa. Giữ bàn phím mềm khả dụng và không đổi ứng dụng trong lúc chạy.
+
+```bash
+tmp=$(mktemp -d)
+bash scripts/qa/dubai-device.sh t051 "$tmp/captures"
+```
+
+Lệnh `t051` cài một lần, chạy 7 ca, lưu 16 ảnh vào thư mục mới rồi gỡ hai gói thử. Có thể thay `t051` bằng một trong ba nhóm sau để điều tra riêng.
+
+- `screens` cần thư mục đích chưa tồn tại. Chạy bốn tổ hợp 360dp và 600dp sáng/tối, đo vùng chạm, kiểm tra nhãn thẻ, khóa gửi và kích thước khi thu vùng hiển thị còn 480dp. Phân biệt thử bố cục với thử bàn phím thật.
+- `keyboard` mở bàn phím hệ thống trong Activity cô lập. Kiểm tra ô nhập, nút gửi và nút thẻ trên mép bàn phím. Gửi câu hỏi thử qua hành động IME, đối chiếu lệnh mở lưới đúng cơ sở, sân, ngày và giờ. Bộ đọc dùng dữ liệu giả. Dừng ở lệnh điều hướng, chưa chứng minh lưới thực tải xong hoặc luồng đầy đủ có tối đa 5 bước.
+- `v22` chạy ba ca tra cứu sau timeout, hết phiên và xếp hạng đúng quận. Không ghi đè ứng dụng chính.
+
+Dùng [phiếu bấm giờ ngoại tuyến](evidence/v22/t051-nghiem-thu.html) hoặc [phiếu in A4](evidence/v22/t051-nghiem-thu.pdf). Tải tệp HTML rồi mở bằng trình duyệt nếu xem từ GitHub. Ghi một dòng cho mỗi người, không ghi tên, email, tài khoản hay dữ liệu lịch thật. Đọc yêu cầu, bấm **Bắt đầu**, ghi mốc khi mỗi việc hoàn tất, rồi **Dừng đồng hồ** và chọn điều kiện. Có thể điền số giây bằng tay. Thời gian là mốc cuối tính từ lúc giao đủ ba việc. Người được giúp, quá 300 giây hoặc phải dừng trước khi xong đều chưa đạt. Chỉ tổng kết khi đủ 5 người, cần 4 người đạt. Tải CSV trước khi đóng trang. Kiểm tra giao diện phiếu bằng `node scripts/qa/test-dubai-form.cjs` khi máy có Playwright và Chromium. Truyền thêm đường dẫn PDF chưa tồn tại nếu cần in lại phiếu trống.
+
+### T052 · Đối chiếu bộ 150 câu
+
+Không sửa `scripts/testdata/assistant/v2-questions.json` để cải thiện điểm. Lấy XML của lần chạy đầy đủ `testDebugUnitTest` trên cùng mã nguồn. Dùng `app/build/test-results/testDebugUnitTest` nếu Gradle dùng thư mục mặc định. Đặt biến `JVM_RESULTS` nếu đã dùng thư mục dựng riêng. Ghi XML khi chạy Deno, hoặc chạy lại ba tệp dùng để kiểm tra trước khi đo như dưới đây.
+
+```bash
+set -eu
+umask 077
+logs=$(mktemp -d)
+python3 -B -m unittest discover -s scripts/qa -p 'test_dubai_*.py'
+deno test --allow-env=FIREBASE_PROJECT_ID scripts/qa/dubai-sc005.test.ts
+(cd supabase/functions && deno test -A --junit-path "$logs/deno.xml" \
+  ai-search-parse/assistant-{common-questions,knowledge,handler}.test.ts)
+bash scripts/qa/dubai-local.sh fake
+```
+
+Lệnh sau dùng Gemini thật và có thể tốn hạn mức. 42 câu công khai qua handler gồm 28 câu INTERPRET, 10 GEMINI và 4 câu hỏi lại. Dùng cơ sở dữ liệu trong bộ nhớ, không gửi lịch sử cá nhân, không tự chạy lại khi trượt. Mỗi lượt xử lý tuần tự. Khi thiếu quyền hoặc bị giới hạn dịch vụ, giữ log và xác định nguyên nhân trước khi thử lại.
+
+```bash
+echo '55eefe0910ca8eb4ae1c07e0d6bed6e635989a8523f16c98c0e65025fd754e48  scripts/testdata/assistant/v2-questions.json' | sha256sum -c -
+live_status=0
+env -u GEMINI_API_KEY deno run --no-prompt \
+  --allow-env=FIREBASE_PROJECT_ID,GEMINI_API_KEY --env-file=supabase/.env.dubai-local \
+  --allow-net=generativelanguage.googleapis.com:443 scripts/qa/dubai-sc005.ts live \
+  > "$logs/live.jsonl" || live_status=$?
+echo "Mã thoát khi đo $live_status"
+python3 -B scripts/qa/dubai_acceptance.py \
+  --jvm "${JVM_RESULTS:-app/build/test-results/testDebugUnitTest}" \
+  --deno "$logs/deno.xml" --live "$logs/live.jsonl" --report "$logs/sc005.md"
+```
+
+Đợt đo trả mã khác 0 nếu có lượt trượt. Vẫn chạy bộ tổng hợp với đúng tệp của lần đó. Công cụ từ chối mẫu thiếu, trùng hoặc sai thứ tự, lỗi kiểm thử bắt buộc và dấu hiệu gọi lại. Báo cáo mới trả mã 1 nếu không đạt ngưỡng. Đọc kết quả theo nhu cầu, cách xử lý và nhãn. Kiểm tra giao diện, 4G, người mới và môi trường đã triển khai cần bằng chứng độc lập.
 
 ## 9. Đối chiếu trước khi đóng mốc
 

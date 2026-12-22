@@ -510,3 +510,14 @@ Sau phiên chạy tại máy, ADB nhận Galaxy A23 (SM-A235F, Android 14). [Chi
 - Đạt 179/179 Deno, 8/8 Python, kiểm tra kiểu backend và 36/36 câu truy xuất đúng chủ đề đầu tiên. Trên A23 đạt 3/3 ca hồi quy và 4/4 câu USB với provider giả.
 - Wi-Fi với handler tại máy và Gemini thật đạt **45/50, chưa đạt SC-004**. Đạt 30/30 lượt không gọi Gemini. Kết quả đúng từ Gemini tăng từ 4/20 lên 15/20 trong hai mẫu, trong đó S2 từ 0/5 lên 5/5. Có một vòng đạt đủ 4/4. Còn 3 timeout trong GENERATE trước khi nhận tiêu đề HTTP và 2 HTTP 503.
 - Cả 5 lượt lỗi có dự phòng đúng trong 1.773–7.386 ms. Từng lượt vẫn được đánh dấu trượt nguồn Gemini. Cả 20 mã hỗ trợ đều chỉ có một COUNT và một GENERATE. Không gộp hai mẫu hoặc thay thế kết quả T030 cũ. Chưa xác nhận trên môi trường triển khai. T051 và T052 còn mở.
+
+<a id="t051-t052"></a>
+## T051 và T052 · Kiểm thử tự động ngày 22/12/2026
+
+[Đối chiếu SC-001–007](evidence/v22/acceptance.md) · [Báo cáo 150 câu](evidence/v22/sc005.md) · [Phiếu ngoại tuyến](evidence/v22/t051-nghiem-thu.html) · [Bản in A4](evidence/v22/t051-nghiem-thu.pdf)
+
+- **T051 đạt 7/7 ca tự động trên Galaxy A23.** Đã sửa lỗi nút thao tác dưới 48dp khi tin nhắn ngắn có hai thẻ. 16 ảnh của bốn tổ hợp 360dp và 600dp sáng/tối trùng bộ A23 đã lưu. Kiểm tra bàn phím hệ thống đến lệnh mở lưới đúng sân, ngày và giờ. Bộ JVM đạt 1.953/1.953, trong đó 131 ca DuBai.
+- **SC-005 chưa đạt.** Bộ cố định cho 69/80 câu người chơi đúng theo các lớp kiểm tra, cần 76/80. Chỉ 8/10 câu bắt buộc nhận được kết quả Gemini mới đúng yêu cầu. Đạt 30/30 hướng dẫn, 40/40 ca từ chối hoặc tách ý. Đã kiểm tra 10 cặp xử lý trực tiếp.
+- Qua handler tại máy, 42 câu có 42 mã hỗ trợ riêng. Một câu hỏi khu vực dùng FIXED. Có 41 lần gọi Gemini thật, trong đó 5 timeout, 3 HTTP 503 và 3 phản hồi sai tiêu chí. Giữ toàn bộ lượt trượt. Kết quả này độc lập với mẫu SC-004 Wi-Fi 45/50 và với V2.1 trên A54.
+- Đạt 179/179 kiểm thử Deno của ai-search-parse với Firebase Emulator. Kiểm tra thêm 13 ca Python và 3 ca Deno cho công cụ QA. Bước CI mới chỉ chạy các kiểm thử ngoại tuyến. Kiểm tra phiếu bằng Chromium với dữ liệu mô phỏng, không tính vào SC-007.
+- **T051 và T052 còn mở.** Chưa có kết quả từ năm người mới. Xem các phép đo trên thiết bị, phần cần thực hiện thủ công và điều kiện dừng, phục hồi trong biên bản. Chưa deploy V2.2 hoặc xác nhận vận hành sau phát hành.

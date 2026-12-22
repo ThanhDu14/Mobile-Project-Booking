@@ -65,3 +65,9 @@ DuBai có thể hỏi tiếp ngày, giờ và đơn vị giá, kiểm tra tổng
 - Với “Kiếm sân gần trường”, DuBai hỏi khu vực. Khi mở thẻ đặt sân có khung giờ, ứng dụng kiểm tra lại còn sân trống suốt khung giờ đó.
 
 Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và phạm vi chưa nghiệm thu.
+
+### Kiểm tra T051 và T052
+
+[Biên bản kỹ thuật](../../../specs/121-dubai-ai-v2/validation.md#t051-t052) · [Kết quả bộ 150 câu](../../../specs/121-dubai-ai-v2/evidence/v22/sc005.md) · [Phiếu cho năm người mới](../../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.html)
+
+Nút mở sân có nhãn gồm thao tác và tên trên thẻ. Khi đang chờ, phím gửi không gửi thêm hoặc xóa phần đang soạn. Chưa nghiệm thu người dùng mới, TalkBack, tải qua 4G hay số bước đặt sân trọn luồng.

@@ -115,6 +115,11 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-v15
 
+      - name: Kiểm thử bộ chấm DuBai ngoại tuyến
+        run: |
+          python3 -B -m unittest discover -s scripts/qa -p 'test_dubai_*.py'
+          deno test --no-lock --deny-net --allow-env=FIREBASE_PROJECT_ID scripts/qa/dubai-sc005.test.ts
+
       - name: Kiểm tra kiểu TypeScript
         working-directory: supabase/functions
         run: deno check .

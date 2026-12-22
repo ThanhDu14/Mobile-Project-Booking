@@ -129,7 +129,14 @@ class AssistantV2Test {
         assertEquals(0, errors)
     }
 
-    private suspend fun exercise(remote: AssistantLocalModule?, index: Int = 0, wifi: AssistantLocalModule? = null) {
+    @Test fun keyboardSendAndCardLeadToTheRequestedGrid() = runBlocking {
+        org.junit.Assume.assumeTrue(isolatedFixtureContext().packageName == "com.example.booking_app.adminlocal")
+        screen = AssistantProbeScreen()
+        exercise(null, keyboard = true)
+    }
+
+    private suspend fun exercise(remote: AssistantLocalModule?, index: Int = 0,
+                                 wifi: AssistantLocalModule? = null, keyboard: Boolean = false) {
         val context = isolatedFixtureContext()
         check(context.packageName == "com.example.booking_app.adminlocal")
         val catalog = JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json").bufferedReader().use { it.readText() })
@@ -154,9 +161,18 @@ class AssistantV2Test {
             override suspend fun clear(uid: String) = Unit
         }
         var offline = false
+        val day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1)
+        var validated: AssistantAction? = null
         val reader = object : AssistantReader {
             override suspend fun activeDistrictId(number: String) = if (number == "12") "q12" else null
             override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                if (keyboard) {
+                    check(patch.venueQuery == "Cơ sở A" && patch.courtLabel == "Sân 1")
+                    val action = AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = "v1", courtId = "c1",
+                        date = requireNotNull(patch.date).replace("-", ""), startTime = patch.startTime, endTime = patch.endTime)
+                    return AssistantPresentation.create("Kết quả thử",
+                        cards = listOf(AssistantCard("Cơ sở A", "Sân 1", action)), sourceVersion = "040", complete = true)
+                }
                 val network = wifi ?: remote
                 if (network != null) {
                     val rows = network.candidates(patch.districtId, patch.priceMax)
@@ -178,12 +194,31 @@ class AssistantV2Test {
                 return AssistantPresentation.create("${patch.districtId ?: "all"}-${options.limit}", sourceVersion = "020", complete = true)
             }
             override suspend fun myBookings(period: String?) = error("Unexpected read")
-            override suspend fun validateAction(action: AssistantAction) = false
+            override suspend fun validateAction(action: AssistantAction): Boolean {
+                if (!keyboard) return false
+                check(validated == null)
+                validated = action
+                return true
+            }
         }
         val vm = AssistantViewModel(remote ?: api, history, reader, AssistantGuideProvider { catalog }, session, mode, AssistantHistoryOperationCoordinator())
         try {
             withTimeout(if (wifi != null && remote == null) 320_000L else 10_000L) {
                 vm.uiState.first { it.guidesReady && it.usageKnown && !it.guest }
+                if (keyboard) {
+                    val date = day.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", java.util.Locale.ROOT))
+                    val action = requireNotNull(screen).verifyKeyboardAndCard(vm,
+                        "Sân 1 tại Cơ sở A ngày $date từ 18h đến 20h còn trống không?")
+                    assertEquals(validated, action)
+                    assertEquals(AssistantActionKind.OPEN_BOOKING_GRID, action.kind)
+                    assertEquals("v1", action.venueId)
+                    assertEquals("c1", action.courtId)
+                    assertEquals(day.toString().replace("-", ""), action.date)
+                    assertEquals("1800", action.startTime)
+                    assertEquals("2000", action.endTime)
+                    assertEquals(0, calls)
+                    return@withTimeout
+                }
                 suspend fun sample(group: String, question: String, expected: String) {
                     val (answer, elapsed) = requireNotNull(screen).send(vm, question)
                     val ok = when {

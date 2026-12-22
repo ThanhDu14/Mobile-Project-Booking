@@ -130,3 +130,9 @@ Giữ 48/52 mục đã có bằng chứng. Xem [đợt kiểm tra bổ sung](val
 ## Kết quả sau T030 ngày 19/12/2026
 
 [50/52 mục đã đạt](validation.md#t030-1912). T030 đạt 21/21 ca dự phòng, đối chiếu 14 ca có dữ liệu ở tầng ViewModel và 50/50 lượt Wi-Fi đến khung hình trên A54. Xem cả mẫu 49/50 có lỗi 503 và các lần đo bị ngắt. Còn T051 và T052.
+
+## Kết quả T051 và T052 ngày 22/12/2026
+
+[Biên bản V2.2](validation.md#t051-t052) · [Phiếu bấm giờ](evidence/v22/t051-nghiem-thu.html) · [Bảng SC-005](evidence/v22/sc005.md)
+
+Vẫn 50/52 mục. T051 còn thử người mới, TalkBack, kiểm tra đủ tổ hợp bàn phím, 4G và số bước trọn luồng. T052 còn các tiêu chí thiếu bằng chứng hoặc chưa đạt, review, merge và hậu kiểm 022/023 sau khi phát hành được phép.

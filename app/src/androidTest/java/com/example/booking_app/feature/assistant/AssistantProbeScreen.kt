@@ -7,6 +7,10 @@ import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import androidx.core.view.doOnPreDraw
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import com.example.booking_app.feature.assistant.ui.bindAssistantComposer
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.booking_app.R
@@ -44,6 +48,85 @@ internal class AssistantProbeScreen : AutoCloseable {
             activity.setContentView(binding.root)
         }
         instrumentation.waitForIdleSync()
+    }
+
+    /** The isolated Activity ends at the navigation effect. Never open a real booking. */
+    suspend fun verifyKeyboardAndCard(vm: AssistantViewModel, question: String) = withContext(Dispatchers.Main) {
+        val ime = WindowInsetsCompat.Type.ime()
+        val window = activity.window
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        binding.bindAssistantComposer(vm::send)
+        val cards = AssistantMessageAdapter(vm::open)
+        binding.messages.adapter = cards
+        ViewCompat.requestApplyInsets(binding.root)
+        while (!activity.hasWindowFocus()) delay(32)
+        check(binding.input.requestFocus())
+        val controller = WindowCompat.getInsetsController(window, binding.input)
+        controller.show(ime)
+        fun keyboardTop(): Int? {
+            val insets = ViewCompat.getRootWindowInsets(binding.root) ?: return null
+            if (!insets.isVisible(ime) || insets.getInsets(ime).bottom <= 0) return null
+            return window.decorView.height - insets.getInsets(ime).bottom
+        }
+        // TextInputEditText may expose the larger TextInputLayout as its global
+        // rectangle. Check containment, not equality, in the root window frame.
+        suspend fun awaitVisible(vararg views: View) {
+            val deadline = SystemClock.elapsedRealtime() + 3_000
+            var last = ""
+            var stableFrames = 0
+            while (SystemClock.elapsedRealtime() < deadline) {
+                delay(32)
+                val top = keyboardTop() ?: continue
+                val facts = mutableListOf<String>()
+                var fits = true
+                for (view in views) {
+                    val xy = IntArray(2)
+                    view.getLocationInWindow(xy)
+                    val actual = Rect(xy[0], xy[1], xy[0] + view.width, xy[1] + view.height)
+                    val visible = Rect()
+                    val shown = view.isShown && view.getGlobalVisibleRect(visible)
+                    facts.add("${view.resources.getResourceEntryName(view.id)}=$actual visible=$visible")
+                    if (!shown || actual.isEmpty || !visible.contains(actual) || actual.bottom > top) fits = false
+                }
+                val measurement = "imeTop=$top " + facts.joinToString()
+                stableFrames = if (fits && last == measurement) stableFrames + 1 else 0
+                last = measurement
+                if (stableFrames >= 3) {
+                    android.util.Log.i("DuBaiQA", "T051 $measurement")
+                    return
+                }
+            }
+            error("Not fully visible above IME. $last")
+        }
+        try {
+            while (keyboardTop() == null) delay(32)
+            binding.input.setText(question)
+            awaitVisible(binding.input, binding.send)
+            check(binding.input.nextFocusForwardId == binding.send.id)
+            binding.input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
+            val reply = vm.uiState.first { it.messages.size >= 2 }
+            check(reply.messages.size == 2 && binding.input.text.isNullOrEmpty())
+            val submitted = CompletableDeferred<Unit>()
+            cards.submitList(reply.messages) { submitted.complete(Unit) }
+            submitted.await()
+            binding.messages.scrollToPosition(1)
+            var holder: AssistantMessageAdapter.Holder?
+            do {
+                delay(32)
+                holder = binding.messages.findViewHolderForAdapterPosition(1) as? AssistantMessageAdapter.Holder
+            } while (holder == null)
+            val button = requireNotNull(holder).binding.cards.getChildAt(0).findViewById<View>(R.id.action)
+            awaitVisible(button)
+            val node = button.createAccessibilityNodeInfo()
+            check(node.isClickable && node.contentDescription.toString().contains("Cơ sở A"))
+            check(button.performClick())
+            val effect = vm.effects.first()
+            check(vm.accepts(effect))
+            effect.action
+        } finally {
+            controller.hide(ime)
+        }
     }
 
     suspend fun waitForQuotaWindow() {

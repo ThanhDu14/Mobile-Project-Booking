@@ -55,12 +55,7 @@ class AssistantFragment : DialogFragment() {
     private fun controller() = (requireActivity().supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val b = requireNotNull(binding)
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
-            insets
-        }
+        b.bindAssistantComposer(vm::send)
         val adapter = AssistantMessageAdapter(vm::open)
         b.messages.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
         b.messages.adapter = adapter
@@ -113,11 +108,6 @@ class AssistantFragment : DialogFragment() {
         b.retryClear.setOnClickListener { vm.clearHistory() }
         mapOf(b.guideBooking to "BOOKING", b.guideQr to "QR", b.guidePayment to "PAYMENT", b.guideMap to "MAP", b.guideCancel to "CANCEL", b.guideHelp to "HELP")
             .forEach { (chip, topic) -> chip.setOnClickListener { vm.guide(topic) } }
-        fun send() {
-            val text = b.input.text?.toString().orEmpty()
-            if (vm.send(text)) b.input.text?.clear()
-        }
-        b.send.setOnClickListener { send() }
         b.retryQuestion.setOnClickListener {
             val pending = vm.uiState.value
             val question = pending.retryText ?: return@setOnClickListener
@@ -129,7 +119,6 @@ class AssistantFragment : DialogFragment() {
                     if (latest.sessionGeneration == pending.sessionGeneration && latest.retryEnabled && latest.retryText == question) vm.send(question)
                 }.show()
         }
-        b.input.setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
@@ -186,6 +175,26 @@ class AssistantFragment : DialogFragment() {
     companion object { const val TAG = "dubai-assistant" }
 }
 
+
+/** Keep the editor and the send button on the same path, including during a pending reply. */
+internal fun FragmentAssistantBinding.bindAssistantComposer(submit: (String) -> Boolean) {
+    ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+        insets
+    }
+    send.setOnClickListener {
+        if (send.isEnabled && input.isEnabled && submit(input.text?.toString().orEmpty())) {
+            input.text?.clear()
+        }
+    }
+    input.setOnEditorActionListener { _, action, _ ->
+        if (action != EditorInfo.IME_ACTION_SEND) return@setOnEditorActionListener false
+        if (send.isEnabled && input.isEnabled) send.performClick()
+        true
+    }
+}
 
 internal fun FragmentAssistantBinding.renderAssistantStatus(state: AssistantUiState) {
     loadingRow.isVisible = state.clearing || state.phase == AssistantPhase.SUBMITTING || state.phase == AssistantPhase.READING

@@ -99,3 +99,7 @@ Người dùng yêu cầu kiểm tra lại giá rẻ, thời lượng, khả nă
 ### 19/12/2026 · Kiểm tra lại T030
 
 Đã đóng T030 về kỹ thuật sau khi đo đủ [50/50 lượt Wi-Fi trên A54](../../specs/121-dubai-ai-v2/validation.md#t030-1912) và kiểm tra 21 ca dự phòng. Đối chiếu 14 ca có dữ liệu ở tầng ViewModel. Phiên trước có một lỗi 503 khi sinh câu trả lời S2. Bản sửa kết nối chưa triển khai lên Supabase. Còn T051 về khả năng sử dụng và T052 về review, tích hợp và hậu kiểm phát hành. Xem [AI-log 2, mục 69](AI_log_2.md#mp69).
+
+### 22/12/2026 · Kiểm thử tự động T051 và T052
+
+[Đối chiếu SC-001–007](../../specs/121-dubai-ai-v2/validation.md#t051-t052) và [AI-log 2 mục 72](AI_log_2.md#mp72). V2.2 có kiểm tra bàn phím, nhãn thao tác theo thẻ và phiếu ngoại tuyến cho năm người. Bộ câu cố định được báo cáo riêng theo lớp, chưa đủ ngưỡng SC-005. Giữ nguyên kết quả lịch sử V2 và V2.1, chưa đóng hai task hoặc xác nhận phục hồi sau phát hành.
