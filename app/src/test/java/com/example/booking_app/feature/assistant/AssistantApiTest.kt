@@ -41,4 +41,69 @@ class AssistantApiTest {
         assertEquals("TOKEN_BUDGET_LIMIT", (result.exceptionOrNull() as AssistantFailure).code)
         assertFalse(result.exceptionOrNull().toString().contains("raw secret"))
     }
+    @Test fun sanitizedDiagnostics() = runTest {
+        val request = AssistantRequest(requestId = "new", conversationId = "chat", contextRevision = 2, text = "tìm sân", context = AssistantContext())
+        val api = SupabaseAssistantApi(AssistantTransport {
+            """{"error":{"code":"MODEL_UNAVAILABLE","reason":"BUSY","retryAfterSeconds":30,"supportId":"ac12ef50-5f40-4bdd-a02f-fbeaa9e20251","message":"secret"}}"""
+        })
+        val error = runCatching { api.parse(request) }.exceptionOrNull() as AssistantFailure
+        assertEquals(30, error.retryAfterSeconds)
+        assertEquals("BUSY", error.reason)
+        assertEquals("ac12ef50-5f40-4bdd-a02f-fbeaa9e20251", error.supportId)
+        assertFalse(error.toString().contains("secret"))
+    }
+    @Test fun `only recognized v2 sources and valid ids survive decoding`() = runTest {
+        val id = "ac12ef50-5f40-4bdd-a02f-fbeaa9e20251"
+        val request = AssistantRequest(requestId = "r", conversationId = "c", contextRevision = 1,
+            text = "tìm sân", context = AssistantContext())
+        for (source in listOf("GENERATED", "FIXED", "CACHE", "REPLAY", "raw provider text")) {
+            val valid = source != "raw provider text"
+            val api = SupabaseAssistantApi(AssistantTransport {
+                """{"requestId":"r","conversationId":"c","contextRevision":1,"status":"PARSED","intent":"SEARCH","source":"$source","supportId":"${if (valid) id else "private"}"}"""
+            })
+            val reply = api.parse(request)
+            assertEquals(if (valid) source else null, reply.source)
+            assertEquals(if (valid) id else null, reply.supportId)
+        }
+    }
+
+    @Test fun `unknown errors discard untrusted source id message and retry values`() = runTest {
+        for (delay in listOf("-1", "0", "86401", "1.5", "null", "\"30\"")) {
+            val api = SupabaseAssistantApi(AssistantTransport {
+                """{"error":{"code":"private","reason":"private","message":"private","supportId":"private","retryAfterSeconds":$delay}}"""
+            })
+            val error = runCatching { api.usage() }.exceptionOrNull() as AssistantFailure
+            assertEquals("SERVICE_UNAVAILABLE", error.code)
+            assertNull(error.reason)
+            assertNull(error.supportId)
+            assertNull(error.retryAfterSeconds)
+            assertFalse(error.toString().contains("private"))
+        }
+    }
+    @Test fun pollUsesOnlyRequestIdAndRejectsStaleResults() = runTest {
+        val c = AssistantCorrelation("player", "conversation", 1, 2, "id")
+        val api = SupabaseAssistantApi(AssistantTransport { body ->
+            assertEquals(setOf("action", "requestId"), body.keys)
+            assertEquals("ASSISTANT_USAGE", body.getValue("action").jsonPrimitive.content)
+            assertEquals("id", body.getValue("requestId").jsonPrimitive.content)
+            """{"requestId":"id","conversationId":"conversation","contextRevision":2,"intent":"SEARCH","status":"PARSED"}"""
+        })
+        assertTrue(c.accepts(api.poll(c)))
+        assertEquals("REQUEST_CONFLICT", (runCatching { api.poll(c.copy(contextRevision = 3)) }
+            .exceptionOrNull() as AssistantFailure).code)
+    }
+
+    @Test fun pollDistinguishesMissingRequestFromStoredFailureAndTransientFailure() = runTest {
+        val c = AssistantCorrelation("player", "conversation", 1, 2, "id")
+        for ((raw, code, source) in listOf(
+            Triple("""{"usage":{"turnsUsed":1},"serverNow":"2026-12-22T00:00:00Z"}""", "REQUEST_NOT_FOUND", null),
+            Triple("""{"error":{"code":"MODEL_TIMEOUT","source":"REPLAY"}}""", "MODEL_TIMEOUT", "REPLAY"),
+            Triple("""{"error":{"code":"MODEL_TIMEOUT","source":"FAILED"}}""", "MODEL_TIMEOUT", "FAILED")
+        )) {
+            val api = SupabaseAssistantApi(AssistantTransport { raw })
+            val failure = runCatching { api.poll(c) }.exceptionOrNull() as AssistantFailure
+            assertEquals(code, failure.code)
+            assertEquals(source, failure.source)
+        }
+    }
 }

@@ -4,23 +4,90 @@ import java.text.Normalizer
 import java.util.Locale
 
 /** Presentation hints stay on-device; venue IDs are never included in the model context. */
-data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<String> = emptySet()) {
+data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<String> = emptySet(), val randomPick: Boolean = false) {
     init { require(limit in 1..3 && excludeVenueIds.size <= 150) }
 }
 object AssistantSearchHints {
-    private fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    internal fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
-    private val generic = setOf("de xuat 1 san cho toi danh", "de xuat mot san cho toi danh",
+        .replace(Regex(" (di|nhe|nha|voi|a)$"), "")
+    private val generic = setOf("de xuat 1 san cho toi danh", "de xuat mot san cho toi danh", "kiem giup minh 1 san", "goi y cho minh mot san",
         "goi y giup minh mot san cau long", "chon cho toi mot san", "co san nao phu hop khong",
         "nen danh o san nao", "goi y vai san cho minh", "co cho nao danh cau long khong")
-    fun isGenericSuggestion(text: String) = normalize(text) in generic
-    fun isOtherSuggestion(text: String) = normalize(text) in setOf("cho minh san khac", "co cho khac khong", "co san khac khong", "san khac", "goi y san khac")
+    // An explicit new district search must not inherit a previous venue, budget or time slot.
+    private val searchStart = Regex("""^(?:(?:minh|toi) )?(?:muon (?:danh|choi) cau(?: long)?|(?:tim|kiem|goi y|de xuat)(?: cho (?:toi|minh))?(?: mot| [123])? san)\b""")
+    private val numberedDistrict = Regex("""\b(?:quan|q)\s*\d{1,2}\b""")
+    private val continuation = Regex("""\b(?:khac|nhu cu|nhu tren|vua roi|van|giu nguyen|tiep|hon|cung gia|do|nay)\b""")
+    fun startsDistrictSearch(text: String): Boolean {
+        val n = normalize(text)
+        return searchStart.containsMatchIn(n) && numberedDistrict.containsMatchIn(n) && !continuation.containsMatchIn(n)
+    }
+    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:san|cho)(?: cau long)?(?: nao)? (?:gan day|gan toi|gan minh|gan nhat|quanh day)(?: khong)?""")
+    private val random = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:danh cau|tim|kiem|chon|goi y|de xuat) )?(?:cho (?:toi|minh) )?(?:(?:mot|1) )?san(?: cau long)? (?:ngau nhien|bat ky|random)""")
+    private val district = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:tim|kiem|chon|goi y|de xuat) (?:mot |1 )?san(?: cau long)? (?:o |tai )?(?:quan |huyen )?([a-z]+(?: [a-z]+){0,3})""")
+    fun nearest(text: String) = near.matches(normalize(text))
+    fun randomPick(text: String) = random.matches(normalize(text))
+    private val shortDistrict = Regex("""san (?:o |tai )?(?:quan |huyen |thanh pho |tp )?([a-z]+(?: [a-z]+){0,2})""")
+    fun districtCandidate(text: String): String? {
+        val n = normalize(text)
+        return (district.matchEntire(n) ?: shortDistrict.matchEntire(n))?.groupValues?.get(1)
+    }
+    private val simplePick = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:goi y|de xuat|chon|kiem|tim|recommend|chot)(?: (?:giup|ho|cho))?(?: (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui)(?: danh)?)?""")
+    fun isGenericSuggestion(text: String) = normalize(text).let { it in generic || simplePick.matches(it) }
+    private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?""")
+    fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
+    private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]"
+    private val ordinalSelection = Regex(
+        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai) ($order))(?: ay| do)?"""
+    )
+    private const val rating = "(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)"
+    private val rated = Regex("""\b$rating\b""")
+    private val negatedRating = Regex("""\b(?:khong|ko|dung|bo qua)(?: can| phai| muon| uu tien| chon| tim)?(?: cho| san| noi)?(?: duoc)? $rating\b""")
+    private val otherPriority = Regex("""\b(?:re|tiet kiem|it ton tien|gia (?:thap|mem)|gan (?:toi|minh|day|nhat)|quanh day|khoang cach)\b""")
+
+    // Keep ranking independent from budget and location filters, including cached replies.
+    fun rejectsRating(text: String) = negatedRating.containsMatchIn(normalize(text))
+    fun prefersRating(text: String): Boolean {
+        val n = normalize(text)
+        return rated.containsMatchIn(n) && !negatedRating.containsMatchIn(n) && !otherPriority.containsMatchIn(n)
+    }
+
+    // Fallback is deliberately a whole-turn grammar. Unknown constraints must
+    // never disappear just because Gemini was unavailable.
+    data class RankedSearch(val districtNumber: String?, val today: Boolean)
+    private val rankedSearch = Regex(
+        """(?:(hom nay|nay) )?(?:(?:minh |toi )?muon )?(?:tim san|kiem san|goi y san|san|danh cau(?: long)?|danh dau(?: cho vui)?)""" +
+            """(?: (?:o |tai )?(?:quan |q ?)([1-9]|1[0-2]))?(?: uu tien)?(?: (?:cho|san)(?: nao)?)?(?: duoc)? $rating(?: nhi| khong)?"""
+    )
+    fun rankedFallback(text: String): RankedSearch? {
+        val match = rankedSearch.matchEntire(normalize(text)) ?: return null
+        return RankedSearch(match.groupValues[2].ifEmpty { null }, match.groupValues[1].isNotEmpty())
+    }
+
+    private val availability = Regex("""\b(?:con (?:san|cho|trong)|san (?:nao )?trong(?! nha| khu| quan)|gio trong|kiem tra lich trong|slot|available|availability)\b""")
+    fun asksAvailability(text: String) = availability.containsMatchIn(normalize(text))
+    private val availabilitySuffix = Regex(""" con (?:trong|cho)(?: khong| hong| ko)?$""")
+    fun asksOrdinalAvailability(text: String) = availabilitySuffix.containsMatchIn(normalize(text)) && isOrdinalSelection(text)
+    private fun ordinalMatch(text: String) = ordinalSelection.matchEntire(normalize(text).replace(availabilitySuffix, ""))
+    fun isOrdinalSelection(text: String) = ordinalMatch(text) != null
+    fun ordinalCardIndex(text: String, count: Int): Int? {
+        if (count <= 0) return null
+        val m = ordinalMatch(text) ?: return null
+        val token = m.groupValues[1].ifEmpty { m.groupValues[2] }
+        return when (token) {
+            "dau tien", "thu nhat", "thu 1", "1" -> 0
+            "thu hai", "thu 2", "2" -> 1
+            "thu ba", "thu 3", "3" -> 2
+            "cuoi", "cuoi cung" -> count - 1
+            else -> null
+        }?.takeIf { it in 0 until count }
+    }
     fun options(text: String, previousVenueIds: Set<String> = emptySet()): AssistantSearchOptions {
         val n = normalize(text)
         val count = Regex("\\b(1|mot|2|hai|3|ba) (?:san|co so|cho)\\b").find(n)?.groupValues?.get(1)
         val limit = when (count) { "1", "mot" -> 1; "2", "hai" -> 2; else -> 3 }
-        val other = Regex("\\b(?:san|co so|cho) khac\\b").containsMatchIn(n)
+        val other = isOtherSuggestion(text) || Regex("\\b(?:san|co so|cho) khac\\b").containsMatchIn(n)
         return AssistantSearchOptions(limit, if (other) previousVenueIds.take(150).toSet() else emptySet())
     }
 }

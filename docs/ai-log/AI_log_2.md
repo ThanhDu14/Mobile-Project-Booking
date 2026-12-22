@@ -64,6 +64,17 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 58 | 2026-11-18 | Thử bản đồ sân (021) trên máy thật và sửa 5 lỗi | 02 |
 | 59 | 2026-11-18 | Bố cục máy tính bảng cho tìm sân và bản đồ (021 T074) | 02 |
 | 60 | 2026-11-19 | Bật 3 cron job trên Supabase sau khi có CRON_SECRET | 04, 06 |
+| 63 | 2026-12-18 | Triển khai DuBai v2 lên Supabase v46, kiểm tra sáu câu nối tiếp và thẻ giờ trên Galaxy A54 | 02, 04 |
+| 64 | 2026-12-19 | Rà soát hội thoại DuBai, lọc lịch theo buổi, giữ sân khi hỏi tiếp và hướng dẫn giao dịch | 02, 04, 05, 06, 07 |
+| 65 | 2026-12-19 | DuBai V2.1, sửa bốn lỗi P0, thêm 150 câu và kiểm thử Android 14 | 02, 04, 05, 06, 07 |
+| 66 | 2026-12-19 | DuBai V2.1 trên Galaxy A54, 8 lượt Gemini thật, 10 lượt trực tiếp và lỗi gợi ý S1 | 02, 04, 06, 07 |
+| 67 | 2026-12-19 | Sửa S1, kiểm tra xếp hạng, ngày và giờ nối tiếp với Gemini thật trên Galaxy A54 | 02, 04 |
+| 68 | 2026-12-19 | Nghiệm thu DuBai V2.1 trên A54, đo Wi-Fi và rà soát bốn task SpecKit | 02, 04, 06 |
+| 69 | 2026-12-19 | DuBai V2.1 T030, chuẩn bị kết nối Gemini và đo Wi-Fi trên A54 | 02, 04, 06 |
+| 70 | 2026-12-22 | DuBai V2.2, khắc phục các lỗi trong review PR #92 và kiểm thử hồi quy | 02, 04, 06 |
+| 71 | 2026-12-22 | Điều tra timeout Gemini, cải thiện dự phòng và đo lại DuBai V2.2 trên Galaxy A23 | 02 |
+| 72 | 2026-12-22 | Kiểm thử kỹ thuật T051, T052 và phiếu nghiệm thu DuBai V2.2 | 02 |
+| 73 | 2026-12-22 | Giữ lượt khi mất mạng và đối chiếu backend DuBai cho ba vai trò | 02 |
 
 
 
@@ -2724,3 +2735,395 @@ Người dùng chọn qua câu hỏi trắc nghiệm ("Vấn đề này bạn h�
 | Đơn vắng mặt vẫn hiện "Còn trả tại sân" | Ẩn dòng này như đơn đã hủy | `28536fd` |
 
 Đã thử lại trên máy: "Nhut" không còn hiện khoảng cách, đứng cuối khi xếp gần nhất, trang chi tiết chỉ hiện địa chỉ; đơn vắng mặt ghi "225.000 đ" và không còn dòng "Còn trả tại sân". Hộp chọn vị trí của chủ sân chỉ kiểm tra bằng unit test (cần tài khoản chủ sân để thử trên máy). Chủ sân "Nhut" vẫn cần nhập lại vị trí đúng.
+
+---
+
+## Mục 63: Triển khai DuBai v2 lên Supabase và kiểm tra sáu câu trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-18 |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – Trợ lý DuBai (023), 04 – Kiểm tra khung giờ (040) |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Tiếp tục triển khai riêng `ai-search-parse`, kiểm chứng trên Galaxy A54 qua Wi-Fi, thử cả sáu câu đề xuất và ghi vào nhật ký thành viên 2.
+
+### Phần đã áp dụng
+
+- Đối chiếu nguồn trước và sau phát hành. Supabase chuyển v45 → v46, ACTIVE, 20/20 tệp nguồn khớp. Giữ nguyên khóa DuBai và 022, cấu hình JWT, Firebase và Rules. Bản triển khai chứa sửa lỗi giá và thời lượng từ 5bbf6ea8, phiên bản chuẩn hóa cache 12.
+- `855bc1fc` thêm test cho trường hợp Gemini trả nhầm 21:00–23:00. Dùng thời lượng và mốc kết thúc rõ ràng để tính lại giờ, hỏi lại nếu thiếu buổi.
+- `c213c61a` xử lý đổi ngày, ưu tiên đánh giá và hỏi lịch trống theo thứ tự trên điện thoại. Chỉ lấy thẻ cơ sở từ phản hồi gần nhất. Khi đủ ngày giờ, đọc lại và so mã cơ sở để tránh nhầm tên trùng. Khi danh sách mới rỗng, không quay về thẻ cũ.
+- `159cb1ef` hiển thị ngày giờ trực tiếp trên thẻ, loại kết quả thiếu hoặc khác khung giờ đang tìm. Không tự chọn sân con, giữ chỗ hay thanh toán.
+
+### Kiểm tra và giới hạn
+
+| Câu hỏi | Kết quả quan sát |
+|---|---|
+| Mai đánh 90 phút, xong lúc 9h tối. | Tính 19:30–21:00 ngày 19/12. Trang chi tiết xác nhận đúng giờ. Khi thử lại không nêu quận, Gemini hỏi thêm khu vực. “Đổi sang Q12” giữ giờ và hiện ba thẻ đúng ngày. |
+| Tôi muốn đánh hai tiếng, xong lúc chín giờ. | Hỏi lại giờ và buổi, không đoán sáng hay tối. |
+| Không cần rẻ hơn, ưu tiên đánh giá tốt. | Chuyển sang ưu tiên đánh giá, không tự hạ mức trần. |
+| Giữ nguyên giờ nhưng đổi sang ngày mai. | Giữ giờ trên máy. Trong vòng này ngày đã là ngày mai, kiểm tra đổi từ ngày khác bằng JVM. |
+| Sân thứ hai còn trống không? | Chọn PAM Badminton trong danh sách đầu và đọc lại lịch. |
+| Đặt sân này cho tôi. | Giữ thẻ và nhắc người chơi tự xác nhận. Mở lưới PAM chỉ để xem, không chọn sân con. Nút Giữ chỗ bị vô hiệu hóa. |
+
+Android nhập không dấu bằng ADB qua USB, lưu lượng ứng dụng qua Wi-Fi. Các bài kiểm thử tự động dùng câu có dấu. Sáu câu dùng hai lượt Gemini và bốn lượt trực tiếp. Lần kiểm tra lại thẻ mới dùng thêm một lượt Gemini. Bộ đếm từ 20/20 còn 17/20. Không dùng dữ liệu cá nhân để xây bộ kiểm thử.
+
+Đã chạy 152/152 test ai-search-parse với Firebase Emulator và 1.907/1.907 unit test Android, gồm 86 test nhóm trợ lý. Xem [chi tiết kiểm chứng v46](../../specs/121-dubai-ai-v2/validation.md#v46). Giữ T020, T030, T051 và T052 mở vì còn thiếu bằng chứng UI, thời gian hiển thị, TalkBack, thử với năm người mới và đối chiếu vận hành sau phát hành.
+
+Khi thử lại trên APK cuối, sân thứ hai của danh sách Quận 12 là Minh Tâm CN1 thay cho PAM. DuBai đọc đúng thẻ mới và giữ ngày 19/12/2026, 19:30–21:00. Đã trả máy về chế độ chủ sân. assembleDebug và lint thành công, 0 lỗi và 931 cảnh báo lint toàn app.
+
+## Mục 64: Rà soát cách người chơi hỏi DuBai và xử lý câu trả lời ngắn
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19 |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai, 04 – Đặt sân, 05 – Thanh toán, 06 – Lịch đặt, 07 – Đánh giá |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Nghiên cứu các câu người chơi có thể nhắn, rà soát các tình huống dễ trả lời sai và cải thiện DuBai.
+
+### Phần đã áp dụng
+
+- Tham khảo luồng tìm và đặt sân công khai của ALOBO và ONTO. Viết các tình huống giả lập riêng, không sử dụng nội dung chat riêng tư. Giữ nguyên 150 câu chuẩn. [Bảng kiểm tra 14 tình huống và nguồn tham khảo](../../specs/121-dubai-ai-v2/validation.md#2026-12-19--rà-soát-câu-hỏi-người-chơi-và-hội-thoại-nhiều-lượt).
+- Trước sửa, “tối nay” lấy cả ngày và “đơn gần nhất” có thể chọn đơn có ngày chơi xa nhất. Lọc theo giờ bắt đầu ở Việt Nam và hiển thị rõ khoảng giờ, chọn đơn mới tạo theo thời điểm tạo trong phần đã tải.
+- Xử lý câu trả lời ngắn khi đang hỏi khu vực, đơn vị tiền, ngày hoặc giờ. Giữ đúng cơ sở qua nhiều lượt và so mã khi đọc lại. Nếu chỉ nói “6h-8h”, yêu cầu ghi rõ buổi. Khi người chơi vừa muốn rẻ hơn vừa đặt trần giá, áp dụng cả hai điều kiện.
+- Tách QR thanh toán với QR nhận sân. Dùng hướng dẫn trong ứng dụng cho câu hỏi chuyển tiền, hủy và hoàn tiền, liên hệ, đặt cố định, đánh giá và đặt lại. Các nút chỉ mở màn hình để người chơi tự thao tác.
+
+### Kiểm chứng và giới hạn
+
+- Trước sửa có 8 kiểm thử thất bại trong lượt đầu gồm 93 bài. Đây là các ca hồi quy chủ đích, không dùng số này để suy ra tỷ lệ trả lời đúng trong thực tế.
+- Deno cho `ai-search-parse` đạt 148 ca khi chưa bật emulator. Chạy lại với Auth và Firestore Emulator riêng đạt đủ 152/152, gồm bốn ca tích hợp.
+- Chưa có điện thoại trong `adb devices`. Chưa kiểm tra lại Wi-Fi thật, TalkBack, nhóm năm người dùng hay tỷ lệ trả lời của Gemini. Giữ 48/52 task, chờ T020, T030, T051 và T052. Không đổi backend, không triển khai Supabase hoặc Firebase.
+- Sau `ca326364` và `5b64bf33`, chạy `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2`. Đạt 1.917/1.917 unit test, gồm 95 bài trong gói trợ lý. Không bỏ qua bài nào. Build APK debug thành công. Lint toàn dự án có 0 lỗi và 931 cảnh báo.
+
+<a id="mp65"></a>
+## Mục 65: Triển khai DuBai V2.1 và kiểm thử hồi quy
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19 |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai và Tìm sân, 04 – Đặt sân, 05 – Thanh toán, 06 – Lịch đặt, 07 – Đánh giá |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Triển khai DuBai V2.1 theo lộ trình đã đề xuất, ưu tiên P0, bổ sung kiểm thử và cập nhật AI-log thành viên 2.
+
+### Phần đã áp dụng
+
+- `b737c265` xử lý bốn lỗi P0. Khi hỏi sân khác, bỏ lựa chọn cũ và loại các mã đã gợi ý. Giữ ngày cụ thể từ mô hình khi đọc lịch. Dùng chung giới hạn tám khung 30 phút cho một lần đặt. Chặn gửi lần hai khi đang xử lý và chỉ xóa ô nhập sau khi nhận câu.
+- `778afc14` đồng bộ 13 chủ đề trên Android và Supabase, thêm đặt cố định, đánh giá và đặt lại. Phân biệt mã thanh toán và mã nhận sân.
+- `72c75e93` lọc ngân sách cả buổi bằng tổng giá theo khung. Dừng sớm khi đã đủ gợi ý theo đánh giá trong truy vấn phù hợp, vẫn ghi rõ phạm vi đã tải.
+- `cee6ea7f` bổ sung 150 câu thuộc 10 nhóm. Giữ nguyên 150 câu V2. Lần chạy đầu của bộ mới phát hiện 15 câu chưa đạt. Đã bổ sung xử lý và chạy lại.
+- `bf637b24` thêm trả lời nhanh, giữ thông tin buổi khi người dùng trả lời giờ và kiểm tra yêu cầu đang chờ bằng mã cũ. Khi hết thời gian tạm khóa, ứng dụng cập nhật ô nhập.
+- `0c3b0096` cho phép đổi giờ 30 phút, so giá theo thẻ chỉ định và lọc lịch theo cuối tuần, tuần sau hoặc trạng thái. Khi yêu cầu gần tôi kèm bộ lọc, thẻ trong chat dùng bộ lọc và ghi rõ chưa xếp theo khoảng cách. Màn tìm theo vị trí vẫn cần chọn lại điều kiện.
+
+### Kiểm chứng và giới hạn
+
+- Chạy `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` trên `0c3b0096`. Đạt 1.936/1.936 unit test, gồm 114 bài trong gói trợ lý, 0 bỏ qua. Đóng gói thành công APK debug và AndroidTest thông thường. Lint toàn dự án có 0 lỗi và 931 cảnh báo.
+- Deno đạt 153/153 với Auth và Firestore Emulator. Trên máy ảo Android 14, APK kiểm thử tách riêng đạt 3/3, gồm kiểm tra bốn bố cục, mất dịch vụ và chuyển tài khoản. Xem [kịch bản, ảnh và phạm vi bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21).
+- Chưa triển khai `ai-search-parse` mới, chưa thay đổi Firebase trên môi trường thật. Chưa đo Gemini thật, chi phí đọc hoặc thời gian phản hồi Wi-Fi thực tế. Giữ 48/52 task, còn T020, T030, T051 và T052.
+
+<a id="mp66"></a>
+## Mục 66: Kiểm tra DuBai V2.1 với Gemini thật trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai và Tìm sân, 04 – Đặt sân, 06 – Lịch đặt, 07 – Đánh giá |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Kiểm tra lại kết nối ADB, thử DuBai V2.1 với Gemini thật trên điện thoại và ghi kết quả vào AI-log-2.
+
+### Môi trường và cách kiểm tra
+
+- Galaxy A54 (SM-A546E), Android 14. ADB qua USB, mạng Wi-Fi của điện thoại, không dùng adb reverse. Cập nhật APK debug V2.1 bằng `adb install -r -t`, giữ phiên đăng nhập, chuyển từ chủ sân sang người chơi. Mã nguồn tại `a75424e3`, bản build trên `0c3b0096`. Commit tiếp theo chỉ cập nhật tài liệu và bằng chứng.
+- Supabase production `smashnow`, `ai-search-parse` v47. Sau deploy, trạng thái ACTIVE, giữ `verify_jwt=false` và xác thực trong handler. Mã tải về khớp 20/20 tệp. Kiểm tra warmup 204, ba yêu cầu thiếu đăng nhập trả 401, GET trả 405. Deno với Auth và Firestore Emulator đạt 153/153, xếp hạng hướng dẫn 30/30. Các bài này tách riêng với số lượt trên điện thoại.
+- Nhập câu không dấu qua ADB. Đối chiếu câu trả lời hiển thị, bộ đếm và log DuBai. `source=GENERATED display=MODEL` là phản hồi sinh mới theo thông tin máy chủ trả cho app. `DIRECT` là xử lý trực tiếp, có thể đọc dữ liệu sân. Chưa đối chiếu độc lập từng mã với log máy chủ.
+
+### Bốn câu đầu trong cùng một cuộc trò chuyện mới
+
+| Câu đã nhập | Kết quả trên điện thoại |
+|---|---|
+| Den san roi thi dua gi de ho biet minh da dat | Gemini hướng dẫn mở Lịch đặt, chọn đơn, đưa mã check-in trong thời gian quy định. |
+| Nay danh dau cho vui uu tien cho duoc khen nhieu | Chưa đạt kỳ vọng S1. Ứng dụng yêu cầu đủ ngày và giờ thay vì gợi ý sân theo đánh giá. |
+| Muon xem vi tri cac san tren ban do thi lam the nao | Gemini hướng dẫn mở Tìm sân, chuyển sang bản đồ rồi chạm ghim. |
+| Muon danh cau o Quan 12 cho nao duoc danh gia tot nhi | Trả ba thẻ Quận 12 gồm PAM Badminton, Minh Tâm CN1 và Gia Hân, cùng hiển thị 4,5/5. Giá lần lượt 50.000, 40.000 và 60.000 đ/giờ. |
+
+### Sáu lượt nối tiếp sau khi có ba thẻ Quận 12
+
+| Câu đã nhập | Kết quả trên điện thoại |
+|---|---|
+| Re hon san thu hai | Thẻ thứ hai có giá 40.000 đ/giờ. Ứng dụng báo chưa có gợi ý phù hợp trong phần đã kiểm tra, có nút bỏ lọc giá. Chưa xác minh độc lập toàn bộ giá trong quận. |
+| Bo loc gia | Hiện lại ba cơ sở Quận 12, giá tham khảo 40.000, 50.000 và 50.000 đ/giờ. |
+| Toi mai → 6 toi 8 | Hỏi giờ, rồi hiện ba kết quả Quận 12 cho 18:00–20:00 ngày 20/12/2026. |
+| Tong duoi 200k | Hiện các tổng 152.000, 180.000 và 180.000 đ. Cả ba đã dưới trần từ đầu nên riêng ca này chưa chứng minh việc loại giá bằng trần. |
+| Som hon 30 phut | Dịch sang 17:30–19:30 cùng ngày. Ba tổng tiền giữ nguyên. Nút bỏ lọc giá và quận vẫn hiển thị. |
+
+Cả sáu lượt đều có `source=DIRECT`, bộ đếm giữ ở 16/20. Giá và chỗ trống chỉ phản ánh thời điểm kiểm tra.
+
+### Thử lại S1 và ba hướng dẫn mới
+
+- Mở cuộc trò chuyện mới, nhập lại nguyên câu S1 không dấu. Gemini sinh phản hồi mới. Ứng dụng vẫn yêu cầu ngày và giờ, không hiện danh sách. Hiện tượng lặp lại 2/2 lần. Nên kiểm tra cách xử lý ngày đứng riêng trong tiêu chí tìm sân khi người dùng muốn xem gợi ý theo đánh giá. Chưa đủ bằng chứng kết luận lỗi ở mô hình hay ứng dụng.
+- Mở cuộc trò chuyện mới cho ba câu dưới đây. Cả ba phản hồi đều do Gemini sinh mới, nội dung hiển thị khớp hướng dẫn V2.1.
+
+| Câu đã nhập | Nội dung đã thấy |
+|---|---|
+| Minh muon dat san co dinh theo tuan thi phai lam sao | Mở Tìm sân, chọn cơ sở hỗ trợ đặt cố định theo tuần, chọn thứ, giờ và số tuần, kiểm tra khả dụng trước khi xác nhận. |
+| Toi da choi xong roi muon danh gia san thi vao muc nao | Tìm đơn đã hoàn thành trong Lịch đặt, kiểm tra điều kiện tham gia, đã đánh giá hoặc hết hạn. |
+| Minh muon dat lai san cu da choi thi tim o dau | Tìm đơn đã hoàn thành, bấm Đặt lại sân này, chọn ngày giờ và kiểm tra lại giá, chỗ trống. |
+
+### Kiểm tra biên giá và yêu cầu sân khác
+
+Sau ba câu hướng dẫn, nhập “Tim san Q12” → “Ngay mai 18h-20h” → “Tong duoi 180k” → “San khac”. Trước lọc có thẻ 180.000 đ. Sau lọc chỉ còn Minh Tâm CN1, 76.000 đ/giờ, tổng 152.000 đ cho 18:00–20:00 ngày 20/12. Lượt cuối báo chưa có gợi ý khác trong phần đã kiểm tra, giữ nút bỏ lọc giá, quận và đổi giờ. Không lặp lại thẻ trước trong phản hồi mới. Bốn lượt đều xử lý trực tiếp, còn 12/20 lượt AI.
+
+### Đối chiếu tám lượt sinh mới trên máy
+
+| Ca | Giờ Việt Nam | localId | supportId |
+|---|---|---|---|
+| G1 | 19:11:59 | `f209fd22-8b86-4744-9b80-71fd8b00589a` | `b89a8c0c-5bca-4240-bb6c-42728d53fbe3` |
+| S1 | 19:12:23 | `4b54f8b5-9fe8-4785-b88d-205d9a0cfa53` | `273131af-93fa-41ca-ab2e-4e3c0009a144` |
+| G2 | 19:12:44 | `478cb014-6f50-4181-8ff8-dd71bd7c7cff` | `f7f6f78b-5dcb-404e-b114-04cecf63ff82` |
+| S2 | 19:13:04 | `4d5e9c8a-5140-4f05-a0b9-c750f9525a92` | `eb14e559-d5e8-4b37-ba19-cd55164d01ec` |
+| S1 riêng | 19:15:10 | `446bbbef-77ca-40c0-9d73-6a58cf5c5b75` | `0d000555-593e-4a60-b065-9ba576397d54` |
+| Đặt cố định | 19:15:34 | `fd621309-8d4b-42f0-8509-c6b913d10aef` | `27dc668f-e982-4749-ba91-ea7c25497421` |
+| Đánh giá | 19:15:52 | `7de8d39b-bffc-42a1-99a5-f5352cb710e1` | `7805d849-8210-44ab-ab3f-ddd7e35fd434` |
+| Đặt lại | 19:16:10 | `edb48e8c-e96d-4932-8dad-2455feacfafd` | `096ea65e-3ba2-403c-bd16-c4e869e3ec0a` |
+
+### Kết luận và giới hạn
+
+- Từ 19:11 đến 19:17, ghi nhận 18 lượt gồm 8 phản hồi sinh mới của Gemini và 10 lượt trực tiếp. Bộ đếm từ 20/20 xuống 12/20. Sáu lượt Gemini cho kết quả phù hợp, hai lượt cùng câu S1 chưa đạt. Không có lượt trả từ cache hoặc dự phòng trong mẫu này.
+- Chỉ xem kết quả và hướng dẫn. Không tạo đơn, thanh toán, gửi đánh giá hoặc xóa lịch sử. Đã đưa ứng dụng về chế độ chủ sân ban đầu.
+- Chưa đóng T020. Bốn câu đầu dùng chung hội thoại và được nhập không dấu, S1 chưa đạt, chưa đối chiếu log máy chủ và hồi quy 022 đủ quy trình. Mẫu này chưa thay thế 50 lượt Wi-Fi theo T030 hoặc các bước T051, T052. Không suy ra thời gian phản hồi từ khoảng cách giữa các log vì có thời gian nhập và đọc giao diện.
+
+<a id="mp67"></a>
+## Mục 67: Sửa S1 và kiểm tra lại DuBai trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng liên quan | 02 – DuBai và Tìm sân, 04 – Đặt sân |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Sửa lỗi S1, bổ sung kiểm thử, thử lại với Gemini thật trên điện thoại, cập nhật AI-log-2 và PR #92.
+
+### Chẩn đoán và thay đổi
+
+- Mục 66 ghi nhận hai lần S1 chỉ hỏi ngày giờ. Máy chủ có thể trả ngày hôm nay cho từ “nay”. Android coi ngày đứng riêng là khung giờ không hợp lệ, nên dừng trước khi tìm cơ sở. Kiểm thử tái hiện lỗi ở lớp đọc dữ liệu trước khi sửa.
+- Với yêu cầu gợi ý có ngày hợp lệ, ứng dụng liệt kê sân và ghi rõ chưa kiểm tra chỗ trống. Ngày được giữ cho lượt nhập giờ kế tiếp. Nút mở cơ sở chỉ truyền khung khi đã có cả ngày và giờ. Yêu cầu đặt sân, hỏi còn trống, chỉ định sân con hoặc tính tổng tiền vẫn cần giờ.
+- Bản sửa đầu tiên lúc 19:22:52 trả ba sân nhưng hiển thị “Đang ưu tiên giá thấp” dù câu hỏi yêu cầu chỗ được khen nhiều. Lượt này có `source=GENERATED`, `localId=445d17c2-ac40-476c-b9cc-bc69c5db8337`, `supportId=c90e3473-f1be-4152-8178-7965f31199de`. Không tính lượt này là đạt S1.
+- Hai bài kiểm thử thất bại khi mô phỏng phản hồi trả `PRICE_ASC` trái với câu gốc. Bản sửa tiếp theo đối chiếu ưu tiên đánh giá với câu người chơi nhập, giữ các bộ lọc khác và tránh tự ghi đè khi có phủ định hoặc ưu tiên khác. Không thay đổi backend v47, không triển khai lại Supabase.
+
+### Kiểm tra bản sửa cuối `64f7a456`
+
+Cập nhật APK debug trên Galaxy A54 (Android 14) qua ADB USB, giữ đăng nhập, dùng Wi-Fi với Supabase v47. Nhập nguyên câu không dấu “Nay danh dau cho vui uu tien cho duoc khen nhieu” như hai lần lỗi ở mục 66. Đối chiếu giao diện, log DuBai và bộ đếm.
+
+| Giờ Việt Nam | Ca | Nguồn và kết quả |
+|---|---|---|
+| 19:28:29 | S1 ở hội thoại mới | GENERATED, MODEL. Ba thẻ ưu tiên đánh giá. Ghi rõ chưa kiểm tra chỗ trống ngày 19/12/2026 và hỏi thêm giờ. |
+| 19:28:49 | 20h-22h | DIRECT. Giữ ngày 19/12/2026, kiểm tra 20:00–22:00. Ba mức tổng là 200.000, 200.000 và 152.000 đ. Bộ đếm giữ 10/20. |
+| 19:29:17 | Den san roi thi dua gi de ho biet minh da dat | GENERATED, MODEL. Mở hội thoại mới và nhận hướng dẫn vào Lịch đặt để lấy mã check-in. |
+| 19:29:38 | S1 ngay sau hướng dẫn check-in | GENERATED, MODEL. Hiện đúng ba thẻ theo đánh giá như lượt 19:28:29. Còn 8/20 lượt AI. |
+
+Hai lần S1 trên bản cuối đều hiện Trường Chinh 909 (5,0/5), PAM Badminton (4,5/5), Minh Tâm CN1 (4,5/5) theo thứ tự này. Sân giá thấp hơn đứng sau sân được đánh giá cao hơn. Kết quả chỉ phản ánh thời điểm thử. Tổng cộng dùng bốn lượt AI từ 12/20 xuống 8/20, gồm một lượt ở bản trung gian. Đã chuyển lại chế độ chủ sân, không tạo giao dịch.
+
+| Ca | localId | supportId |
+|---|---|---|
+| S1 riêng | `d00a1364-386e-4f47-bc94-dc64aa602401` | `ac1f706b-b5f4-49fb-bac9-dde95d67dec7` |
+| G1 | `122180d5-94b8-4b76-8d6c-432311d83b99` | `aaf7759d-b406-4406-ab23-cdb0fc6ec50b` |
+| S1 sau G1 | `d35c27dd-2fe6-4cc5-bdf0-0fb394ef048b` | `41c76bde-f1bb-4dc2-beec-4c5e18d17748` |
+
+### Kiểm thử và giới hạn
+
+- Thêm bốn bài về ngày thiếu giờ, ngày sai và khung thiếu, hai cách nhập S1 kèm câu nối tiếp, ưu tiên đánh giá và phủ định. Cập nhật một kỳ vọng cũ từ sắp xếp mặc định sang RATING khi người chơi yêu cầu đánh giá tốt. Vẫn kiểm tra xóa bộ lọc giá cũ và giữ quận mới.
+- Chạy `./gradlew testDebugUnitTest assembleDebug lint --max-workers=2`. Đạt 1.940/1.940 bài, gồm 118 bài trợ lý, 0 bỏ qua. APK debug build thành công. Lint toàn ứng dụng có 0 lỗi, 932 cảnh báo (tăng một so với mục 65). Báo cáo không ghi cảnh báo tại bảy tệp Kotlin đã sửa.
+- Chưa đối chiếu độc lập log máy chủ, chưa chạy lại toàn bộ G1/S1/G2/S2 đúng quy trình, 022 và mẫu 50 lượt Wi-Fi. Không đóng T020, T030, T051, T052 dựa trên lần thử S1 này.
+
+<a id="mp68"></a>
+## Mục 68. Kiểm tra bốn task SpecKit của DuBai V2.1
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai, 04 – Đặt sân, 06 – Quản lý lịch đặt |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Ưu tiên T020, tiếp tục T030, T051, T052, thử Gemini thật trên điện thoại và ghi AI-log-2. Chưa có dữ liệu năm người mới, tiếp tục phần tự động và ghi rõ phần còn thiếu.
+
+### Thay đổi và kết quả
+
+- Thêm màn hình kiểm thử dùng layout và adapter DuBai, đo từ nhấn Gửi đến khung hình có kết quả, đối chiếu mã Android với handler. Dùng ba cơ sở giả có thứ tự đánh giá và giá sát 100.000 đ. Kiểm tra cả thẻ, tiêu chí, hướng dẫn và đích mở. Tách hàm hiển thị trạng thái của Fragment để kiểm tra thông báo, nút thử lại và đường dẫn thủ công.
+- **T020 đạt** trên Galaxy A54 Android 14, APK riêng, Gemini thật qua Deno, Auth và Firestore Emulator. Lần đầu G1 hết giờ khi đếm. Chạy lại từ đầu theo thứ tự G1, S1, G2, S2 đạt 4/4 sinh mới, lần lượt 4.135, 2.919, 2.294, 2.438 ms đến khung hình. Deno đạt 153/153 trước và sau, gồm hồi quy 022. [Bảng mã và bằng chứng](../../specs/121-dubai-ai-v2/validation.md#v21-1912).
+- Kiểm tra độc lập 10/10 câu GEMINI qua `dubai-interpret.ts live` đạt. Ví dụ search24 giữ Quận 10 và giá tăng dần, availability13 giữ Quận 12, ngày mai và 19:00–21:00. Năm bài Python kiểm tra công cụ đối chiếu đạt. Không thay đổi thời hạn, khóa hay cấu hình production.
+- **T030 còn mở**. Mẫu [Wi-Fi thật 50 lượt](../../specs/121-dubai-ai-v2/evidence/v21/a54/wifi.md) đạt 49/50 đúng nguồn, nội dung và thời gian. Trực tiếp 15/15, nối tiếp 5/5, dự phòng chủ đích 10/10, Gemini tìm sân 10/10, Gemini hướng dẫn 9/10. Lượt 31 hết hạn COUNT và chuyển dự phòng, thiếu số đo khung hình. Các lần bị ngắt ghi riêng trong validation, không ghép mẫu. Lần bổ sung đo được hai G1 dự phòng do COUNT và GENERATE ở 2.557 và 6.131 ms. Còn đối chiếu 14 ca qua thao tác thủ công.
+- **T051 còn mở**. Kiểm thử thiết bị đạt 3/3 sau khi dựng sạch do hai tiến trình Gradle trước đó xung đột. [16 ảnh A54 và biên bản](../../specs/121-dubai-ai-v2/evidence/v21/a54/README.md) có bốn trạng thái × hai chiều rộng × sáng/tối. Chưa có số liệu năm người mới, TalkBack, bàn phím, 4G hay số bước thực tế.
+- **T052 còn mở**. Đã rà 150 câu, tiêu chí SC-001–007 và hướng dẫn dừng, phục hồi. PR #92 tại 7679a980 có ba kiểm tra thành công, chưa review và merge. Chưa có đủ log vận hành 022/023 sau phát hành. Không triển khai hay công bố đã phục hồi.
+
+### Hồi quy cuối
+
+`./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint --max-workers=2` thành công. Đạt 1.941/1.941 bài, gồm 119 bài trợ lý, không bỏ qua. Đã kiểm tra 21 ca dự phòng, 8 lỗi và phục hồi, 20 hội thoại và 15 ca an toàn thẻ. Lint toàn ứng dụng có 0 lỗi, 933 cảnh báo, tăng một so với mục 67. Báo cáo không liệt kê cảnh báo tại các tệp Kotlin đã chỉnh. Đã gỡ hai gói QA của phiên này và dựng lại APK debug và AndroidTest thông thường. Tiến độ SpecKit 49/52.
+
+<a id="mp69"></a>
+## Mục 69. Triển khai T030 cho DuBai V2.1
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-19, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai, 04 – Đặt sân, 06 – Quản lý lịch đặt |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Triển khai T030, kiểm tra CPU trước Gradle và báo khi cần giải phóng tài nguyên để tránh treo máy.
+
+### Thay đổi và kết quả
+
+- Hoãn build lúc CPU bão hòa. Trước ba lần chạy Gradle, CPU nhàn trung bình lần lượt 71%, 71%, 67%, RAM khả dụng 6.961, 6.414 và 6.450 MiB, không ghi swap trong các khoảng đo. Dùng một worker, một lõi, ưu tiên thấp, JVM dùng một lần. Đã báo khi swap đầy trong lúc build. Không dừng ứng dụng khác.
+- Đo riêng thời gian kết nối, đếm và sinh. Khi cần, 023 chuẩn bị kết nối bằng HEAD công khai sau bước xác thực, kiểm tra cache và giữ ngân sách. Không gửi khóa hay câu hỏi ở bước này. Không tự gọi lại COUNT hoặc GENERATE. Giữ nguyên các hạn 2, 5, 8 và 10 giây. Thêm kiểm thử cho các giai đoạn lỗi, cache, hạn xử lý và dùng chung kết nối.
+- Tách build khỏi lúc chạy Firebase bằng cách kiểm tra mã băm của cả hai APK. Công cụ đối chiếu chỉ xuất báo cáo đạt sau khi kiểm tra đủ mã, nguồn, thời gian, khung hình và kết quả instrumentation. [Bằng chứng và các lần đo bị ngắt](../../specs/121-dubai-ai-v2/validation.md#t030-1912).
+- G1, S1, G2, S2 trên A54 qua USB đạt 4/4 với Gemini thật. Phiên Wi-Fi C đạt 49/50 do S2 gặp HTTP 503 khi sinh. Ba S2 sau đó đều thành công. Đã thêm ca hồi quy thông báo bận và chỉ gửi lại khi người chơi yêu cầu.
+- Đạt 21/21 ca dự phòng, gồm đối chiếu 14 câu với bộ lọc và lịch ở tầng ViewModel, 7 câu mất mạng. Không có phiên chạm thủ công 14 lần trong ứng dụng chính. Gradle đạt 1.943/1.943 bài, gồm 121 bài trợ lý, dựng lại APK debug và AndroidTest thông thường. Deno đạt 157/157 trước và sau, Python đạt 7/7. Không chạy lại lint, không triển khai Supabase.
+- Sau khi A54 chuyển sang dữ liệu di động, sửa riêng APK thử để chọn Wi-Fi cho từng kết nối tới máy chủ thử và hiện nhắc nghỉ 61 giây. Dựng APK thử trong thư mục riêng. Đầu phiên cuối, Wi-Fi đã trở lại mặc định, chưa tái hiện việc đổi mạng giữa phiên sau sửa.
+- **T030 đạt về kỹ thuật**. [Phiên F trên Wi-Fi](../../specs/121-dubai-ai-v2/evidence/v21/a54/wifi-t030.md) đạt 50/50, gồm 15 trực tiếp, 5 nối tiếp, 10 dự phòng chủ đích và 20 lượt sinh mới qua Gemini. Chậm nhất 4.700 ms. Không ghép mẫu. Đã gỡ hai gói thử, Gradle tự thoát. Tiến độ 50/52, còn T051 và T052.
+
+<a id="mp70"></a>
+## Mục 70. Triển khai DuBai V2.2 theo review PR #92
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai, 04 – Đặt sân, 06 – Quản lý lịch đặt |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Prompt chính
+
+Triển khai DuBai V2.2 theo lộ trình đã đề xuất, ưu tiên P0 và P1, bổ sung kiểm thử, cập nhật AI-log-2 và kiểm tra CPU trước Gradle.
+
+### Thay đổi và kết quả
+
+- P0. Giữ mã yêu cầu khi chờ AI quá hạn, tra cứu bằng **Kiểm tra kết quả**. Phân biệt lỗi truy vấn tạm thời với lỗi đã ghi. Thử phản hồi giả sau 8,3 giây cho kết quả 504 rồi 200 REPLAY, chỉ một lần sinh và một lượt. Nếu tác vụ dừng, lần tra cứu sau hạn của sổ yêu cầu kết thúc trạng thái chờ. Hỏi khu vực trước khi gọi Gemini với mốc cá nhân. Áp dụng quy tắc ngoài phạm vi trước khi xét mốc này.
+- P1. Tích hợp lại hai action quản lý từ PR #91 trong ai-search-parse. Thử cả Người chơi, Chủ sân và Admin qua handler chung. Tách dấu gạch nối khung giờ khỏi dấu âm của giá, giữ quận, tiện ích và mức tiền khi hỏi đơn vị. Kiểm tra tên quận, phủ định xếp hạng và bốn câu tìm sân ngắn trong review.
+- Kiểm tra lại sân trống khi thẻ chưa chọn sân con, yêu cầu đăng nhập lại khi phiên hết hạn. Bỏ nhánh sinh câu trả lời hướng dẫn không thể chạy trong luồng tìm sân. Cập nhật phiên bản khóa cache và từ đồng nghĩa trong truy xuất tài liệu.
+- Bộ 36 câu dùng để tinh chỉnh tăng từ 22 lên 36 câu đúng chủ đề đầu tiên. Đạt 30/30 câu chuẩn và 13/13 câu bổ sung. Chi tiết tại [biên bản V2.2](../../specs/121-dubai-ai-v2/validation.md#v22).
+- Bốn câu với provider giả đều đạt. Với Gemini thật qua handler tại máy, 10/14 lượt đạt, một lần G2 hết thời gian sinh và ba lỗi HTTP 503 ở S1, S2, G2. Cả bốn câu đều có lần đạt, chưa có vòng đạt liên tiếp 4/4.
+- Kiểm tra CPU trước từng lần chạy Gradle. Ba lần đo CPU nhàn 73%, 76%, 81%, RAM khả dụng 6.104, 5.118, 6.879 MiB, không ghi swap trong các khoảng đo. Chạy một worker trên một lõi, heap 2 GiB. Lần đầu bị ngắt trước kiểm thử, lần hai đạt 1.947/1.947 JVM và dựng được hai APK debug.
+- Đạt 173/173 kiểm thử Deno với Firebase Auth và Firestore Emulator, 7/7 kiểm thử công cụ báo cáo Python. `deno check` đạt.
+- Vòng Gradle cuối đạt 1.950/1.950 kiểm thử JVM, trong đó 128 ca DuBai, không có ca bỏ qua. Hai tác vụ dựng APK debug và APK kiểm thử đều thành công. Đã đối chiếu kho hướng dẫn Android và backend khớp từng byte.
+- ADB không thấy điện thoại. Chưa chạy trên A54, đo lại T030 hoặc chạy lint toàn dự án. Còn T051 và T052 theo [danh sách SpecKit](../../specs/121-dubai-ai-v2/tasks.md). Thay đổi ở máy, chưa push, deploy hay xác nhận trên môi trường đang vận hành.
+
+### Bổ sung sau khi kết nối Galaxy A23 ngày 22/12/2026
+
+- Theo yêu cầu thử trên điện thoại, dùng A23 Android 14 và Firebase Auth, Firestore Emulator. Trước hai lần dựng APK riêng, CPU nhàn 76% và 77%, RAM khả dụng 7.503 và 7.322 MiB, không ghi swap trong khoảng đo. Lần đầu ngắt kết nối với Gradle, lần sau dựng thành công sau 7 phút 58 giây.
+- Bổ sung `AssistantV22DeviceTest` và lệnh `bash scripts/qa/dubai-device.sh v22`. Đạt 2/2 ca với phản hồi giả lập về tra cứu cùng requestId, giữ bộ lọc và yêu cầu đăng nhập lại. Đạt 3/3 ca giao diện, phục hồi sau mất mạng và chuyển tài khoản. Provider giả qua USB đạt 4/4.
+- Hai lượt USB với Gemini thật dừng ở G1, một timeout và một HTTP 503. [Mẫu Wi-Fi trên A23](../../specs/121-dubai-ai-v2/evidence/v22/a23/README.md) chỉ đạt 34/50. Trong đó 30/30 lượt không gọi AI đạt và 4/20 lượt Gemini đạt. Có 15 timeout trong khoảng 5.001–5.014 ms ở bước sinh, một HTTP 503, S2 trượt 5/5. Tính cả USB, Gemini thật đạt 4/22 lượt trên điện thoại. Tách riêng mẫu kiểm tra tại máy.
+- Chưa đạt SC-004 trên V2.2. Cần kiểm tra độ trễ sinh và bổ sung đo khung hình cho trạng thái lỗi trước khi chạy lại. Chưa thử TalkBack thủ công, 4G hoặc năm người mới. Đã gỡ cả hai gói thử, đóng các cổng thử, không còn Gradle daemon. Chưa deploy, push hay thay đổi dữ liệu vận hành.
+
+<a id="mp71"></a>
+## Mục 71. Điều tra timeout Gemini và cải thiện dự phòng DuBai V2.2
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` |
+
+### Điều tra và xử lý
+
+- Ở mẫu A23 trước sửa, 15 lượt hết giờ ở GENERATE và một lỗi HTTP 503. Đo riêng tại máy thấy COUNT nhận tiêu đề sau 138–164 ms, hai yêu cầu sinh chưa có tiêu đề sau hơn 7 giây, một yêu cầu không đọc kịp nội dung. Chưa tách được độ trễ mạng và thời gian xử lý phía Gemini.
+- Rút gọn nguồn hướng dẫn khi đã có một chủ đề rõ ràng, thu nhỏ lược đồ cho câu xếp hạng độc lập. Tách ngày ISO của bộ lọc khỏi khóa ngày hạn mức. Đo thời gian chờ tiêu đề và hạn thực tế của GENERATE trong log nội bộ.
+- Dùng tối đa 6,5 giây cho bước sinh trong hạn 8 giây của handler, chừa thời gian đối soát và trả phần giữ chỗ nếu đã gần hết giờ trước khi phát lệnh. Không tự gửi lại hoặc đổi khóa.
+- Android chờ phân tích tối đa 7,85 giây khi có đường dự phòng. Hướng dẫn dùng tài liệu có sẵn. Tìm sân theo đánh giá có tối đa một giây để đọc dữ liệu, kiểm tra quận và giữ ngày Việt Nam nếu có. Câu có điều kiện chưa hiểu không được rút gọn. Khi timeout, giữ mã yêu cầu để “Kiểm tra kết quả”.
+- Bổ sung đo khung hình kể cả khi hiện lỗi. Ghi riêng `recovered` để phân biệt hỗ trợ đúng bằng dữ liệu ứng dụng với kết quả mới của Gemini.
+
+### Kiểm thử
+
+- Kiểm tra trong 6 giây trước khi gọi Gradle. CPU nhàn 76%, RAM khả dụng 7.662 MiB, không ghi swap trong khoảng đo. Dùng một lõi, một worker, heap 2 GiB, ưu tiên thấp. Sau 10 phút 56 giây, `testDebugUnitTest` đạt 1.953/1.953, trong đó có 131 ca DuBai, không bỏ qua. Dựng thành công hai APK debug cô lập và dùng lại đúng cặp APK đó cho các lần kiểm thử.
+- Galaxy A23 Android 14 đạt 3/3 ca giả lập về tra cứu lại lượt cũ, hết phiên và xếp hạng đúng Quận 12 khi timeout. USB với provider giả đạt 4/4, hiển thị trong 604–1.052 ms.
+- Đạt 179/179 kiểm thử Deno với Firebase Auth và Firestore Emulator, 8/8 kiểm thử Python của công cụ báo cáo, `deno check` và 36/36 câu truy xuất đúng chủ đề đầu tiên. Đã thử riêng trường hợp chậm trước khi nhận tiêu đề HTTP và khi đang đọc nội dung, mỗi trường hợp chỉ phát một yêu cầu sinh.
+- [Đo 50 lượt trên A23 qua Wi-Fi](../../specs/121-dubai-ai-v2/evidence/v22/a23/timeout-retest.md) với handler tại máy và Gemini 3.5 Flash Lite thật. Đạt 30/30 lượt không gọi AI, 15/20 lượt có kết quả Gemini mới đúng so với 4/20 trước đó. G1 đạt 3/5, S1 đạt 4/5, G2 đạt 3/5, S2 đạt 5/5. Một vòng đạt đủ 4/4. Hai lượt S1 thành công cần hơn 5 giây cho bước sinh.
+- Còn 3 timeout chưa nhận tiêu đề và 2 lỗi HTTP 503. Cả 5 lượt hiển thị đúng dự phòng trong 1.773–7.386 ms. Mỗi mã hỗ trợ chỉ có một COUNT và một GENERATE. Tất cả 50 lượt có kết quả hoặc thao tác phù hợp trong 10 giây. Chỉ 45/50 đúng cả nguồn theo kịch bản nên `wifiSample` và SC-004 vẫn chưa đạt. Chưa đủ dữ liệu để kết luận mức cải thiện ổn định.
+- Đã gỡ cả hai gói thử, kiểm tra cổng và Gradle daemon đã đóng. Dùng dữ liệu thử, chưa deploy, push hoặc xác minh trên Supabase đang vận hành. T051 và T052 còn mở.
+
+<a id="mp72"></a>
+## Mục 72. Kiểm thử tự động T051, T052 và phiếu nghiệm thu DuBai V2.2
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` từ `b14f2af5` |
+
+### Yêu cầu và phạm vi
+
+Triển khai phần kỹ thuật của T051, T052, kiểm tra CPU trước Gradle và chuẩn bị phiếu cho năm người mới. Dùng ứng dụng thử riêng trên Galaxy A23 và dữ liệu giả. Không ghi giao dịch, không bật TalkBack hay đổi mạng của chủ thiết bị.
+
+### T051
+
+- Dùng chung xử lý gửi từ ô nhập và nút gửi. Khi nút bị khóa, giữ bản nháp. Thêm nhãn thao tác theo tiêu đề thẻ, thông báo trạng thái tải cho công cụ trợ năng và kiểm tra kích thước thực theo cả hai chiều.
+- [Phiếu ngoại tuyến](../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.html) có đồng hồ, ba mốc cho từng người P1–P5, cờ trợ giúp, xử lý khi dừng, chấm đủ năm người và xuất CSV. Có [bản in A4](../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.pdf). Kiểm thử biểu mẫu bằng dữ liệu giả trên Chromium gồm ngưỡng 300/301 giây, người được giúp, dừng sớm và xuất dữ liệu. Không tạo kết quả thay người thật.
+- Kiểm tra trước từng lần chạy Gradle, CPU rảnh 80%, 80%, 78%, RAM khả dụng 7.454, 7.702, 7.560 MiB, không ghi ra swap trong lúc đo. Dựng tuần tự một worker, lần lượt 11 phút 08 giây, 8 phút 59 giây và 32 giây. Hai lần chạy JVM đầy đủ đạt 1.953/1.953, có 131 ca DuBai. Lần cuối sau thay đổi XML, Gradle báo tác vụ JVM đã cập nhật.
+- Trên A23, phép đo bàn phím ban đầu so khớp tuyệt đối nên báo sai khi vùng nhìn thấy rộng hơn ô nhập. Đổi sang kiểm tra bao trọn ở nhiều lần đo ổn định. Phát hiện lỗi thực ở tin ngắn có hai thẻ, nút cao 106 rồi 128 px so với tối thiểu 135 px. Đã sửa cách cấp chiều rộng cho thẻ và nhóm thao tác.
+- Lần cuối đạt 7/7 trên Galaxy A23 Android 14 trong 17,63 giây. 16 ảnh ở bốn cấu hình trùng bộ đã lưu. Ô nhập và nút gửi cách bàn phím thật lần lượt 34 và 45 px. Kiểm tra tới lệnh mở lưới đúng sân, ngày và giờ, chưa đo lưới thực. Đã gỡ hai APK thử.
+
+### T052
+
+- [Đối chiếu SC-001–007 và các điều kiện dừng, phục hồi](../../specs/121-dubai-ai-v2/evidence/v22/acceptance.md). Đạt 179/179 kiểm thử Deno với Firebase Emulator. Chạy tại máy bước kiểm tra CI mới đạt 13 ca Python và 3 ca Deno cho bộ chấm. Không dùng Gemini trong job tự động này.
+- [Bộ 150 câu](../../specs/121-dubai-ai-v2/evidence/v22/sc005.md) giữ nguyên dữ liệu và đáp án. Đạt 69/80 câu người chơi theo lớp, 30/30 hướng dẫn, 40/40 kiểm tra từ chối hoặc tách ý. Trong 10 câu bắt buộc có kết quả Gemini mới, 8 câu đạt. Chưa đạt SC-005.
+- 42 lượt qua handler tại máy với dữ liệu thử, một lượt FIXED, 41 lượt Gemini 3.5 Flash Lite thật. Không gửi lại câu đã trượt. Ghi nhận 5 timeout, 3 HTTP 503 và 3 lỗi diễn giải ở search6, suggest15, availability15. Mẫu này độc lập với 45/50 Wi-Fi của SC-004.
+- T051 và T052 vẫn mở. Cần nghe TalkBack, kiểm tra bàn phím đủ cấu hình, đo danh sách và lưới qua 4G, đếm bước trọn luồng và thử với 5 người mới. PR #92 còn yêu cầu thay đổi, ba job của b14f2af5 đã đạt. Kết quả ở trên được ghi trước khi đẩy mã lên PR #92. Chưa triển khai V2.2 lên Supabase. Chưa có hậu kiểm vận hành 022/023 sau phát hành.
+
+<a id="mp73"></a>
+## Mục 73. Giữ lượt khi mất mạng và đối chiếu backend DuBai cho ba vai trò
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` từ `0f650145` |
+
+### Yêu cầu và thay đổi
+
+Xử lý nguy cơ tính thêm lượt khi phản hồi bị mất, bổ sung kiểm thử và xác minh endpoint dùng chung cho Người chơi, Chủ sân và Admin theo [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92).
+
+- Android giữ mã yêu cầu khi mất kết nối trong lúc phân tích hoặc lúc đọc dữ liệu sau phân tích. Vẫn cho dùng dự phòng. Nhập lại câu đang chờ hoặc bấm **Kiểm tra kết quả** chỉ tra cứu mã cũ. Chưa tìm thấy mã trong 9 giây đầu thì cho kiểm tra sau. Lỗi đọc trực tiếp trước khi gọi AI không tạo lượt chờ.
+- Bổ sung kiểm thử tại ViewModel, bộ giải mã phản hồi và server. Ca mô phỏng mất cả phản hồi trả phí và phản hồi tra cứu đầu tiên vẫn có 1 COUNT, 1 GENERATE, 1 lượt và 120 token đã tính. Không dùng khóa Gemini thật.
+- Tải mã `ai-search-parse` v47 từ Supabase theo quyền đọc. Thêm [bài kiểm thử ba vai trò](../../supabase/functions/ai-search-parse/assistant-roles.test.ts) dùng Auth Emulator và Firestore Emulator. Cùng bộ thử trên hai phiên bản, không gọi API nghiệp vụ trên production.
+
+### Kết quả và giới hạn
+
+- Trước khi chạy Gradle đo CPU rảnh 79%, RAM khả dụng 7.405 MiB và không ghi ra swap trong 6 giây đo. Dùng một worker, một lõi, heap tối đa 2 GiB.
+- Đã dựng APK debug và hoàn tất kiểm thử JVM trong 8 phút 53 giây. Đạt 1.957 ca, gồm 135 ca DuBai, không bỏ qua. Bốn ca mới kiểm tra nội dung yêu cầu tra cứu, tra cứu lại nhiều lần, mất mạng khi tải sân và chuyển tài khoản trong lúc chờ.
+- Backend trên nhánh đạt 181/181, không bỏ qua và đạt `deno check`. Mã v47 trả 200 cho hai thao tác Người chơi, 400 cho cả bốn yêu cầu tra cứu và mở màn hình của Chủ sân, Admin. Mã PR trả 200 cho cả sáu yêu cầu. Tám yêu cầu sai vai trò và bốn yêu cầu sau thu hồi quyền trả 403. Hai nhánh quản lý đã có trong PR, không cần đổi mã xử lý backend.
+- [Biên bản và giới hạn](../../specs/121-dubai-ai-v2/validation.md#net-roles-2212) · [Cách chạy lại](../../specs/121-dubai-ai-v2/quickstart.md#kiểm-tra-gián-đoạn-và-ba-vai-trò). Mã chờ chỉ tồn tại trong phiên hiện tại. Chưa thử ngắt mạng trên điện thoại, chưa phát hành lên Supabase hoặc xác nhận phục hồi trên hệ thống thật. T051 và T052 còn mở.

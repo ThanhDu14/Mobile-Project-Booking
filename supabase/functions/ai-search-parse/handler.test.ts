@@ -657,3 +657,53 @@ Deno.test({
     assertEquals([usage?.count, usage?.attempts], [2, 2]);
   },
 });
+
+Deno.test("022 and 023 can be disabled separately without rerouting a shared provider", async () => {
+  const { fixtureDb, fixtureEnv, message } = await import(
+    "./assistant-test-fixtures.ts"
+  );
+  for (const chatEnabled of [false, true]) {
+    const calls: string[] = [];
+    const fakeGemini = (route: string) => calls.push(route);
+    const deps = memoryDeps(
+      chatEnabled ? [] : [{
+        name: "gemini",
+        generate: () => {
+          fakeGemini("022");
+          return Promise.resolve(parseOutput);
+        },
+      }],
+      undefined,
+    );
+    const { db } = fixtureDb();
+    deps.assistant = {
+      db,
+      env: { ...fixtureEnv, AI_CHAT_ENABLED: String(chatEnabled) },
+      secret: "isolated-test-secret-32-bytes-never-production-key",
+      now: () => now,
+      authenticate: async () => ({ uid: "a", authScope: "PLAYER" }),
+      provider: () => ({
+        count: async () => 100,
+        generate: async () => {
+          fakeGemini("023");
+          return {
+            output: { intent: "SEARCH", patch: { sort: "RATING" } },
+            usage: 120,
+            finishReason: "STOP",
+          };
+        },
+      }),
+    };
+    const search = await handleAiSearch(parseRequest(), deps);
+    const chat = await handleAiSearch(
+      new Request("http://local/ai-search-parse", {
+        method: "POST",
+        body: JSON.stringify(message()),
+      }),
+      deps,
+    );
+    assertEquals(search.ok, !chatEnabled);
+    assertEquals(chat.ok, chatEnabled);
+    assertEquals(calls, [chatEnabled ? "023" : "022"]);
+  }
+});

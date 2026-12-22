@@ -1,0 +1,23 @@
+[
+  ["unavailable", "recommend", "Đề xuất 1 sân cho tôi đánh đi", "search"],
+  ["unavailable", "district", "Tìm sân ở Quận 12", "q12"],
+  ["unavailable", "price", "Tìm sân dưới 100k/giờ", "99999"],
+  ["unavailable", "window", "Sân 1 cơ sở A ngày 20/12/2026 từ 6h sáng đến 7h sáng còn trống không?", "Sân 1 0600 0700"],
+  ["unavailable", "own", "Tôi đặt sân nào rồi?", "own bookings"],
+  ["unavailable", "help", "xin chào", "Hướng dẫn"],
+  ["unavailable", "open", "Mở lịch đặt", "OPEN_MY_BOOKINGS"],
+  ["service_limit", "recommend", "Đề xuất 1 sân cho tôi đánh đi", "search"],
+  ["service_limit", "district", "Tìm sân ở Quận 12", "q12"],
+  ["service_limit", "price", "Tìm sân dưới 100k/giờ", "99999"],
+  ["service_limit", "window", "Sân 1 cơ sở A ngày 20/12/2026 từ 6h sáng đến 7h sáng còn trống không?", "Sân 1 0600 0700"],
+  ["service_limit", "own", "Tôi đặt sân nào rồi?", "own bookings"],
+  ["service_limit", "help", "xin chào", "Hướng dẫn"],
+  ["service_limit", "open", "Mở lịch đặt", "OPEN_MY_BOOKINGS"],
+  ["offline", "recommend", "Đề xuất 1 sân cho tôi đánh đi", "NETWORK"],
+  ["offline", "district", "Tìm sân ở Quận 12", "NETWORK"],
+  ["offline", "price", "Tìm sân dưới 100k/giờ", "NETWORK"],
+  ["offline", "window", "Sân 1 cơ sở A ngày 20/12/2026 từ 6h sáng đến 7h sáng còn trống không?", "NETWORK"],
+  ["offline", "own", "Tôi đặt sân nào rồi?", "NETWORK"],
+  ["offline", "help", "xin chào", "Hướng dẫn"],
+  ["offline", "open", "Mở lịch đặt", "OPEN_MY_BOOKINGS"]
+]

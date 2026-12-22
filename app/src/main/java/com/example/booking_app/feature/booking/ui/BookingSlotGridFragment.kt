@@ -242,6 +242,20 @@ class BookingSlotGridFragment : Fragment() {
         val day = state.dates.indexOf(state.selectedDate)
         if (day >= 0) binding.rvDateSelector.scrollToPosition(day)
         viewModel.markRequestedWindowShown()
+        val proposal = viewModel.currentProposal() ?: return
+        val message = if (proposal.priceChanged) R.string.assistant_grid_price_changed else R.string.assistant_grid_review
+        val amount = com.example.booking_app.feature.assistant.domain.AssistantDisplay.money(proposal.total)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.assistant_grid_title)
+            .setMessage(getString(message, proposal.courtName, state.selectedDate.toString(),
+                proposal.slots.first().startTime.chunked(2).joinToString(":"),
+                proposal.slots.last().endTime.chunked(2).joinToString(":"), amount))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.assistant_grid_select) { _, _ ->
+                if (view === rootView && !viewModel.confirmProposal(proposal)) {
+                    Toast.makeText(rootView.context, R.string.assistant_grid_stale, Toast.LENGTH_LONG).show()
+                }
+            }.show()
     }
 
     private fun renderUi(state: BookingSlotUiState) {

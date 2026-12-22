@@ -1,0 +1,54 @@
+# DuBai V2.1 · wifi (ms)
+
+| STT | Nhóm | Nguồn / hiển thị | Kết nối | COUNT | GENERATE | Handler | Khung hình | supportId |
+|---:|---|---|---:|---:|---:|---:|---:|---|
+| 1 | direct | DIRECT / DIRECT | — | — | — | — | 234 | — |
+| 2 | direct | DIRECT / DIRECT | — | — | — | — | 116 | — |
+| 3 | direct | DIRECT / DIRECT | — | — | — | — | 116 | — |
+| 4 | follow | DIRECT / DIRECT | — | — | — | — | 126 | — |
+| 5 | fallback | DIRECT / FALLBACK | — | — | — | — | 105 | — |
+| 6 | fallback | DIRECT / FALLBACK | — | — | — | — | 77 | — |
+| 7 | direct | DIRECT / DIRECT | — | — | — | — | 139 | — |
+| 8 | direct | DIRECT / DIRECT | — | — | — | — | 151 | — |
+| 9 | direct | DIRECT / DIRECT | — | — | — | — | 122 | — |
+| 10 | follow | DIRECT / DIRECT | — | — | — | — | 95 | — |
+| 11 | fallback | DIRECT / FALLBACK | — | — | — | — | 82 | — |
+| 12 | fallback | DIRECT / FALLBACK | — | — | — | — | 79 | — |
+| 13 | direct | DIRECT / DIRECT | — | — | — | — | 159 | — |
+| 14 | direct | DIRECT / DIRECT | — | — | — | — | 149 | — |
+| 15 | direct | DIRECT / DIRECT | — | — | — | — | 157 | — |
+| 16 | follow | DIRECT / DIRECT | — | — | — | — | 148 | — |
+| 17 | fallback | DIRECT / FALLBACK | — | — | — | — | 100 | — |
+| 18 | fallback | DIRECT / FALLBACK | — | — | — | — | 105 | — |
+| 19 | direct | DIRECT / DIRECT | — | — | — | — | 210 | — |
+| 20 | direct | DIRECT / DIRECT | — | — | — | — | 169 | — |
+| 21 | direct | DIRECT / DIRECT | — | — | — | — | 146 | — |
+| 22 | follow | DIRECT / DIRECT | — | — | — | — | 152 | — |
+| 23 | fallback | DIRECT / FALLBACK | — | — | — | — | 111 | — |
+| 24 | fallback | DIRECT / FALLBACK | — | — | — | — | 109 | — |
+| 25 | direct | DIRECT / DIRECT | — | — | — | — | 215 | — |
+| 26 | direct | DIRECT / DIRECT | — | — | — | — | 181 | — |
+| 27 | direct | DIRECT / DIRECT | — | — | — | — | 119 | — |
+| 28 | follow | DIRECT / DIRECT | — | — | — | — | 140 | — |
+| 29 | fallback | DIRECT / FALLBACK | — | — | — | — | 116 | — |
+| 30 | fallback | DIRECT / FALLBACK | — | — | — | — | 105 | — |
+| 31 | GUIDE | GENERATED / MODEL | 2000 | 612 | 1282 | 4487 | 4700 | ccd5b7d7-8676-46b8-9e63-c8f8a1a3a73a |
+| 32 | SEARCH | GENERATED / MODEL | 0 | 1085 | 1328 | 2913 | 3274 | 6ffb9416-2de2-45fd-a57c-709262dd1233 |
+| 33 | GUIDE | GENERATED / MODEL | 0 | 712 | 1354 | 2584 | 2906 | ca6652b2-06f1-4796-b0c9-d3996b8f9b34 |
+| 34 | SEARCH | GENERATED / MODEL | 0 | 936 | 1415 | 2634 | 2938 | 2ed4cf2d-a63f-4252-8f50-25419f5bdc1a |
+| 35 | GUIDE | GENERATED / MODEL | 0 | 616 | 1363 | 2278 | 2468 | 3c8057ca-ab3b-46a1-a394-b7911f913928 |
+| 36 | SEARCH | GENERATED / MODEL | 0 | 678 | 1572 | 2585 | 2939 | 1c68e474-b095-4636-882c-ea8fa81630ab |
+| 37 | GUIDE | GENERATED / MODEL | 0 | 651 | 1799 | 2751 | 2984 | db8a0fd1-f51e-463b-8c6e-baad66128cb3 |
+| 38 | SEARCH | GENERATED / MODEL | 0 | 665 | 1326 | 2286 | 2686 | f156af1c-05a9-4555-b34d-5a74dee54f74 |
+| 39 | GUIDE | GENERATED / MODEL | 0 | 681 | 1334 | 2321 | 2524 | 509d3e53-89ad-49a0-bf51-95e7723fe2e1 |
+| 40 | SEARCH | GENERATED / MODEL | 0 | 663 | 1125 | 2069 | 2336 | c270f60c-3702-44f0-9439-510a62fd146b |
+| 41 | GUIDE | GENERATED / MODEL | 340 | 691 | 1363 | 2648 | 3045 | eb04e2ed-d357-4a36-be07-92151f092bf8 |
+| 42 | SEARCH | GENERATED / MODEL | 0 | 610 | 1372 | 2468 | 2872 | 15aaa81f-bf9e-4af1-ad1f-fa95d424d2f6 |
+| 43 | GUIDE | GENERATED / MODEL | 0 | 622 | 1290 | 2092 | 2440 | cdd14926-24fe-4480-aa29-6401bd48ffb7 |
+| 44 | SEARCH | GENERATED / MODEL | 0 | 942 | 1243 | 2357 | 2849 | 476aeff1-114c-44a1-b8f8-b30f9b45c002 |
+| 45 | GUIDE | GENERATED / MODEL | 0 | 644 | 1361 | 2182 | 2404 | 292da0a9-d174-41b6-ad8f-7b2da8f998ab |
+| 46 | SEARCH | GENERATED / MODEL | 0 | 834 | 1533 | 2517 | 2892 | 7c94fb3b-f812-4291-9586-c1b86ec43f70 |
+| 47 | GUIDE | GENERATED / MODEL | 0 | 698 | 1381 | 2274 | 2549 | 5e9a2e76-078d-44e6-8511-5d89a998f2c6 |
+| 48 | SEARCH | GENERATED / MODEL | 0 | 1701 | 1073 | 3003 | 3301 | 05948096-06d4-4b0a-b027-9cdad5d66d9a |
+| 49 | GUIDE | GENERATED / MODEL | 0 | 699 | 1209 | 2087 | 2282 | d629ac4c-67cb-4bf6-a170-46a189dfebdc |
+| 50 | SEARCH | GENERATED / MODEL | 0 | 608 | 1255 | 2028 | 2324 | a56b16ff-0ce2-4c01-9d48-46d1f032230f |

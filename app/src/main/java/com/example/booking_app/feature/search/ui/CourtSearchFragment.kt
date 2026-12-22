@@ -198,6 +198,10 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         controls.window.setOnClickListener { chooseWindow() }
         controls.amenities.setOnClickListener { chooseAmenities() }
         controls.sort.setOnClickListener { chooseSort() }
+        if (savedInstanceState == null && arguments?.getBoolean("assistantNearest") == true) {
+            arguments?.remove("assistantNearest")
+            viewModel.sort(CourtSearchSort.NEAREST)
+        }
         controls.retry.setOnClickListener { viewModel.retry() }
         controls.recentAll.setOnClickListener { showHistorySheet() }
         controls.aiField.setStartIconOnClickListener { onMicClicked() }

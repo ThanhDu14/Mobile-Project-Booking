@@ -33,15 +33,35 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
             val child = ItemAssistantCardBinding.inflate(LayoutInflater.from(context), b.cards, false)
             child.title.text = card.title; child.detail.text = card.detail
             child.action.isVisible = card.action != null && buttons < 3
-            if (child.action.isVisible) { val action = card.action!!; buttons++; child.action.setText(label(action.kind)); child.action.setOnClickListener { onAction(action) } }
+            if (child.action.isVisible) {
+                val action = requireNotNull(card.action)
+                buttons++
+                sizeAction(child.action)
+                child.action.setText(label(action.kind))
+                child.action.contentDescription = context.getString(
+                    R.string.assistant_card_action, child.action.text, card.title
+                )
+                child.action.setOnClickListener { onAction(action) }
+            }
             b.cards.addView(child.root)
         }
         for (action in message.actions.take((3 - buttons).coerceAtLeast(0))) {
             val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-            button.setText(label(action.kind)); button.setOnClickListener { onAction(action) }
+            sizeAction(button)
+            button.setText(if (action.kind == AssistantActionKind.OPEN_SEARCH && action.nearest) R.string.assistant_nearest else label(action.kind)); button.setOnClickListener { onAction(action) }
             b.actions.addView(button, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }
+    // Material buttons are TextViews. Set both the text and view minima so
+    // a short label cannot shrink the touch area. Keep wrap_content for larger fonts.
+    private fun sizeAction(button: MaterialButton) {
+        val touch = button.resources.getDimensionPixelSize(R.dimen.touch_min)
+        button.minHeight = touch
+        button.minimumHeight = touch
+        button.minWidth = maxOf(touch, button.minWidth)
+        button.minimumWidth = maxOf(touch, button.minimumWidth)
+    }
+
     private fun label(kind: AssistantActionKind) = when (kind) {
         AssistantActionKind.OPEN_SEARCH -> R.string.assistant_search
         AssistantActionKind.OPEN_MY_BOOKINGS -> R.string.assistant_bookings

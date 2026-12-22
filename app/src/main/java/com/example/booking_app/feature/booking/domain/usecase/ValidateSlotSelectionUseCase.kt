@@ -208,7 +208,7 @@ class ValidateSlotSelectionUseCase @Inject constructor(
 
     companion object {
         const val MIN_SLOTS_PER_COURT = 2 // 1 hour (Mỗi sân tối thiểu 2 khung)
-        const val MAX_SLOTS_PER_COURT = 8 // 4 hours (Mỗi sân tối đa 8 khung theo FR-026, Cap theo từng sân)
+        const val MAX_SLOTS_PER_COURT = com.example.booking_app.core.schedule.SlotMath.MAX_SINGLE_SLOTS // 4 hours (Mỗi sân tối đa 8 khung theo FR-026, Cap theo từng sân)
 
         // Tương thích ngược
         const val MIN_SLOTS = MIN_SLOTS_PER_COURT

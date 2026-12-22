@@ -8,5 +8,18 @@ import kotlinx.serialization.Serializable
     val kind: AssistantActionKind, val venueId: String? = null, val courtId: String? = null,
     val date: String? = null, val startTime: String? = null, val endTime: String? = null,
     val bookingId: String? = null, val guideTopic: String? = null,
+    val nearest: Boolean = false,
     val actionId: String = java.util.UUID.randomUUID().toString(), val priceConstraint: AssistantPriceConstraint? = null,
-)
+    val quotedHourly: Long? = null, val matchedCourtName: String? = null, val matchedVenueName: String? = null,
+) {
+    init {
+        if (date != null || startTime != null || endTime != null) {
+            val window = requireNotNull(com.example.booking_app.core.schedule.BookingSearchWindow.parse(date, startTime, endTime)) {
+                "AssistantAction window requires valid date and times"
+            }
+            require(window.start.minutes < window.end.minutes) {
+                "AssistantAction startTime must be before endTime"
+            }
+        }
+    }
+}

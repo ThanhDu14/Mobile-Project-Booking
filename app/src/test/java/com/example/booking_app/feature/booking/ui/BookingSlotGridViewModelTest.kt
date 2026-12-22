@@ -56,6 +56,26 @@ class BookingSlotGridViewModelTest {
 
     private val venueId = "demo-truong-chinh-909"
 
+    @Test fun assistantProposalRequiresExplicitSelectionAndNeverHolds() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val date = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
+        val vm = createViewModel(SavedStateHandle(mapOf(
+            "venueId" to venueId, "date" to date.format(DateTimeFormatter.BASIC_ISO_DATE),
+            "startTime" to "1900", "endTime" to "2000", "assistantCourtId" to "c1", "assistantHourly" to 90000L
+        )))
+        testScheduler.advanceUntilIdle()
+        val suggestion = requireNotNull(vm.currentProposal())
+        assertTrue(suggestion.priceChanged)
+        assertEquals(130000L, suggestion.total)
+        assertTrue(vm.uiState.value.selectedSlots.isEmpty())
+        assertFalse(vm.confirmProposal(suggestion.copy(total = 90000L)))
+        assertTrue(vm.confirmProposal(suggestion))
+        assertEquals(2, vm.uiState.value.selectedSlots.size)
+        assertFalse(vm.confirmProposal(suggestion))
+        assertEquals(2, vm.uiState.value.selectedSlots.size)
+        io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+    }
+
     @Test
     fun searchWindowSelectsDayAndOffersScrollWithoutSelectingSlots() = runTest {
         val date = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(30)

@@ -43,3 +43,10 @@ docs/reports/weekly/*.zip
 
 # Assistant sample configuration (contains no credentials)
 !supabase/functions/ai-search-parse/.env.assistant.example
+
+# Local development and diagnostics
+.env*
+!.env.example
+*.class
+*.log
+__pycache__/

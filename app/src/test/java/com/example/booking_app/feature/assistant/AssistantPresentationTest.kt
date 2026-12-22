@@ -16,4 +16,12 @@ class AssistantPresentationTest {
         assertTrue(AssistantDisplay.money(3_000_000_000L).contains("3.000.000.000"))
         assertEquals("06/12/2026 00:00", AssistantDisplay.time(1796490000000L))
     }
+    @Test fun `internal RAG source label never stays in visible assistant prose`() {
+        val presentation = AssistantPresentation.create(
+            "Vào Lịch đặt để mở mã check-in.",
+            sourceVersion = "DuBai RAG · feature 060",
+        )
+        assertFalse(presentation.text.contains("DuBai RAG"))
+        assertFalse(presentation.text.contains("Nguồn:"))
+    }
 }

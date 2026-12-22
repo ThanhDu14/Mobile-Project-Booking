@@ -10,8 +10,8 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_title" android:textColor="@color/sn_ink" android:textSize="22sp" android:textStyle="bold" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/assistant_tagline" android:textColor="@color/sn_ink_muted" android:textSize="12sp" />
         </LinearLayout>
-        <ImageButton android:id="@+id/options" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_more_vert_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_options" />
-        <ImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_close" />
+        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/options" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_more_vert_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_options" />
+        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_close" />
     </LinearLayout>
     <TextView android:id="@+id/usage" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@color/sn_surface_sunken" android:textColor="@color/sn_ink_muted" android:textSize="12sp" android:accessibilityLiveRegion="polite" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
@@ -28,11 +28,23 @@
     </FrameLayout>
     <LinearLayout android:id="@+id/loadingRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:visibility="gone">
         <com.google.android.material.progressindicator.CircularProgressIndicator android:layout_width="24dp" android:layout_height="24dp" app:indicatorSize="20dp" app:trackThickness="2dp" android:indeterminate="true" />
-        <TextView android:id="@+id/loadingText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
+        <TextView android:id="@+id/loadingText" android:accessibilityLiveRegion="polite" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
     </LinearLayout>
     <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <LinearLayout android:id="@+id/manualActions" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
+        <com.google.android.material.button.MaterialButton android:id="@+id/manualSearch"
+            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:text="@string/assistant_search" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/manualBookings"
+            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:text="@string/assistant_bookings" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/retryQuestion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_question" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
-    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
+    <HorizontalScrollView android:id="@+id/topicScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
         <com.google.android.material.chip.ChipGroup android:id="@+id/topics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" app:singleLine="true" app:chipSpacingHorizontal="8dp">
             <com.google.android.material.chip.Chip android:id="@+id/guideBooking" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_booking" android:checkable="false" app:ensureMinTouchTargetSize="true" />
             <com.google.android.material.chip.Chip android:id="@+id/guideQr" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_qr" android:checkable="false" app:ensureMinTouchTargetSize="true" />
@@ -48,8 +60,17 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/composer" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:gravity="bottom" android:background="@color/sn_surface_raised">
         <com.google.android.material.textfield.TextInputLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="@string/assistant_input_hint" app:boxCornerRadiusTopStart="24dp" app:boxCornerRadiusTopEnd="24dp" app:boxCornerRadiusBottomStart="24dp" app:boxCornerRadiusBottomEnd="24dp">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:maxLines="3" android:inputType="textCapSentences|textMultiLine" android:imeOptions="actionSend" android:saveEnabled="false" />
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input" android:nextFocusForward="@id/send" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:maxLines="3" android:inputType="textCapSentences|textMultiLine" android:imeOptions="actionSend" android:saveEnabled="false" />
         </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.button.MaterialButton android:id="@+id/send" android:layout_width="52dp" android:layout_height="52dp" android:minWidth="48dp" android:layout_marginStart="8dp" android:layout_marginBottom="4dp" android:insetTop="0dp" android:insetBottom="0dp" app:cornerRadius="26dp" app:icon="@drawable/ic_send_24" app:iconPadding="0dp" app:iconGravity="textStart" android:paddingStart="14dp" android:paddingEnd="14dp" android:contentDescription="@string/assistant_send" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/send"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/assistant_send_background"
+            android:contentDescription="@string/assistant_send"
+            android:src="@drawable/ic_send_24"
+            app:tint="@color/sn_on_court" />
     </LinearLayout>
 </LinearLayout>

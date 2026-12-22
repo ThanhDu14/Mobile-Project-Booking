@@ -5,6 +5,7 @@
     <string name="assistant_open">Trò chuyện với DuBai</string>
     <string name="assistant_close">Đóng DuBai</string>
     <string name="assistant_hint">Hỏi về cách dùng app, tìm sân hoặc lịch đặt</string>
+    <string name="assistant_card_action">%1$s, %2$s</string>
     <string name="assistant_send">Gửi</string>
     <string name="assistant_new">Cuộc trò chuyện mới</string>
     <string name="assistant_clear">Xóa lịch sử</string>
@@ -45,4 +46,25 @@
     <string name="assistant_input_hint">Hỏi DuBai…</string>
     <string name="assistant_navigation_error">Chưa mở được màn hình. Vui lòng thử lại.</string>
     <string name="assistant_retention">Hiển thị tối đa 50 tin gần nhất trên tài khoản.</string>
+    <string name="assistant_retry_question">Thử lại</string>
+    <string name="assistant_retry_cost">Gửi lại câu hỏi có thể dùng thêm một lượt AI. Bạn muốn tiếp tục?</string>
+    <string name="assistant_timeout_pending">DuBai chưa phản hồi kịp. Chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
+    <string name="assistant_timeout_v2">DuBai chưa phản hồi kịp. Bạn có thể thử lại hoặc chọn hướng dẫn bên dưới.</string>
+    <string name="assistant_connection_pending">Kết nối bị gián đoạn. Khi có mạng, chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
+    <string name="assistant_check_later">Chưa tìm thấy yêu cầu. Vui lòng chờ vài giây rồi chọn “Kiểm tra kết quả”.</string>
+    <string name="assistant_network_v2">Chưa kết nối được mạng. Bạn vẫn có thể xem hướng dẫn có sẵn.</string>
+    <string name="assistant_auth_v2">Vui lòng đăng nhập lại để tiếp tục trò chuyện.</string>
+    <string name="assistant_service_limit">Dịch vụ AI đã hết hạn mức chung. Bạn vẫn có thể tìm sân và xem lịch đặt.</string>
+    <string name="assistant_busy_v2">Dịch vụ AI đang bận. Bạn có thể tìm sân theo quận hoặc thử lại sau.</string>
+    <string name="assistant_nearest">Tìm sân gần tôi</string>
+    <string name="assistant_personal_limit">Bạn đã hết hạn mức AI hôm nay. Lượt mới được cấp lúc 00:00 giờ Việt Nam. Bạn vẫn có thể tìm sân theo quận và xem lịch đặt.</string>
+    <string name="assistant_grid_title">Gợi ý từ DuBai</string>
+    <string name="assistant_grid_review">%1$s · %2$s · %3$s–%4$s\nTổng tiền %5$s. Bạn muốn chọn khung giờ này trên lưới không? Sân chưa được giữ.</string>
+    <string name="assistant_grid_price_changed">Giá đã thay đổi. %1$s · %2$s · %3$s–%4$s hiện có tổng tiền %5$s. Bạn muốn chọn theo giá mới không?</string>
+    <string name="assistant_grid_select">Chọn giờ trên lưới</string>
+    <string name="assistant_grid_stale">Lịch hoặc lựa chọn đã thay đổi. Hãy kiểm tra lại trên lưới.</string>
+    <string name="assistant_check_pending">Kiểm tra kết quả</string>
+    <string name="assistant_usage_loading">Đang kiểm tra lượt AI…</string>
+    <string name="assistant_locked_time">Ô nhập tạm khóa đến %1$s. Bạn vẫn có thể dùng hướng dẫn.</string>
+    <string name="assistant_usage_unknown">Chưa tải được số lượt AI còn lại.</string>
 </resources>

@@ -20,9 +20,15 @@ data class CourtSearchCriteria(
     val sort: CourtSearchSort = CourtSearchSort.RATING,
     /** Assistant suggestions use the filtered-search candidate cap even without user filters. */
     val boundedCandidates: Boolean = false,
+    /** Only a dated assistant query can ask for availability on one named court. */
+    val requestedCourt: String? = null,
+    /** Opt in only for a dated window. Never derive a total from rounded hourly prices. */
+    val totalBudget: Boolean = false,
 ) {
     fun hasFilters(): Boolean = keyword.trim().length >= 2 || districtId != null || priceMin != null ||
         priceMax != null || amenityIds.isNotEmpty() || window != null
+
+    fun acceptsWindowPrice(perHour: Long, total: Long) = acceptsPrice(if (totalBudget) total else perHour)
 
     fun acceptsPrice(price: Long?): Boolean = when {
         priceMin == null && priceMax == null -> true

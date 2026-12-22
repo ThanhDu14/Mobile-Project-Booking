@@ -1,0 +1,13 @@
+{
+  "accounts": ["player-a", "player-b"],
+  "venues": [
+    {"id":"a","name":"Cơ sở A","districtId":"q12","price":99999,"rating":4,"slots":["0600","0630"]},
+    {"id":"b","name":"Cơ sở B","districtId":"q12","price":100000,"rating":5,"slots":["0600"]},
+    {"id":"c","name":"Cơ sở A","districtId":"q10","price":100001,"rating":3,"slots":[]}
+  ],
+  "orders": [
+    {"id":"one","owner":"player-a","status":"CONFIRMED","page":1},
+    {"id":"two","owner":"player-a","status":"CANCELLED","page":2},
+    {"id":"three","owner":"player-b","status":"PENDING","page":1}
+  ]
+}

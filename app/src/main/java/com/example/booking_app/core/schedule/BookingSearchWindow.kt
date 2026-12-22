@@ -9,7 +9,7 @@ data class BookingSearchWindow(val date: LocalDate, val start: TimeOfDay, val en
     fun isBookableAt(now: ZonedDateTime): Boolean =
         BookingWindow.isDateAllowed(date, now.toLocalDate()) &&
             SlotMath.isAligned(start) && SlotMath.isAligned(end) &&
-            end.minutes - start.minutes >= 2 * SlotMath.STEP_MINUTES &&
+            end.minutes - start.minutes in (2 * SlotMath.STEP_MINUTES)..SlotMath.MAX_SINGLE_MINUTES &&
             start.atDate(date) > now.toLocalDateTime()
 
     fun dateKey(): String = date.format(DateTimeFormatter.BASIC_ISO_DATE)

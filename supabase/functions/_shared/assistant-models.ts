@@ -100,6 +100,9 @@ export function validateRequest(input: unknown): AssistantRequest {
 }
 export const guideTopics = [
   "BOOKING",
+  "RECURRING",
+  "REVIEW",
+  "REBOOK",
   "QR",
   "LOGIN",
   "MAP",
@@ -114,6 +117,7 @@ export const missingFields = [
   "date",
   "time",
   "priceUnit",
+  "location",
   "venue",
   "court",
   "task",

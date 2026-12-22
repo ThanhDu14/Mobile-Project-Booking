@@ -1,5 +1,13 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="12dp">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content"
+    android:layout_height="wrap_content" android:minWidth="@dimen/assistant_bubble_max_width"
+    android:orientation="vertical" android:paddingTop="12dp">
     <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/sn_ink" android:textStyle="bold" android:textSize="15sp" android:maxWidth="@dimen/assistant_bubble_max_width" />
     <TextView android:id="@+id/detail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/sn_ink_muted" android:textSize="14sp" android:maxWidth="@dimen/assistant_bubble_max_width" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/action" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/action"
+        style="@style/Widget.SmashNow.Button.Outlined"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minWidth="@dimen/touch_min"
+        android:minHeight="@dimen/touch_min" />
 </LinearLayout>

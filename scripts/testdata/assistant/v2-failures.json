@@ -1,0 +1,22 @@
+{
+  "http": [
+    [400,"API_KEY_INVALID","PROVIDER_AUTH"],
+    [400,"INVALID_ARGUMENT","INVALID_PAYLOAD"],
+    [400,"","UNKNOWN"],
+    [401,"API_KEY_INVALID","PROVIDER_AUTH"],
+    [401,"","UNKNOWN"],
+    [403,"PERMISSION_DENIED","UNKNOWN"],
+    [403,"API_KEY_SERVICE_BLOCKED","PROVIDER_PERMISSION"],
+    [404,"NOT_FOUND","UNKNOWN"],
+    [404,"MODEL_NOT_FOUND","MODEL_UNSUPPORTED"],
+    [429,"RESOURCE_EXHAUSTED","UNKNOWN"],
+    [429,"RATE_LIMIT_EXCEEDED","RATE"],
+    [429,"QUOTA_EXCEEDED","PROVIDER_QUOTA"],
+    [500,"INTERNAL","SERVICE_DOWN"],
+    [503,"UNAVAILABLE","SERVICE_DOWN"],
+    [429,"API_KEY_INVALID","UNKNOWN"]
+  ],
+  "noResponse": ["TIMEOUT","TRANSPORT","UNKNOWN"],
+  "invalid": ["", "null", "[]", "{}", "invalid", "{\"totalTokens\":-1,\"modelVersion\":\"fixture-model-v1\"}"],
+  "deviceOnly": ["NO_NETWORK","READ_FAILED","RESPONSE_LOST"]
+}

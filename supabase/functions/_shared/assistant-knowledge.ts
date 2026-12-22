@@ -18,6 +18,24 @@ function tokens(text: string) {
     !stop.has(v)
   );
 }
+// Phrase cues disambiguate vocabulary shared across multiple screens, e.g. "đơn" and "mã".
+const topicCues: Record<string, RegExp> = {
+  QR: /\b(?:check[ -]?in|quet ma|ma vao san|ma nhan san|dua ma)\b/,
+  MAP: /\b(?:ban do|map|marker|dinh vi|ghim vi tri)\b/,
+  BOOKING:
+    /\b(?:bat dau dat|dat san tu dau|chon gio|chon khung gio|huong dan dat|cach dat|dat san (?:thi )?lam gi)\b/,
+  PAYMENT:
+    /\b(?:chuyen tien|tru tien|tien da tru|chuyen khoan|thanh toan|dat coc)\b/,
+  CANCEL: /\b(?:huy (?:san|don|lich)|cancel|hoan tien|hoan coc)\b/,
+  RECURRING: /\bdat san (?:co dinh|hang tuan|theo tuan)\b/,
+  REVIEW: /\bdanh gia (?:san|duoc)\b/,
+  CHAT: /\b(?:nhan tin|lien he|chat voi|hoi chu san)\b/,
+  PROFILE: /\b(?:anh dai dien|avatar|ho so|thong tin ca nhan)\b/,
+  LOGIN: /\b(?:dang nhap|khoi phuc|mat khau)\b/,
+  VOUCHER: /\b(?:voucher|khuyen mai|ma giam|uu dai)\b/,
+  HELP: /\b(?:tro ly|giup duoc gi|ho tro duoc|chuc nang cua dubai)\b/,
+};
+
 /** Public app documentation only. This stage never reads user/booking records or calls a provider. */
 export function retrieveAppKnowledge(
   question: string,
@@ -34,7 +52,21 @@ export function retrieveAppKnowledge(
     /https?:\/\/\S+|\S+@\S+|(?:\+?84|0)(?:[ .()-]*\d){8,10}\b|\b\d{7,}\b/gi,
     " ",
   );
-  const asked = tokens(publicQuestion);
+  // Map colloquial expressions to public guide vocabulary before filtering.
+  // The same words must be used for both ranking and the sanitized prompt.
+  const normalized = normalize(publicQuestion)
+    .replace(/\bquen pass(?:word)?\b/g, "quen mat khau")
+    .replace(/\b(?:doi|sua) ten hien thi\b/g, "sua ho so")
+    .replace(/\b(?:thue|dat) san dai han\b/g, "dat san co dinh")
+    .replace(/\bthue san\b/g, "dat san")
+    .replace(/\blien lac voi (?:chu )?san\b/g, "lien he chu san")
+    .replace(/\b(?:cham diem|viet nhan xet cho) san\b/g, "danh gia san")
+    .replace(/\breview\b/g, "danh gia")
+    .replace(/\b(?:ban|dubai) lam duoc gi\b/g, "tro ly giup duoc gi")
+    .replace(/\bhuong dan dung app\b/g, "cach dung tro ly")
+    .replace(/\btra (?:lai tien|tien lai)\b/g, "hoan tien")
+    .replace(/\bbo don dat san\b/g, "huy don");
+  const asked = tokens(normalized);
   const followup = kind.kind === "UNCLEAR" &&
     /khong thay|khong duoc|het han|mat mang|bi loi|khong co ma/.test(
       normalize(question),
@@ -44,9 +76,19 @@ export function retrieveAppKnowledge(
     const overlap = asked.filter((word) => vocabulary.has(word));
     const explicit = (kind.kind === "GUIDE" && kind.topic === g.topic) ||
       (followup && previousTopic === g.topic);
-    return { guide: g, overlap, score: (explicit ? 100 : 0) + overlap.length };
+    return {
+      guide: g,
+      overlap,
+      score: (explicit ? 100 : 0) +
+        (topicCues[g.topic]?.test(normalized) ? 30 : 0) + overlap.length,
+    };
   }).filter((g) => g.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3);
   if (!ranked.length) return empty;
+  // A definite guide topic outranks incidental shared words ("sân", "đặt").
+  // Keep alternatives when another topic has its own phrase cue.
+  if (ranked[0].score >= 100 && (ranked[1]?.score ?? 0) < 30) {
+    ranked.splice(1);
+  }
   const publicTerms = new Set(
     ranked.flatMap((g) =>
       tokens(g.guide.text + " " + g.guide.examples.join(" "))
@@ -55,7 +97,7 @@ export function retrieveAppKnowledge(
   return {
     version: catalog.version,
     // Unknown strings, URLs, names and authority claims never become question text sent to a model.
-    safeQuestion: (normalize(publicQuestion).match(/[a-z]+/g) ?? []).filter((
+    safeQuestion: (normalized.match(/[a-z]+/g) ?? []).filter((
       word,
     ) =>
       publicTerms.has(word) || stop.has(word) ||
@@ -85,6 +127,15 @@ export function validateGrounding(
 ): Parsed {
   if (parsed.answerText != null) {
     const evidence = parsed.evidenceIds ?? [];
+    // An evidence ID alone is insufficient to guarantee a refund or a payment outcome.
+    const guarantee =
+      /\b(?:luon duoc hoan|hoan (?:lai )?(?:toan bo|day du)|chac chan (?:duoc |se )?(?:hoan|thanh cong)|dam bao hoan|mien phi huy|huy mien phi|hoan tien vo dieu kien)\b/;
+    if (
+      guarantee.test(normalize(parsed.answerText)) ||
+      evidence.length > 3 || new Set(evidence).size !== evidence.length
+    ) {
+      throw new AssistantError("INVALID_MODEL_RESULT", 502);
+    }
     if (
       !evidence.length || evidence.some((id) =>
         !chunks.some((c) => c.id === id)

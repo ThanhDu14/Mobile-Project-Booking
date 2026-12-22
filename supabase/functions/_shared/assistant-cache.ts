@@ -59,7 +59,7 @@ export async function semanticKey(
     authScope,
     knowledgeVersion: request.knowledgeVersion,
     serverKnowledge: await knowledgeIdentity,
-    canonicalizerVersion: 3,
+    canonicalizerVersion: 14,
     configVersion: cfg.version,
     canonicalText,
     taskContext,
