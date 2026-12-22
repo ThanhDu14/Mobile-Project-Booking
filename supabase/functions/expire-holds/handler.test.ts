@@ -328,3 +328,20 @@ Deno.test("expire-holds: đơn chờ chuyển khoản còn hạn thì không đ�
   assertEquals(fs.read("paymentCodes/SNPAAAA2222")!.active, true);
   assertEquals(fs.read("systemVouchers/SALE20/redemptions/b1")!.status, "RESERVED");
 });
+
+Deno.test("expire-holds: a failing DuBai sweep never blocks hold expiry", async () => {
+  const firestore = {
+    query: async () => [],
+    runTransaction: async () => {
+      throw new Error("no transaction expected");
+    },
+  };
+  const response = await handleExpireHolds(request(), {
+    firestore,
+    cronSecret,
+    now: () => now,
+    assistantCleanup: () => Promise.reject(new Error("index missing")),
+  });
+  const result = await response.json();
+  assertEquals([response.status, result.success, result.assistantReclaimed], [200, true, -1]);
+});

@@ -2,11 +2,14 @@ import { errorResponse, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { deleteWrite, type FirestoreTransaction, updateWrite, type Write } from "../_shared/firestore.ts";
 import { loadRedemption, releaseWrites, type VoucherRef } from "../_shared/payment-voucher.ts";
+import { reclaimStuckAssistantRequests } from "../_shared/assistant-cleanup.ts";
 
 export interface ExpireHoldsDeps {
   firestore?: Pick<typeof defaultFirestore, "query" | "runTransaction">;
   now?: () => Date;
   cronSecret?: string;
+  /** 023 T072: refunds DuBai reservations left by killed workers. */
+  assistantCleanup?: (now: Date) => Promise<number>;
 }
 
 function defaults(): Required<ExpireHoldsDeps> {
@@ -14,6 +17,7 @@ function defaults(): Required<ExpireHoldsDeps> {
     firestore: defaultFirestore,
     now: () => new Date(),
     cronSecret: Deno.env.get("CRON_SECRET") ?? "",
+    assistantCleanup: (now) => reclaimStuckAssistantRequests(defaultFirestore, now),
   };
 }
 
@@ -244,8 +248,12 @@ export async function handleExpireHolds(
       if (removed) expired++;
     }
 
+    // Never let a DuBai failure stop hold expiry; -1 marks a failed sweep in the cron log.
+    const assistantReclaimed = await deps.assistantCleanup(now).catch(() => -1);
+
     return Response.json({
       success: true,
+      assistantReclaimed,
       scanned: candidates.length + groups.length + heldSlots.length,
       expired,
       skipped,
