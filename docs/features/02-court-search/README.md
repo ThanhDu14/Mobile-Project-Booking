@@ -59,12 +59,12 @@ DuBai có thể hỏi tiếp ngày, giờ và đơn vị giá, kiểm tra tổng
 
 ### DuBai V2.2 trên nhánh phát triển
 
-- Khi chờ AI quá lâu, chọn **Kiểm tra kết quả** để xem lại lượt hiện tại. Nếu không tìm thấy kết quả hoặc lượt đó đã thất bại, ứng dụng cảnh báo trước khi gửi một lượt mới.
+- Khi chờ AI quá lâu hoặc mất mạng trong lúc gửi, chọn **Kiểm tra kết quả** sau khi có mạng. Nhập lại đúng câu đang chờ cũng chỉ tra cứu mã cũ. Cơ chế này áp dụng cho lượt hiện tại trong cùng phiên. Nếu không tìm thấy kết quả hoặc lượt đó đã thất bại, ứng dụng cảnh báo trước khi gửi một lượt mới.
 - Thử “Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?”. Nếu Gemini hết giờ, DuBai dùng Tìm sân để xếp hạng trong Quận 12. Nếu chưa xác minh được quận hoặc chưa tải được dữ liệu, DuBai cho mở Tìm sân.
 - Thử “Tìm sân Q12 có chỗ giữ xe, dưới 100k” rồi chọn “Mỗi giờ”. DuBai giữ quận, chỗ giữ xe và giới hạn dưới 100.000 đồng. “18h-20h, tổng dưới 300k” dùng ngân sách cả buổi.
 - Với “Kiếm sân gần trường”, DuBai hỏi khu vực. Khi mở thẻ đặt sân có khung giờ, ứng dụng kiểm tra lại còn sân trống suốt khung giờ đó.
 
-Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và phạm vi chưa nghiệm thu.
+Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và [đối chiếu ba vai trò](../../../specs/121-dubai-ai-v2/validation.md#net-roles-2212). Bản v47 tải về thiếu hai thao tác quản lý. Mã nhánh đã xử lý cả hai trên emulator, còn chờ triển khai và xác nhận vận hành.
 
 ### Kiểm tra T051 và T052
 

@@ -133,7 +133,9 @@ class AssistantViewModel @Inject constructor(
     private var pendingTurn: Turn? = null
     private data class Turn(
         val current: AssistantCorrelation, val text: String,
-        val base: AssistantPatch, val searchOptions: AssistantSearchOptions, val lastHourly: Long?
+        val base: AssistantPatch, val searchOptions: AssistantSearchOptions, val lastHourly: Long?,
+        // A disconnected client can poll before the server has even recorded the request.
+        val missingAfterNanos: Long = System.nanoTime() + 9_000_000_000L
     )
     private fun forgetPending() {
         pendingTurn = null
@@ -177,7 +179,7 @@ class AssistantViewModel @Inject constructor(
                 if (completed == null && revision == sendRevision && uid == account &&
                     session.currentUid() == account && state.value.sessionGeneration == generation &&
                     !state.value.clearing && started?.let { valid(it) } != false) {
-                    showTimeout(text)
+                    showInterrupted(text)
                 }
             } finally {
                 if (revision == sendRevision) sending = false
@@ -186,11 +188,19 @@ class AssistantViewModel @Inject constructor(
         return true
     }
 
-    private fun showTimeout(text: String) {
+    private fun Exception.connectionLost() =
+        this is AppError.Network || this is AppError.Timeout || this is java.io.IOException ||
+            (this is AssistantFailure && code == "SERVICE_UNAVAILABLE" && source == null)
+
+    private fun showInterrupted(text: String, disconnected: Boolean = false) {
         val pending = pendingTurn != null
         state.update { it.copy(phase = AssistantPhase.FAILED, canCheckPending = pending,
             retryText = if (pending) null else text, retryEnabled = !pending,
-            notice = if (pending) R.string.assistant_timeout_pending else R.string.assistant_timeout_v2) }
+            error = null, notice = when {
+                !pending -> R.string.assistant_timeout_v2
+                disconnected -> R.string.assistant_connection_pending
+                else -> R.string.assistant_timeout_pending
+            }) }
     }
 
     private fun Exception.requiresLogin() = this is AppError.NotSignedIn ||
@@ -256,6 +266,7 @@ class AssistantViewModel @Inject constructor(
         var supportId: String? = null
         var source = "DIRECT"
         var displayed = "DIRECT"
+        var providerTurn: Turn? = null
         var awaitingProvider = false
         var reading = false
         val freshSearch = AssistantSearchHints.startsDistrictSearch(text)
@@ -506,20 +517,15 @@ class AssistantViewModel @Inject constructor(
             } else null
             val turn = Turn(current, text, base, searchOptions, lastHourly)
             awaitingProvider = true
-            val reply = try {
-                val request = AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
-                    contextRevision = current.contextRevision, text = text.trim(), context = requestContext)
-                // Reserve time for on-device recovery inside the existing 9 s turn.
-                if (ranking != null || guides?.offline(text) != null) {
-                    withTimeoutOrNull(7_850L) { api.parse(request) }
-                        ?: throw AssistantFailure("MODEL_TIMEOUT", "TIMEOUT")
-                } else api.parse(request)
-            } catch (e: Exception) {
-                // Capture before the outer 9 s coroutine deadline unwinds. Local reads never enter here.
-                if ((e is TimeoutCancellationException || e is AssistantFailure && e.code == "MODEL_TIMEOUT") &&
-                    valid(current)) pendingTurn = turn
-                throw e
-            }
+            val request = AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
+                contextRevision = current.contextRevision, text = text.trim(), context = requestContext)
+            // Only a turn that reached parse can have a billable result. Keep its identity
+            // through delivery in case the connection drops during the subsequent data read.
+            providerTurn = turn
+            val reply = if (ranking != null || guides?.offline(text) != null) {
+                withTimeoutOrNull(7_850L) { api.parse(request) }
+                    ?: throw AssistantFailure("MODEL_TIMEOUT", "TIMEOUT")
+            } else api.parse(request)
             awaitingProvider = false
             if (!valid(current) || !current.accepts(reply)) return
             supportId = reply.supportId
@@ -535,8 +541,10 @@ class AssistantViewModel @Inject constructor(
             deliver(turn, reply)
         } catch (timeout: TimeoutCancellationException) {
             displayed = "ERROR"
+            // Save the ID before the outer nine-second deadline unwinds.
+            if (valid(current)) pendingTurn = providerTurn
             if (!currentCoroutineContext().isActive) throw timeout
-            if (valid(current)) showTimeout(text)
+            if (valid(current)) showInterrupted(text)
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             if (!valid(current)) return
@@ -549,9 +557,13 @@ class AssistantViewModel @Inject constructor(
                 requireLogin()
                 return
             }
+            val disconnected = e.connectionLost()
+            if (disconnected || failure?.code == "MODEL_TIMEOUT" || failure?.reason == "TIMEOUT") {
+                pendingTurn = providerTurn
+            }
             failure?.retryAfterSeconds?.let { retryUntil = System.nanoTime() + it * 1_000_000_000L }
             if (awaitingProvider && (failure?.reason in setOf("BUSY", "UNAVAILABLE", "TIMEOUT", "SERVICE_LIMIT", "PERSONAL_LIMIT") ||
-                    failure?.code in setOf("MODEL_TIMEOUT", "MODEL_UNAVAILABLE") || e is AppError.Network)) {
+                    failure?.code in setOf("MODEL_TIMEOUT", "MODEL_UNAVAILABLE") || disconnected)) {
                 val recovered = rankedFallback(current, ranking, searchOptions, base) ?: guides?.offline(text)
                 if (!valid(current) || state.value.notice == R.string.assistant_auth_v2) return
                 if (recovered != null) {
@@ -562,12 +574,12 @@ class AssistantViewModel @Inject constructor(
                 }
             }
             displayed = "ERROR"
-            if (pendingTurn != null && failure?.code == "MODEL_TIMEOUT") {
-                showTimeout(text)
+            if (pendingTurn != null) {
+                showInterrupted(text, disconnected)
                 return
             }
             val notice = when {
-                e is AppError.Network -> R.string.assistant_network_v2
+                disconnected -> R.string.assistant_network_v2
                 failure?.reason == "PERSONAL_LIMIT" || failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT") -> R.string.assistant_personal_limit
                 failure?.reason == "SERVICE_LIMIT" || failure?.code == "SERVICE_BUDGET_LIMIT" -> R.string.assistant_service_limit
                 failure?.reason == "BUSY" -> R.string.assistant_busy_v2
@@ -633,6 +645,11 @@ class AssistantViewModel @Inject constructor(
                 if (!valid(turn.current)) return@launch
                 when {
                     e.requiresLogin() -> requireLogin()
+                    e is AssistantFailure && e.code == "REQUEST_NOT_FOUND" &&
+                        System.nanoTime() < turn.missingAfterNanos -> {
+                        state.update { it.copy(phase = AssistantPhase.FAILED, canCheckPending = true,
+                            notice = R.string.assistant_check_later, error = null) }
+                    }
                     e is AssistantFailure && (e.source == "REPLAY" || e.code == "REQUEST_NOT_FOUND") -> {
                         // A terminal error is different from the poll itself timing out.
                         forgetPending()

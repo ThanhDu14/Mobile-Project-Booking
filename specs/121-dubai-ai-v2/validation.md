@@ -521,3 +521,33 @@ Sau phiên chạy tại máy, ADB nhận Galaxy A23 (SM-A235F, Android 14). [Chi
 - Qua handler tại máy, 42 câu có 42 mã hỗ trợ riêng. Một câu hỏi khu vực dùng FIXED. Có 41 lần gọi Gemini thật, trong đó 5 timeout, 3 HTTP 503 và 3 phản hồi sai tiêu chí. Giữ toàn bộ lượt trượt. Kết quả này độc lập với mẫu SC-004 Wi-Fi 45/50 và với V2.1 trên A54.
 - Đạt 179/179 kiểm thử Deno của ai-search-parse với Firebase Emulator. Kiểm tra thêm 13 ca Python và 3 ca Deno cho công cụ QA. Bước CI mới chỉ chạy các kiểm thử ngoại tuyến. Kiểm tra phiếu bằng Chromium với dữ liệu mô phỏng, không tính vào SC-007.
 - **T051 và T052 còn mở.** Chưa có kết quả từ năm người mới. Xem các phép đo trên thiết bị, phần cần thực hiện thủ công và điều kiện dừng, phục hồi trong biên bản. Chưa deploy V2.2 hoặc xác nhận vận hành sau phát hành.
+
+<a id="net-roles-2212"></a>
+## Mất kết nối và ba vai trò · 22/12/2026
+
+Đối chiếu hai yêu cầu từ [review về tính lượt](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92#pullrequestreview-6457189523) và [bình luận về hai thao tác quản lý](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92#issuecomment-7882443260). Mã gốc của nhánh là `0f650145`. Chưa phát hành bản sửa Android.
+
+### Mất kết nối
+
+- Khi đã bắt đầu phân tích, ứng dụng giữ liên kết với tài khoản, hội thoại, phiên bản ngữ cảnh và mã yêu cầu. Thử lại bằng **Kiểm tra kết quả** hoặc nhập lại câu đang chờ sau khi loại khoảng trắng hai đầu. Không tự gửi lại khi có mạng.
+- [Kiểm thử backend](../../supabase/functions/ai-search-parse/assistant-handler.test.ts) dùng bộ sinh giả. Bỏ phản hồi ngay sau khi xử lý và bỏ tiếp phản hồi tra cứu đầu tiên. Tra cứu lần sau nhận REPLAY đúng yêu cầu và quận. Sổ ghi 1 yêu cầu, 1 COUNT, 1 GENERATE, 1 lượt, 120 token đã tính và 0 token còn giữ chỗ.
+- Chỉ bảo vệ lượt đang chờ trong bộ nhớ. Không khôi phục qua lần tắt tiến trình. Câu khác, chuyển tài khoản, xóa hoặc đổi hội thoại làm mất liên kết cũ. Nếu tra cứu trong 9 giây đầu chưa thấy yêu cầu, tiếp tục cho kiểm tra. Sau thời gian này nếu vẫn không có mã hoặc khi đã phát lại lỗi kết thúc, nút **Thử lại** cảnh báo có thể tốn thêm một lượt.
+
+Đã dựng APK debug và hoàn tất kiểm thử JVM trong 8 phút 53 giây. Đạt 1.957 ca, gồm 135 ca DuBai, không bỏ qua. Bốn ca mới kiểm tra nội dung yêu cầu tra cứu, tra cứu lại nhiều lần, mất mạng khi tải sân và chuyển tài khoản trong lúc chờ. Xem [kiểm thử Android](../../app/src/test/java/com/example/booking_app/feature/assistant/AssistantViewModelGuideTest.kt#L549-L671).
+
+### Backend dùng chung
+
+Supabase báo `ai-search-parse` v47 ACTIVE. Tải mã bằng CLI chỉ đọc vào thư mục tạm. Chạy [cùng bài kiểm thử](../../supabase/functions/ai-search-parse/assistant-roles.test.ts) qua bộ định tuyến với ba tài khoản Auth Emulator, vai trò gán riêng và dữ liệu Firestore Emulator. Cột v47 là kết quả chạy mã tải về tại máy. Không gọi endpoint production. Người chơi dùng câu cố định “Cách đăng nhập”, không gọi Gemini.
+
+| Vai trò | Yêu cầu | Mã v47 trên emulator | Mã PR trên emulator |
+|---|---|---:|---:|
+| Người chơi | ASSISTANT_PARSE và ASSISTANT_USAGE | 200 / 200 | 200 / 200 |
+| Chủ sân | ASSISTANT_OPERATIONS đếm đơn và ASSISTANT_OPEN mở màn hình đơn | 400 / 400 | 200 / 200 |
+| Admin | ASSISTANT_OPERATIONS đếm báo cáo và ASSISTANT_OPEN mở màn hình báo cáo | 400 / 400 | 200 / 200 |
+
+Bản v47 thiếu hai nhánh quản lý trong `handler.ts`. [Bộ định tuyến của PR](../../supabase/functions/ai-search-parse/handler.ts#L399-L403) đã có hai nhánh này từ đợt trước. Giữ nguyên mã backend phục vụ người dùng. Bổ sung kiểm thử tích hợp để phát hiện bản thiếu thao tác.
+
+- Trên mã PR, người chơi nhận đúng hướng dẫn và tra lại miễn phí. Chủ sân có đúng một đơn đã xác nhận. Admin nhận số báo cáo đang mở. Hai lệnh mở đúng quyền trả `allowed=true`. Không có tên khách, mã QR hoặc mô tả riêng trong dữ liệu thử trả về.
+- Tám yêu cầu trái vai trò và bốn yêu cầu sau khi thu hồi quyền đều trả 403. Admin kiểm tra mã của người chơi không nhận được nội dung. Các ca [chuyển chủ cơ sở và giới hạn tần suất](../../supabase/functions/ai-search-parse/assistant-operations.test.ts) vẫn chạy riêng.
+- Toàn bộ `ai-search-parse` trên nhánh đạt **181/181**, 0 bỏ qua. `deno check` đạt cho thư mục functions. Không thay đổi tài khoản, khóa, hạn mức hoặc cấu hình production.
+- Còn cần phát hành đúng bản chứa cả hai thao tác quản lý khi được phép và đối chiếu hoạt động 022/023, cả ba vai trò trên môi trường vận hành. Kết quả giả lập chưa đủ để xác nhận v47 đã phục hồi. T051 và T052 vẫn mở.

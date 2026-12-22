@@ -50,6 +50,8 @@
     <string name="assistant_retry_cost">Gửi lại câu hỏi có thể dùng thêm một lượt AI. Bạn muốn tiếp tục?</string>
     <string name="assistant_timeout_pending">DuBai chưa phản hồi kịp. Chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
     <string name="assistant_timeout_v2">DuBai chưa phản hồi kịp. Bạn có thể thử lại hoặc chọn hướng dẫn bên dưới.</string>
+    <string name="assistant_connection_pending">Kết nối bị gián đoạn. Khi có mạng, chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
+    <string name="assistant_check_later">Chưa tìm thấy yêu cầu. Vui lòng chờ vài giây rồi chọn “Kiểm tra kết quả”.</string>
     <string name="assistant_network_v2">Chưa kết nối được mạng. Bạn vẫn có thể xem hướng dẫn có sẵn.</string>
     <string name="assistant_auth_v2">Vui lòng đăng nhập lại để tiếp tục trò chuyện.</string>
     <string name="assistant_service_limit">Dịch vụ AI đã hết hạn mức chung. Bạn vẫn có thể tìm sân và xem lịch đặt.</string>

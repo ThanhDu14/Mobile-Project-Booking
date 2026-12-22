@@ -74,6 +74,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 70 | 2026-12-22 | DuBai V2.2, khắc phục các lỗi trong review PR #92 và kiểm thử hồi quy | 02, 04, 06 |
 | 71 | 2026-12-22 | Điều tra timeout Gemini, cải thiện dự phòng và đo lại DuBai V2.2 trên Galaxy A23 | 02 |
 | 72 | 2026-12-22 | Kiểm thử kỹ thuật T051, T052 và phiếu nghiệm thu DuBai V2.2 | 02 |
+| 73 | 2026-12-22 | Giữ lượt khi mất mạng và đối chiếu backend DuBai cho ba vai trò | 02 |
 
 
 
@@ -3100,3 +3101,29 @@ Triển khai phần kỹ thuật của T051, T052, kiểm tra CPU trước Gradl
 - [Bộ 150 câu](../../specs/121-dubai-ai-v2/evidence/v22/sc005.md) giữ nguyên dữ liệu và đáp án. Đạt 69/80 câu người chơi theo lớp, 30/30 hướng dẫn, 40/40 kiểm tra từ chối hoặc tách ý. Trong 10 câu bắt buộc có kết quả Gemini mới, 8 câu đạt. Chưa đạt SC-005.
 - 42 lượt qua handler tại máy với dữ liệu thử, một lượt FIXED, 41 lượt Gemini 3.5 Flash Lite thật. Không gửi lại câu đã trượt. Ghi nhận 5 timeout, 3 HTTP 503 và 3 lỗi diễn giải ở search6, suggest15, availability15. Mẫu này độc lập với 45/50 Wi-Fi của SC-004.
 - T051 và T052 vẫn mở. Cần nghe TalkBack, kiểm tra bàn phím đủ cấu hình, đo danh sách và lưới qua 4G, đếm bước trọn luồng và thử với 5 người mới. PR #92 còn yêu cầu thay đổi, ba job của b14f2af5 đã đạt. Kết quả ở trên được ghi trước khi đẩy mã lên PR #92. Chưa triển khai V2.2 lên Supabase. Chưa có hậu kiểm vận hành 022/023 sau phát hành.
+
+<a id="mp73"></a>
+## Mục 73. Giữ lượt khi mất mạng và đối chiếu backend DuBai cho ba vai trò
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-ai-v2` từ `0f650145` |
+
+### Yêu cầu và thay đổi
+
+Xử lý nguy cơ tính thêm lượt khi phản hồi bị mất, bổ sung kiểm thử và xác minh endpoint dùng chung cho Người chơi, Chủ sân và Admin theo [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92).
+
+- Android giữ mã yêu cầu khi mất kết nối trong lúc phân tích hoặc lúc đọc dữ liệu sau phân tích. Vẫn cho dùng dự phòng. Nhập lại câu đang chờ hoặc bấm **Kiểm tra kết quả** chỉ tra cứu mã cũ. Chưa tìm thấy mã trong 9 giây đầu thì cho kiểm tra sau. Lỗi đọc trực tiếp trước khi gọi AI không tạo lượt chờ.
+- Bổ sung kiểm thử tại ViewModel, bộ giải mã phản hồi và server. Ca mô phỏng mất cả phản hồi trả phí và phản hồi tra cứu đầu tiên vẫn có 1 COUNT, 1 GENERATE, 1 lượt và 120 token đã tính. Không dùng khóa Gemini thật.
+- Tải mã `ai-search-parse` v47 từ Supabase theo quyền đọc. Thêm [bài kiểm thử ba vai trò](../../supabase/functions/ai-search-parse/assistant-roles.test.ts) dùng Auth Emulator và Firestore Emulator. Cùng bộ thử trên hai phiên bản, không gọi API nghiệp vụ trên production.
+
+### Kết quả và giới hạn
+
+- Trước khi chạy Gradle đo CPU rảnh 79%, RAM khả dụng 7.405 MiB và không ghi ra swap trong 6 giây đo. Dùng một worker, một lõi, heap tối đa 2 GiB.
+- Đã dựng APK debug và hoàn tất kiểm thử JVM trong 8 phút 53 giây. Đạt 1.957 ca, gồm 135 ca DuBai, không bỏ qua. Bốn ca mới kiểm tra nội dung yêu cầu tra cứu, tra cứu lại nhiều lần, mất mạng khi tải sân và chuyển tài khoản trong lúc chờ.
+- Backend trên nhánh đạt 181/181, không bỏ qua và đạt `deno check`. Mã v47 trả 200 cho hai thao tác Người chơi, 400 cho cả bốn yêu cầu tra cứu và mở màn hình của Chủ sân, Admin. Mã PR trả 200 cho cả sáu yêu cầu. Tám yêu cầu sai vai trò và bốn yêu cầu sau thu hồi quyền trả 403. Hai nhánh quản lý đã có trong PR, không cần đổi mã xử lý backend.
+- [Biên bản và giới hạn](../../specs/121-dubai-ai-v2/validation.md#net-roles-2212) · [Cách chạy lại](../../specs/121-dubai-ai-v2/quickstart.md#kiểm-tra-gián-đoạn-và-ba-vai-trò). Mã chờ chỉ tồn tại trong phiên hiện tại. Chưa thử ngắt mạng trên điện thoại, chưa phát hành lên Supabase hoặc xác nhận phục hồi trên hệ thống thật. T051 và T052 còn mở.

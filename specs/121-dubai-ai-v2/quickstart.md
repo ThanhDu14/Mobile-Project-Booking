@@ -37,6 +37,20 @@ npx -y firebase-tools@15 emulators:exec --config firebase.json --project demo-sm
 
 Xem riêng các ca bỏ qua. Kết quả giả lập không thay thế kiểm chứng Gemini. Tắt dịch vụ local do phiên này khởi động bằng supabase stop khi đã hoàn tất kiểm tra thiết bị.
 
+### Kiểm tra gián đoạn và ba vai trò
+
+Sau khi kiểm tra CPU và RAM theo mục “Chạy trên máy ít tài nguyên”, chạy nhóm JVM `AssistantViewModelGuideTest`. Khi giả lập mất phản hồi, nhập lại câu cũ hoặc chọn **Kiểm tra kết quả**. Đối chiếu một ASSISTANT_PARSE duy nhất, các lần tra cứu chỉ gửi ASSISTANT_USAGE kèm requestId ban đầu. Thử mất mạng khi tải dữ liệu sân sau khi phân tích và đổi tài khoản trong lúc chờ. Lỗi đọc dữ liệu trước khi gọi AI vẫn cho thử lại trực tiếp.
+
+Lệnh dưới đây chỉ dùng dự án demo và Firebase Emulator. Ca ba vai trò tạo ba tài khoản thử riêng, đăng nhập lại sau khi gán vai trò, đi qua `handleAiSearch` và xóa dữ liệu thử sau khi chạy. Kiểm tra đầu ra có ca `023 Emulator: Player replay` thực sự chạy. Deno sẽ bỏ qua ca này nếu thiếu một trong hai emulator.
+
+```bash
+FIREBASE_PROJECT_ID=demo-smashnow npx -y firebase-tools@15 emulators:exec \
+  --config firebase.json --project demo-smashnow --only auth,firestore \
+  "cd supabase/functions && deno test -A ai-search-parse/assistant-handler.test.ts ai-search-parse/assistant-roles.test.ts ai-search-parse/assistant-operations.test.ts"
+```
+
+Xem [bảng đối chiếu mã v47 và mã PR](validation.md#net-roles-2212). Khi so với một bản đã triển khai, tải mã vào thư mục tạm riêng. Chỉ thêm bài thử vai trò và hai tiện ích `_shared/testing.ts`, `_shared/identity.ts` nếu còn thiếu. Không thay các tệp xử lý trong bản tải về. Chạy cùng bài thử trên emulator, không gửi yêu cầu thử lên môi trường vận hành.
+
 ## 2. Thiết bị và môi trường cô lập
 
 Chạy riêng hai phép kiểm tra sau từ thư mục gốc. Cả hai đều dùng dữ liệu giả.

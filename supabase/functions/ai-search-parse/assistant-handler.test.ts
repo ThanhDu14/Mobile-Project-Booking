@@ -471,6 +471,33 @@ Deno.test("usage poll returns the recorded result as replay with its own support
   assertEquals(h.calls(), { count: 1, generate: 1 });
 });
 
+Deno.test("023 dropped responses and repeated usage checks settle the original generation once", async () => {
+  const h = setup(), original = message();
+  const send = (body: unknown) =>
+    handleAssistant(
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      body,
+      h.deps,
+    );
+  // Discard both the paid response and the first poll before reading any body.
+  const poll = { action: "ASSISTANT_USAGE", requestId: original.requestId };
+  await (await send(original)).body?.cancel();
+  await (await send(poll)).body?.cancel();
+  h.deps.now = () => new Date("2026-12-05T03:00:02Z");
+  const replay = await (await send(poll)).json();
+  assertEquals(replay.source, "REPLAY");
+  assertEquals(replay.requestId, original.requestId);
+  assertEquals(replay.patch.districtId, "q10");
+  assertEquals(replay.usage.turnsUsed, 1);
+  assertEquals(replay.usage.tokensUsed, 120);
+  assertEquals(replay.usage.reservedTokens, 0);
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+  assertEquals(h.fake.read("users/a/assistantUsage/20261205")?.requests, 1);
+});
+
 Deno.test("incomplete token metadata never disables a verified model", async () => {
   const { AssistantProvider } = await import("./assistant-provider.ts");
   const h = setup();

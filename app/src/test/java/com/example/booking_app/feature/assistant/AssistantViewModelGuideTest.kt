@@ -1,8 +1,11 @@
 package com.example.booking_app.feature.assistant
 
 import com.example.booking_app.core.testing.MainDispatcherRule
+import com.example.booking_app.core.network.AppError
 import com.example.booking_app.core.session.*
 import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.feature.assistant.data.AssistantTransport
+import com.example.booking_app.feature.assistant.data.SupabaseAssistantApi
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.assistant.ui.AssistantViewModel
 import kotlinx.serialization.json.*
@@ -187,6 +190,7 @@ class AssistantViewModelGuideTest {
                 assertEquals(AssistantPhase.FAILED, state.phase)
                 assertEquals(com.example.booking_app.R.string.assistant_network_v2, state.notice)
                 assertEquals(text, state.retryText)
+                assertFalse(state.canCheckPending)
             } else {
                 assertEquals(AssistantPhase.READY, state.phase)
                 val answer = state.messages.last()
@@ -492,7 +496,10 @@ class AssistantViewModelGuideTest {
             AssistantFailure("SERVICE_BUDGET_LIMIT", "SERVICE_LIMIT") to com.example.booking_app.R.string.assistant_service_limit,
             AssistantFailure("MODEL_UNAVAILABLE", "BUSY") to com.example.booking_app.R.string.assistant_busy_v2,
             AssistantFailure("MODEL_TIMEOUT", "TIMEOUT") to com.example.booking_app.R.string.assistant_timeout_pending,
-            com.example.booking_app.core.network.AppError.Network to com.example.booking_app.R.string.assistant_network_v2,
+            AppError.Network to com.example.booking_app.R.string.assistant_connection_pending,
+            AppError.Timeout to com.example.booking_app.R.string.assistant_connection_pending,
+            java.io.IOException("response lost") to com.example.booking_app.R.string.assistant_connection_pending,
+            AssistantFailure("SERVICE_UNAVAILABLE") to com.example.booking_app.R.string.assistant_connection_pending,
             AssistantFailure("INVALID_MODEL_RESULT", "UNKNOWN") to null,
         )
         for ((failure, notice) in failures) {
@@ -509,13 +516,14 @@ class AssistantViewModelGuideTest {
             if (notice == null) assertTrue(failed.error?.contains("Chưa thể xử lý") == true)
             val blocked = failure is com.example.booking_app.core.network.AppError.NotSignedIn || failure is AssistantFailure && failure.reason in
                 setOf("AUTH_REQUIRED", "PERSONAL_LIMIT", "SERVICE_LIMIT")
-            val timeout = failure is AssistantFailure && failure.code == "MODEL_TIMEOUT"
-            assertEquals(timeout, failed.canCheckPending)
-            assertEquals(if (blocked || timeout) null else prompt, failed.retryText)
+            val pending = notice == com.example.booking_app.R.string.assistant_connection_pending ||
+                notice == com.example.booking_app.R.string.assistant_timeout_pending
+            assertEquals(pending, failed.canCheckPending)
+            assertEquals(if (blocked || pending) null else prompt, failed.retryText)
             advanceTimeBy(10_001)
             runCurrent()
             assertEquals(1, api.calls.size)
-            if (timeout) {
+            if (pending) {
                 vm.checkPending()
                 advanceTimeBy(1_001)
                 runCurrent()
@@ -536,6 +544,130 @@ class AssistantViewModelGuideTest {
             assertNull(vm.uiState.value.notice)
             assertNull(vm.uiState.value.error)
         }
+    }
+
+    @Test fun lostParseResponseSendsOnlyTheOriginalIdOnTheWire() = runTest {
+        val requests = mutableListOf<JsonObject>()
+        val api = SupabaseAssistantApi(AssistantTransport { body ->
+            if ("requestId" !in body) return@AssistantTransport """{"usage":{"serviceAvailable":true}}"""
+            requests += body
+            if (requests.size == 1) throw AppError.Network
+            buildJsonObject {
+                for (key in listOf("requestId", "conversationId", "contextRevision")) {
+                    put(key, requests.first().getValue(key))
+                }
+                put("status", "PARSED")
+                put("source", "REPLAY")
+                put("intent", "SEARCH")
+                putJsonObject("patch") { put("districtId", "q12") }
+                putJsonObject("usage") { put("turnsUsed", 1); put("serviceAvailable", true) }
+            }.toString()
+        })
+        val session = mockk<SessionManager>()
+        every { session.sessionState } returns MutableStateFlow(SessionState.SignedIn("a", AppRole.PLAYER, true))
+        every { session.currentUid() } returns "a"
+        val mode = mockk<AppModeController>()
+        every { mode.mode } returns MutableStateFlow(AppMode.PLAYER)
+        val catalog = mockk<AssistantGuideCatalog>()
+        every { catalog.match(any()) } returns null
+        every { catalog.get(any()) } returns null
+        val vm = AssistantViewModel(api, History(), Reader(), AssistantGuideProvider { catalog },
+            session, mode, AssistantHistoryOperationCoordinator())
+        runCurrent()
+        val text = "Tìm sân Q12 có chỗ giữ xe"
+        assertTrue(vm.send(text))
+        runCurrent()
+        assertTrue(vm.uiState.value.canCheckPending)
+        assertEquals("ASSISTANT_PARSE", requests.single().getValue("action").jsonPrimitive.content)
+        assertTrue(vm.send(text))
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(2, requests.size)
+        assertEquals(buildJsonObject {
+            put("action", "ASSISTANT_USAGE")
+            put("requestId", requests.first().getValue("requestId"))
+        }, requests.last())
+        assertEquals("q12", vm.uiState.value.messages.last().text)
+        assertEquals(19, vm.uiState.value.usage.remaining)
+        assertFalse(vm.uiState.value.canCheckPending)
+    }
+
+    @Test fun lostResponseAndRepeatedChecksNeverSubmitAnotherParse() = runTest {
+        val (vm, api, history) = setup()
+        val prompt = "Tìm sân Q12 có chỗ giữ xe"
+        runCurrent()
+        vm.send(prompt)
+        runCurrent()
+        val (request, deferred) = api.calls.single()
+        deferred.completeExceptionally(AppError.Network)
+        runCurrent()
+        assertFalse(vm.uiState.value.retryEnabled)
+        for (error in listOf(AssistantFailure("REQUEST_NOT_FOUND"), AppError.Network, null)) {
+            api.pollError = error
+            assertTrue(vm.send("  $prompt "))
+            assertFalse(vm.send(prompt))
+            vm.checkPending()
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertNull(vm.uiState.value.retryText)
+            assertEquals(error != null, vm.uiState.value.canCheckPending)
+            if (error is AssistantFailure) {
+                assertEquals(com.example.booking_app.R.string.assistant_check_later, vm.uiState.value.notice)
+            }
+        }
+        assertEquals(List(3) { request.requestId }, api.polls)
+        assertEquals(1, api.calls.size)
+        assertEquals(1, history.saved.count { it.fromUser })
+        assertEquals("q12", history.saved.last().text)
+    }
+
+    @Test fun losingSearchDataAfterParseStillReusesThePaidResult() = runTest {
+        var reads = 0
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                if (++reads == 1) throw AppError.Network
+                return AssistantPresentation.create(requireNotNull(patch.districtId), sourceVersion = "020")
+            }
+        }
+        val (vm, api) = setup(reader = reader)
+        runCurrent()
+        vm.send("Tìm sân Q12 có chỗ giữ xe")
+        runCurrent()
+        api.finish(0, "q12")
+        runCurrent()
+        assertTrue(vm.uiState.value.canCheckPending)
+        assertNull(vm.uiState.value.retryText)
+        vm.checkPending()
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(listOf(api.calls.single().first.requestId), api.polls)
+        assertEquals(2, reads)
+        assertEquals("q12", vm.uiState.value.messages.last().text)
+    }
+
+    @Test fun disconnectedRankedFallbackCanBeCheckedButNeverAcrossAccounts() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.SignedIn("a", AppRole.PLAYER, true))
+        val (vm, api) = setup(states = states)
+        runCurrent()
+        vm.send("Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?")
+        runCurrent()
+        api.calls.single().second.completeExceptionally(AppError.Network)
+        runCurrent()
+        assertTrue(vm.uiState.value.messages.last().text.endsWith("q12"))
+        assertTrue(vm.uiState.value.canCheckPending)
+        assertNull(vm.uiState.value.retryText)
+        vm.checkPending()
+        runCurrent()
+        states.value = SessionState.SignedIn("b", AppRole.PLAYER, true)
+        runCurrent()
+        advanceTimeBy(1_100)
+        runCurrent()
+        vm.checkPending()
+        advanceTimeBy(1_100)
+        runCurrent()
+        assertFalse(vm.uiState.value.canCheckPending)
+        assertTrue(api.polls.isEmpty())
+        assertEquals(1, api.calls.size)
     }
 
     @Test fun timeoutPollsOriginalRequestAndNeverChargesAnotherGeneration() = runTest {
