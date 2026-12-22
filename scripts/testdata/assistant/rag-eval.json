@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "note": "Paraphrases that differ from catalog examples; expected top topic. Re-mapped to the 13-topic knowledge base of PR #92: cases for FAVORITE, DROPIN, COMMUNITY, NOTIFICATION and DELETE_ACCOUNT were dropped because that knowledge base has no such guides.",
+  "cases": [
+    [
+      "làm sao book sân",
+      "BOOKING"
+    ],
+    [
+      "mình muốn thuê sân thì làm gì",
+      "BOOKING"
+    ],
+    [
+      "đặt chỗ chơi cầu lông kiểu gì",
+      "BOOKING"
+    ],
+    [
+      "mã vào sân nằm ở đâu",
+      "QR"
+    ],
+    [
+      "tới sân rồi đưa cái gì cho chủ sân",
+      "QR"
+    ],
+    [
+      "không thấy mã check in",
+      "QR"
+    ],
+    [
+      "quên pass",
+      "LOGIN"
+    ],
+    [
+      "không vào được tài khoản",
+      "LOGIN"
+    ],
+    [
+      "đăng nhập bị lỗi",
+      "LOGIN"
+    ],
+    [
+      "map không hiện",
+      "MAP"
+    ],
+    [
+      "bản đồ trắng trơn",
+      "MAP"
+    ],
+    [
+      "xem vị trí sân trên map",
+      "MAP"
+    ],
+    [
+      "trả tiền kiểu gì",
+      "PAYMENT"
+    ],
+    [
+      "chuyển khoản rồi mà đơn vẫn chờ",
+      "PAYMENT"
+    ],
+    [
+      "thanh toán bằng gì",
+      "PAYMENT"
+    ],
+    [
+      "bỏ đơn đặt sân được không",
+      "CANCEL"
+    ],
+    [
+      "hủy thì có được trả tiền lại không",
+      "CANCEL"
+    ],
+    [
+      "muốn hủy lịch",
+      "CANCEL"
+    ],
+    [
+      "nhắn cho chủ sân sao",
+      "CHAT"
+    ],
+    [
+      "hỏi chủ sân còn chỗ không",
+      "CHAT"
+    ],
+    [
+      "liên lạc với sân",
+      "CHAT"
+    ],
+    [
+      "mã giảm giá dùng sao",
+      "VOUCHER"
+    ],
+    [
+      "có khuyến mãi không",
+      "VOUCHER"
+    ],
+    [
+      "nhập code giảm giá",
+      "VOUCHER"
+    ],
+    [
+      "đổi tên hiển thị",
+      "PROFILE"
+    ],
+    [
+      "thay ảnh đại diện",
+      "PROFILE"
+    ],
+    [
+      "sửa số điện thoại",
+      "PROFILE"
+    ],
+    [
+      "bạn làm được gì",
+      "HELP"
+    ],
+    [
+      "hướng dẫn dùng app",
+      "HELP"
+    ],
+    [
+      "chào bot",
+      "HELP"
+    ],
+    [
+      "chấm điểm sân sau khi chơi",
+      "REVIEW"
+    ],
+    [
+      "viết nhận xét cho sân ở đâu",
+      "REVIEW"
+    ],
+    [
+      "sao không review được",
+      "REVIEW"
+    ],
+    [
+      "đặt sân lặp lại mỗi tuần",
+      "RECURRING"
+    ],
+    [
+      "thuê sân dài hạn cho nhóm",
+      "RECURRING"
+    ],
+    [
+      "đặt sân cố định thứ ba hằng tuần",
+      "RECURRING"
+    ]
+  ]
+}
