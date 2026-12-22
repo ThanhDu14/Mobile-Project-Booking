@@ -92,4 +92,18 @@ class AssistantApiTest {
         assertEquals("REQUEST_CONFLICT", (runCatching { api.poll(c.copy(contextRevision = 3)) }
             .exceptionOrNull() as AssistantFailure).code)
     }
+
+    @Test fun pollDistinguishesMissingRequestFromStoredFailureAndTransientFailure() = runTest {
+        val c = AssistantCorrelation("player", "conversation", 1, 2, "id")
+        for ((raw, code, source) in listOf(
+            Triple("""{"usage":{"turnsUsed":1},"serverNow":"2026-12-22T00:00:00Z"}""", "REQUEST_NOT_FOUND", null),
+            Triple("""{"error":{"code":"MODEL_TIMEOUT","source":"REPLAY"}}""", "MODEL_TIMEOUT", "REPLAY"),
+            Triple("""{"error":{"code":"MODEL_TIMEOUT","source":"FAILED"}}""", "MODEL_TIMEOUT", "FAILED")
+        )) {
+            val api = SupabaseAssistantApi(AssistantTransport { raw })
+            val failure = runCatching { api.poll(c) }.exceptionOrNull() as AssistantFailure
+            assertEquals(code, failure.code)
+            assertEquals(source, failure.source)
+        }
+    }
 }

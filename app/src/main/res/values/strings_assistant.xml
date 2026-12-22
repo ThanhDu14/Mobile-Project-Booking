@@ -47,6 +47,7 @@
     <string name="assistant_retention">Hiển thị tối đa 50 tin gần nhất trên tài khoản.</string>
     <string name="assistant_retry_question">Thử lại</string>
     <string name="assistant_retry_cost">Gửi lại câu hỏi có thể dùng thêm một lượt AI. Bạn muốn tiếp tục?</string>
+    <string name="assistant_timeout_pending">DuBai chưa phản hồi kịp. Chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
     <string name="assistant_timeout_v2">DuBai chưa phản hồi kịp. Bạn có thể thử lại hoặc chọn hướng dẫn bên dưới.</string>
     <string name="assistant_network_v2">Chưa kết nối được mạng. Bạn vẫn có thể xem hướng dẫn có sẵn.</string>
     <string name="assistant_auth_v2">Vui lòng đăng nhập lại để tiếp tục trò chuyện.</string>

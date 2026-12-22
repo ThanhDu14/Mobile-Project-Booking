@@ -44,7 +44,9 @@ def verify(mode, server, device, completed, report=None):
                 frame = adjacent.get(support, {})
                 print(event["probe"], event.get("stage"), event.get("diagnostic"),
                       "handler_ms", event.get("ms"), "display", turn.get("display"),
-                      "frame_ms", frame.get("ms"))
+                      "frame_ms", frame.get("ms"), "recovered", frame.get("recovered"),
+                      "generate_budget_ms", event.get("generateBudgetMs"),
+                      "headers_ms", event.get("generateHeadersMs"))
         print("observed displays", dict(Counter(t["display"] for t in turns)))
         raise SystemExit("FAIL: failed device probe")
     require(completed, "missing instrumentation result")
@@ -85,7 +87,7 @@ def verify(mode, server, device, completed, report=None):
                          f"{cells} | {elapsed} | {event.get('supportId', '—')} |")
     if report:
         with report.open("x", encoding="utf-8") as output:
-            output.write("# DuBai V2.1 · " + mode + " (ms)\n\n" + "\n".join(table) + "\n")
+            output.write("# DuBai V2.2 · " + mode + " (ms)\n\n" + "\n".join(table) + "\n")
     print("mode", mode, "verified", len(turns), dict(Counter(groups)))
     for group in dict.fromkeys(groups):
         times = [int(row["ms"]) for row in frames if row["group"] == group]

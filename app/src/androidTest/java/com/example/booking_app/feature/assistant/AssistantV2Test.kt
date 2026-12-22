@@ -189,7 +189,8 @@ class AssistantV2Test {
                     val ok = when {
                         group != "fallback" -> answer.cards.joinToString("") { it.action!!.venueId!! } == expected
                         question.startsWith("Đến sân") -> answer.actions.singleOrNull()?.kind?.name == "OPEN_MY_BOOKINGS"
-                        else -> answer.actions.size == 2 && answer.text.contains("hướng dẫn có sẵn")
+                        else -> answer.cards.joinToString("") { it.action!!.venueId!! } == "bac" &&
+                            answer.text.contains("Tìm sân")
                     }
                     android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=$ok frame=true")
                     check(ok && elapsed <= 10000)
@@ -222,7 +223,14 @@ class AssistantV2Test {
                     val reply = checkNotNull(remote.last) {
                         // Record the actual frame even when an offline guide replaced the expected model reply.
                         val group = if (index % 2 == 0) "GUIDE" else "SEARCH"
-                        android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=false frame=true")
+                        val recovered = when (index) {
+                            0 -> answer.actions.singleOrNull()?.kind == AssistantActionKind.OPEN_MY_BOOKINGS
+                            2 -> answer.actions.singleOrNull()?.kind == AssistantActionKind.OPEN_SEARCH
+                            else -> answer.cards.joinToString("") { it.action!!.venueId!! } ==
+                                (if (index == 1) "bac" else "ba")
+                        }
+                        // A useful fallback is still a failed Gemini probe.
+                        android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=false frame=true recovered=$recovered")
                         "No provider reply for probe $index"
                     }
                     assertEquals("GENERATED", reply.source)

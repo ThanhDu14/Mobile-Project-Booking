@@ -14,6 +14,8 @@ import com.example.booking_app.databinding.FragmentAssistantBinding
 import com.example.booking_app.feature.assistant.domain.AssistantMessage
 import com.example.booking_app.feature.assistant.ui.AssistantMessageAdapter
 import com.example.booking_app.feature.assistant.ui.AssistantViewModel
+import com.example.booking_app.feature.assistant.ui.renderAssistantStatus
+import com.example.booking_app.feature.assistant.domain.AssistantPhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -68,7 +70,21 @@ internal class AssistantProbeScreen : AutoCloseable {
             }
             check(binding.send.isShown && binding.send.performClick())
             withTimeout(10500) {
-                val state = vm.uiState.first { it.messages.size >= count + 2 || it.retryText != null }
+                val state = vm.uiState.first { it.messages.size >= count + 2 || it.phase == AssistantPhase.FAILED }
+                binding.renderAssistantStatus(state)
+                if (state.phase == AssistantPhase.FAILED) {
+                    val committed = CompletableDeferred<Long>()
+                    binding.error.doOnPreDraw {
+                        it.viewTreeObserver.registerFrameCommitCallback {
+                            committed.complete(SystemClock.elapsedRealtime())
+                        }
+                    }
+                    binding.error.invalidate()
+                    val elapsed = committed.await() - start
+                    check(binding.error.getGlobalVisibleRect(Rect()) && binding.error.text.isNotBlank())
+                    android.util.Log.i("DuBaiQA", "group=error ms=$elapsed correct=false frame=true recovered=false")
+                    error("Probe displayed a failure notice")
+                }
                 val answer = state.messages.last()
                 check(!answer.fromUser && state.retryText == null) { "Probe did not produce an answer" }
                 val submitted = CompletableDeferred<Unit>()

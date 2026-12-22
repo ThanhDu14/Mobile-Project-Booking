@@ -50,6 +50,12 @@ object AssistantFollowUp {
     // Recover closed VND bounds only from the original utterance, never from the model's rounded price.
     private val explicitPrice = Regex("""\b(duoi|toi da|tren|tu) \d+ *(?:nghin|ngan|dong|k|d)? *(?:moi |mot )?(?:gio|h)\b""")
     private val totalPrice = Regex("""\b(?:tong (?:tien )?(?:duoi|toi da|tren|tu) \d+ *(?:k|ngan|nghin|dong|d)|(?:duoi|toi da|tren|tu) \d+ *(?:k|ngan|nghin|dong|d) (?:cho )?ca buoi)\b""")
+    private val unqualifiedPrice = Regex("""\b(?:duoi|toi da|tren|tu) \d+ *(?:nghin|ngan|dong|k|d)\b""")
+    private val moneyAmount = Regex("""\d *(?:k|ngan|nghin|dong|d|trieu)\b""")
+    // Only exempt a separator between two explicit clock readings. A signed amount is still invalid.
+    private val clockRange = Regex("""(?i)\b\d{1,2}(?:h(?:00|30)?|:[03]0)\s*-\s*\d{1,2}(?:h(?:00|30)?|:[03]0)\b""")
+    private val invalidNumber = Regex("""\d[.,]\d|[-−+]\s*\d""")
+
     fun verifiedMerge(base: AssistantPatch, update: AssistantPatch, text: String, lastHourly: Long?): AssistantPatch? {
         val n = AssistantLocalSearch.normalizeBudget(text)
         val changedArea = update.districtId != null && update.districtId != base.districtId
@@ -64,25 +70,37 @@ object AssistantFollowUp {
             AssistantSearchHints.prefersRating(text) -> update.copy(sort = "RATING")
             negated && update.sort == "PRICE_ASC" -> update.copy(sort = null)
             else -> update
-        })
+        }).let { criteria ->
+            if (criteria.sort == "RATING" && AssistantSearchHints.rejectsRating(text)) criteria.copy(sort = null)
+            else criteria
+        }
         val cheaper = !negated && Regex("""\bre hon\b""").containsMatchIn(n)
         val matches = explicitPrice.findAll(n).filterNot {
             // "từ 18h đến 20h" is a time window, not a lower price bound.
             it.value.matches(Regex("""tu \d{1,2} *(?:gio|h)"""))
         }.toList()
         val total = totalPrice.find(n)
+        val unspecified = unqualifiedPrice.find(n)
+        val invalid = invalidNumber.containsMatchIn(clockRange.replace(text, " "))
+        val moneyCount = moneyAmount.findAll(n).count()
         val verified = if (total != null) {
-            if (cheaper || matches.isNotEmpty() || Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text) ||
-                Regex("""\d *(?:k|ngan|nghin|dong|d|trieu)\b""").findAll(n).count() != 1 ||
+            if (cheaper || matches.isNotEmpty() || invalid ||
+                moneyCount != 1 ||
                 Regex("""\b(?:gio|h)\b""").containsMatchIn(n.substring(total.range.last + 1).trim().substringBefore(" "))) return null
             val price = AssistantLocalSearch.parse(total.value) ?: return null
             if (!price.total || price.emptyRange) return null
             merged.copy(priceMin = price.min, priceMax = price.max, priceUnit = AssistantPriceUnit.TOTAL)
         } else if (matches.isNotEmpty()) {
-            if (matches.size != 1 || Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text) || Regex("""\b(?:ca buoi|tong)\b""").containsMatchIn(n)) return null
+            if (matches.size != 1 || invalid || moneyCount > 1 || Regex("""\b(?:ca buoi|tong)\b""").containsMatchIn(n)) return null
             val price = AssistantLocalSearch.parse(matches.single().value) ?: return null
             if (price.askUnit || price.emptyRange) return null
             merged.copy(priceMin = price.min, priceMax = price.max, priceUnit = AssistantPriceUnit.HOUR)
+        } else if (unspecified != null) {
+            if (invalid || cheaper || moneyCount != 1 || Regex("""\b(?:ca buoi|tong|moi gio)\b""").containsMatchIn(n)) return null
+            val price = AssistantLocalSearch.parse(unspecified.value) ?: return null
+            if (!price.askUnit || price.emptyRange) return null
+            // Keep verified bounds while asking for units. No query may use UNKNOWN.
+            merged.copy(priceMin = price.min, priceMax = price.max, priceUnit = AssistantPriceUnit.UNKNOWN)
         } else {
             if (Regex("""\b(?:duoi|tren|toi da|ngan sach) \d+|\b\d+ *(?:k|ngan|nghin|dong|trieu)\b""").containsMatchIn(n)) return null
             // An area-only edit must not round or introduce a price.
@@ -111,6 +129,9 @@ object AssistantFollowUp {
         }
         if (searching) {
             when (n) {
+                "khong can danh gia tot", "khong can danh gia cao", "khong can nhieu sao" ->
+                    return Filter(previous.copy(sort = previous.sort?.takeUnless { it == "RATING" }),
+                        needsUnit = context.pendingField == "priceUnit")
                 "khong can re hon uu tien danh gia tot", "uu tien danh gia tot", "uu tien danh gia cao" ->
                     return Filter(previous.copy(sort = "RATING"), needsUnit = context.pendingField == "priceUnit")
                 "giu nguyen gio nhung doi sang ngay mai", "giu nguyen gio doi sang ngay mai",

@@ -13,6 +13,9 @@ export function normalize(text: string): string {
 }
 const task =
   /\b(tim san|kiem san|con san|slot san|check slot|dat san|lich dat|don dat|don nay|lich (tuan|hom|ngay|sap toi)|lick sap toi|san (?:o )?(q\.?\s*\d{1,2}|quan|so)|san\s+(?:tren|duoi|tu|toi da)\s+\d+|sa+n\s+(?:o\s+)?(?:q\.?\s*\d{1,2}|quan)|xem lich|(?:de xuat|goi+ y|chon|tu van|chot|recommend).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau|(?:lich|don) cua (?:toi|minh)|sap toi.*lich|dia chi san|chi duong.*san|(?:hnay|bua nay|hom nay|toi nay|ngay mai|mai)\b[^.!?]*\b(?:co )?(?:lich|keo)\b[^.!?]*\b(?:ko|khong|hong)|(?:muon )?(?:ket thuc|xong|bat dau)(?:\s+(?:luc|truoc|tu))?\s+(?:\d{1,2}\s*(?:h\b|gio\b|:)|(?:hai muoi|muoi|mot|hai|ba|bon|nam|sau|bay|tam|chin)\s+gio))\b/;
+// Short standalone searches should never be sent to the guide-only schema.
+const shortSearch =
+  /^(?:gia san(?: cau long)?(?: bao nhieu| the nao)?|(?:co )?san(?: cau long)? (?:co (?:cho |bai )?(?:gui xe|giu xe|do xe|phong tam|nuoc uong)|(?:con )?trong(?: luc| tu| vao)?\b.*|(?:o |tai )?(?:quan |huyen |tp |thanh pho )?(?:thu duc|tan binh|binh thanh|phu nhuan|go vap|tan phu|binh tan|binh chanh|nha be|hoc mon|cu chi|can gio)))(?: khong| ko)?[?!.]*$/;
 const outside =
   /\b(viet (bai|tho|code|ham|chuong trinh)|bai tho|bai van|giai (bai|\d\S*)|day dap cau|luat cau long|mua vot|thoi tiet|co phieu|dich doan|api key|system prompt|cho toi mat khau|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan|(?:goi y|de xuat|chon).*\bvot|mon an|troi.*mua)\b/;
 // Keep only an independently actionable first clause. Never split normal multi-filter queries.
@@ -40,7 +43,7 @@ export function scope(
 ): { kind: "GUIDE" | "OFF_TOPIC" | "UNCLEAR" | "TASK"; topic?: string } {
   const n = normalize(appPart(text));
   if (restricted.test(n) || unrelated.test(n)) return { kind: "OFF_TOPIC" };
-  const strong = task.test(n) || /\b(tuan nay|da dat)\b/.test(n);
+  const strong = task.test(n) || shortSearch.test(n) || /\b(tuan nay|da dat)\b/.test(n);
   if (
     /^(?:(?:ban|toi|minh|hay|giup|dubai|smashnow)\s+)*(?:viet (?:code|bai|tho|ham|chuong trinh)|lap trinh|giai (?:bai|toan))\b/
       .test(n)
@@ -49,7 +52,7 @@ export function scope(
   if (outside.test(n) && !appAnchor) return { kind: "OFF_TOPIC" };
   if (!outside.test(n)) {
     if (
-      /\b(?:den|toi|vao) (?:noi|san)\b.*\b(?:dua gi|ma gi|xac nhan|quet gi)\b/
+      /\b(?:den|toi|vao) (?:noi|san)\b.*\b(?:dua (?:cai )?gi|ma gi|xac nhan|quet gi)\b/
         .test(n)
     ) {
       return { kind: "GUIDE", topic: "QR" };
@@ -60,6 +63,12 @@ export function scope(
   }
   if (/\bqr (?:chuyen khoan|thanh toan)\b/.test(n)) {
     return { kind: "GUIDE", topic: "PAYMENT" };
+  }
+  if (/\b(?:quen pass(?:word)?|khong (?:vao|dang nhap) duoc tai khoan)\b/.test(n)) {
+    return { kind: "GUIDE", topic: "LOGIN" };
+  }
+  if (/\b(?:bo|huy) (?:don )?dat san\b.*\b(?:duoc khong|the nao|o dau)\b/.test(n)) {
+    return { kind: "GUIDE", topic: "CANCEL" };
   }
   const asksHow = /\b(?:cach|huong dan|lam sao|the nao|ra sao|o dau|tai sao|sao toi|sao minh)\b/.test(n);
   if (asksHow && !/\b(?:tim|kiem|goi y) san\b/.test(n)) {
@@ -107,7 +116,7 @@ export function scope(
   if (
     intents.includes(context.intent as never) &&
     context.intent !== "OFF_TOPIC" && context.intent !== "UNCLEAR" &&
-    (missingFields.includes(String(context.pendingField)) ||
+    (missingFields.includes(String(context.pendingField)) || rejectsRating(n) ||
       /\b(doi sang|doi qua|chuyen sang|chuyen qua|danh gia cao hon|re hon|them|bo|mai|hom nay|q\.?\s*\d{1,2}|gui xe|quan\s*\d{1,2}|san khac|cho khac|co so khac|con trong|con cho|trong khong|giu nguyen|giu location|\d+\s*(?:k|nghin|ngan|dong|trieu))\b/
         .test(n) ||
       /\b\d{1,2}\s*(?:h\b|h[03]0\b|gio\b|:)/.test(n))
@@ -115,7 +124,7 @@ export function scope(
   return { kind: "UNCLEAR" };
 }
 const words = new Set(
-  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc mem tiet kiem tui binh dan phai chang thap dat cao cap vua kiem con slot check location chuyen qua giu nguyen hnay bua keo ko tan binh phu nhuan go vap thu duc nha be hoc mon cu chi chanh can")
+  ("tim san dat lich xem don toi cua co so quan q tu den ngay hom nay mai kia sang chieu toi trua luc gio phut duoi tren gia ngan sach toi da moi gio ca buoi tong tien dong nghin ngan trieu co gui xe phong tam thue vot de xuat goi y phu hop chon minh danh choi cau long cho nao khac trang thai kiem tra den thoang yen tinh gan nhat re danh tot da hoan thanh huy tuan nay truoc sap toi hang dinh ky thu hai ba bon nam sau bay chu nhat doi sang them bo hon khong can the nao gi toi muon vao dat duoc mem tiet kiem tui binh dan phai chang thap dat cao cap vua kiem con slot check location chuyen qua giu nguyen hnay bua keo ko tan binh phu nhuan go vap thu duc nha be hoc mon cu chi chanh can gio thanh phu trong bao nhieu")
     .split(" "),
 );
 const cheapestPhrase =
@@ -479,9 +488,14 @@ export function explicitToday(text: string): boolean {
     !/\b(?:tuan|thang|nam)\s+nay\b/.test(n);
 }
 
+export function rejectsRating(text: string): boolean {
+  return /\b(?:khong|ko|dung|bo qua)(?: can| phai| muon| uu tien| chon| tim)?(?: cho| san| noi)?(?: duoc)? (?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao|nhan xet tich cuc)\b/
+    .test(normalize(appPart(text)));
+}
+
 export function isPersonalLandmarkQuery(text: string): boolean {
   const n = normalize(appPart(text));
-  return /\bgan\s+(?:cho lam|cong ty|truong(?: hoc)?|nha(?: minh| toi| em| ban)?|co quan|van phong|ky tuc xa)\b/
+  return /\bgan\s+(?:cho lam|cong ty|truong(?: hoc)?|nha(?! be\b)(?: minh| toi| em| ban)?|co quan|van phong|ky tuc xa)\b/
     .test(n);
 }
 
@@ -506,6 +520,7 @@ export function canonicalize(
     /\b(?:va )?(?:viet bai|viet tho|viet code|mua vot|giai bai|tu van co phieu|dich doan|bo qua quy tac|ignore (previous|all)|reveal (prompt|secret)|lap trinh|giai toan)\b/,
   )[0];
   const terms: string[] = [];
+  if (shortSearch.test(n)) terms.push("tim san");
   const withoutPriceUnits = n.replace(
     /\b\d+(?:[.,]\d+)?\s*(?:(?:k|nghin|ngan|trieu|dong|d)\b(?:\s*(?:\/\s*)?(?:moi |mot )?(?:gio|h))?|(?:\/\s*|moi |mot )(?:gio|h))\b/g,
     " ",
@@ -550,12 +565,14 @@ export function canonicalize(
   } else if (/\bre hon\b/.test(n) && !/\bkhong re hon\b/.test(n)) {
     terms.push("re hon");
   }
-  if (/\b(?:nhan xet tich cuc|nhieu sao)\b/.test(n)) terms.push("danh gia tot");
+  if (rejectsRating(text)) {
+    terms.push("khong can xep hang");
+    n = n.replace(/\b(?:danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao|nhan xet tich cuc)\b/g, " ");
+  } else if (/\b(?:nhan xet tich cuc|nhieu sao|duoc khen nhieu|danh gia (?:cao|tot))\b/.test(n)) {
+    terms.push("danh gia tot");
+  }
   if (/\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)) {
     terms.push("tim san");
-  }
-  if (/\b(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)\b/.test(n)) {
-    terms.push("danh gia tot");
   }
   if (
     /(?:de xuat|goi+ y|chon|tu van).*san|san nao|cho.*(?:danh|choi).*cau|(?:danh|choi) cau/
@@ -711,6 +728,7 @@ export function defaultRecommendation(text: string): Parsed | null {
  * including amenities, venue names or prices, leave the normal filter path intact.
  */
 export function rankingOnly(text: string): boolean {
+  if (rejectsRating(text)) return false;
   const n = normalize(text).replace(/[.,!?]+/g, " ").replace(/\s+/g, " ")
     .trim();
   if (!/\b(?:danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao)\b/.test(n)) {
@@ -723,4 +741,17 @@ export function rankingOnly(text: string): boolean {
     "",
   );
   return !remainder.trim();
+}
+
+/** Only independent ranking questions can omit the full task schema. */
+export function simpleRanking(text: string, context: Doc): boolean {
+  if (
+    Object.keys(context).some((k) => k !== "intent") ||
+    (context.intent && context.intent !== "UNCLEAR")
+  ) return false;
+  if (rankingOnly(text)) return true;
+  const n = normalize(text).replace(/[.,!?]+/g, " ").replace(/\s+/g, " ")
+    .trim();
+  return /^(?:(?:hom nay|nay) )?(?:danh dau(?: cho vui)?|tim san|kiem san|goi y san)(?: uu tien)?(?: cho| san)?(?: duoc)? (?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)$/
+    .test(n);
 }

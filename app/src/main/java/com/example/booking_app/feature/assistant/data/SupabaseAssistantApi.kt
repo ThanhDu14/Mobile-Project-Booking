@@ -85,6 +85,7 @@ class SupabaseAssistantApi @Inject constructor(private val transport: AssistantT
             put("action", "ASSISTANT_USAGE")
             put("requestId", correlation.requestId)
         })
+        if (result.requestId.isEmpty() && result.serverNow != null) throw AssistantFailure("REQUEST_NOT_FOUND")
         if (!correlation.accepts(result)) throw AssistantFailure("REQUEST_CONFLICT")
         result
     }

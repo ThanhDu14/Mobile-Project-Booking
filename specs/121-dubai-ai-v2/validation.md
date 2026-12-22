@@ -455,3 +455,58 @@ Kết quả đạt 14/14 ca có dữ liệu và 7/7 ca mất mạng. Năm ca ngo
 - Gradle `testDebugUnitTest assembleDebug assembleDebugAndroidTest` thành công, 1.943/1.943 bài, gồm 121 bài trợ lý, không bỏ qua. Đã dựng lại hai APK thông thường. Không chạy lại lint trong đợt này.
 
 **Kết luận kỹ thuật**. Đóng T030 sau T020 và T029. Đã đối chiếu kết quả của luồng thao tác thủ công trên cùng dữ liệu ở tầng ViewModel theo T022. Thử người mới và trợ năng thuộc T051. T052 vẫn cần review, merge và hậu kiểm sau phát hành. Kết quả trên backend thử không xác nhận sự cố production đã phục hồi.
+
+<a id="v22"></a>
+## DuBai V2.2 ngày 22/12/2026
+
+Kiểm tra tại máy trên nhánh `feature/023-dubai-ai-v2`, từ `ef02de56`. Phạm vi dựa trên [review PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92). Chưa phát hành.
+
+| Tình huống | Bằng chứng |
+|---|---|
+| Chờ quá hạn | Provider giả chờ 8,3 giây. Handler trả 504 MODEL_TIMEOUT ở hạn 8 giây. Đợi tác vụ nền kết thúc, ASSISTANT_USAGE trả 200 REPLAY SEARCH. Xuyên suốt chỉ 1 COUNT, 1 GENERATE, 1 lượt. Có ca riêng cho PENDING, lỗi đã ghi, lỗi tạm thời và tiến trình dừng trước hoặc sau khi phát lệnh sinh. |
+| Địa điểm cá nhân và ngoài phạm vi | “Kiếm sân gần trường”, “sân gần nhà tôi”, “tìm sân gần công ty” hỏi khu vực, 0 COUNT và 0 GENERATE. Câu bị từ chối kèm mốc cá nhân vẫn tính vi phạm, phát lại không cộng trùng, đủ ba lượt bị khóa. |
+| Endpoint dùng chung | Sáu kiểm thử qua handleAiSearch với dữ liệu giả, bao gồm đọc và mở màn hình, đổi chủ sân, thu hồi quyền, giới hạn tần suất và từ chối người chơi. Kế thừa phần backend từ PR #91 tại 25f566c5. |
+| Giá và đặt sân | “18h-20h, tổng dưới 300k” giữ trần 299.999 đồng. “Tìm sân Q12 có chỗ giữ xe, dưới 100k” → “Theo giờ” giữ quận, tiện ích và trần 99.999 đồng, chỉ gọi phân tích một lần. Kiểm tra lại cơ sở có sân trống suốt khung giờ khi mở thẻ chưa chọn sân con. |
+| Phân luồng | “Giá sân bao nhiêu”, “sân có chỗ gửi xe không”, “sân Thủ Đức”, “có sân trống lúc 7h tối không” vào TASK. Đối chiếu tên quận dạng văn bản, bỏ ưu tiên đánh giá bị phủ định. |
+| Truy xuất hướng dẫn | 30/30 câu chuẩn. Trên [36 câu ở PR #94](https://github.com/ThanhDu14/Mobile-Project-Booking/blob/737f7778/scripts/testdata/assistant/rag-eval.json), chủ đề đúng đứng đầu từ 22/36 lên 36/36, trong ba vị trí đầu từ 27/36 lên 36/36. Đã dùng tập này để tinh chỉnh. Bộ 13 câu bổ sung đạt 13/13 chủ đề đứng đầu. Các số trên chỉ đo xếp hạng tài liệu. |
+
+### Gemini thật với dữ liệu thử
+
+Dùng handler tại máy, Firestore giả và bốn câu công khai từ `scripts/testdata/assistant/v2-probes.json`, model `gemini-3.5-flash-lite`. Mỗi lượt có 1 COUNT và 1 GENERATE. Thời gian là mili giây tại handler.
+
+| Vòng | G1 | S1 | G2 | S2 |
+|---|---|---|---|---|
+| 1 | Đạt 1.568 | Đạt 1.185 | Hết hạn sinh 5.312 | Dừng trước S2 |
+| 2 | Đạt 1.343 | HTTP 503 sau 762 | Chưa chạy | Chưa chạy |
+| 3, tiếp tục ghi nhận sau lỗi | Đạt 1.635 | Đạt 4.839 | Đạt 1.311 | HTTP 503 sau 831 |
+| Riêng S2 | — | — | — | Đạt 1.530 |
+| Vòng cuối trên mã backend đã kiểm thử | Đạt 1.635 | Đạt 1.703 | HTTP 503 sau 913 | Đạt 1.251 |
+
+Tổng 10/14 lượt đạt, trong đó 3 lần gặp HTTP 503 và 1 lần hết hạn sinh. Mỗi câu có ít nhất một lần đạt. Chưa đạt 4/4 trong cùng một vòng. Không dùng số này để thay cho đo trên thiết bị, độ trễ tới khung hình hay kiểm tra bản Supabase đã triển khai.
+
+### Hồi quy và giới hạn kiểm chứng
+
+- `deno check` đạt cho `ai-search-parse/index.ts`. Chạy cả thư mục `ai-search-parse` với Firebase Auth và Firestore Emulator tại máy, đạt 173/173, gồm các ca 022 và 023. Bộ kiểm tra báo cáo bằng Python đạt 7/7.
+- Trước ba lần gọi Gradle, CPU nhàn trung bình 73%, 76% và 81% trong 6 giây, RAM khả dụng 6.104, 5.118 và 6.879 MiB, không ghi swap trong cả ba khoảng đo. Chạy từng lần với một lõi, một worker, heap 2 GiB và mức ưu tiên thấp. Lần đầu dừng với mã 143 trước khi vào test. Lần hai đạt 1.947/1.947 JVM và dựng thành công hai APK debug.
+- Lần cuối sau khi bổ sung ca lỗi tra cứu, mất mã yêu cầu và bỏ ưu tiên đánh giá, Gradle hoàn tất sau 9 phút 06 giây. Báo cáo XML của `testDebugUnitTest` ghi nhận 1.950/1.950 ca đạt, gồm 128 ca DuBai, 0 lỗi và 0 bỏ qua. `assembleDebug` và `assembleDebugAndroidTest` thành công. Hai tệp hướng dẫn Android và backend khớp từng byte.
+- ADB không thấy thiết bị. Chưa chạy thử trên A54, đo lại T030, chạy lint toàn dự án hoặc kiểm tra dịch vụ đã triển khai với V2.2. Không thay đổi kết quả T030 của V2.1. T051 còn kiểm thử với người mới, TalkBack, bàn phím, 4G và số bước. T052 còn review, merge và đối chiếu vận hành 022/023 sau phát hành. Chưa push hay deploy.
+
+<a id="v22-a23"></a>
+### Bổ sung kiểm thử Galaxy A23 ngày 22/12/2026
+
+Sau phiên chạy tại máy, ADB nhận Galaxy A23 (SM-A235F, Android 14). [Chi tiết từng lượt và 16 ảnh dữ liệu thử](evidence/v22/a23/README.md). Kiểm tra hai APK độc lập, không dùng ứng dụng chính hoặc dữ liệu thật.
+
+- Đạt 2/2 ca mới về kiểm tra lại sau timeout, giữ tiêu chí giá và hết phiên. Đạt 3/3 ca giao diện, mất mạng giả lập và đổi tài khoản. Provider giả qua USB đạt 4/4.
+- Hai lần USB với Gemini thật dừng ở G1 do hết hạn và HTTP 503. Mẫu Wi-Fi **34/50, chưa đạt SC-004**. Đạt 30/30 lượt xử lý trực tiếp, nối tiếp và dự phòng chủ đích. Chỉ 4/20 lượt có kết quả Gemini mới đúng yêu cầu. Còn 15 lần hết hạn và 1 HTTP 503 ở GENERATE. Cả 5 lần S2 đều hết hạn. Không cộng lượt dùng nội dung dự phòng vào số câu đạt của Gemini.
+- Trên cả USB và Wi-Fi, 4/22 lượt gọi thật đạt. Không gộp mẫu này với 10/14 lượt tại máy. Chưa xác minh đủ bốn câu trong cùng một vòng. Kết quả T030 của V2.1 trên A54 giữ nguyên. T051 và T052 còn mở.
+- Cần điều tra thời gian sinh và lỗi 503 trước khi phát hành. Bổ sung đo khung hình khi hiện thông báo lỗi hoặc nút kiểm tra kết quả, sau đó chạy lại bốn câu và trọn mẫu 50 lượt. Chưa thay đổi hạn chờ, cơ chế tính lượt hay bản triển khai.
+
+<a id="v22-timeout"></a>
+### Đo lại sau khi sửa timeout Gemini ngày 22/12/2026
+
+[Biên bản điều tra và thời gian từng lượt trên Galaxy A23](evidence/v22/a23/timeout-retest.md). Giữ hạn hiển thị 10 giây và không tự gửi lại. Bước sinh được dùng tối đa 6,5 giây trong hạn 8 giây của handler. Đã rút gọn dữ liệu gửi Gemini, chuẩn hóa ngày ISO và dành thời gian để đọc dữ liệu Tìm sân hoặc hiện hướng dẫn có sẵn.
+
+- CPU nhàn 76% trong 6 giây trước Gradle, RAM khả dụng 7.662 MiB, không ghi swap trong lúc đo. Một lõi và một worker, hoàn thành sau 10 phút 56 giây. Đạt 1.953/1.953 kiểm thử JVM, gồm 131 ca DuBai. Dựng thành công hai APK debug riêng.
+- Đạt 179/179 Deno, 8/8 Python, kiểm tra kiểu backend và 36/36 câu truy xuất đúng chủ đề đầu tiên. Trên A23 đạt 3/3 ca hồi quy và 4/4 câu USB với provider giả.
+- Wi-Fi với handler tại máy và Gemini thật đạt **45/50, chưa đạt SC-004**. Đạt 30/30 lượt không gọi Gemini. Kết quả đúng từ Gemini tăng từ 4/20 lên 15/20 trong hai mẫu, trong đó S2 từ 0/5 lên 5/5. Có một vòng đạt đủ 4/4. Còn 3 timeout trong GENERATE trước khi nhận tiêu đề HTTP và 2 HTTP 503.
+- Cả 5 lượt lỗi có dự phòng đúng trong 1.773–7.386 ms. Từng lượt vẫn được đánh dấu trượt nguồn Gemini. Cả 20 mã hỗ trợ đều chỉ có một COUNT và một GENERATE. Không gộp hai mẫu hoặc thay thế kết quả T030 cũ. Chưa xác nhận trên môi trường triển khai. T051 và T052 còn mở.

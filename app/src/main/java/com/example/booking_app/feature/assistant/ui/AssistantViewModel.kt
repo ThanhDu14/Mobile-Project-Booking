@@ -2,6 +2,7 @@ package com.example.booking_app.feature.assistant.ui
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.example.booking_app.R
+import com.example.booking_app.core.network.AppError
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.booking_app.core.assistant.AssistantAction
@@ -149,6 +150,11 @@ class AssistantViewModel @Inject constructor(
             state.update { it.copy(error = "Ô nhập đang tạm khóa. Bạn vẫn dùng được các nút hướng dẫn.") }; return false
         }
         if (sending) return false
+        // Re-entering an unresolved question checks the original ID instead of spending a second turn.
+        if (pendingTurn?.text?.trim() == text.trim()) {
+            checkPending()
+            return true
+        }
         val deadline = System.nanoTime() + 9_000_000_000L
         val generation = state.value.sessionGeneration
         val revision = ++sendRevision
@@ -171,14 +177,78 @@ class AssistantViewModel @Inject constructor(
                 if (completed == null && revision == sendRevision && uid == account &&
                     session.currentUid() == account && state.value.sessionGeneration == generation &&
                     !state.value.clearing && started?.let { valid(it) } != false) {
-                    state.update { it.copy(phase = AssistantPhase.FAILED, retryText = text,
-                        retryEnabled = true, notice = R.string.assistant_timeout_v2) }
+                    showTimeout(text)
                 }
             } finally {
                 if (revision == sendRevision) sending = false
             }
         }
         return true
+    }
+
+    private fun showTimeout(text: String) {
+        val pending = pendingTurn != null
+        state.update { it.copy(phase = AssistantPhase.FAILED, canCheckPending = pending,
+            retryText = if (pending) null else text, retryEnabled = !pending,
+            notice = if (pending) R.string.assistant_timeout_pending else R.string.assistant_timeout_v2) }
+    }
+
+    private fun Exception.requiresLogin() = this is AppError.NotSignedIn ||
+        (this is AssistantFailure && (code == "UNAUTHENTICATED" || reason == "AUTH_REQUIRED"))
+
+    private fun requireLogin() {
+        forgetPending()
+        state.update { it.copy(phase = AssistantPhase.FAILED, retryText = null, retryEnabled = false,
+            notice = R.string.assistant_auth_v2, error = null) }
+    }
+
+    /** Reads only app-owned search data. Never widen a missing district or resend text. */
+    private suspend fun rankedFallback(
+        current: AssistantCorrelation,
+        query: AssistantSearchHints.RankedSearch?,
+        options: AssistantSearchOptions,
+        base: AssistantPatch,
+    ): AssistantPresentation? {
+        if (query == null || !valid(current)) return null
+        val result = try {
+            withTimeoutOrNull(1_000L) {
+                val area = query.districtNumber?.let {
+                    reader.activeDistrictId(it) ?: return@withTimeoutOrNull null
+                }
+                if (!valid(current)) return@withTimeoutOrNull null
+                val criteria = when {
+                    query.today -> AssistantPatch(districtId = area,
+                        date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString())
+                    area != null -> AssistantPatch(districtId = area)
+                    else -> base
+                }.copy(sort = "RATING")
+                if (criteria.priceUnit == AssistantPriceUnit.UNKNOWN) return@withTimeoutOrNull null
+                criteria to reader.search(criteria, options)
+            }
+        } catch (e: CancellationException) {
+            if (e !is TimeoutCancellationException || !currentCoroutineContext().isActive) throw e
+            null
+        } catch (e: Exception) {
+            if (e.requiresLogin()) {
+                if (valid(current)) requireLogin()
+                return null
+            }
+            null
+        }
+        if (!valid(current)) return null
+        if (result == null) return AssistantPresentation.create(
+            "DuBai chưa lấy được danh sách sân theo đánh giá. Bạn có thể mở Tìm sân để kiểm tra trực tiếp.",
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
+        val (criteria, found) = result
+        operations.ifCurrent(current) {
+            if (valid(current)) {
+                patch = criteria
+                context = AssistantContext.of(AssistantIntent.SEARCH, null, criteria)
+            }
+        }
+        return AssistantPresentation.create(
+            "AI chưa phản hồi. Đây là kết quả từ Tìm sân.\n" + found.text,
+            found.cards, found.actions, found.checkedAtMillis, found.sourceVersion, found.complete)
     }
 
     private suspend fun submit(current: AssistantCorrelation, text: String) {
@@ -190,15 +260,16 @@ class AssistantViewModel @Inject constructor(
         var reading = false
         val freshSearch = AssistantSearchHints.startsDistrictSearch(text)
         val base = if (freshSearch) AssistantPatch() else patch
+        val ranking = AssistantSearchHints.rankedFallback(text)
         val requestContext = if (freshSearch) AssistantContext() else context
+        val previousVenueIds = state.value.messages.asSequence().filter { !it.fromUser && it.conversationId == current.conversationId }
+            .flatMap { it.cards.asSequence() }.mapNotNull { it.action?.venueId }.take(150).toSet()
+        val searchOptions = AssistantSearchHints.options(text, previousVenueIds)
         try {
             if (!valid(current)) return
             val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))
             if (!history.append(current, user)) return
             operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null, retryText = null, notice = null) } }
-            val previousVenueIds = state.value.messages.asSequence().filter { !it.fromUser && it.conversationId == current.conversationId }
-                .flatMap { it.cards.asSequence() }.mapNotNull { it.action?.venueId }.take(150).toSet()
-            val searchOptions = AssistantSearchHints.options(text, previousVenueIds)
             if (AssistantSearchHints.isGenericSuggestion(text)) {
                 val recommendation = (if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) base else AssistantPatch()).copy(sort = "RATING")
                 val result = reader.search(recommendation, searchOptions)
@@ -421,15 +492,34 @@ class AssistantViewModel @Inject constructor(
             if (state.value.usageKnown && !state.value.usage.serviceAvailable) {
                 displayed = "FALLBACK"
                 refreshUsage()
-                accept(current, guides?.offline(text) ?: AssistantPresentation.create(
+                val localResult = rankedFallback(current, ranking, searchOptions, base)
+                if (!valid(current) || state.value.notice == R.string.assistant_auth_v2) return
+                accept(current, localResult ?: guides?.offline(text) ?: AssistantPresentation.create(
                     "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
                     actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-2"))
                 return
             }
             source = "UNVERIFIED"
+            val lastHourly = if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
+                state.value.messages.lastOrNull { !it.fromUser && it.conversationId == current.conversationId }
+                    ?.cards?.singleOrNull()?.hourlyPrice
+            } else null
+            val turn = Turn(current, text, base, searchOptions, lastHourly)
             awaitingProvider = true
-            val reply = api.parse(AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
-                contextRevision = current.contextRevision, text = text.trim(), context = requestContext))
+            val reply = try {
+                val request = AssistantRequest(requestId = current.requestId, conversationId = current.conversationId,
+                    contextRevision = current.contextRevision, text = text.trim(), context = requestContext)
+                // Reserve time for on-device recovery inside the existing 9 s turn.
+                if (ranking != null || guides?.offline(text) != null) {
+                    withTimeoutOrNull(7_850L) { api.parse(request) }
+                        ?: throw AssistantFailure("MODEL_TIMEOUT", "TIMEOUT")
+                } else api.parse(request)
+            } catch (e: Exception) {
+                // Capture before the outer 9 s coroutine deadline unwinds. Local reads never enter here.
+                if ((e is TimeoutCancellationException || e is AssistantFailure && e.code == "MODEL_TIMEOUT") &&
+                    valid(current)) pendingTurn = turn
+                throw e
+            }
             awaitingProvider = false
             if (!valid(current) || !current.accepts(reply)) return
             supportId = reply.supportId
@@ -441,38 +531,44 @@ class AssistantViewModel @Inject constructor(
                 else -> "UNVERIFIED"
             }
             operations.ifCurrent(current) { if (valid(current)) { usageVersion++; state.update { it.copy(usage = reply.usage, usageKnown = true, phase = AssistantPhase.READING) } } }
-            val lastHourly = if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
-                state.value.messages.lastOrNull { !it.fromUser && it.conversationId == current.conversationId }
-                    ?.cards?.singleOrNull()?.hourlyPrice
-            } else null
             reading = reply.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING, AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS) && reply.missingField == null && reply.status != "PENDING"
-            deliver(Turn(current, text, base, searchOptions, lastHourly), reply)
+            deliver(turn, reply)
         } catch (timeout: TimeoutCancellationException) {
             displayed = "ERROR"
             if (!currentCoroutineContext().isActive) throw timeout
-            if (valid(current)) state.update { it.copy(phase = AssistantPhase.FAILED, retryText = text,
-                retryEnabled = true, notice = R.string.assistant_timeout_v2) }
+            if (valid(current)) showTimeout(text)
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             if (!valid(current)) return
             val failure = e as? AssistantFailure
             supportId = failure?.supportId ?: supportId
             if (!reading) source = failure?.source ?: source
+            if (e.requiresLogin()) {
+                displayed = "ERROR"
+                awaitingProvider = false
+                requireLogin()
+                return
+            }
             failure?.retryAfterSeconds?.let { retryUntil = System.nanoTime() + it * 1_000_000_000L }
             if (awaitingProvider && (failure?.reason in setOf("BUSY", "UNAVAILABLE", "TIMEOUT", "SERVICE_LIMIT", "PERSONAL_LIMIT") ||
-                    e is com.example.booking_app.core.network.AppError.Network)) {
-                val guide = guides?.offline(text)
-                if (guide != null) {
+                    failure?.code in setOf("MODEL_TIMEOUT", "MODEL_UNAVAILABLE") || e is AppError.Network)) {
+                val recovered = rankedFallback(current, ranking, searchOptions, base) ?: guides?.offline(text)
+                if (!valid(current) || state.value.notice == R.string.assistant_auth_v2) return
+                if (recovered != null) {
                     displayed = "FALLBACK"
-                    accept(current, guide)
+                    reading = recovered.cards.isNotEmpty()
+                    accept(current, recovered)
                     return
                 }
             }
             displayed = "ERROR"
+            if (pendingTurn != null && failure?.code == "MODEL_TIMEOUT") {
+                showTimeout(text)
+                return
+            }
             val notice = when {
-                e is com.example.booking_app.core.network.AppError.Network -> R.string.assistant_network_v2
+                e is AppError.Network -> R.string.assistant_network_v2
                 failure?.reason == "PERSONAL_LIMIT" || failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT") -> R.string.assistant_personal_limit
-                failure?.reason == "AUTH_REQUIRED" || failure?.code == "UNAUTHENTICATED" -> R.string.assistant_auth_v2
                 failure?.reason == "SERVICE_LIMIT" || failure?.code == "SERVICE_BUDGET_LIMIT" -> R.string.assistant_service_limit
                 failure?.reason == "BUSY" -> R.string.assistant_busy_v2
                 failure?.code == "MODEL_TIMEOUT" -> R.string.assistant_timeout_v2
@@ -494,7 +590,7 @@ class AssistantViewModel @Inject constructor(
                 val version = usageVersion
                 viewModelScope.launch {
                     kotlinx.coroutines.delay(1_100)
-                    if (version == usageVersion && valid(current)) refreshUsage()
+                    if (version == usageVersion && valid(current) && !sending) refreshUsage()
                 }
             }
             if (com.example.booking_app.BuildConfig.DEBUG && valid(current)) {
@@ -507,9 +603,12 @@ class AssistantViewModel @Inject constructor(
     fun checkPending() {
         val turn = pendingTurn ?: return
         if (sending || !valid(turn.current)) return
+        // A poll returns usage too. Invalidate the scheduled quota read so it cannot
+        // consume the same one-per-second poll slot as this request.
+        usageVersion++
         val revision = ++sendRevision
         sending = true
-        state.update { it.copy(phase = AssistantPhase.READING, canCheckPending = false, error = null) }
+        state.update { it.copy(phase = AssistantPhase.READING, canCheckPending = false, notice = null, error = null) }
         viewModelScope.launch {
             try {
                 val done = withTimeoutOrNull(9_000) {
@@ -531,8 +630,18 @@ class AssistantViewModel @Inject constructor(
                 if (done == null) throw AssistantFailure("MODEL_TIMEOUT")
             } catch (e: Exception) {
                 if (e is CancellationException && !currentCoroutineContext().isActive) throw e
-                if (valid(turn.current)) state.update { it.copy(phase = AssistantPhase.FAILED,
-                    canCheckPending = pendingTurn != null, error = "Chưa kiểm tra được kết quả. Bạn có thể thử lại sau.") }
+                if (!valid(turn.current)) return@launch
+                when {
+                    e.requiresLogin() -> requireLogin()
+                    e is AssistantFailure && (e.source == "REPLAY" || e.code == "REQUEST_NOT_FOUND") -> {
+                        // A terminal error is different from the poll itself timing out.
+                        forgetPending()
+                        state.update { it.copy(phase = AssistantPhase.FAILED, retryText = turn.text,
+                            retryEnabled = true, notice = null, error = errorText(e)) }
+                    }
+                    else -> state.update { it.copy(phase = AssistantPhase.FAILED, notice = null,
+                        canCheckPending = true, error = "Chưa kiểm tra được kết quả. Bạn có thể thử lại sau.") }
+                }
             } finally {
                 if (revision == sendRevision) sending = false
             }
@@ -573,6 +682,7 @@ class AssistantViewModel @Inject constructor(
             } else it
         }
         val pending = when {
+            isSearch && merged.priceUnit == AssistantPriceUnit.UNKNOWN -> "priceUnit"
             isSearch && reply.missingField == null && merged.date != null &&
                 merged.startTime == null && merged.endTime == null &&
                 (reply.intent == AssistantIntent.PREPARE_BOOKING || merged.courtLabel != null ||
@@ -711,6 +821,7 @@ class AssistantViewModel @Inject constructor(
         "court" -> "Bạn muốn chọn sân số mấy trong cơ sở?"; else -> "Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?"
     }
     private fun errorText(error: Exception): String = when ((error as? AssistantFailure)?.code) {
+        "MODEL_TIMEOUT", "REQUEST_NOT_FOUND" -> "Không có kết quả để xem lại. Gửi lại câu hỏi có thể dùng thêm một lượt AI."
         "OFF_TOPIC_LOCKED" -> "Ô nhập đang tạm khóa vì nhiều câu ngoài phạm vi. Các nút hướng dẫn vẫn dùng được."
         "DAILY_TURN_LIMIT" -> "Bạn đã dùng hết lượt AI hôm nay. Lượt đặt lại lúc 00:00 giờ Việt Nam."
         "TOKEN_BUDGET_LIMIT" -> "Bạn đã dùng hết ngân sách AI hôm nay. Các chức năng trong app vẫn dùng được."

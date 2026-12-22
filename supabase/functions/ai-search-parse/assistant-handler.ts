@@ -15,7 +15,7 @@ import {
   assistantEnvironment,
   assistantGeminiKey,
   effectiveConfig,
-  vietnamDay,
+  vietnamDateIso,
 } from "../_shared/assistant-config.ts";
 import {
   lookupIntent,
@@ -33,8 +33,10 @@ import {
   isPersonalLandmarkQuery,
   normalize,
   rankingOnly,
+  rejectsRating,
   safeContext,
   scope,
+  simpleRanking,
 } from "../_shared/assistant-scope.ts";
 import {
   AssistantError,
@@ -79,6 +81,8 @@ export interface AssistantDeps {
     slot?: Slot,
   ): {
     prepareConnection?(): Promise<void>;
+    readonly generationBudget?: number;
+    readonly generationHeadersMs?: number;
     count(payload: Doc): Promise<number>;
     generate(payload: Doc, counted: number): Promise<Generation>;
   };
@@ -243,7 +247,13 @@ export async function handleAssistant(
   const started = clock();
   const calls = { count: 0, generate: 0 };
   // Include rejected calls and body reads. Omit stages that were never dispatched.
-  const timings: { connectMs?: number; countMs?: number; generateMs?: number } = {};
+  const timings: {
+    connectMs?: number;
+    countMs?: number;
+    generateMs?: number;
+    generateBudgetMs?: number;
+    generateHeadersMs?: number;
+  } = {};
   async function measure<T>(
     stage: keyof typeof timings,
     operation: () => Promise<T>,
@@ -269,10 +279,10 @@ export async function handleAssistant(
   let providerError: ProviderFailure | undefined;
   function response(body: Doc): Response {
     const error = body.error as Doc | undefined;
-    source = error
-      ? "FAILED"
-      : outcome === "DUPLICATE"
+    source = outcome === "DUPLICATE"
       ? "REPLAY"
+      : error
+      ? "FAILED"
       : outcome === "CACHE_HIT"
       ? "CACHE"
       : calls.generate
@@ -340,13 +350,18 @@ export async function handleAssistant(
             `users/${uid}/assistantRequests/${raw.requestId}`,
           );
           if (old) {
-            result = (old.response ??
-              {
+            // A worker may have stopped without recording its result. Only the
+            // server ledger deadline can end PENDING. finish() rechecks the row
+            // transactionally and preserves a concurrent settlement.
+            const expired = Number(old.deadline) <= deps.now().getTime();
+            result = (old.response ?? (expired
+              ? await ledger.fail(uid, raw.requestId, "MODEL_TIMEOUT")
+              : {
                 status: "PENDING",
                 requestId: old.requestId,
                 conversationId: old.conversationId,
                 contextRevision: old.contextRevision,
-              }) as Doc;
+              })) as Doc;
           }
         }
         outcome = raw.requestId && result.requestId ? "DUPLICATE" : "USAGE";
@@ -384,42 +399,36 @@ export async function handleAssistant(
       received = true;
       alive();
       const appText = appPart(request.text);
-      const generic = defaultRecommendation(appText);
-      if (generic) {
-        outcome = "LOCAL_SEARCH";
+      const resultScope = scope(appText, request.context);
+      // Refusals must reach scopeControl before any location shortcut.
+      const fixed: Parsed | null = resultScope.kind === "OFF_TOPIC"
+        ? { intent: "OFF_TOPIC", patch: {} }
+        : isPersonalLandmarkQuery(appText)
+        ? { intent: "SEARCH", patch: {}, missingField: "location" }
+        : defaultRecommendation(appText);
+      if (fixed) {
+        outcome = fixed.intent === "SEARCH" && !fixed.missingField
+          ? "LOCAL_SEARCH"
+          : fixed.intent;
         return response({
-          ...await ledger.finishFixed(uid, id, generic),
+          ...await ledger.finishFixed(uid, id, fixed),
           usage: await ledger.usage(uid),
         });
       }
-      const resultScope = scope(appText, request.context);
       const topic = guideTopics.includes(String(request.context.guideTopic))
         ? String(request.context.guideTopic)
         : undefined;
-      const knowledge = retrieveAppKnowledge(appText, topic);
-      const rag = resultScope.kind !== "OFF_TOPIC" &&
-        !isFixedAppGuide(appText) &&
-        resultScope.kind !== "TASK" && knowledge.chunks.length > 0;
+      const knowledge = resultScope.kind !== "TASK" && !isFixedAppGuide(appText)
+        ? retrieveAppKnowledge(appText, topic)
+        : null;
+      const rag = knowledge != null && knowledge.chunks.length > 0;
       if (resultScope.kind !== "TASK" && !rag) {
         const parsed: Parsed = {
-          intent: resultScope.kind === "GUIDE"
-            ? "GUIDE"
-            : resultScope.kind === "OFF_TOPIC"
-            ? "OFF_TOPIC"
-            : "UNCLEAR",
+          intent: resultScope.kind === "GUIDE" ? "GUIDE" : "UNCLEAR",
           patch: {},
           guideTopic: resultScope.topic ?? null,
         };
-        if (
-        isPersonalLandmarkQuery(appText) &&
-        !parsed.patch.districtId &&
-        !parsed.patch.venueQuery
-      ) {
-        parsed.intent = "SEARCH";
-        parsed.patch = {};
-        parsed.missingField = "location";
-      }
-      outcome = parsed.intent;
+        outcome = parsed.intent;
         return response({
           ...await ledger.finishFixed(uid, id, parsed),
           usage: await ledger.usage(uid),
@@ -512,6 +521,7 @@ export async function handleAssistant(
         cat.amenities,
         deps.now(),
         rag ? knowledge.chunks : [],
+        !rag && simpleRanking(appText, context),
       );
       // Freeze the serialized payload so count/generate cannot observe different contents.
       const frozen: Doc = deepFreeze(JSON.parse(JSON.stringify(payload)));
@@ -528,14 +538,27 @@ export async function handleAssistant(
       stage = "BUDGET";
       await ledger.counted(uid, id, counted, Number(reserved.fence));
       alive();
+      // Do not spend a turn when COUNT and storage have already exhausted the
+      // window. The pre-dispatch failure releases the reservation.
+      if (started + 8000 - clock() <= 700) {
+        throw new AssistantError("MODEL_TIMEOUT", 504);
+      }
       await ledger.dispatch(uid, id, Number(reserved.fence));
       alive();
       stage = "GENERATE";
       calls.generate++;
-      const generated = await measure(
-        "generateMs",
-        () => provider.generate(frozen, counted),
-      );
+      let generated: Generation;
+      try {
+        generated = await measure(
+          "generateMs",
+          () => provider.generate(frozen, counted),
+        );
+      } finally {
+        timings.generateBudgetMs = provider.generationBudget;
+        timings.generateHeadersMs = provider.generationHeadersMs;
+      }
+      // Once dispatched, always settle the original ID. A late result remains
+      // available through ASSISTANT_USAGE even after the HTTP deadline.
       generationUsage = generated.usage;
       stage = "VALIDATE";
       const parsed = validateGrounding(
@@ -554,7 +577,7 @@ export async function handleAssistant(
       if (parsed.patch.amenityIds?.length) {
         const normText = normalize(appText);
         const synonymMap: Record<string, RegExp> = {
-          parking: /\b(?:gui xe|do xe|bai xe|dau xe|cho de xe)\b/,
+          parking: /\b(?:gui xe|giu xe|do xe|bai xe|dau xe|cho de xe)\b/,
           shower: /\b(?:phong tam|nha tam|tam rua)\b/,
           water: /\b(?:nuoc uong|ban nuoc|tra da)\b/,
           racket_rental: /\b(?:thue vot|cho thue vot|muon vot)\b/,
@@ -607,7 +630,9 @@ export async function handleAssistant(
       ) {
         delete parsed.patch.sort;
       }
-      if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
+      if (parsed.intent === "SEARCH" && rejectsRating(appText)) {
+        if (parsed.patch.sort === "RATING") delete parsed.patch.sort;
+      } else if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
         parsed.patch.sort ??= "RATING";
         if (explicitDistrictMatch) {
           parsed.patch.districtId = explicitDistrictMatch;
@@ -635,17 +660,17 @@ export async function handleAssistant(
         parsed.patch.districtId &&
         parsed.patch.districtId !== context.districtId
       ) {
-        const normalizedApp = normalize(appText);
-        const mentionsCatalogDistrict = cat.districts.some((d) => {
-          const dn = normalize(d.name);
-          const stripped = dn.replace(/^(?:quan|huyen)\s+/, "");
-          return normalizedApp.includes(dn) ||
-            (stripped.length > 0 &&
-              new RegExp(`\\b(?:quan\\s*|q\\.?\\s*)?${stripped}\\b`).test(
-                normalizedApp,
-              ));
+        // Compare literal names. Bare quantities and hours are not district numbers.
+        const words = normalize(appText).replace(/\b(?:quan|q\.?)\s*(?=\d)/g, "q")
+          .replace(/[^a-z0-9]+/g, " ").trim();
+        const mentionsRequestedDistrict = cat.districts.some((d) => {
+          if (d.id !== parsed.patch.districtId) return false;
+          const name = normalize(d.name).replace(/^(?:(?:quan|huyen|thanh pho|tp)\s+|q\.?\s*(?=\d))/, "")
+            .replace(/[^a-z0-9]+/g, " ").trim();
+          const token = /^\d+$/.test(name) ? "q" + name : name;
+          return token.length > 0 && (" " + words + " ").includes(" " + token + " ");
         });
-        if (!mentionsCatalogDistrict) {
+        if (!mentionsRequestedDistrict) {
           parsed.patch.districtId = String(context.districtId);
         }
       }
@@ -656,9 +681,9 @@ export async function handleAssistant(
           parsed.patch.endTime = timeWindow.endTime;
           if (parsed.missingField === "time") delete parsed.missingField;
           if (explicitTomorrow(appText) && !parsed.patch.date) {
-            parsed.patch.date = new Intl.DateTimeFormat("sv-SE", {
-              timeZone: "Asia/Ho_Chi_Minh",
-            }).format(new Date(deps.now().getTime() + 86_400_000));
+            parsed.patch.date = vietnamDateIso(
+              new Date(deps.now().getTime() + 86_400_000),
+            );
             if (parsed.missingField === "date") delete parsed.missingField;
           }
         } else if (timeWindow.kind === "MISSING_TIME") {
@@ -666,7 +691,7 @@ export async function handleAssistant(
           delete parsed.patch.endTime;
           parsed.missingField = "time";
         } else if (explicitToday(appText) && !parsed.patch.date) {
-          parsed.patch.date = vietnamDay(deps.now());
+          parsed.patch.date = vietnamDateIso(deps.now());
           if (parsed.missingField === "date") delete parsed.missingField;
         }
         if (
@@ -675,7 +700,7 @@ export async function handleAssistant(
           !parsed.patch.date &&
           explicitToday(appText)
         ) {
-          parsed.patch.date = vietnamDay(deps.now());
+          parsed.patch.date = vietnamDateIso(deps.now());
           if (parsed.missingField === "date") delete parsed.missingField;
         }
         if (
@@ -707,16 +732,7 @@ export async function handleAssistant(
         explicitToday(appText) &&
         !parsed.patch.date
       ) {
-        parsed.patch.date = vietnamDay(deps.now());
-      }
-      if (
-        isPersonalLandmarkQuery(appText) &&
-        !parsed.patch.districtId &&
-        !parsed.patch.venueQuery
-      ) {
-        parsed.intent = "SEARCH";
-        parsed.patch = {};
-        parsed.missingField = "location";
+        parsed.patch.date = vietnamDateIso(deps.now());
       }
       outcome = parsed.intent;
       return response({

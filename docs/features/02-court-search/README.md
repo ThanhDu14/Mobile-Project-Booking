@@ -56,3 +56,12 @@ Bản đầu đã tích hợp trên main. Xem [đặc tả](../../../specs/023-a
 [Kiểm tra ngày 19/12](../../../specs/121-dubai-ai-v2/validation.md#v21-1912) xác nhận bốn phản hồi Gemini mới trên A54 với dữ liệu thử (T020). [T030](../../../specs/121-dubai-ai-v2/validation.md#t030-1912) đạt 21/21 ca dự phòng và 50/50 lượt Wi-Fi trên backend thử sau khi bổ sung bước chuẩn bị kết nối. Một phiên trước gặp lỗi 503 tại S2. Bản sửa chưa triển khai lên Supabase. Cần kiểm tra TalkBack, 4G và năm người mới. [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92) đang chờ review. Chưa xác nhận sự cố trên hệ thống vận hành đã phục hồi.
 
 DuBai có thể hỏi tiếp ngày, giờ và đơn vị giá, kiểm tra tổng tiền theo khung, so giá với một thẻ và đổi giờ 30 phút. Ví dụ, thử “Tìm sân Q12” → “Tối mai” → “6 tới 8” → “Sớm hơn 30 phút”. Nút **Kiểm tra kết quả** dùng lại mã của yêu cầu đang chờ. Hướng dẫn mới về đặt cố định, đánh giá và đặt lại đã có trong app. Ngày 19/12 đã triển khai `ai-search-parse` v47 và kiểm tra mã 20/20 tệp. Bản sửa S1 nằm ở Android. Xem [kịch bản và giới hạn kiểm chứng V2.1](../../../specs/121-dubai-ai-v2/validation.md#v21).
+
+### DuBai V2.2 trên nhánh phát triển
+
+- Khi chờ AI quá lâu, chọn **Kiểm tra kết quả** để xem lại lượt hiện tại. Nếu không tìm thấy kết quả hoặc lượt đó đã thất bại, ứng dụng cảnh báo trước khi gửi một lượt mới.
+- Thử “Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?”. Nếu Gemini hết giờ, DuBai dùng Tìm sân để xếp hạng trong Quận 12. Nếu chưa xác minh được quận hoặc chưa tải được dữ liệu, DuBai cho mở Tìm sân.
+- Thử “Tìm sân Q12 có chỗ giữ xe, dưới 100k” rồi chọn “Mỗi giờ”. DuBai giữ quận, chỗ giữ xe và giới hạn dưới 100.000 đồng. “18h-20h, tổng dưới 300k” dùng ngân sách cả buổi.
+- Với “Kiếm sân gần trường”, DuBai hỏi khu vực. Khi mở thẻ đặt sân có khung giờ, ứng dụng kiểm tra lại còn sân trống suốt khung giờ đó.
+
+Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và phạm vi chưa nghiệm thu.

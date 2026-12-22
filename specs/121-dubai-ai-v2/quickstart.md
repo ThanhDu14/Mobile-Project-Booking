@@ -48,6 +48,18 @@ bash scripts/qa/dubai-device.sh
 
 Lệnh đầu chạy trực tiếp handler Deno với Firestore và xác thực trong bộ nhớ. Không khởi động Supabase hoặc mở cổng. Lệnh thứ hai cần đúng một máy ADB, người dùng Android chính và apkanalyzer trong PATH. Lệnh tạo bản adminlocal không có launcher, dùng ViewModel, hướng dẫn thật và dịch vụ giả. Nó kiểm tra ba câu ban đầu, sau đó gỡ hai gói vừa cài. Chạy lại `./gradlew assembleDebug` để tạo APK thường sau kiểm thử.
 
+### Ba ca hồi quy V2.2 trên Android
+
+Dùng APK riêng như mục “Chạy trên máy ít tài nguyên” bên dưới. Chạy `bash scripts/qa/dubai-device.sh v22` với một máy ADB mở khóa. Lệnh chỉ cài khi cả hai gói thử chưa có trên máy, rồi gỡ chúng sau khi chạy. Kỳ vọng `OK (3 tests)`.
+
+1. Giả lập MODEL_TIMEOUT cho “Tìm sân Q12 có chỗ giữ xe, dưới 100k”. Gửi lại cùng câu chỉ được tra cứu mã cũ qua ASSISTANT_USAGE. Khi nhận REPLAY, chọn “Theo giờ” phải giữ Q12, chỗ giữ xe và trần 99.999 đồng. Không gọi phân tích lần hai.
+2. Giả lập lỗi phiên đăng nhập sau làm mới token. Kiểm tra thông báo đăng nhập lại, không có thao tác thử lại hoặc tra cứu lượt cũ.
+3. Giả lập MODEL_TIMEOUT cho yêu cầu xếp hạng ở Quận 12. Kiểm tra chỉ tìm sân đúng quận, xếp theo đánh giá và giữ mã lượt cũ để tra cứu. Không phát sinh lần gọi Gemini thứ hai.
+
+Ba ca dùng bộ giải mã phản hồi và ViewModel trên Android với phản hồi mạng giả lập. Kiểm tra riêng đường gọi Gemini thật theo mục “Kiểm tra Android với backend thử”.
+
+Đọc riêng `correct` và `recovered` trong các lượt bắt buộc gọi Gemini. Nếu dự phòng hiện đúng nút hướng dẫn hoặc đúng danh sách sân thì `recovered=true`, lượt đó vẫn là `correct=false` và báo cáo SC-004 vẫn trượt. Kiểm tra thêm thời gian khung hình kể cả khi chỉ hiện thông báo lỗi.
+
 ### Kiểm tra layout trên thiết bị
 
 Chọn thiết bị bằng `ANDROID_SERIAL` khi có nhiều máy. Chạy `bash scripts/qa/dubai-device.sh screens /tmp/dubai-screens` với đường dẫn chưa tồn tại. Bộ thử từ chối cài đè gói thử có sẵn. Nó kiểm tra phục hồi, đổi tài khoản và giao diện, xuất 16 ảnh PNG với dữ liệu giả (trống, đang tải, hết giờ có nút thử lại, có kết quả) ở 360dp và 600dp trên hai nền trước khi dọn hai APK thử. Xem trực tiếp biểu tượng gửi, tùy chọn và đóng ở cả hai nền. Phép đo độ tương phản ở giữa nút giúp phát hiện biểu tượng không hiện. Vẫn cần kiểm tra TalkBack, bàn phím và các trạng thái khác trên màn hình thật.

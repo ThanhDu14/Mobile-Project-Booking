@@ -81,6 +81,13 @@ class AssistantNavigationReaderTest {
         assertTrue(reader.validateAction(AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = "v1", date = futureDate, startTime = "1800", endTime = "1900", courtId = "c1", matchedCourtName = "Sân 1", matchedVenueName = "Cơ sở A", quotedHourly = 80000L)))
         // 6: Old card compatibility (null courtId opens grid without pre-selecting a court)
         assertTrue(reader.validateAction(AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = "v1", date = futureDate, startTime = "1800", endTime = "1900")))
+        val venueOnly = AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = "v1",
+            date = futureDate, startTime = "1800", endTime = "1900", matchedVenueName = "Cơ sở A")
+        assertTrue(reader.validateAction(venueOnly))
+        every { searches.search(any(), null) } returns flowOf(CourtSearchPage(emptyList(), complete = true, capped = false))
+        assertFalse(reader.validateAction(venueOnly))
+        every { searches.search(any(), null) } returns flowOf(CourtSearchPage(listOf(activeVenue.copy(id = "v2")), complete = true, capped = false))
+        assertFalse(reader.validateAction(venueOnly))
         // 7: Past card rejected
         assertFalse(reader.validateAction(AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = "v1", date = "20261210", startTime = "1800", endTime = "1900")))
         // 8: Duplicate court names / duplicate venues rejected

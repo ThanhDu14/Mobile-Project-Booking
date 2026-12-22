@@ -39,6 +39,13 @@ adb install --user 0 -t --no-incremental "$apk"
 trap cleanup EXIT
 adb install --user 0 -t --no-incremental "$tests"
 testsInstalled=yes
+if [[ ${1:-} == v22 ]]; then
+  result=$(adb shell am instrument -w -e assistantStorageChecks true \
+    -e class com.example.booking_app.feature.assistant.AssistantV22DeviceTest "$testapp/$runner")
+  echo "$result"
+  grep -Fq 'OK (3 tests)' <<<"$result"
+  exit 0
+fi
 if [[ ${1:-} == screens ]]; then
   dir=${2:?Expected a new evidence directory}
   mkdir "$dir"

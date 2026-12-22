@@ -23,9 +23,11 @@ class AssistantViewModelGuideTest {
     @get:Rule val main = MainDispatcherRule()
     internal class Api(private val enabled: Boolean = true, private val usagePending: CompletableDeferred<AssistantUsage>? = null) : AssistantApi {
         val calls = mutableListOf<Pair<AssistantRequest, CompletableDeferred<AssistantReply>>>()
+        var pollError: Exception? = null
         val polls = mutableListOf<String>()
         override suspend fun poll(correlation: AssistantCorrelation): AssistantReply {
             polls += correlation.requestId
+            pollError?.let { throw it }
             return AssistantReply(requestId = correlation.requestId, conversationId = correlation.conversationId,
                 contextRevision = correlation.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH,
                 patch = AssistantPatch(districtId = "q12"), usage = AssistantUsage(serviceAvailable = true))
@@ -369,7 +371,7 @@ class AssistantViewModelGuideTest {
         assertEquals(1, api.calls.size)
     }
 
-    @Test fun `S2 service down preserves the question until a deliberate new send`() = runTest {
+    @Test fun `S2 service down reads ranked district cards without a second model turn`() = runTest {
         val catalog = com.example.booking_app.feature.assistant.data.JsonAssistantGuideCatalog(
             java.io.File("src/main/assets/assistant/guides.vi.json").readText()
         )
@@ -382,9 +384,10 @@ class AssistantViewModelGuideTest {
         first.second.completeExceptionally(AssistantFailure("MODEL_UNAVAILABLE", "BUSY"))
         runCurrent()
         val failed = vm.uiState.value
-        assertEquals(com.example.booking_app.R.string.assistant_busy_v2, failed.notice)
-        assertEquals(question, failed.retryText)
-        assertTrue(failed.retryEnabled)
+        assertEquals(AssistantPhase.READY, failed.phase)
+        assertNull(failed.retryText)
+        assertTrue(failed.messages.last().text.endsWith("q12"))
+        assertEquals(1, failed.messages.last().cards.size)
         advanceTimeBy(10_001)
         runCurrent()
         assertEquals(1, api.calls.size)
@@ -418,10 +421,11 @@ class AssistantViewModelGuideTest {
         vm.send(text); vm.send(text); runCurrent()
         assertEquals(1, api.calls.size)
         advanceTimeBy(10_001); runCurrent()
-        assertEquals(vm.uiState.value.toString(), text, vm.uiState.value.retryText)
+        assertTrue(vm.uiState.value.canCheckPending)
+        assertNull(vm.uiState.value.retryText)
         api.finish(0, "stale"); runCurrent()
         assertFalse(history.saved.any { it.text == "stale" })
-        vm.send(text); runCurrent()
+        vm.send("Tìm sân Q10 có phòng tắm"); runCurrent()
         assertEquals(2, api.calls.size)
         assertNotEquals(api.calls.first().first.requestId, api.calls.last().first.requestId)
         api.finish(1, "q10"); runCurrent()
@@ -481,12 +485,13 @@ class AssistantViewModelGuideTest {
     @Test fun failureNoticesAndManualRecoveryStayInSameSession() = runTest {
         val prompt = "Tìm sân Q10 có chỗ giữ xe"
         val failures = listOf(
+            com.example.booking_app.core.network.AppError.NotSignedIn to com.example.booking_app.R.string.assistant_auth_v2,
             AssistantFailure("UNAUTHENTICATED", "AUTH_REQUIRED") to com.example.booking_app.R.string.assistant_auth_v2,
             AssistantFailure("DAILY_TURN_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_personal_limit,
             AssistantFailure("TOKEN_BUDGET_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_personal_limit,
             AssistantFailure("SERVICE_BUDGET_LIMIT", "SERVICE_LIMIT") to com.example.booking_app.R.string.assistant_service_limit,
             AssistantFailure("MODEL_UNAVAILABLE", "BUSY") to com.example.booking_app.R.string.assistant_busy_v2,
-            AssistantFailure("MODEL_TIMEOUT", "TIMEOUT") to com.example.booking_app.R.string.assistant_timeout_v2,
+            AssistantFailure("MODEL_TIMEOUT", "TIMEOUT") to com.example.booking_app.R.string.assistant_timeout_pending,
             com.example.booking_app.core.network.AppError.Network to com.example.booking_app.R.string.assistant_network_v2,
             AssistantFailure("INVALID_MODEL_RESULT", "UNKNOWN") to null,
         )
@@ -502,12 +507,22 @@ class AssistantViewModelGuideTest {
             assertEquals(AssistantPhase.FAILED, failed.phase)
             assertEquals(notice, failed.notice)
             if (notice == null) assertTrue(failed.error?.contains("Chưa thể xử lý") == true)
-            val blocked = failure is AssistantFailure && failure.reason in
+            val blocked = failure is com.example.booking_app.core.network.AppError.NotSignedIn || failure is AssistantFailure && failure.reason in
                 setOf("AUTH_REQUIRED", "PERSONAL_LIMIT", "SERVICE_LIMIT")
-            assertEquals(if (blocked) null else prompt, failed.retryText)
+            val timeout = failure is AssistantFailure && failure.code == "MODEL_TIMEOUT"
+            assertEquals(timeout, failed.canCheckPending)
+            assertEquals(if (blocked || timeout) null else prompt, failed.retryText)
             advanceTimeBy(10_001)
             runCurrent()
             assertEquals(1, api.calls.size)
+            if (timeout) {
+                vm.checkPending()
+                advanceTimeBy(1_001)
+                runCurrent()
+                assertEquals(1, api.calls.size)
+                assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+                continue
+            }
             // Simulate restored auth/network/quota. Only a new user action may submit again.
             assertTrue(vm.send(prompt))
             runCurrent()
@@ -521,5 +536,171 @@ class AssistantViewModelGuideTest {
             assertNull(vm.uiState.value.notice)
             assertNull(vm.uiState.value.error)
         }
+    }
+
+    @Test fun timeoutPollsOriginalRequestAndNeverChargesAnotherGeneration() = runTest {
+        for (serverTimeout in listOf(false, true)) {
+            val (vm, api, _) = setup()
+            runCurrent()
+            val text = "Tìm sân Q12 có chỗ giữ xe"
+            vm.send(text)
+            runCurrent()
+            val (request, response) = api.calls.single()
+            if (serverTimeout) response.completeExceptionally(AssistantFailure("MODEL_TIMEOUT", "TIMEOUT"))
+            advanceTimeBy(10_001)
+            runCurrent()
+            assertTrue(vm.uiState.value.canCheckPending)
+            assertNull(vm.uiState.value.retryText)
+            assertTrue(api.polls.isEmpty())
+            if (serverTimeout) vm.checkPending() else vm.send(text)
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertEquals(listOf(request.requestId), api.polls)
+            assertEquals(1, api.calls.size)
+            assertEquals("q12", vm.uiState.value.messages.last().text)
+            assertFalse(vm.uiState.value.canCheckPending)
+        }
+    }
+
+    @Test fun terminalPollOnlyOffersExplicitRetryAndAuthExpiryRequiresLogin() = runTest {
+        for (expired in listOf(false, true)) {
+            val (vm, api) = setup()
+            runCurrent()
+            val text = "Tìm sân Q12 có chỗ giữ xe"
+            vm.send(text)
+            runCurrent()
+            api.calls.single().second.completeExceptionally(AssistantFailure("MODEL_TIMEOUT", "TIMEOUT"))
+            runCurrent()
+            api.pollError = if (expired) com.example.booking_app.core.network.AppError.NotSignedIn
+                else AssistantFailure("MODEL_TIMEOUT", "TIMEOUT", source = "REPLAY")
+            vm.checkPending()
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertFalse(vm.uiState.value.canCheckPending)
+            assertEquals(if (expired) null else text, vm.uiState.value.retryText)
+            if (expired) assertEquals(com.example.booking_app.R.string.assistant_auth_v2, vm.uiState.value.notice)
+            assertEquals(1, api.calls.size)
+            assertEquals(1, api.polls.size)
+        }
+    }
+
+    @Test fun priceClarificationPreservesParkingDistrictAndStrictBound() = runTest {
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                return Reader().search(patch, options)
+            }
+        }
+        val (vm, api) = setup(reader = reader)
+        runCurrent()
+        vm.send("Tìm sân Q12 có chỗ giữ xe, dưới 100k")
+        runCurrent()
+        val (request, response) = api.calls.single()
+        response.complete(AssistantReply(requestId = request.requestId, conversationId = request.conversationId,
+            contextRevision = request.contextRevision, status = "PARSED", intent = AssistantIntent.SEARCH,
+            patch = AssistantPatch(districtId = "q12", amenityIds = listOf("parking"), priceMax = 100000),
+            usage = AssistantUsage(serviceAvailable = true)))
+        runCurrent()
+        assertTrue(seen.isEmpty())
+        assertEquals(listOf("Mỗi giờ", "Cả buổi"), vm.uiState.value.suggestions)
+        vm.send("Theo giờ")
+        runCurrent()
+        assertEquals(1, api.calls.size)
+        assertEquals(AssistantPatch(districtId = "q12", amenityIds = listOf("parking"),
+            priceMax = 99999, priceUnit = AssistantPriceUnit.HOUR), seen.single())
+    }
+
+    @Test fun timeRangeIsNotANegativeBudget() {
+        val slot = AssistantPatch(startTime = "1800", endTime = "2000")
+        fun parse(q: String) = AssistantFollowUp.verifiedMerge(AssistantPatch(), slot, q, null)
+        for (time in listOf("18h-20h", "18:00 - 20:00", "18h30-20h30")) {
+            assertEquals(slot.copy(priceMax = 299999, priceUnit = AssistantPriceUnit.TOTAL),
+                parse("$time, tổng dưới 300k"))
+            assertEquals(99999L, parse("$time, dưới 100k/h")?.priceMax)
+        }
+        for (value in listOf("-300k", "+300k", "−300k", "300,5k", "300k hoặc 500k", "300k/giờ")) {
+            assertNull(value, parse("18h-20h, tổng dưới $value"))
+        }
+    }
+
+    @Test fun transientPollFailureKeepsOriginalIdAndDoesNotRaceUsageRead() = runTest {
+        val (vm, api) = setup()
+        runCurrent()
+        vm.send("Tìm sân Q12 có chỗ giữ xe")
+        runCurrent()
+        val (request, response) = api.calls.single()
+        response.completeExceptionally(AssistantFailure("MODEL_TIMEOUT", "TIMEOUT"))
+        runCurrent()
+        api.pollError = AssistantFailure("RATE_LIMITED", "BUSY")
+        vm.checkPending()
+        advanceTimeBy(1_200)
+        runCurrent()
+        assertTrue(vm.uiState.value.canCheckPending)
+        assertNull(vm.uiState.value.retryText)
+        assertEquals(1, api.usageCalls)
+        api.pollError = null
+        vm.checkPending()
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(listOf(request.requestId, request.requestId), api.polls)
+        assertEquals(1, api.calls.size)
+        assertFalse(vm.uiState.value.canCheckPending)
+    }
+
+    @Test fun rankedRecoveryHonoursDistrictAndRejectsUnparsedFilters() = runTest {
+        for (question in listOf("Tìm sân Q12 nhiều sao dưới 100k", "Tìm sân Q12 đánh giá tốt có gửi xe",
+            "Tìm sân Q12 không cần đánh giá tốt", "Tìm sân Q12 nhiều sao 18h", "Tìm sân Q12 nhiều sao Q1")) {
+            assertNull(question, AssistantSearchHints.rankedFallback(question))
+        }
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun activeDistrictId(number: String): String? = null
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation =
+                throw AssertionError("Do not remove an unresolved district")
+        }
+        val (vm, api) = setup(reader = reader)
+        runCurrent()
+        vm.send("Tìm sân Q12 nhiều sao")
+        runCurrent()
+        api.calls.single().second.completeExceptionally(AssistantFailure("MODEL_TIMEOUT", "TIMEOUT"))
+        runCurrent()
+        assertTrue(vm.uiState.value.canCheckPending)
+        val message = vm.uiState.value.messages.last()
+        assertTrue(message.cards.isEmpty())
+        assertEquals("OPEN_SEARCH", message.actions.single().kind.name)
+    }
+
+    @Test fun slowModelLeavesTimeForRankedSearchAndReplayOfOriginalId() = runTest {
+        val (vm, api) = setup()
+        runCurrent()
+        val text = "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?"
+        vm.send(text)
+        advanceTimeBy(8_500)
+        runCurrent()
+        assertTrue(vm.uiState.value.messages.last().text.endsWith("q12"))
+        assertTrue(vm.uiState.value.canCheckPending)
+        assertNull(vm.uiState.value.retryText)
+        vm.send(text)
+        advanceTimeBy(1_100)
+        runCurrent()
+        assertEquals(listOf(api.calls.single().first.requestId), api.polls)
+        assertFalse(vm.uiState.value.canCheckPending)
+    }
+
+    @Test fun todaysRankedFallbackDoesNotInventAvailabilityOrLoseTheDate() = runTest {
+        val seen = mutableListOf<AssistantPatch>()
+        val reader = object : AssistantReader by Reader() {
+            override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation {
+                seen += patch
+                return Reader().search(patch, options)
+            }
+        }
+        val (vm, api) = setup(reader = reader, aiEnabled = false)
+        runCurrent()
+        vm.send("Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?")
+        runCurrent()
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString()
+        assertEquals(AssistantPatch(date = today, sort = "RATING"), seen.single())
+        assertTrue(api.calls.isEmpty())
     }
 }

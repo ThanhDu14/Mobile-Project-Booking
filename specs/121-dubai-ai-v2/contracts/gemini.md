@@ -14,6 +14,12 @@ Kế thừa [hợp đồng 023](../../023-ai-chatbot/contracts/assistant-api.md)
 
 Ứng dụng cũ bỏ qua trường mới. Ứng dụng mới đọc được phản hồi cũ, bỏ trường lạ, không trình bày lỗi thô. Mất mạng thiết bị do máy xác định, không suy ra từ mọi lỗi 503.
 
+## Điều phối tại ai-search-parse
+
+Giữ các action của 022, ASSISTANT_PARSE, ASSISTANT_USAGE và ASSISTANT_ADMIN. ASSISTANT_OPERATIONS và ASSISTANT_OPEN kiểm tra lại quyền Chủ sân hoặc Admin ở mỗi lần đọc hay mở màn hình. Người chơi không được dùng hai action quản lý này.
+
+Câu ngoài phạm vi được ghi nhận trước khi xét địa điểm cá nhân. Với câu tìm sân gần nhà, trường hoặc nơi làm việc chưa biết, hỏi khu vực qua missingField=location trước khi truy xuất hướng dẫn, đếm token và giữ ngân sách. Câu tìm sân dùng bộ lọc nghiệp vụ, không dùng lược đồ trả lời hướng dẫn.
+
 ## Đối chiếu từng lượt
 
 - Giữ requestId làm định danh chống xử lý trùng. Server tạo supportId dạng UUID v4 độc lập cho mỗi lần tiếp nhận, kể cả khi từ chối trước xác thực. Không dùng mã này để cấp quyền hay truy vấn công khai. Không ghi requestId, uid hoặc nội dung riêng vào nhật ký.
@@ -65,8 +71,19 @@ ASSISTANT_ADMIN chỉ nhận quyền vận hành riêng. STATUS chỉ đọc. CH
 
 ## Hạn chờ và dự phòng
 
-Android giữ hạn 10 giây, dành tối thiểu 1 giây cuối cho xử lý dự phòng và hiển thị. Dừng chờ mạng ở mốc 9 giây hoặc sớm hơn. Server dùng ngân sách xử lý tối đa 8 giây từ lúc nhận, giới hạn đếm 2 giây và sinh 5 giây trong thời gian còn lại, không phát yêu cầu mới khi hết thời gian. Hạn giao diện luôn có hiệu lực dù server còn đối soát. Giữ khóa chống gửi trùng, bỏ phản hồi đến muộn, nút thử lại tạo lượt mới có chủ ý. Không tự thử sau timeout.
+Android giữ hạn hiển thị 10 giây. Lượt xử lý có tối đa 9 giây. Nếu có hướng dẫn ngoại tuyến hoặc nhận diện chắc chắn câu hỏi xếp hạng, Android chờ ASSISTANT_PARSE tối đa 7.850 ms trong hạn này. Khi AI bận, hết hạn, hết hạn mức hoặc mất kết nối, ứng dụng có thể dùng hướng dẫn có sẵn hoặc đọc dữ liệu Tìm sân trong tối đa 1 giây. Chỉ áp dụng xếp hạng khi nhận diện được toàn bộ câu, xác minh quận đang hoạt động nếu có và dùng ngày Việt Nam cho “nay”. Nếu không xác minh được quận, không mở rộng tìm kiếm. Khi không đọc được dữ liệu, cho mở Tìm sân. Nếu hết phiên, yêu cầu đăng nhập lại.
 
-Với 023, sau khi xác thực, kiểm tra cache, cấu hình và giữ ngân sách, handler có thể chuẩn bị kết nối HTTPS nếu chưa có phản hồi trong 45 giây. Dùng một HEAD đến đường dẫn gốc của máy chủ Gemini, không chuyển hướng, không khóa, cookie, nội dung hay đường dẫn model. Các lượt đồng thời dùng chung thao tác này trong cùng tiến trình. Không dùng mã HTTP của HEAD để đánh giá trạng thái model. Chờ tối đa 2,5 giây trong tổng 8 giây và bỏ qua nếu còn tối đa 5 giây. Đây là bước tùy chọn trước COUNT. Chỉ gửi tối đa một COUNT và một GENERATE. Các trường connectMs, countMs và generateMs chỉ dùng trong log nội bộ, có thể thiếu nếu chưa hoàn tất bước đó. Không đổi thời hạn phía Android.
+Handler có 8 giây từ lúc nhận, tối đa 2 giây cho COUNT. Sau COUNT và ghi nhận ngân sách, nếu còn tối đa 700 ms thì dừng trước khi phát lệnh sinh và giải phóng phần giữ chỗ. GENERATE dùng tối đa 6.500 ms và chừa 350 ms trong thời gian còn lại để xử lý kết quả. Không tự gửi lại. Sau khi phát lệnh sinh, server đối soát kết quả muộn trên cùng requestId. Ứng dụng chỉ hiển thị kết quả khớp với tài khoản, hội thoại và phiên bản ngữ cảnh hiện tại.
 
-Khi có lỗi sớm, chuyển ngay sang [hỗ trợ trực tiếp](player.md). Khi hết hạn, kết thúc chờ, giữ câu đã nhập và hiện “Thử lại”. Chỉ cho gửi khi đủ điều kiện, cảnh báo khả năng tốn lượt trước khi gửi. Không khởi động thêm truy vấn kéo dài quá hạn. Nếu chưa đủ dữ liệu, cung cấp lối đi thủ công.
+Với câu xếp hạng độc lập, chỉ gửi trường cần cho phân loại, ngày và quận nếu có. Những câu có bộ lọc khác hoặc ngữ cảnh nối tiếp vẫn dùng lược đồ đầy đủ. Ngày bộ lọc dùng `yyyy-MM-dd` theo giờ Việt Nam, khóa hạn mức tiếp tục dùng `yyyyMMdd`.
+
+Với 023, sau khi xác thực, kiểm tra cache, cấu hình và giữ ngân sách, handler có thể chuẩn bị kết nối HTTPS nếu chưa có phản hồi trong 45 giây. Dùng một HEAD đến đường dẫn gốc của máy chủ Gemini, không chuyển hướng, không khóa, cookie, nội dung hay đường dẫn model. Các lượt đồng thời dùng chung thao tác này trong cùng tiến trình. Không dùng mã HTTP của HEAD để đánh giá trạng thái model. Chờ tối đa 2,5 giây trong tổng 8 giây và bỏ qua nếu còn tối đa 5 giây. Đây là bước tùy chọn trước COUNT. Chỉ gửi tối đa một COUNT và một GENERATE. Log nội bộ ghi connectMs, countMs, generateMs, hạn thực tế generateBudgetMs và thời gian tới khi nhận tiêu đề HTTP generateHeadersMs. Không có generateHeadersMs nếu yêu cầu dừng trước khi nhận tiêu đề.
+
+Khi có lỗi sớm, chuyển ngay sang [hỗ trợ trực tiếp](player.md). Khi hết hạn trong ASSISTANT_PARSE hoặc nhận MODEL_TIMEOUT, giữ lượt đang chờ trong bộ nhớ và cho “Kiểm tra kết quả”. Nhập lại cùng câu khi lượt đó còn chờ cũng chỉ tra cứu. ASSISTANT_USAGE gửi requestId cũ, không kèm câu hỏi và không gọi Gemini. Mỗi giây chỉ kiểm tra một lần.
+
+- Nếu còn PENDING hoặc việc kiểm tra tạm thời thất bại, giữ nguyên lượt để kiểm tra sau. Nếu tiến trình dừng mà chưa ghi kết quả sau hạn 13 giây của sổ yêu cầu, lần kiểm tra sẽ kết thúc lượt bằng MODEL_TIMEOUT. Giải phóng phần giữ chỗ trước khi sinh. Sau khi đã phát lệnh sinh, vẫn tính đúng một lượt và đối soát theo hợp đồng 023.
+- Nếu phát lại lỗi đã ghi, error.source là REPLAY. Nếu máy chủ trả thông tin hạn mức và serverNow nhưng không có requestId thì không tìm thấy lượt. Hai trường hợp này cho “Thử lại” kèm cảnh báo trước khi gửi lượt mới.
+- Nếu hết phiên sau khi làm mới xác thực, yêu cầu đăng nhập lại và ẩn nút thử lại.
+- Khi đổi tài khoản, chuyển hoặc xóa hội thoại, bỏ liên kết với lượt cũ.
+
+Chỉ cho gửi khi đủ điều kiện, cảnh báo khả năng tốn lượt trước khi gửi. Không khởi động thêm truy vấn kéo dài quá hạn. Nếu chưa đủ dữ liệu, cung cấp lối đi thủ công.

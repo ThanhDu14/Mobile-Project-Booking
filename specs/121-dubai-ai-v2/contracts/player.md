@@ -8,6 +8,8 @@ Kiểm tra phiên và phạm vi trước khi gửi. Khách chỉ dùng hướng 
 |---|---|---|
 | “Đề xuất 1 sân cho tôi đánh” có hoặc không thêm “đi” | Một thẻ xếp theo đánh giá hiện có, xử lý trực tiếp | Giống khi hoạt động nếu có dữ liệu |
 | “Tìm sân Quận 12 dưới 100k/giờ” | Lọc trực tiếp cả hai điều kiện, giá nhỏ hơn 100.000 | Cùng điều kiện, không tự bỏ giá |
+| “Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?” | Xếp hạng theo đánh giá tại Quận 12 | Thử đọc dữ liệu Tìm sân đúng quận, cho mở Tìm sân nếu không xác định được quận hoặc đọc quá hạn |
+| “Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?” | Xếp hạng theo đánh giá với ngày hiện tại ở Việt Nam | Dùng Tìm sân với cùng ngày, không suy đoán còn chỗ |
 | “Dưới 100k” | Hỏi lại đơn vị khi chưa rõ | Hỏi lại bằng lựa chọn có sẵn |
 | “Sân 1 cơ sở A ngày 20/12/2026 từ 6h sáng đến 7h sáng còn trống không?” | Kiểm tra đầy đủ từng slot theo ngày hợp lệ | Cùng phép đọc khi có mạng |
 | “Tôi đặt sân nào rồi?” | Đọc trực tiếp đơn cá nhân, nêu phạm vi | Cùng quyền và phạm vi |

@@ -100,6 +100,17 @@ class EvidenceTest(unittest.TestCase):
             verify("live", self.server, self.device, False)
         self.assertIn("display FALLBACK frame_ms None", log.getvalue())
 
+    def test_recovered_timeout_is_not_counted_as_model_success(self):
+        self.server[1].update(stage="GENERATE", diagnostic="TIMEOUT", generateBudgetMs=6500,
+                              source="FAILED", outcome="MODEL_TIMEOUT")
+        self.device[2][1].update(display="FALLBACK", source="FAILED")
+        self.device[3][1].update(correct="false", recovered="true", ms="7450")
+        self.device.insert(4, ("17", dict(failed="1")))
+        with contextlib.redirect_stdout(io.StringIO()) as log, self.assertRaises(SystemExit):
+            verify("live", self.server, self.device, False)
+        self.assertIn("frame_ms 7450 recovered true", log.getvalue())
+        self.assertIn("generate_budget_ms 6500 headers_ms None", log.getvalue())
+
     def test_mixed_processes_and_duplicate_turns(self):
         self.device[-1] = ("18", self.device[-1][1])
         with self.assertRaises(SystemExit):

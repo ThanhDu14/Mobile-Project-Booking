@@ -30,7 +30,9 @@ class AssistantConversationTest {
         assertNull(AssistantFollowUp.verifiedMerge(base, change, "Rẻ hơn", null))
         assertEquals(89999L, AssistantFollowUp.verifiedMerge(base, change, "Rẻ hơn", 90000)?.priceMax)
         assertNull(AssistantFollowUp.verifiedMerge(base.copy(priceUnit = AssistantPriceUnit.TOTAL), change, "Rẻ hơn", 90000))
-        assertNull(AssistantFollowUp.verifiedMerge(base, change, "Dưới 100k", null))
+        val unresolved = requireNotNull(AssistantFollowUp.verifiedMerge(base, change, "Dưới 100k", null))
+        assertEquals(AssistantPriceUnit.UNKNOWN, unresolved.priceUnit)
+        assertEquals(99999L, unresolved.priceMax)
         assertNull(AssistantLocalSearch.parse("Tìm sân từ 18h"))
         val hours = AssistantPatch(startTime = "1800", endTime = "2000")
         assertEquals(hours, AssistantFollowUp.verifiedMerge(AssistantPatch(), hours, "Tìm sân từ 18h đến 20h", null))
@@ -347,5 +349,16 @@ class AssistantAvailabilityReplyTest {
         assertEquals("B", ask("Ngày mai").cards.single().action?.venueId)
         assertEquals(4, seen.size)
         assertEquals(99999L, seen.last().priceMax)
+    }
+
+    @Test fun negationRemovesInheritedRatingAndKeepsTheDistrict() = runTest {
+        val old = AssistantPatch(districtId = "q12", sort = "RATING")
+        val result = AssistantFollowUp.verifiedMerge(old, AssistantPatch(sort = "RATING"),
+            "Không cần đánh giá tốt", null)
+        assertEquals(AssistantPatch(districtId = "q12"), result)
+        val context = AssistantContext.of(AssistantIntent.SEARCH, null, old)
+        val filtered = AssistantFollowUp.filters("Không cần đánh giá tốt", context, old, AssistantViewModelGuideTest.Reader())
+        assertEquals(result, filtered?.patch)
+        assertEquals("thu duc", AssistantSearchHints.districtCandidate("Sân Thủ Đức"))
     }
 }

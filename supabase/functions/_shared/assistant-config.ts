@@ -94,9 +94,14 @@ export function assistantEnvironment(): Record<string, string | undefined> {
     ) => [k, Deno.env.get(k)]),
   );
 }
+/** Domain filters and the public model schema require an ISO date. */
+export function vietnamDateIso(now: Date): string {
+  return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+}
+
+/** Compact keys are only for the quota ledger and cache partitions. */
 export function vietnamDay(now: Date): string {
-  return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10)
-    .replaceAll("-", "");
+  return vietnamDateIso(now).replaceAll("-", "");
 }
 
 /** Resolve once per request. A configured but empty override fails closed.

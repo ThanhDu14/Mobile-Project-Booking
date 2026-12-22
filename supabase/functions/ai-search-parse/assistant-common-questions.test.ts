@@ -362,3 +362,26 @@ Deno.test("each clock keeps its own period and minute durations are exact", () =
     assertEquals(analyzeVietnameseTimeWindow(text), { kind: "WINDOW", startTime, endTime }, text);
   }
 });
+
+Deno.test("023 short court searches never use the guide-only schema", () => {
+  for (
+    const text of [
+      "giá sân bao nhiêu",
+      "sân có chỗ gửi xe không",
+      "sân Thủ Đức",
+      "có sân trống lúc 7h tối không",
+    ]
+  ) {
+    assertEquals(scope(text, {}).kind, "TASK", text);
+    assert(canonicalize(text, {}, []).length > 0);
+  }
+});
+
+Deno.test("023 negated rating follow-up does not send a positive ranking cue", () => {
+  const text = "Không cần đánh giá tốt";
+  const context = { intent: "SEARCH" };
+  assertEquals(scope(text, context).kind, "TASK");
+  const canonical = canonicalize(text, context, []);
+  assert(canonical.includes("khong can xep hang"));
+  assert(!canonical.includes("danh gia tot"));
+});

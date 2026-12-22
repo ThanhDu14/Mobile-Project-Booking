@@ -13,6 +13,8 @@ export function assistantMetric(
     connectMs?: number;
     countMs?: number;
     generateMs?: number;
+    generateBudgetMs?: number;
+    generateHeadersMs?: number;
   },
 ): void {
   console.info(

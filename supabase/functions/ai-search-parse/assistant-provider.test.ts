@@ -238,3 +238,122 @@ Deno.test("023 skips preparation for missing credentials, disabled model or shor
   await assertRejects(() => provider.count({}));
   assertEquals(calls, ["HEAD", "POST"]);
 });
+
+Deno.test("023 bounded generation uses spare time only inside the handler budget", async () => {
+  const { generationBudgetMs } = await import("./assistant-provider.ts");
+  assertEquals(generationBudgetMs(7800), 6500);
+  assertEquals(generationBudgetMs(5810.7), 5460);
+  assertEquals(generationBudgetMs(350), 0);
+  assertEquals(generationBudgetMs(-1), 0);
+  assertEquals(generationBudgetMs(Infinity), 5000);
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  let sends = 0;
+  const transport: typeof fetch = async () => {
+    sends++;
+    return Response.json({ error: { status: "UNAVAILABLE" } }, { status: 503 });
+  };
+  const late = new AssistantProvider(
+    cfg,
+    "dummy",
+    transport,
+    performance.now() + 300,
+  );
+  await assertRejects(() => late.generate({}, 50));
+  assertEquals(sends, 0);
+  const ready = new AssistantProvider(
+    cfg,
+    "dummy",
+    transport,
+    performance.now() + 8000,
+  );
+  await assertRejects(() => ready.generate({}, 50));
+  assertEquals(sends, 1);
+  assertEquals(ready.generationBudget, 6500);
+  assertEquals(typeof ready.generationHeadersMs, "number");
+});
+
+Deno.test("023 ranking payload omits irrelevant catalogs only for unambiguous standalone questions", async () => {
+  const { simpleRanking, canonicalize } = await import(
+    "../_shared/assistant-scope.ts"
+  );
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  const ctx = { intent: "UNCLEAR" };
+  const plain = "Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?";
+  const area = "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?";
+  for (const text of [plain, area]) {
+    assertEquals(simpleRanking(text, ctx), true);
+    const payload = buildPayload(
+      canonicalize(text, ctx, []),
+      ctx,
+      cfg,
+      ["UnrelatedVenue"],
+      [{ id: "area12", name: "Quận 12" }],
+      [{ id: "UnrelatedAmenity", name: "Giữ xe" }],
+      new Date(),
+      [],
+      true,
+    );
+    const json = JSON.stringify(payload);
+    assertEquals(json.includes("Unrelated"), false);
+    assertEquals(json.includes("area12"), text === area);
+    assertEquals(json.includes("priceMax"), false);
+    assertEquals(json.includes("bookingMode"), false);
+  }
+  assertEquals(
+    simpleRanking(area, { intent: "SEARCH", priceMax: 90000 }),
+    false,
+  );
+  for (
+    const extra of [
+      " có gửi xe",
+      " dưới 100k",
+      " từ 18h đến 20h",
+      " gần tôi",
+      " ngày mai",
+    ]
+  ) {
+    assertEquals(simpleRanking(area + extra, ctx), false);
+  }
+  assertEquals(simpleRanking("Tìm sân Q12 không cần đánh giá tốt", ctx), false);
+});
+
+Deno.test("023 distinguishes a stalled response from a stalled body without a second generation", async () => {
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  for (const headers of [false, true]) {
+    let calls = 0;
+    const transport: typeof fetch = async (_, init) => {
+      calls++;
+      const signal = init!.signal!;
+      if (!headers) {
+        return await new Promise<Response>((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        });
+      }
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("{"));
+            signal.addEventListener(
+              "abort",
+              () => controller.error(signal.reason),
+              { once: true },
+            );
+          },
+        }),
+      );
+    };
+    const provider = new AssistantProvider(
+      cfg,
+      "dummy",
+      transport,
+      performance.now() + 600,
+    );
+    const failure = await assertRejects(() => provider.generate({}, 50));
+    assertEquals(Reflect.get(failure as Error, "diagnostic"), "TIMEOUT");
+    assertEquals(Reflect.get(failure as Error, "stage"), "GENERATE");
+    assertEquals(typeof provider.generationHeadersMs === "number", headers);
+    assertEquals(calls, 1);
+  }
+});

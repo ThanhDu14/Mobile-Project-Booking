@@ -229,18 +229,19 @@ class DomainAssistantReader @Inject constructor(
                     val uid = session.currentUid() ?: return@withTimeout false
                     val window = BookingSearchWindow.parse(action.date, action.startTime, action.endTime) ?: return@withTimeout false
                     if (!window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(ZoneId.of("Asia/Ho_Chi_Minh")))) return@withTimeout false
-                    // Old cards can open the original grid without proposing a court.
-                    if (action.courtId != null) {
-                        if (!validId(action.courtId) || action.matchedCourtName.isNullOrBlank() ||
-                            action.matchedVenueName.isNullOrBlank() || action.quotedHourly == null) return@withTimeout false
-                        val query = CourtSearchCriteria(keyword = action.matchedVenueName, requestedCourt = action.matchedCourtName,
-                            boundedCandidates = true, window = window)
-                        val results = searches.search(query, null).first { it.complete }.venues
-                        val duplicateName = results.count { normalizedSearchText(it.name) == normalizedSearchText(action.matchedVenueName) } > 1
-                        val fresh = results.singleOrNull { it.id == id }
-                        if (duplicateName || fresh == null || fresh.window != window || fresh.matchedCourtId != action.courtId ||
-                            fresh.windowPricePerHour == null || session.currentUid() != uid) return@withTimeout false
-                    }
+                    val court = action.courtId
+                    if (court != null && (!validId(court) || action.matchedCourtName.isNullOrBlank() ||
+                            action.matchedVenueName.isNullOrBlank() || action.quotedHourly == null)) return@withTimeout false
+                    // An unnamed court still requires one active court free for the entire window.
+                    val name = action.matchedVenueName.orEmpty()
+                    val query = CourtSearchCriteria(keyword = name, requestedCourt = action.matchedCourtName,
+                        boundedCandidates = true, window = window)
+                    val results = searches.search(query, null).first { it.complete }.venues
+                    val fresh = results.singleOrNull { it.id == id } ?: return@withTimeout false
+                    if (name.isNotBlank() && normalizedSearchText(fresh.name) != normalizedSearchText(name)) return@withTimeout false
+                    if (court != null && (fresh.matchedCourtId != court ||
+                            results.count { normalizedSearchText(it.name) == normalizedSearchText(name) } > 1)) return@withTimeout false
+                    if (fresh.window != window || fresh.windowPricePerHour == null || session.currentUid() != uid) return@withTimeout false
                 }
                 true
             }

@@ -27,7 +27,11 @@ object AssistantSearchHints {
     private val district = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:tim|kiem|chon|goi y|de xuat) (?:mot |1 )?san(?: cau long)? (?:o |tai )?(?:quan |huyen )?([a-z]+(?: [a-z]+){0,3})""")
     fun nearest(text: String) = near.matches(normalize(text))
     fun randomPick(text: String) = random.matches(normalize(text))
-    fun districtCandidate(text: String) = district.matchEntire(normalize(text))?.groupValues?.get(1)
+    private val shortDistrict = Regex("""san (?:o |tai )?(?:quan |huyen |thanh pho |tp )?([a-z]+(?: [a-z]+){0,2})""")
+    fun districtCandidate(text: String): String? {
+        val n = normalize(text)
+        return (district.matchEntire(n) ?: shortDistrict.matchEntire(n))?.groupValues?.get(1)
+    }
     private val simplePick = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:goi y|de xuat|chon|kiem|tim|recommend|chot)(?: (?:giup|ho|cho))?(?: (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui)(?: danh)?)?""")
     fun isGenericSuggestion(text: String) = normalize(text).let { it in generic || simplePick.matches(it) }
     private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?""")
@@ -43,9 +47,22 @@ object AssistantSearchHints {
     private val otherPriority = Regex("""\b(?:re|tiet kiem|it ton tien|gia (?:thap|mem)|gan (?:toi|minh|day|nhat)|quanh day|khoang cach)\b""")
 
     // Keep ranking independent from budget and location filters, including cached replies.
+    fun rejectsRating(text: String) = negatedRating.containsMatchIn(normalize(text))
     fun prefersRating(text: String): Boolean {
         val n = normalize(text)
         return rated.containsMatchIn(n) && !negatedRating.containsMatchIn(n) && !otherPriority.containsMatchIn(n)
+    }
+
+    // Fallback is deliberately a whole-turn grammar. Unknown constraints must
+    // never disappear just because Gemini was unavailable.
+    data class RankedSearch(val districtNumber: String?, val today: Boolean)
+    private val rankedSearch = Regex(
+        """(?:(hom nay|nay) )?(?:(?:minh |toi )?muon )?(?:tim san|kiem san|goi y san|san|danh cau(?: long)?|danh dau(?: cho vui)?)""" +
+            """(?: (?:o |tai )?(?:quan |q ?)([1-9]|1[0-2]))?(?: uu tien)?(?: (?:cho|san)(?: nao)?)?(?: duoc)? $rating(?: nhi| khong)?"""
+    )
+    fun rankedFallback(text: String): RankedSearch? {
+        val match = rankedSearch.matchEntire(normalize(text)) ?: return null
+        return RankedSearch(match.groupValues[2].ifEmpty { null }, match.groupValues[1].isNotEmpty())
     }
 
     private val availability = Regex("""\b(?:con (?:san|cho|trong)|san (?:nao )?trong(?! nha| khu| quan)|gio trong|kiem tra lich trong|slot|available|availability)\b""")
