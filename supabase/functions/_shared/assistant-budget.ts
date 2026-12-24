@@ -14,6 +14,7 @@ const terminal = new Set([
   "UNKNOWN_CHARGED",
   "REJECTED_PRE_DISPATCH",
 ]);
+const preDispatch = new Set(["RESERVED", "COUNTING", "COUNTED"]);
 function number(doc: Doc, key: string): number {
   const n = doc[key] ?? 0;
   if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) {
@@ -28,6 +29,10 @@ function write(
   fields: Doc,
 ) {
   const clean = JSON.parse(JSON.stringify({ ...old, ...fields }));
+  // JSON turns Dates into strings, but the retention sweep and the Firestore TTL need a timestamp.
+  // Parsing the string also repairs rows written before this fix.
+  const expiresAt = new Date(clean.expiresAt);
+  if (!Number.isNaN(expiresAt.getTime())) clean.expiresAt = expiresAt;
   tx.write(old ? fs.updateWrite(path, clean) : fs.createWrite(path, clean));
 }
 function paths(uid: string, id: string, day: string) {
@@ -37,6 +42,46 @@ function paths(uid: string, id: string, day: string) {
     global: `assistantBudgets/${day}`,
     control: `users/${uid}/assistantControl/current`,
   };
+}
+/** States that hold shared budget, or (RECEIVED) can still start holding it. */
+export const openStates = [
+  "RECEIVED",
+  "RESERVED",
+  "COUNTING",
+  "COUNTED",
+  "DISPATCHED",
+];
+/**
+ * Account deletion: deletes one request and settles its share of the global budget in the same
+ * transaction, so a retry can never refund twice. A dispatched generation keeps its turn and is
+ * charged its full reservation, as in `finish` with unknown usage. The user's own usage and control
+ * documents are left alone because the caller deletes them next.
+ */
+export async function discardRequest(
+  db: Pick<AssistantDb, "runTransaction">,
+  uid: string,
+  id: string,
+): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const path = `users/${uid}/assistantRequests/${id}`;
+    const req = await tx.get(path);
+    if (!req) return;
+    const dispatched = req.state === "DISPATCHED";
+    if (dispatched || preDispatch.has(String(req.state))) {
+      const target = paths(uid, id, String(req.dateKey)).global;
+      const global = await tx.get(target);
+      const reserved = number(req, "reservedTokens");
+      if (global) {
+        write(tx, target, global, {
+          reservedTokens: number(global, "reservedTokens") - reserved,
+          reservedTurns: number(global, "reservedTurns") - (dispatched ? 0 : 1),
+          settledTokens: number(global, "settledTokens") +
+            (dispatched ? reserved : 0),
+        });
+      }
+    }
+    tx.write(fs.deleteWrite(path, false));
+  });
 }
 function usageOf(user: Doc, now: Date) {
   return {

@@ -28,10 +28,14 @@ export async function reclaimStuckAssistantRequests(
     await ledger.reclaim(uid, row.id);
     reclaimed++;
   }
-  const expired = await db.query("assistantRequests", [
-    { field: "expiresAt", op: "LESS_THAN", value: now },
-  ], { allDescendants: true, limit: 50 });
-  const owned = expired.filter((row) => row.path.startsWith("users/"));
+  // A range filter only matches its own type, so rows from before the timestamp fix (ISO strings, which the
+  // TTL policy also ignores) need their own query.
+  const expired = await Promise.all([now, now.toISOString()].map((value) =>
+    db.query("assistantRequests", [
+      { field: "expiresAt", op: "LESS_THAN", value },
+    ], { allDescendants: true, limit: 50 })
+  ));
+  const owned = expired.flat().filter((row) => row.path.startsWith("users/"));
   if (owned.length) {
     await db.runTransaction((tx) => {
       for (const row of owned) tx.write(deleteWrite(row.path, false));

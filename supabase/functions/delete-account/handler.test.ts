@@ -2,7 +2,11 @@
 // `deno task test:flaky` chạy X7 và X10 10 lần liên tiếp (biến FLAKY_REPEAT).
 import { assert, assertEquals, assertExists } from "jsr:@std/assert@1.0.19";
 import { requireUser } from "../_shared/auth.ts";
-import { type DeletionDeps, defaultDeletionDeps, supabaseStorageAdmin } from "../_shared/account-deletion.ts";
+import { type DeletionDeps, defaultDeletionDeps, deleteSubcollections, supabaseStorageAdmin } from "../_shared/account-deletion.ts";
+import { AssistantLedger } from "../_shared/assistant-budget.ts";
+import { reclaimStuckAssistantRequests } from "../_shared/assistant-cleanup.ts";
+import { fixtureEnv, message, runtimeDoc } from "../ai-search-parse/assistant-test-fixtures.ts";
+import * as firestore from "../_shared/firestore.ts";
 import { commit, createWrite, deleteWrite, get, projectId } from "../_shared/firestore.ts";
 import { bearer, clearEmulators, emulatorToken, signInEmail, signUpEmail } from "../_shared/testing.ts";
 import { handleSweeper } from "../delete-account-sweeper/handler.ts";
@@ -421,4 +425,83 @@ test("action lạ → 400 INVALID_ARGUMENT; confirm thiếu impactVersion → 40
   assertEquals([r.status, r.body.error.code], [400, "INVALID_ARGUMENT"]);
   const r2 = await call(ctx, { action: "confirm", confirmText: "XÓA" });
   assertEquals([r2.status, r2.body.error.code], [400, "INVALID_ARGUMENT"]);
+});
+
+// ---------- DuBai (023): real ledger on the Emulator ----------
+
+const DUBAI_NOW = new Date("2026-12-05T03:00:00Z");
+const DUBAI_BUDGET = "assistantBudgets/20261205";
+const dubaiLedger = () => new AssistantLedger(firestore, fixtureEnv, () => DUBAI_NOW);
+
+/** Receives and reserves one request; `state` drives it on to COUNTED or DISPATCHED. */
+async function dubaiRequest(uid: string, state: "RECEIVED" | "RESERVED" | "COUNTED" | "DISPATCHED") {
+  const ledger = dubaiLedger();
+  const { requestId } = message();
+  await ledger.receive(uid, { ...message(), requestId }, "digest");
+  if (state !== "RECEIVED") await ledger.reserve(uid, requestId);
+  if (state === "COUNTED" || state === "DISPATCHED") {
+    await ledger.markCounting(uid, requestId, 1);
+    await ledger.counted(uid, requestId, 100, 1);
+  }
+  if (state === "DISPATCHED") await ledger.dispatch(uid, requestId, 1);
+  return `users/${uid}/assistantRequests/${requestId}`;
+}
+
+async function dubaiBudget() {
+  const b = await get(DUBAI_BUDGET);
+  return [b?.reservedTurns ?? 0, b?.reservedTokens ?? 0, b?.usedTurns ?? 0, b?.settledTokens ?? 0];
+}
+
+test("DuBai retention: a ledger request is deleted after 7 days, as are old rows with an ISO string", async ({ uid }) => {
+  const dir = `users/${uid}/assistantRequests`;
+  const path = await dubaiRequest(uid, "RECEIVED");
+  assert((await get(path))?.expiresAt instanceof Date, "expiresAt after receive()");
+  await dubaiLedger().fail(uid, path.split("/")[3], "MODEL_TIMEOUT");
+  assert((await get(path))?.expiresAt instanceof Date, "expiresAt after fail()");
+  await commit([
+    createWrite(`${dir}/iso-expired`, { state: "SETTLED", expiresAt: "2026-12-12T03:00:00.000Z" }),
+    createWrite(`${dir}/iso-fresh`, { state: "SETTLED", expiresAt: "2026-12-20T03:00:00.000Z" }),
+    createWrite(`${dir}/fresh`, { state: "SETTLED", expiresAt: new Date("2026-12-20T03:00:00Z") }),
+  ]);
+  await reclaimStuckAssistantRequests(firestore, new Date("2026-12-13T03:00:00Z"), fixtureEnv);
+  assertEquals((await docsIn("assistantRequests", `users/${uid}`)).map((d) => d.id).sort(), ["fresh", "iso-fresh"]);
+});
+
+test("DuBai: updating an old row turns its ISO expiresAt back into a timestamp", async ({ uid }) => {
+  const path = `users/${uid}/assistantRequests/legacy`;
+  await commit([createWrite(path, {
+    state: "RECEIVED", dateKey: "20261205", fence: 1, expiresAt: "2026-12-12T03:00:00.000Z",
+  })]);
+  await dubaiLedger().fail(uid, "legacy", "MODEL_TIMEOUT");
+  assertEquals((await get(path))?.expiresAt, new Date("2026-12-12T03:00:00Z"));
+});
+
+test("DuBai: deleting an account releases its held budget once and leaves other users' holds alone", async (ctx) => {
+  await commit([createWrite("assistantRuntime/config", runtimeDoc)]);
+  const other = await dubaiRequest("other-user", "RESERVED");
+  const others = await dubaiBudget();
+  assertEquals(others, [1, 4480, 0, 0]);
+  for (const state of ["RECEIVED", "RESERVED", "COUNTED"] as const) await dubaiRequest(ctx.uid, state);
+  assertEquals(await dubaiBudget(), [3, 4480 * 2 + 484, 0, 0]);
+
+  assertEquals((await confirm(ctx)).body.status, "DELETED");
+  assertEquals(await docsIn("assistantRequests", `users/${ctx.uid}`), []);
+  assertEquals(await dubaiBudget(), others);
+  assertEquals((await get(other))?.state, "RESERVED");
+
+  // The final sweep repeats the same step; the janitor then reclaims only the other user's stuck hold.
+  await deleteSubcollections(ctx.uid, ctx.deps);
+  assertEquals(await dubaiBudget(), others);
+  for (let i = 0; i < 2; i++) {
+    await reclaimStuckAssistantRequests(firestore, new Date(+DUBAI_NOW + 120_000), fixtureEnv);
+    assertEquals(await dubaiBudget(), [0, 0, 0, 0]);
+  }
+});
+
+test("DuBai: deleting an account keeps the turn of a dispatched request and charges its reserved tokens", async (ctx) => {
+  await commit([createWrite("assistantRuntime/config", runtimeDoc)]);
+  await dubaiRequest(ctx.uid, "DISPATCHED");
+  assertEquals(await dubaiBudget(), [0, 484, 1, 0]);
+  assertEquals((await confirm(ctx)).body.status, "DELETED");
+  assertEquals(await dubaiBudget(), [0, 0, 1, 484]);
 });
