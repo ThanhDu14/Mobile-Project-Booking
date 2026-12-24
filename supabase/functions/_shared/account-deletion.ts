@@ -20,6 +20,7 @@ import {
 } from "./firestore.ts";
 import * as defaultIdentity from "./identity.ts";
 import { defaultHelpers } from "./account-deletion-helpers.ts";
+import { discardRequest, openStates } from "./assistant-budget.ts";
 
 export type Doc = Record<string, unknown>;
 
@@ -465,7 +466,11 @@ export const CLEANUP_STEPS = [
 export type CleanupStep = typeof CLEANUP_STEPS[number] | "finalSweep";
 type StepResult = "DONE" | "SKIPPED";
 
-const SUBCOLLECTIONS = ["favorites", "searchHistory", "aiUsage", "notifications", "ownerRevocationCommands"];
+// assistant*: DuBai (023) ledger, daily quota and rate control; the delete screen promises they go too.
+const SUBCOLLECTIONS = [
+  "favorites", "searchHistory", "aiUsage", "notifications", "ownerRevocationCommands",
+  "assistantRequests", "assistantUsage", "assistantControl",
+];
 const BATCH = 400;
 
 const isUserNotFound = (e: unknown) => e instanceof Error && e.message.includes("USER_NOT_FOUND");
@@ -488,7 +493,11 @@ export async function deleteSubcollections(uid: string, deps: DeletionDeps): Pro
     for (;;) {
       const docs = await deps.firestore.query(name, [], { parent: `users/${uid}`, limit: BATCH });
       if (docs.length === 0) break;
-      await deps.firestore.commit(docs.map((d) => deleteWrite(d.path, false)));
+      // An open DuBai request holds part of the budget shared by all users: settle it as it is deleted.
+      const open = name === "assistantRequests" ? docs.filter((d) => openStates.includes(String(d.data.state))) : [];
+      for (const d of open) await discardRequest(deps.firestore, uid, d.id);
+      const rest = docs.filter((d) => !open.includes(d));
+      if (rest.length) await deps.firestore.commit(rest.map((d) => deleteWrite(d.path, false)));
       if (docs.length < BATCH) break;
     }
   }

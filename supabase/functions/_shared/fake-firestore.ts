@@ -1,6 +1,6 @@
 // Firestore giả trong bộ nhớ cho unit test các Edge Function thanh toán (spec 050). Chỉ dùng trong test.
 // Áp dụng `Write` giống REST: precondition `exists`, `updateMask` (gộp) hoặc ghi đè cả document,
-// transform `REQUEST_TIME` và `increment`; `query` hỗ trợ `parent` và bộ lọc EQUAL/IN.
+// transform `REQUEST_TIME` và `increment`; `query` hỗ trợ `parent`, `allDescendants`, EQUAL/IN và so sánh <, <=, >, >=.
 // Mặc định transaction chạy lần lượt. `optimistic: true` (test tranh chấp, spec 050 US5): transaction chạy xen nhau,
 // lúc commit nếu document đã đọc bị transaction khác đổi thì báo ABORTED và thử lại tới `maxAttempts`, như Firestore.
 import {
@@ -64,14 +64,26 @@ export class FakeFirestore {
     opts: QueryOptions = {},
   ): QueryDocument[] {
     const base = opts.parent ? `${opts.parent}/${collectionId}` : collectionId;
-    const rows = this.children(base).filter(({ data }) =>
-      filters.every((f) => f.op === "IN" ? (f.value as unknown[]).includes(data[f.field]) : data[f.field] === f.value)
-    );
-    return rows.slice(0, opts.limit ?? rows.length).map(({ id, data }) => ({
-      id,
-      path: `${base}/${id}`,
-      data,
-    }));
+    const matches = (f: QueryFilter, v: unknown): boolean => {
+      const [a, b] = [v as number, f.value as number];
+      switch (f.op) {
+        case "IN": return (f.value as unknown[]).includes(v);
+        case "LESS_THAN": return v != null && a < b;
+        case "LESS_THAN_OR_EQUAL": return v != null && a <= b;
+        case "GREATER_THAN": return v != null && a > b;
+        case "GREATER_THAN_OR_EQUAL": return v != null && a >= b;
+        default: return v === f.value;
+      }
+    };
+    // Collection group: every collection named collectionId at any depth.
+    const docs = opts.allDescendants
+      ? [...this.docs.entries()].filter(([p]) => {
+        const parts = p.split("/");
+        return parts.length % 2 === 0 && parts[parts.length - 2] === collectionId;
+      }).map(([path, data]) => ({ path, id: path.split("/").pop()!, data: structuredClone(data) }))
+      : this.children(base).map(({ id, data }) => ({ path: `${base}/${id}`, id, data }));
+    const rows = docs.filter(({ data }) => filters.every((f) => matches(f, data[f.field])));
+    return rows.slice(0, opts.limit ?? rows.length);
   }
 
   apply(writes: Write[]): void {
