@@ -14,7 +14,8 @@ import domain from "../testdata/assistant/v2-domain.json" with { type: "json" };
 
 const env = Deno.env;
 const wifi = Deno.args[0] === "wifi";
-const live = wifi || Deno.args[0] === "live";
+const fullSample = wifi || Deno.args[0] === "loopback50";
+const live = fullSample || Deno.args[0] === "live";
 const host = wifi ? env.get("DUBAI_WIFI_HOST")! : "127.0.0.1";
 const client = wifi ? env.get("DUBAI_WIFI_CLIENT")! : "";
 if (
@@ -107,9 +108,9 @@ Deno.serve({
     );
   }
   // Five independent rounds of G1/S1/G2/S2. Alternate test players every five generations.
-  const probe = probes[wifi ? index % 4 : index];
-  const token = tokens[wifi ? Math.floor(index / 5) % 2 : 0];
-  if (wifi && index >= 20) return deny();
+  const probe = probes[fullSample ? index % 4 : index];
+  const token = tokens[fullSample ? Math.floor(index / 5) % 2 : 0];
+  if (fullSample && index >= 20) return deny();
   const parse = body?.action === "ASSISTANT_PARSE";
   if (parse) {
     if (
@@ -167,6 +168,7 @@ Deno.serve({
         console.log(
           JSON.stringify({
             live,
+            link: wifi ? "wifi" : "loopback",
             probe: parse ? probe.id : "USAGE",
             outcome,
             ms: Math.round(ms),
@@ -185,6 +187,6 @@ Deno.serve({
       },
     },
   });
-  if (!wifi && parse && !valid && result.ok) return deny();
+  if (!fullSample && parse && !valid && result.ok) return deny();
   return result;
 });

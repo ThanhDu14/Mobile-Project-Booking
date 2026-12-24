@@ -39,6 +39,13 @@ adb install --user 0 -t --no-incremental "$apk"
 trap cleanup EXIT
 adb install --user 0 -t --no-incremental "$tests"
 testsInstalled=yes
+if [[ ${1:-} == rehearsal ]]; then
+  result=$(adb shell am instrument -w -e assistantStorageChecks true \
+    -e class 'com.example.booking_app.feature.assistant.AssistantV2Test#rehearseFiveSessions' "$testapp/$runner")
+  echo "$result"
+  grep -Fq 'OK (1 test)' <<<"$result"
+  exit 0
+fi
 if [[ ${1:-} == keyboard ]]; then
   result=$(adb shell am instrument -w -e assistantStorageChecks true \
     -e class 'com.example.booking_app.feature.assistant.AssistantV2Test#keyboardSendAndCardLeadToTheRequestedGrid' "$testapp/$runner")
@@ -80,7 +87,11 @@ if [[ -n ${DUBAI_TEST_SESSION:-} ]]; then
   [[ $DUBAI_TEST_SESSION =~ ^[0-9a-f]{64}$ ]]
   method=localProvider
   args=(-e dubaiSession "$DUBAI_TEST_SESSION")
-  if [[ -n ${DUBAI_WIFI_HOST:-} ]]; then
+  if [[ ${DUBAI_LOOPBACK_50:-} == 1 ]]; then
+    [[ -z ${DUBAI_WIFI_HOST:-} ]]
+    method=loopbackSample
+    args+=(-e dubaiLoopback50 true)
+  elif [[ -n ${DUBAI_WIFI_HOST:-} ]]; then
     method=wifiSample
     args+=(-e dubaiWifi "$DUBAI_WIFI_HOST" -e dubaiCert "$DUBAI_WIFI_CERT")
   fi

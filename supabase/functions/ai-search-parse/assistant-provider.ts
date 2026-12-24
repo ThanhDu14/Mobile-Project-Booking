@@ -221,20 +221,31 @@ export function buildPayload(
 async function boundedJson(response: Response): Promise<Doc> {
   const reader = response.body?.getReader();
   if (!reader) throw new AssistantError("INVALID_MODEL_RESULT", 502);
+  // Once a 5xx status is known, a stalled diagnostic body must not spend
+  // the rest of the generation window. Preserve the status and Retry-After.
+  let expired = false;
+  const timer = response.status >= 500
+    ? setTimeout(() => {
+      expired = true;
+      void reader.cancel().catch(() => {});
+    }, 200)
+    : undefined;
   const chunks: Uint8Array[] = [];
   let length = 0;
   try {
     while (true) {
       const part = await reader.read();
+      if (expired) throw new AssistantError("INVALID_MODEL_RESULT", 502);
       if (part.done) break;
       length += part.value.length;
       if (length > 65536) {
-        await reader.cancel();
+        void reader.cancel().catch(() => {});
         throw new AssistantError("INVALID_MODEL_RESULT", 502);
       }
       chunks.push(part.value);
     }
   } finally {
+    clearTimeout(timer);
     reader.releaseLock();
   }
   const all = new Uint8Array(length);

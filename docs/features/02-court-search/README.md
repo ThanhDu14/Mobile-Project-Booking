@@ -66,8 +66,33 @@ DuBai có thể hỏi tiếp ngày, giờ và đơn vị giá, kiểm tra tổng
 
 Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và [đối chiếu ba vai trò](../../../specs/121-dubai-ai-v2/validation.md#net-roles-2212). Bản v47 tải về thiếu hai thao tác quản lý. Mã nhánh đã xử lý cả hai trên emulator, còn chờ triển khai và xác nhận vận hành.
 
-### Kiểm tra T051 và T052
+### DuBai V2.3 trên nhánh phát triển
+
+| Câu nên thử | Kết quả mong đợi |
+|---|---|
+| “Tôi mới dùng app lần đầu. Kiếm sân Q8 dưới 85k/h” | Lọc Quận 8 với giá tối đa 84.999 đồng mỗi giờ. |
+| “Tìm sâan ở Quận 3” rồi “Giữ location, dưới 90k/h” | Giữ Quận 3, đổi trần giá thành 89.999 đồng mỗi giờ. |
+| “Gợi ý hai sân cho mình” | Đưa tối đa hai gợi ý, không chọn sân số 2. |
+| “Tìm sân trống từ 18h đến 20h” rồi “Mai” | Hỏi ngày, sau đó tra lại khoảng 18–20 giờ ngày mai. |
+| “Mai còn sân trốg từ 19h đến 20h không?” | Kiểm tra đúng giờ và ngày. Không tự đặt sân. |
+| “Tìm sân trống 6h–7h có gửi xe” | Không tự chọn sáng hoặc tối hay bỏ điều kiện gửi xe. |
+
+Khi Gemini bận, thử “Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối”. Nếu xác định được quận, DuBai có thể dùng Tìm sân để tra 19–21 giờ. Sau khi lọc quận và giá, thử “Vẫn ở khu đó nhưng chọn nơi được đánh giá cao hơn” để kiểm tra việc giữ tiêu chí. Kết quả dự phòng lấy từ ứng dụng và vẫn cần mạng để đọc dữ liệu mới.
+
+Xem [kết quả và giới hạn của V2.3](../../../specs/121-dubai-ai-v2/validation.md#v23-acceptance) và [bảng SC-005 mới nhất](../../../specs/121-dubai-ai-v2/evidence/v23/sc005-final.md).
+
+### Kiểm tra T051 và T052 ở V2.2
 
 [Biên bản kỹ thuật](../../../specs/121-dubai-ai-v2/validation.md#t051-t052) · [Kết quả bộ 150 câu](../../../specs/121-dubai-ai-v2/evidence/v22/sc005.md) · [Phiếu cho năm người mới](../../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.html)
 
 Nút mở sân có nhãn gồm thao tác và tên trên thẻ. Khi đang chờ, phím gửi không gửi thêm hoặc xóa phần đang soạn. Chưa nghiệm thu người dùng mới, TalkBack, tải qua 4G hay số bước đặt sân trọn luồng.
+
+### DuBai V2.3 · Vòng kiểm tra T051 và T052 ngày 25/12
+
+[Biên bản và ảnh](../../../specs/121-dubai-ai-v2/evidence/v23/acceptance.md) · [Điểm SC-005](../../../specs/121-dubai-ai-v2/evidence/v23/sc005-final.md) · [Phiếu cho 5 người mới](../../../specs/121-dubai-ai-v2/evidence/v23/t051-nghiem-thu.html)
+
+- DuBai nhận câu hỏi trống giờ, đơn sắp đến và yêu cầu gợi ý một sân đơn giản. Với câu “giữ nguyên tiêu chí, tìm sân khác”, trợ lý giữ quận đã xác minh. Khi người chơi nói rõ ngày, quận và khoảng chơi, ứng dụng và backend có kiểm tra để tránh đổi giờ hay quận ngoài yêu cầu.
+- Ô giờ cao 48dp, có mô tả tên sân, giờ và trạng thái. Bàn phím hệ thống đã qua bốn cấu hình sáng/tối trên máy ảo. Năm phiên mô phỏng kiểm tra hướng dẫn, lịch tuần và lưới giờ với dữ liệu thử.
+- SC-005 đạt theo lớp với 80/80 câu người chơi, 30/30 hướng dẫn, 40/40 giới hạn và 10/10 câu cần Gemini thật.
+- [SC-004 đạt 50/50 trên Galaxy A54 qua Wi-Fi](../../../specs/121-dubai-ai-v2/evidence/v23/a54/README.md). Đợt đầu 49/50 do một lỗi 503. Đợt 2 có 20/20 phản hồi Gemini mới, lâu nhất 3.193 ms. Dùng handler cục bộ và dữ liệu thử. Cả 7 ca giao diện và hồi quy điện thoại đều đạt.
+- T051 còn 5 người mới, TalkBack, tốc độ 4G và số bước trọn luồng. T052 đã rà soát trước phát hành, chờ SC-007, review, merge và hậu kiểm 022/023. Chưa kết luận phục hồi production.

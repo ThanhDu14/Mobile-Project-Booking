@@ -3,6 +3,7 @@ package com.example.booking_app.feature.assistant.domain
 /** Recognise whole turns only. Never use a partial match to discard a time, place or budget. */
 object AssistantFollowUp {
     private val change = Regex("""(?:doi sang|chuyen sang|doi qua|chuyen qua) (?:quan |huyen )?([a-z0-9 ]+)""")
+    private val keepPlace = Regex("""giu (?:nguyen )?(?:location|khu vuc|quan|dia diem) ((?:duoi|tren|tu|toi da) \d+.*)""")
     private val namedPrice = Regex("""(.+) ((?:duoi|tren|tu|toi da) \d+.*)""")
     private const val day = "(hom nay|hnay|bua nay|(?:sang|chieu|toi) (?:nay|mai)|ngay mai|mai|tuan nay|tuan sau|cuoi tuan nay)"
     private const val owner = "(?:(?:toi|minh|tui) )?"
@@ -13,8 +14,13 @@ object AssistantFollowUp {
     private val calendarDate = Regex("""(?:xem )?lich(?: dat san| dat| cua toi| cua minh)? ngay (\d{1,2}) (\d{1,2}) (\d{4})""")
     fun asksCalendarDate(text: String) = calendarDate.matches(AssistantSearchHints.normalize(text))
 
+    private val upcoming = Regex(
+        """(?:don(?: dat san)?|lich(?: dat san)?) nao(?: cua (?:toi|minh|tui))? sap (?:den|toi) gio(?: nhat)?"""
+    )
+
     fun bookingPeriod(text: String): String? {
         val n = AssistantSearchHints.normalize(text)
+        if (upcoming.matches(AssistantSearchHints.withoutIntroduction(n))) return "UPCOMING"
         val date = calendarDate.matchEntire(n)
         if (date != null) {
             val (dd, mm, yyyy) = date.destructured
@@ -164,10 +170,14 @@ object AssistantFollowUp {
                     needsUnit = context.pendingField == "priceUnit")
             }
         }
-        val parsed = AssistantLocalSearch.parse(text)
+        val retainedBudget = keepPlace.matchEntire(AssistantLocalSearch.normalizeBudget(text))?.groupValues?.get(1)
+        if (retainedBudget != null && (!searching || previous.districtId == null && previous.venueQuery == null ||
+                invalidNumber.containsMatchIn(text))) return null
+        val parsed = AssistantLocalSearch.parse(retainedBudget ?: text)
         val district: String?
         val price: AssistantLocalSearch
         if (parsed == null) {
+            if (retainedBudget != null) return null
             if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
             val (place, budget) = namedPrice.matchEntire(AssistantLocalSearch.normalizeBudget(text))?.destructured ?: return null
             val name = AssistantSearchHints.districtCandidate(place) ?: return null
@@ -178,7 +188,7 @@ object AssistantFollowUp {
             district = parsed.district?.let { reader.activeDistrictId(it) ?: return null }
         }
         if (price.emptyRange) return Filter(AssistantPatch(), invalidPrice = true)
-        val budgetOnly = Regex("""(?:duoi|tren|tu|toi da) \d+.*""").matches(AssistantLocalSearch.normalizeBudget(text))
+        val budgetOnly = retainedBudget != null || Regex("""(?:duoi|tren|tu|toi da) \d+.*""").matches(AssistantLocalSearch.normalizeBudget(text))
         val base = if (searching && (budgetOnly || (price.total && district == null))) previous else AssistantPatch()
         val criteria = base.copy(districtId = district ?: base.districtId, priceMin = price.min, priceMax = price.max,
             priceUnit = when {
