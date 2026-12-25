@@ -75,6 +75,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 71 | 2026-12-22 | Điều tra timeout Gemini, cải thiện dự phòng và đo lại DuBai V2.2 trên Galaxy A23 | 02 |
 | 72 | 2026-12-22 | Kiểm thử kỹ thuật T051, T052 và phiếu nghiệm thu DuBai V2.2 | 02 |
 | 73 | 2026-12-22 | Giữ lượt khi mất mạng và đối chiếu backend DuBai cho ba vai trò | 02 |
+| 74 | 2026-12-25 | [Năm ca hồi quy ngân sách DuBai khi tiếp tục xóa tài khoản](#mp74) | 02, 01 |
 | 75 | 2026-12-25 | [DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu](#mp75) | 02 |
 | 76 | 2026-12-25 | [DuBai V2.3, kiểm tra T051 và T052 với Android Emulator và Gemini](#mp76) | 02 |
 | 77 | 2026-12-25 | [DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54](#mp77) | 02 |
@@ -3132,6 +3133,42 @@ Xử lý nguy cơ tính thêm lượt khi phản hồi bị mất, bổ sung ki�
 - [Biên bản và giới hạn](../../specs/121-dubai-ai-v2/validation.md#net-roles-2212) · [Cách chạy lại](../../specs/121-dubai-ai-v2/quickstart.md#kiểm-tra-gián-đoạn-và-ba-vai-trò). Mã chờ chỉ tồn tại trong phiên hiện tại. Chưa thử ngắt mạng trên điện thoại, chưa phát hành lên Supabase hoặc xác nhận phục hồi trên hệ thống thật. T051 và T052 còn mở.
 
 ---
+
+<a id="mp74"></a>
+## Mục 74. Kiểm thử ngân sách DuBai khi tiếp tục xóa tài khoản
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-25, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – DuBai và 01 – Tài khoản |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `test/023-dubai-deletion-recovery` từ `a4dda8f8` |
+
+### Yêu cầu và phạm vi
+
+Đưa năm ca đã thử sau [PR #94](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/94) vào [bộ kiểm thử xóa tài khoản](../../supabase/functions/delete-account/handler.test.ts). Bốn ca đầu giả lập lỗi ở lần ẩn danh đánh giá đầu tiên. API trả `202 CLEANUP_SCHEDULED` và giữ nguyên ngân sách cho đến khi `delete-account-sweeper` hoàn tất. Chạy lại tác vụ để kiểm tra ngân sách chỉ được đối soát một lần.
+
+| Ca | Kết quả cần giữ |
+|---|---|
+| `RESERVED` | Giải phóng 1 lượt và 4.480 token đang giữ. |
+| `COUNTING` | Giải phóng 1 lượt và 4.480 token khi bước đếm chưa xong. |
+| `COUNTED` | Giải phóng 1 lượt và 484 token của tài khoản bị xóa. Giữ nguyên 1 lượt và 4.480 token của người khác. |
+| `DISPATCHED` | Giữ 1 lượt đã dùng, chuyển 484 token đang giữ sang đã tính khi chưa biết mức sử dụng thực. |
+| Quét cuối | Mô phỏng yêu cầu ghi muộn sau khi xóa tài khoản. Trước mốc 65 phút đúng 1 ms, yêu cầu vẫn còn. Đến mốc này, tác vụ giải phóng ngân sách và không xử lý lại ở phút 66. |
+
+### Kiểm chứng
+
+- Cùng năm ca trên mã trước bản sửa P1 (`d6eb0501`) đều thất bại khi đối chiếu ngân sách. Trên mã đã merge (`a4dda8f8`), cả 5 ca đều đạt.
+- `deno check --cached-only --no-lock .` trong `supabase/functions` thành công. Chạy `delete-account`, `delete-account-sweeper`, `ai-search-parse` và `expire-holds` đạt 230/230, gồm 5 ca mới.
+- Dùng Firebase Auth và Firestore Emulator riêng với dự án `demo-smashnow`, Storage giả và đồng hồ mô phỏng. Không gọi Gemini, không xóa tài khoản thật, không thay đổi mã chạy trên production.
+
+Chạy riêng năm ca từ thư mục gốc với Emulator dành cho kiểm thử. Hàm thiết lập xóa dữ liệu thử trước mỗi ca.
+
+```bash
+firebase emulators:exec --project demo-smashnow --only auth,firestore \
+  'cd supabase/functions && FIREBASE_PROJECT_ID=demo-smashnow deno test --no-lock --allow-env --allow-net=127.0.0.1,localhost --allow-read delete-account/handler.test.ts --filter "DuBai recovery"'
+```
 
 <a id="mp75"></a>
 ## Mục 75. DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu

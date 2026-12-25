@@ -84,6 +84,15 @@ async function confirm(ctx: Ctx, impactVersion?: string, claims: Record<string, 
   return await call(ctx, { action: "confirm", impactVersion: version, confirmText: "XÓA" }, claims);
 }
 
+async function runSweeper(ctx: Ctx, now = ctx.deps.now()) {
+  const response = await handleSweeper(
+    new Request("http://localhost/", { method: "POST", headers: { "x-cron-secret": CRON_SECRET } }),
+    { ...ctx.deps, cronSecret: CRON_SECRET, now: () => now },
+  );
+  assertEquals(response.status, 200);
+  return await response.json();
+}
+
 async function authState(email: string): Promise<"OK" | "USER_DISABLED" | "GONE"> {
   const res = await signInEmail(email);
   if (res.ok) {
@@ -297,11 +306,7 @@ test("X9: lỗi ở anonymizeReviews lần đầu → 202, bước FAILED, Auth 
   assertEquals(del?.lastError, "anonymizeReviews:Error");
   assertEquals(await authState(ctx.email), "USER_DISABLED");
 
-  const sweep = await handleSweeper(
-    new Request("http://localhost/", { method: "POST", headers: { "x-cron-secret": CRON_SECRET } }),
-    { ...ctx.deps, cronSecret: CRON_SECRET },
-  );
-  assertEquals(sweep.status, 200);
+  await runSweeper(ctx);
   assertEquals((await get(`accountDeletions/${ctx.uid}`))?.state, "DONE");
   assertEquals(await authState(ctx.email), "GONE");
 });
@@ -433,14 +438,17 @@ const DUBAI_NOW = new Date("2026-12-05T03:00:00Z");
 const DUBAI_BUDGET = "assistantBudgets/20261205";
 const dubaiLedger = () => new AssistantLedger(firestore, fixtureEnv, () => DUBAI_NOW);
 
-/** Receives and reserves one request; `state` drives it on to COUNTED or DISPATCHED. */
-async function dubaiRequest(uid: string, state: "RECEIVED" | "RESERVED" | "COUNTED" | "DISPATCHED") {
+/** Advance a real ledger request up to the point where cleanup interrupts it. */
+async function dubaiRequest(uid: string, state: "RECEIVED" | "RESERVED" | "COUNTING" | "COUNTED" | "DISPATCHED") {
   const ledger = dubaiLedger();
-  const { requestId } = message();
-  await ledger.receive(uid, { ...message(), requestId }, "digest");
+  const request = message();
+  const { requestId } = request;
+  await ledger.receive(uid, request, "digest");
   if (state !== "RECEIVED") await ledger.reserve(uid, requestId);
-  if (state === "COUNTED" || state === "DISPATCHED") {
+  if (state === "COUNTING" || state === "COUNTED" || state === "DISPATCHED") {
     await ledger.markCounting(uid, requestId, 1);
+  }
+  if (state === "COUNTED" || state === "DISPATCHED") {
     await ledger.counted(uid, requestId, 100, 1);
   }
   if (state === "DISPATCHED") await ledger.dispatch(uid, requestId, 1);
@@ -449,7 +457,7 @@ async function dubaiRequest(uid: string, state: "RECEIVED" | "RESERVED" | "COUNT
 
 async function dubaiBudget() {
   const b = await get(DUBAI_BUDGET);
-  return [b?.reservedTurns ?? 0, b?.reservedTokens ?? 0, b?.usedTurns ?? 0, b?.settledTokens ?? 0];
+  return [b?.reservedTurns ?? 0, b?.reservedTokens ?? 0, b?.usedTurns ?? 0, b?.settledTokens ?? 0] as const;
 }
 
 test("DuBai retention: a ledger request is deleted after 7 days, as are old rows with an ISO string", async ({ uid }) => {
@@ -504,4 +512,60 @@ test("DuBai: deleting an account keeps the turn of a dispatched request and char
   assertEquals(await dubaiBudget(), [0, 484, 1, 0]);
   assertEquals((await confirm(ctx)).body.status, "DELETED");
   assertEquals(await dubaiBudget(), [0, 0, 1, 484]);
+});
+
+// Budget columns: reserved turns, reserved tokens, used turns, settled tokens.
+// COUNTED also includes a second user's reservation, which must survive both sweeps.
+for (const { state, before, after } of [
+  { state: "RESERVED", before: [1, 4480, 0, 0], after: [0, 0, 0, 0] },
+  { state: "COUNTING", before: [1, 4480, 0, 0], after: [0, 0, 0, 0] },
+  { state: "COUNTED", before: [2, 4480 + 484, 0, 0], after: [1, 4480, 0, 0] },
+  { state: "DISPATCHED", before: [0, 484, 1, 0], after: [0, 0, 1, 484] },
+] as const) {
+  test(`DuBai recovery: resume deletion at ${state} and settle the budget once`, async (ctx) => {
+    await commit([createWrite("assistantRuntime/config", runtimeDoc)]);
+    const target = await dubaiRequest(ctx.uid, state);
+    const other = state === "COUNTED" ? await dubaiRequest("other-user", "RESERVED") : null;
+    const deletion = `accountDeletions/${ctx.uid}`;
+
+    // Interrupt before deleteSubcollections so the scheduled worker has to settle the request.
+    ctx.fakes.failAt.anonymizeReviews = 1;
+    const response = await confirm(ctx);
+    assertEquals([response.status, response.body.status], [202, "CLEANUP_SCHEDULED"]);
+    assertEquals((await get(deletion))?.state, "COMMITTED");
+    assertEquals((await get(target))?.state, state);
+    assertEquals(await dubaiBudget(), before);
+
+    const sweep = await runSweeper(ctx);
+    assertEquals([sweep.processed, sweep.done], [1, 1]);
+    assertEquals((await get(deletion))?.state, "DONE");
+    assertEquals(await authState(ctx.email), "GONE");
+    assertEquals(await get(target), null);
+    assertEquals(await dubaiBudget(), after);
+
+    const retry = await runSweeper(ctx);
+    assertEquals([retry.processed, retry.done], [0, 0]);
+    assertEquals(await dubaiBudget(), after);
+    if (other) assertEquals((await get(other))?.state, "RESERVED");
+  });
+}
+
+test("DuBai recovery: the final sweep releases a late reservation once at 65 minutes", async (ctx) => {
+  await commit([createWrite("assistantRuntime/config", runtimeDoc)]);
+  const start = Date.now();
+  ctx.deps.now = () => new Date(start);
+  assertEquals((await confirm(ctx)).body.status, "DELETED");
+
+  // Model a late write from a device whose previous ID token has yet to expire.
+  const target = await dubaiRequest(ctx.uid, "RESERVED");
+  const due = start + 65 * 60_000;
+  assertEquals((await runSweeper(ctx, new Date(due - 1))).finalSweeps, 0);
+  assertEquals((await get(target))?.state, "RESERVED");
+  assertEquals(await dubaiBudget(), [1, 4480, 0, 0]);
+
+  assertEquals((await runSweeper(ctx, new Date(due))).finalSweeps, 1);
+  assertEquals(await get(target), null);
+  assertEquals(await dubaiBudget(), [0, 0, 0, 0]);
+  assertEquals((await runSweeper(ctx, new Date(due + 60_000))).finalSweeps, 0);
+  assertEquals(await dubaiBudget(), [0, 0, 0, 0]);
 });
