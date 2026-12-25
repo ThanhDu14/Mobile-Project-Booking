@@ -55,6 +55,7 @@ class AssistantScreensUiTest {
 
         for ((widthDp, dark) in configs) {
             val configuration = Configuration(baseContext.resources.configuration).apply {
+                fontScale = InstrumentationRegistry.getArguments().getString("assistantFontScale")?.toFloat() ?: fontScale
                 screenWidthDp = widthDp
                 smallestScreenWidthDp = widthDp
                 uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
@@ -115,6 +116,7 @@ class AssistantScreensUiTest {
                 }
                 // Exercise layout constraints separately from Fragment state transitions.
                 val b = FragmentAssistantBinding.bind(assistantView)
+                b.usage.text = themed.getString(R.string.assistant_usage, 19, 20)
                 val minTouch = themed.resources.getDimensionPixelSize(R.dimen.touch_min)
                 assertTrue(minTouch >= dp(themed, 48))
                 fun checkTargets(vararg views: View) {
@@ -132,7 +134,12 @@ class AssistantScreensUiTest {
                     checkTargets(b.input, b.send)
                     if (b.manualActions.isVisible) {
                         checkTargets(b.manualSearch, b.manualBookings, b.retryQuestion)
-                        assertTrue(b.retryQuestion.bottom <= b.topicScroll.top)
+                        assertTrue(b.statusScroll.height >= minTouch)
+                        val panel = b.statusScroll.parent as View
+                        assertTrue(panel.top + b.statusScroll.bottom <= b.topicScroll.top)
+                        b.statusScroll.scrollTo(0, b.retryQuestion.bottom)
+                        assertTrue(b.retryQuestion.bottom <= b.statusScroll.scrollY + b.statusScroll.height)
+                        b.statusScroll.scrollTo(0, 0)
                     }
                     assistantView.measure(widthSpec, heightSpec)
                     assistantView.layout(0, 0, assistantView.measuredWidth, assistantView.measuredHeight)

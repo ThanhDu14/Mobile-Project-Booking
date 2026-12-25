@@ -114,11 +114,11 @@ class AssistantViewModel @Inject constructor(
         val version = ++usageVersion
         usageJob = viewModelScope.launch {
             try {
-                val usage = api.usage()
+                val usage = withTimeoutOrNull(9_000) { api.usage() } ?: throw AssistantFailure("MODEL_TIMEOUT")
                 // Quota belongs to the account, not a conversation revision. A newer parse result wins.
                 if (uid == account && session.currentUid() == account && state.value.available &&
                     state.value.sessionGeneration == generation && version == usageVersion)
-                    state.update { it.copy(usage = usage, usageKnown = true) }
+                    state.update { it.copy(usage = usage, usageKnown = true, usageUnavailable = false) }
             }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) {
@@ -257,8 +257,7 @@ class AssistantViewModel @Inject constructor(
     }
 
     private suspend fun submit(current: AssistantCorrelation, text: String) {
-        val localId = java.util.UUID.randomUUID().toString()
-        var supportId: String? = null
+        val startedAt = System.nanoTime()
         var source = "DIRECT"
         var displayed = "DIRECT"
         var providerTurn: Turn? = null
@@ -540,7 +539,6 @@ class AssistantViewModel @Inject constructor(
             } else api.parse(request)
             awaitingProvider = false
             if (!valid(current) || !current.accepts(reply)) return
-            supportId = reply.supportId
             source = reply.source ?: "UNVERIFIED"
             displayed = when (source) {
                 "GENERATED" -> "MODEL"
@@ -561,7 +559,6 @@ class AssistantViewModel @Inject constructor(
         catch (e: Exception) {
             if (!valid(current)) return
             val failure = e as? AssistantFailure
-            supportId = failure?.supportId ?: supportId
             if (!reading) source = failure?.source ?: source
             if (e.requiresLogin()) {
                 displayed = "ERROR"
@@ -592,7 +589,8 @@ class AssistantViewModel @Inject constructor(
             }
             val notice = when {
                 disconnected -> R.string.assistant_network_v2
-                failure?.reason == "PERSONAL_LIMIT" || failure?.code in setOf("DAILY_TURN_LIMIT", "TOKEN_BUDGET_LIMIT") -> R.string.assistant_personal_limit
+                failure?.code == "TOKEN_BUDGET_LIMIT" -> R.string.assistant_token_limit
+                failure?.reason == "PERSONAL_LIMIT" || failure?.code == "DAILY_TURN_LIMIT" -> R.string.assistant_personal_limit
                 failure?.reason == "SERVICE_LIMIT" || failure?.code == "SERVICE_BUDGET_LIMIT" -> R.string.assistant_service_limit
                 failure?.reason == "BUSY" -> R.string.assistant_busy_v2
                 failure?.code == "MODEL_TIMEOUT" -> R.string.assistant_timeout_v2
@@ -618,7 +616,8 @@ class AssistantViewModel @Inject constructor(
                 }
             }
             if (com.example.booking_app.BuildConfig.DEBUG && valid(current)) {
-                android.util.Log.d("DuBai", "local=$localId support=$supportId source=$source display=$displayed read=$reading")
+                val elapsed = (System.nanoTime() - startedAt) / 1_000_000
+                android.util.Log.d("DuBai", "display=$displayed read=$reading durationMs=$elapsed")
             }
         }
     }

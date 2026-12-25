@@ -1,3 +1,4 @@
+import { assistantMaintenance } from "../_shared/assistant-observability.ts";
 import { errorResponse, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { deleteWrite, type FirestoreTransaction, updateWrite, type Write } from "../_shared/firestore.ts";
@@ -252,6 +253,8 @@ export async function handleExpireHolds(
 
     // Never let a DuBai failure stop hold expiry; -1 marks a failed sweep in the cron log.
     const assistantReclaimed = await deps.assistantCleanup(now).catch(() => -1);
+    if (assistantReclaimed < 0) assistantMaintenance("LEDGER_ERROR", 1);
+    else assistantMaintenance("LEDGER_RECLAIM", assistantReclaimed);
 
     return Response.json({
       success: true,

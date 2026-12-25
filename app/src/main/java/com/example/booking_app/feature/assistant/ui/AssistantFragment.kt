@@ -174,6 +174,9 @@ class AssistantFragment : DialogFragment() {
                             !unlocked -> getString(R.string.assistant_locked_time, android.text.format.DateFormat.getTimeFormat(requireContext()).format(java.util.Date(until)))
                             !state.usageKnown && state.usageUnavailable -> getString(R.string.assistant_usage_unknown)
                             !state.usageKnown -> getString(R.string.assistant_usage_loading)
+                            state.usage.tokensUsed.toLong() + state.usage.reservedTokens >= state.usage.tokenLimit ->
+                                getString(R.string.assistant_token_limit)
+                            state.usage.remaining == 0 -> getString(R.string.assistant_personal_limit)
                             state.usage.serviceAvailable -> getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit)
                             else -> getString(R.string.assistant_unavailable)
                         }

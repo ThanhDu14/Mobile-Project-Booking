@@ -79,7 +79,9 @@ for (const test of backup ? probes.slice(0, 1) : probes) {
           outcome,
           ms: Math.round(ms),
           ...calls,
-          ...trace,
+          tokens: trace?.tokens,
+          countMs: trace?.countMs,
+          generateMs: trace?.generateMs,
         });
       },
     },

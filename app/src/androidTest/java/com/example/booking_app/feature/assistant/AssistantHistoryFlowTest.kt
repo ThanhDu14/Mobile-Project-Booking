@@ -71,6 +71,22 @@ class AssistantHistoryFlowTest {
         assertTrue(repository.append(c, AssistantMessage(conversationId = c.conversationId, fromUser = true, text = text)))
         return c
     }
+    @Test fun logoutRetainsHistoryAndDeletionCleansInactiveAccount() = runBlocking {
+        val uid = session.uid!!
+        val hook = com.example.booking_app.feature.assistant.domain.AssistantSessionCoordinator(gate, disk)
+        append("retained")
+        hook.end(uid, null)
+        assertTrue(repo.load(uid).isEmpty())
+        gate.activate(uid)
+        assertEquals("retained", repo.load(uid).single().text)
+        session.uid = account()
+        gate.activate(session.uid)
+        append("other")
+        hook.end(uid, com.example.booking_app.core.session.SignOutReason.ACCOUNT_DELETED)
+        assertFalse(fixtureFile(context, uid).exists())
+        assertFalse(fixtureKeys().containsAlias(fixtureAlias(uid)))
+        assertEquals("other", repo.load(session.uid!!).single().text)
+    }
     @Test fun keystoreCiphertextNonceAndTwoAccounts() = runBlocking { withTimeout(60_000) {
         val a = session.uid!!; append("private fixture one")
         val first = fixtureFile(context, a).readText()

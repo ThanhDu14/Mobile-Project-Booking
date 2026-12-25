@@ -40,7 +40,7 @@ class FirebaseSessionManagerSignOutTest {
         block()
     }
 
-    private fun TestScope.createManager(vararg hooks: SignOutHook): FirebaseSessionManager {
+    private fun TestScope.createManager(vararg hooks: SignOutHook, local: Set<LocalSessionEndHook> = emptySet()): FirebaseSessionManager {
         authSource.claims = { mapOf("appRole" to "PLAYER") }
         authSource.authState.value = user
         val recordingSource = object : SessionAuthSource by authSource {
@@ -51,7 +51,7 @@ class FirebaseSessionManagerSignOutTest {
         }
         val manager = FirebaseSessionManager(
             recordingSource, prefs, profileReader, AccountLockedBus(), backgroundScope,
-            signOutHooks = hooks.toSet(), deletedBus = deletedBus,
+            signOutHooks = hooks.toSet(), deletedBus = deletedBus, localHooks = local,
         )
         runCurrent()
         return manager
@@ -147,5 +147,23 @@ class FirebaseSessionManagerSignOutTest {
         assertEquals(1, prefs.clearOnSignOutCalls)
         assertNull(prefs.pending)
         assertNull(prefs.lastVerificationEmailAt)
+    }
+
+    @Test fun deletionCleansLocalFilesEvenWhenTokenHooksAreSkipped() = runTest {
+        createManager(hook("remote"), local = setOf(LocalSessionEndHook { uid, reason ->
+            calls += "local:$uid:$reason"
+        }))
+        deletedBus.publish()
+        runCurrent()
+        assertEquals(listOf("local:u1:ACCOUNT_DELETED", "auth.signOut"), calls)
+    }
+
+    @Test fun localHookFollowsAccountSwitchAndLogoutOnce() = runTest {
+        val manager = createManager(local = setOf(LocalSessionEndHook { uid, _ -> calls += uid }))
+        authSource.authState.value = user.copy(uid = "u2")
+        runCurrent()
+        manager.signOut()
+        runCurrent()
+        assertEquals(listOf("u1", "u2", "auth.signOut"), calls)
     }
 }

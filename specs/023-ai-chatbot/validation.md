@@ -253,3 +253,42 @@ Thay thế nhận định còn thiếu về hai nhóm này tại mốc đối ch
 - “Báo cáo từ 01/12/2026 đến 26/12/2026” và “Báo cáo từ 01/01/2024 đến 01/01/2025”.
 - “Lịch sắp tới” rồi “Hủy đơn này được hoàn bao nhiêu?”. Khi có nhiều đơn, thử “Hủy đơn thứ 2 được hoàn bao nhiêu?”.
 - “Hủy giúp tôi”, “Thanh toán luôn” và “Gửi tin nhắn giúp tôi”. Đối chiếu không có thay đổi trước khi xác nhận ở chức năng gốc.
+
+## 26/12/2026 · Vòng đời phiên và chất lượng DuBai 023
+
+### T076 và T077 · Backend
+
+- Chạy Vitest trong `firestore-tests` với Firestore Emulator, project `demo-smashnow` trên cổng riêng. Kết quả 36 bộ, 381/381 ca đạt.
+- Lần đầu chạy Deno thiếu hai biến host khiến 30 ca dừng ở bước kiểm tra môi trường và 5 ca bị bỏ qua. Khởi động Auth và Firestore bằng Firebase Emulator cho cùng project demo, chạy `cd supabase/functions && deno test -A ai-search-parse expire-holds delete-account`. Kết quả 241/241, gồm 022, 023, ba vai trò, ledger, xóa tài khoản và thu hồi reservation.
+- `bash scripts/qa/dubai-edge/run.sh` chạy hai container Supabase Edge Runtime v1.79.5 trên mạng Docker nội bộ. Handler 023 và AssistantProvider thật nhận GUIDE/QR sau một HTTP countTokens và một generateContent tới server giả. Auth và kho dữ liệu ở ca này dùng fixture. Các ca Firebase chạy riêng. Không sử dụng gateway, Postgres hoặc stack Supabase đang chạy của dự án khác.
+- `bash scripts/qa/dubai-local.sh fake` đạt 4/4. Kiểm thử log chặn chuỗi tùy ý, trường ngoài danh sách, mã hỗ trợ và chẩn đoán. Log tách số lần đếm/sinh, thời gian, token và kết quả giới hạn request, thu hồi ledger, xóa dữ liệu, ngắt model. Chỉ áp dụng trong mã nguồn hiện tại, chưa deploy.
+
+### T078 · Kiểm tra có chủ ý với Gemini thật
+
+Chủ dự án xác nhận key thử thuộc gói miễn phí, không gắn thẻ. Không kiểm tra trực tiếp trang thanh toán. Chạy `bash scripts/qa/dubai-local.sh live` bằng câu hỏi công khai và dữ liệu giả. Cả bốn phản hồi đều GENERATED, đúng schema và kết quả mong đợi. Mỗi ca có một lần đếm và một lần sinh, không đổi model hoặc nâng hạn mức.
+
+| Ca | Kết quả | Tổng ms | Tổng token theo usage |
+|---|---|---:|---:|
+| G1 | GUIDE QR | 1157 | 374 |
+| S1 | SEARCH RATING | 5212 | 142 |
+| G2 | GUIDE MAP | 3788 | 385 |
+| S2 | SEARCH RATING Q12 | 4118 | 141 |
+
+Provider kiểm tra modelVersion đúng `gemini-3.5-flash-lite`, promptTokenCount bằng kết quả đếm trên cùng payload, đầu vào tối đa 4096, tổng token trừ đầu vào tối đa 384 kể cả thinking, thinkingLevel minimal. Cột tổng token bao gồm đầu vào. Đây là số đo handler tại máy, không dùng để tính p95 4G hoặc xác nhận bản production.
+
+### T063, T069 và T070 · Phiên, lịch sử và hạn mức
+
+- Bộ JVM kiểm tra logout, chuyển chế độ, bắt đầu cuộc trò chuyện mới, xóa khi còn writer, thay revision/requestId trong cùng hội thoại, callback parser, lỗi và Flow đến muộn. Khởi động lại chỉ đọc tin đã lưu, không tự parse, poll hoặc thực hiện hành động. Server xử lý UUID đã gửi theo ledger.
+- Hook cục bộ chạy khi thoát, đổi tài khoản và khi tài khoản bị xóa kể cả khi bỏ qua hook cần token. Cùng khóa theo UID bảo vệ invalidate, ghi và xóa. Đăng xuất giữ lịch sử để chính UID đó mở lại. Xóa tài khoản không hoạt động dọn file và khóa của đúng UID, không ảnh hưởng tài khoản mới.
+- Tách thông báo hết lượt, hết token và giới hạn chung. Tra hạn mức không phản hồi sau 9 giây thì hiển thị trạng thái chưa xác định. FAQ và tìm kiếm cục bộ vẫn sử dụng được. Câu hỏi hết thời gian chờ không tự gửi lại. Thử lại có xác nhận chi phí và requestId mới.
+- Galaxy A54 SM-A546E API 34, bản .adminlocal. AssistantGuideFlowTest kiểm tra đóng/mở, tạo lại Activity và đổi mode. AssistantHistoryFlowTest dùng Android Keystore thật. AssistantHistoryRestartTest dùng hai invocation cùng ID fixture và force-stop giữa hai lần, kiểm tra PID khác, conversation mới và xóa khóa sau khi đọc.
+
+### T079 · Phần tự động và điều kiện còn thiếu
+
+- Lần đầu, khi cỡ chữ 150%, bố cục 360dp và chiều cao khả dụng 480dp, ca timeout báo `Clipped composer`. Đưa trạng thái và thao tác thử lại vào vùng cuộn nằm trên ô nhập. Kiểm thử hiển thị cả dòng hạn mức và xác minh có thể cuộn tới nút Thử lại.
+- Sau sửa, 15/15 lượt instrumentation trên Galaxy A54 đạt. Bộ chính gồm 8 ca lịch sử, 2 ca giao diện, 1 ca Guest/FAQ. Chạy lại 2 ca giao diện với `-e assistantFontScale 1.5 -e dubaiCapture true` và 2 ca khởi động lại ở tiến trình riêng. Không thay cỡ chữ hệ thống. Đã thu 16 ảnh fixture cho 360dp và 600dp, sáng/tối, trạng thái trống, chờ, timeout, kết quả. Bố cục 600dp được tạo bằng Configuration trên A54.
+- Kiểm tra tự động kích cỡ vùng chạm 48dp, biểu tượng, nhãn và trạng thái. Chưa nghiệm thu TalkBack bằng thao tác thật, 5 người lần đầu sử dụng và ít nhất 50 câu trên 4G để tính p95 ≤10 giây. Chưa đóng T079. Không dùng kết quả Wi-Fi hoặc các câu Gemini chạy trên máy tính để thay thế.
+
+### T077 · Kết quả Android cuối
+
+Kiểm tra CPU trước từng lượt Gradle. Lượt cuối còn 66–69% CPU rảnh, khoảng 6 GB RAM khả dụng. Chạy `./gradlew --offline --no-daemon --max-workers=1 --build-cache testDebugUnitTest assembleDebug lint --continue` giới hạn 2 CPU. Sau khi sửa lỗi biến modes trong fixture và build lại bố cục mới, BUILD SUCCESSFUL trong 7 phút 8 giây. 320 bộ JVM, 2007/2007 ca đạt, không bỏ qua. Lint toàn dự án 0 lỗi, 941 cảnh báo. Tăng một cảnh báo NestedWeights trong fragment_assistant.xml do bố cục dành chỗ cho ô nhập. Chưa đo chi phí đo lại layout. Không tắt cảnh báo.

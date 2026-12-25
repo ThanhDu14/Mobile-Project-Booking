@@ -89,6 +89,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 86 | 2026-12-26 | [DuBai T032–T044 tìm sân và đặt sân](#mp86) | 02, 04 |
 | 87 | 2026-12-26 | [DuBai US3 và US4 · Lịch đặt và hoàn tiền](#mp87) | 02, 06 |
 
+| 88 | 2026-12-26 | [DuBai · Phiên, hạn mức, log và nghiệm thu](#mp88) | 02, 06 |
 
 
 
@@ -3452,3 +3453,14 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - Báo giá đọc từ 060, kiểm tra lại quyền và trạng thái đơn trước khi mở chi tiết. Nếu nhiều đơn, yêu cầu chọn. Không tự hủy, hoàn tiền hay gửi tin.
 - Đã kiểm tra CPU và RAM trước Gradle, giới hạn một worker và hai lõi. Sửa xử lý mất mạng, ca cursor lặp và bộ chọn Espresso trùng nút chi tiết. Build cuối thành công sau 1 phút 55 giây. JVM đạt 236/236, Firestore Emulator đạt 5/5 trên cổng riêng vì 8080 đang được sử dụng, Galaxy A54 API 34 đạt 10/10.
 - [Biên bản, phạm vi và câu thử](../../specs/023-ai-chatbot/validation.md#us34-a54). Trên điện thoại dùng dữ liệu thử và báo giá mô phỏng. Chưa triển khai index, chưa gọi Gemini thật hoặc tạo giao dịch production.
+
+<a id="mp88"></a>
+## Mục 88. DuBai · Phiên, hạn mức, log và nghiệm thu · 26/12/2026
+
+- **T063, T069** · Bổ sung hook cục bộ dùng chung khóa theo UID, kể cả khi xóa tài khoản trong chế độ quản lý. Logout giữ lịch sử mã hóa, xóa tài khoản dọn file và khóa. Kiểm tra callback, lỗi và Flow cũ, chuyển tài khoản, mở lại, tạo lại Activity và đổi tiến trình.
+- **T070** · Phân biệt hết lượt, token và ngân sách dịch vụ. Giới hạn chờ đọc usage 9 giây. Giữ FAQ, thao tác cục bộ, kiểm tra UUID cũ và xác nhận chi phí trước khi gửi lại.
+- **T076** · Chỉ ghi mã kết quả cho phép, số đếm và thời gian. Loại trường động, mã hỗ trợ và chi tiết ngoại lệ khỏi log. Bổ sung số liệu dọn ledger, xóa tài khoản và ngắt model.
+- **T078** · Chủ dự án xác nhận free tier và không gắn thẻ. Gemini thật gemini-3.5-flash-lite qua 4/4 câu giả lập, 4 count và 4 generate. Đối chiếu schema, phiên bản, token và giới hạn thinking trong provider. Không triển khai production.
+- **T079** · Sửa lỗi ô nhập bị cắt ở 360dp khi timeout và chữ 150%. Galaxy A54 Android 14 qua 15/15 lượt trên .adminlocal. Đã lưu 16 ảnh mẫu sáng/tối trên 360dp và cấu hình 600dp. Chờ 5 người mới, TalkBack thật và 50 lượt 4G. T073, T074 vẫn thiếu nghiệm thu sao lưu và khôi phục.
+- **T077** · Kiểm tra CPU trước các lượt Gradle, giới hạn 1 worker và 2 CPU. Sau sửa fixture và giao diện, 2007/2007 JVM, assembleDebug thành công, lint 0 lỗi và 941 cảnh báo toàn dự án, gồm một cảnh báo NestedWeights mới. Firestore 381/381, Deno 241/241 với Auth và Firestore Emulator. Supabase Edge Runtime cục bộ qua HTTP tới provider giả, dùng fixture auth và DB riêng. Xem [biên bản 023](../../specs/023-ai-chatbot/validation.md).
+- **Tiến độ** · 88/91 task, còn T073, T074 và T079.

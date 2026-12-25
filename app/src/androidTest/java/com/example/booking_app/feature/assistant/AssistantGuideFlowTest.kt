@@ -89,8 +89,8 @@ class AssistantGuideFlowTest {
             scenario.onActivity { host ->
                 vm = ViewModelProvider(host, factory)[AssistantViewModel::class.java]
                 val fm = host.supportFragmentManager
-                fm.beginTransaction().replace(android.R.id.content, root).commitNow()
-                fm.beginTransaction().replace(android.R.id.content, detail).addToBackStack("detail").commit()
+                fm.beginTransaction().replace(android.R.id.content, root, "qa-root").commitNow()
+                fm.beginTransaction().replace(android.R.id.content, detail, "qa-detail").addToBackStack("detail").commit()
                 fm.executePendingTransactions()
                 AssistantFragment().showNow(fm, AssistantFragment.TAG)
             }
@@ -109,6 +109,11 @@ class AssistantGuideFlowTest {
                 AssistantFragment().showNow(fm, AssistantFragment.TAG)
             }
             onView(withText(answer)).inRoot(isDialog()).check(matches(isDisplayed()))
+            scenario.recreate()
+            scenario.onActivity { host ->
+                assertSame(vm, ViewModelProvider(host, factory)[AssistantViewModel::class.java])
+            }
+            onView(withText(answer)).inRoot(isDialog()).check(matches(isDisplayed()))
             scenario.onActivity {
                 session.isGuest.value = false
                 session.sessionState.value = SessionState.SignedIn("owner", AppRole.OWNER, true)
@@ -124,10 +129,10 @@ class AssistantGuideFlowTest {
                 fm.executePendingTransactions()
                 assertNull(fm.findFragmentByTag(AssistantFragment.TAG))
                 assertTrue(vm.uiState.value.messages.isEmpty())
-                assertSame(detail, fm.findFragmentById(android.R.id.content))
+                assertEquals("qa-detail", fm.findFragmentById(android.R.id.content)?.tag)
             }
             pressBack()
-            scenario.onActivity { assertSame(root, it.supportFragmentManager.findFragmentById(android.R.id.content)) }
+            scenario.onActivity { assertEquals("qa-root", it.supportFragmentManager.findFragmentById(android.R.id.content)?.tag) }
             assertEquals(0, parses.get())
             assertEquals(0, writes.get())
         }

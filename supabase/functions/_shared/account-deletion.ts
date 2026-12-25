@@ -1,3 +1,4 @@
+import { assistantMaintenance } from "../_shared/assistant-observability.ts";
 // Điều phối xóa tài khoản (A viết; spec 011 US6, research R11, R12, contracts/edge-functions-account.md §1–§2).
 //
 // 1. computeImpact: đọc đơn, lượt vãng lai, lượt chờ sắp tới và (với chủ sân) cơ sở cùng đơn/buổi của khách.
@@ -498,6 +499,7 @@ export async function deleteSubcollections(uid: string, deps: DeletionDeps): Pro
       for (const d of open) await discardRequest(deps.firestore, uid, d.id);
       const rest = docs.filter((d) => !open.includes(d));
       if (rest.length) await deps.firestore.commit(rest.map((d) => deleteWrite(d.path, false)));
+      if (name.startsWith("assistant")) assistantMaintenance("DELETE_BATCH", docs.length);
       if (docs.length < BATCH) break;
     }
   }
