@@ -64,7 +64,8 @@ object BookingSlotMapper {
             price = calculatedPrice,
             status = status,
             blockReason = dto.blockReason,
-            holdExpiresAtMillis = dto.holdExpiresAt?.toDate()?.time
+            holdExpiresAtMillis = dto.holdExpiresAt?.toDate()?.time,
+            holdRequestId = dto.bookingId.takeIf { status == SlotStatus.HELD }
         )
     }
 

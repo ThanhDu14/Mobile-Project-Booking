@@ -102,13 +102,15 @@ class BookingRepositoryImpl @Inject constructor(
     override suspend fun releaseHoldSlots(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     ): Result<Unit> {
         return safeApiCall {
             remoteDataSource.releaseHoldSlots(
                 venueId = venueId,
                 slotIds = slotIds,
-                userId = userId
+                userId = userId,
+                bookingId = bookingId
             )
         }
     }

@@ -30,7 +30,8 @@ interface BookingRemoteDataSource {
     suspend fun releaseHoldSlots(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     )
 
 }

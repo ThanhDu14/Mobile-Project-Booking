@@ -25,6 +25,10 @@
 - Q: Cơ sở nhiều sân con (từ 6 sân, phải cuộn ngang) thì sao? → A: Chọn phương án A + C. A: độ rộng ô gần 80dp nhất sao cho màn hình thấy đúng N cột rưỡi; cột bị cắt đôi ở mép phải báo hiệu còn sân để cuộn. C: hàng tên sân ghim trên cùng khi cuộn lưới xuống và cuộn ngang đồng bộ với lưới. Không chọn: B (dàn vừa đến 6 sân, ô quá chật trên máy 320dp) và D (chia nhóm sân bằng tab, đổi cách chọn nhiều sân).
 - Q: Màn ngang có giới hạn độ rộng ô không? → A: Có, tối đa 160dp mỗi ô; lưới hẹp hơn màn hình thì căn giữa.
 
+### Đối chiếu quyết định sau thiết kế · 26/12/2026
+
+Quy tắc tháng 10 về giới hạn chung và việc xóa chuỗi cũ được thay thế lần lượt bởi `0b9a41df` và `6136cd04`. Mỗi sân con có giới hạn riêng, từ 2 đến 8 ô nửa giờ. Có thể chọn nhiều cụm trên cùng sân. Khi giữ chỗ, khoảng nghỉ 30 phút cần được xử lý, khoảng nghỉ từ 60 phút được phép. Bỏ một ô chỉ loại chính ô đó. Xem [đối chiếu Q1–Q13](validation.md).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Xem lưới khung giờ và chọn slot đặt sân (Priority: P1)
@@ -40,9 +44,9 @@ Từ màn hình chi tiết sân, người chơi bấm "Đặt sân" để vào m
 1. **Given** người chơi mở màn hình đặt sân từ chi tiết một cơ sở, **When** màn hình tải xong, **Then** mặc định chọn ngày hôm nay và hiển thị lưới khung giờ tương ứng với giờ mở cửa - đóng cửa của cơ sở.
 2. **Given** người chơi xem lưới khung giờ của ngày hôm nay, **When** có các khung giờ có giờ bắt đầu nhỏ hơn hoặc bằng giờ hiện tại, **Then** các slot này ở trạng thái "Đã qua", hiển thị mờ và không cho phép người chơi chọn.
 3. **Given** một slot ở trạng thái "Đã đặt / Đang được giữ" hoặc "Bị khóa" (do chủ sân đóng sân), **When** người chơi bấm vào slot đó, **Then** hệ thống không chọn slot và hiển thị thông báo trạng thái tương ứng.
-4. **Given** người chơi chọn một slot còn trống, **When** bấm vào slot, **Then** slot đổi sang trạng thái "Đang chọn", thanh tóm tắt dưới đáy màn hình hiện "1 khung giờ" và tổng tiền tạm tính chính xác theo bảng giá của cơ sở tại khung giờ đó (nút "Giữ chỗ" vẫn vô hiệu hóa cho tới khi đủ 2 slot liên tiếp) (Q2/M2, Q6/M6).
+4. **Given** người chơi chọn một slot còn trống, **When** bấm vào slot, **Then** slot đổi sang trạng thái "Đang chọn", thanh tóm tắt dưới đáy màn hình hiện "1 khung giờ" và tổng tiền tạm tính chính xác theo bảng giá của cơ sở tại khung giờ đó (nút "Giữ chỗ" vẫn vô hiệu hóa cho tới khi đủ 2 slot trên từng sân) (Q2/M2, Q6/M6).
 5. **Given** người chơi đã chọn một slot trên Sân 1 (ví dụ 17:00–17:30), **When** chọn tiếp slot 17:30–18:00 trên cùng Sân 1, **Then** cả 2 slot đều ở trạng thái "Đang chọn", thanh tóm tắt cập nhật "2 khung giờ (1 giờ chơi)" và tổng tiền là tổng của 2 slot.
-6. **Given** người chơi chọn 2 khung giờ không liên tiếp trên cùng một sân con hoặc chọn slot ngắt quãng, **When** bấm slot thứ hai không liền kề, **Then** hệ thống hiển thị thông báo nhắc nhở yêu cầu chọn các khung giờ liên tục trên cùng sân.
+6. **Given** người chơi đã chọn giờ trên một sân, **When** chọn thêm giờ cách quãng, **Then** vẫn giữ các ô cũ và các sân khác. Khi bấm giữ chỗ, nếu còn khoảng nghỉ đúng 30 phút thì yêu cầu xử lý khoảng nghỉ trước khi gửi. Khoảng nghỉ từ 60 phút được phép và không tính vào tiền sân (Q9 cập nhật).
 7. **Given** người chơi đã chọn nhiều slot, **When** bấm lại vào một slot đang chọn, **Then** slot đó được hủy chọn, thanh tóm tắt tự động trừ bớt số lượng và tiền; nếu còn dưới 2 slot thì nút "Giữ chỗ" bị vô hiệu hóa (Q2/M2, Q6/M6).
 8. **Given** người chơi chuyển đổi giữa các ngày trên thanh lịch chọn ngày (từ hôm nay đến tối đa ngày thứ 30), **When** chọn ngày mới, **Then** lưới làm mới dữ liệu cho ngày mới và xóa các lựa chọn của ngày cũ (kèm cảnh báo xác nhận nếu đang có slot được chọn).
 
@@ -139,12 +143,12 @@ Trong điều kiện mạng di động chập chờn, khi người chơi bấm "
 - **FR-002**: Hệ thống PHẢI hiển thị lưới khung giờ gồm các cột đại diện cho từng sân con hoạt động của cơ sở và các hàng đại diện cho các khung giờ cố định 30 phút trong ngày theo thời gian mở/đóng cửa của cơ sở.
 - **FR-003**: Hệ thống PHẢI thể hiện rõ ràng và trực quan 3 trạng thái khả dụng của từng slot trên lưới: Còn trống (Available), Đã đặt/Đang giữ chỗ (Booked/Held), Bị khóa (Blocked). Các slot mang trạng thái `status = BLOCKED` do ca giao lưu Drop-in (`blockReason = DROP_IN` từ spec 080/112 theo thỏa thuận 4.A) hoặc do đóng sân bảo trì (`blockReason = MAINTENANCE`) PHẢI hiển thị màu xám khóa và vô hiệu hóa không cho phép người chơi bấm chọn.
 - **FR-004**: Hệ thống PHẢI tự động làm mờ và vô hiệu hóa các khung giờ có giờ bắt đầu nhỏ hơn hoặc bằng thời gian hiện tại của ngày hôm nay.
-- **FR-005**: Hệ thống PHẢI cho phép người chơi chọn nhiều slot trên cùng một sân con hoặc trên các sân con khác nhau trong cùng một cơ sở và cùng một ngày. Mỗi sân con duy trì một chuỗi khung giờ liên tục độc lập; một đơn đặt có thể chứa nhiều chuỗi trên nhiều sân (tổng cộng tối đa 8 slot) (Q1/M1).
-- **FR-006**: Hệ thống PHẢI ràng buộc các slot được chọn trên cùng một sân con phải là các khung giờ liên tiếp nhau, không được chọn ngắt quãng. Thao tác trên một sân con không làm gián đoạn hay xóa chuỗi đã chọn của các sân con khác (Q1/M1).
+- **FR-005**: Hệ thống PHẢI cho phép người chơi chọn nhiều slot trên cùng một sân con hoặc trên các sân con khác nhau trong cùng một cơ sở và cùng một ngày. Các sân con có giới hạn độc lập (Q1 cập nhật, FR-026).
+- **FR-006**: Hệ thống PHẢI giữ các cụm giờ đã chọn trên từng sân, chỉ bỏ ô được bấm lại. Khi giữ chỗ, nếu khoảng nghỉ giữa hai cụm trên cùng sân là 30 phút, người chơi cần lấp khoảng trống hoặc điều chỉnh lựa chọn. Khoảng nghỉ từ 60 phút được phép (Q9 cập nhật).
 - **FR-007**: Hệ thống PHẢI hiển thị thanh tóm tắt cố định ở đáy màn hình lưới giờ gồm: số lượng slot đang chọn, danh sách tóm tắt (sân con, khung giờ) và tổng số tiền tạm tính.
 - **FR-008**: Hệ thống PHẢI tính toán chính xác tổng tiền tạm tính dựa trên bảng giá của cơ sở tại ngày và khung giờ được chọn (phân biệt ngày thường, ngày cuối tuần, giờ bình thường và giờ cao điểm). Các quy tắc giá (PriceRule) bắt buộc phải có mốc giờ bắt đầu và kết thúc tròn theo bước nhảy 30 phút, với đơn giá mỗi slot 30 phút được tính bằng một nửa giá giờ (`pricePerHour / 2`).
 - **FR-009**: Tiền tệ trong hệ thống PHẢI được lưu trữ và tính toán bằng số nguyên đơn vị VND (Việt Nam Đồng), không dùng số thực để tránh sai số thập phân.
-- **FR-010**: Hệ thống PHẢI cung cấp nút "Giữ chỗ" trên thanh tóm tắt, chỉ được kích hoạt khi có ít nhất 2 slot hợp lệ liên tiếp đang được chọn (Q2/M2, Q6/M6).
+- **FR-010**: Hệ thống PHẢI cung cấp nút "Giữ chỗ" trên thanh tóm tắt, chỉ được kích hoạt khi có ít nhất 2 slot trên từng sân đã chọn (Q2/M2, Q6/M6).
 - **FR-011**: Khi người chơi bấm "Giữ chỗ", hệ thống PHẢI kiểm tra trạng thái đăng nhập; nếu chưa đăng nhập, hệ thống PHẢI lưu trạng thái các slot đang chọn và chuyển hướng người chơi đến màn hình đăng nhập (Q6/M6).
 - **FR-012**: Sau khi người chơi hoàn tất đăng nhập thành công, hệ thống PHẢI khôi phục lại các slot đã chọn trước đó và đưa người chơi trở lại màn hình đặt sân.
 - **FR-013**: Khi người chơi đã đăng nhập bấm "Giữ chỗ", hệ thống PHẢI thực hiện giữ chỗ tạm thời cho toàn bộ các slot đã chọn với thời hạn chính xác là 5 phút tính theo mốc thời gian máy chủ (`holdExpiresAt`) (Q6/M6).
@@ -160,7 +164,7 @@ Trong điều kiện mạng di động chập chờn, khi người chơi bấm "
 - **FR-023**: Khi người chơi bấm "Thanh toán" tại màn hình xác nhận đơn, hệ thống PHẢI chuyển giao đơn đặt đang ở trạng thái `HOLD` cùng thời gian giữ chỗ còn lại sang tính năng Thanh toán (spec 050).
 - **FR-024**: Hệ thống PHẢI xử lý và hiển thị đầy đủ 4 trạng thái giao diện: Đang tải (Loading skeleton), Có dữ liệu (Content), Rỗng (Empty: ngày đóng cửa, không có sân), Lỗi (Error: mất mạng, lỗi máy chủ kèm nút thử lại).
 - **FR-025**: Toàn bộ luồng nghiệp vụ từ màn hình chi tiết sân đến khi chuyển giao sang bước thanh toán PHẢI hoàn tất trong không quá 3 bước màn hình (Chi tiết sân -> Lưới khung giờ -> Màn hình xác nhận giữ chỗ).
-- **FR-026**: Hệ thống PHẢI giới hạn người chơi được chọn tối đa 8 slot 30 phút (tương đương tối đa 4 giờ chơi liên tục) trong một đơn đặt sân.
+- **FR-026**: Giới hạn PHẢI áp dụng riêng cho mỗi sân con, tối thiểu 2 và tối đa 8 ô 30 phút (1–4 giờ). Không cộng dồn giới hạn giữa các sân.
 - **FR-027**: Đơn trong spec này chỉ có hai trạng thái: giữ chỗ thành công là `HOLD`; hết 5 phút hoặc người chơi bấm "Hủy giữ chỗ"/"Quay lại" là `EXPIRED` (slot được nhả ngay, đơn không hiện trong "Lịch đặt của tôi" theo spec 060 FR-004). Các trạng thái sau thanh toán thuộc spec 050, 060, 112.
 - **FR-028**: Hệ thống PHẢI hỗ trợ hiển thị giao diện rõ ràng trên cả 2 chế độ Sáng (Light mode) và Tối (Dark mode) với độ tương phản màu đạt chuẩn nhận diện trạng thái slot.
 - **FR-029**: Độ rộng cột sân con PHẢI tính theo bề ngang thật của lưới trên từng thiết bị: từ 5 sân con trở xuống, hoặc khi mọi cột vừa màn hình ở độ rộng chuẩn 80dp, các cột chia đều toàn bộ bề ngang; nhiều sân hơn thì cuộn ngang với độ rộng gần 80dp sao cho thấy đúng N cột rưỡi. Ở màn ngang mỗi ô rộng tối đa 160dp và lưới hẹp hơn màn hình được căn giữa.

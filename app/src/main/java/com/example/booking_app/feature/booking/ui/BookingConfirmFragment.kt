@@ -79,7 +79,6 @@ class BookingConfirmFragment : Fragment() {
         }
 
         setupUI(args)
-        startCountdown(args.holdExpiresAtMillis)
 
         // Bắt sự kiện nút back hệ thống (nhả hold theo US3)
         requireActivity().onBackPressedDispatcher.addCallback(
@@ -124,10 +123,7 @@ class BookingConfirmFragment : Fragment() {
         // 2. Hiển thị danh sách các slot đã chọn gom theo sân (2c: định dạng ngày chuẩn T4, 28/10, bỏ hậu tố giờ chơi)
         displaySelectedSlots(args)
 
-        // Link "Đổi khung giờ" (2d: bấm về lại lưới, không nhả hold)
-        binding.btnChangeSlots.setOnClickListener {
-            findNavController().popBackStack()
-        }
+        binding.btnChangeSlots.setOnClickListener { handleCancelAndRelease() }
 
         // 3–6. Cách thanh toán, voucher và chốt đơn chuyển sang màn thanh toán spec 050 (nav_payment, T034).
         // Màn này giữ vai trò xem lại: sân/slot, đồng hồ giữ chỗ, tạm tính. Ẩn các phần cũ (ví giả lập, chọn cách
@@ -260,6 +256,19 @@ class BookingConfirmFragment : Fragment() {
         }
     }
 
+    private var timeoutDialog: androidx.appcompat.app.AlertDialog? = null
+
+    override fun onResume() {
+        super.onResume()
+        val args = holdArgs ?: return
+        if (timeoutDialog == null) startCountdown(args.holdExpiresAtMillis)
+    }
+
+    override fun onStop() {
+        countDownTimer?.cancel()
+        super.onStop()
+    }
+
     private fun startCountdown(holdExpiresAtMillis: Long) {
         countDownTimer?.cancel()
         val remainingMillis = holdExpiresAtMillis - serverTimeOffsetProvider.now()
@@ -298,7 +307,7 @@ class BookingConfirmFragment : Fragment() {
             return
         }
 
-        MaterialAlertDialogBuilder(requireContext())
+        timeoutDialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.booking_confirm_timeout_title)
             .setMessage(R.string.booking_confirm_timeout_message)
             .setPositiveButton(R.string.booking_confirm_timeout_ok) { dialog, _ ->
@@ -316,31 +325,18 @@ class BookingConfirmFragment : Fragment() {
             return
         }
         countDownTimer?.cancel()
-        val args = holdArgs
-        val userId = sessionManager.currentUid() ?: ""
-        if (args != null && userId.isNotEmpty()) {
-            lifecycleScope.launch {
-                releaseHoldUseCase(
-                    venueId = args.venueId,
-                    slotIds = args.slotIds.toList(),
-                    userId = userId
-                )
-            }
-        }
+        releaseHoldSilently()
         findNavController().popBackStack()
     }
 
     private fun releaseHoldSilently() {
         val args = holdArgs ?: return
-        val userId = sessionManager.currentUid() ?: ""
-        if (userId.isNotEmpty()) {
-            lifecycleScope.launch {
-                releaseHoldUseCase(
-                    venueId = args.venueId,
-                    slotIds = args.slotIds.toList(),
-                    userId = userId
-                )
-            }
+        val userId = sessionManager.currentUid() ?: return
+        // Popping the fragment cancels its own scope before Firestore can finish.
+        findNavController().previousBackStackEntry?.savedStateHandle?.set("holdReleased", true)
+        val release = releaseHoldUseCase
+        requireActivity().lifecycleScope.launch {
+            release(args.venueId, args.slotIds.toList(), userId, args.bookingId)
         }
     }
 
@@ -363,6 +359,9 @@ class BookingConfirmFragment : Fragment() {
         super.onDestroyView()
         countDownTimer?.cancel()
         countDownTimer = null
+        timeoutDialog?.dismiss()
+        timeoutDialog = null
+        holdArgs = null
         _binding = null
     }
 
