@@ -280,7 +280,10 @@ Deno.test("023 ranking payload omits irrelevant catalogs only for unambiguous st
   const ctx = { intent: "UNCLEAR" };
   const plain = "Nay đánh đâu cho vui, ưu tiên chỗ được khen nhiều?";
   const area = "Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?";
-  for (const text of [plain, area]) {
+  const positive = "Tư vấn sân mà người chơi trước nhận xét tích cực";
+  assertEquals(simpleRanking(positive + " ở gần tôi", ctx), false);
+  assertEquals(simpleRanking(positive, { intent: "SEARCH" }), false);
+  for (const text of [plain, area, positive]) {
     assertEquals(simpleRanking(text, ctx), true);
     const payload = buildPayload(
       canonicalize(text, ctx, []),
@@ -356,4 +359,28 @@ Deno.test("023 distinguishes a stalled response from a stalled body without a se
     assertEquals(typeof provider.generationHeadersMs === "number", headers);
     assertEquals(calls, 1);
   }
+});
+
+Deno.test("V2.3 abandons stalled 503 diagnostics while retaining HTTP status and Retry-After", async () => {
+  const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
+  let calls = 0;
+  let cancelled = false;
+  const transport: typeof fetch = async () => {
+    calls++;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"error":'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    return new Response(body, { status: 503, headers: { "retry-after": "25" } });
+  };
+  const provider = new AssistantProvider(cfg, "test", transport);
+  const failure = await assertRejects(() => provider.generate({}, 50));
+  assertEquals((failure as { httpStatus?: number }).httpStatus, 503);
+  assertEquals((failure as { retryAfterSeconds?: number }).retryAfterSeconds, 25);
+  assertEquals(cancelled, true);
+  assertEquals(calls, 1);
 });

@@ -755,17 +755,19 @@ Deno.test("complete time availability searches without a named venue promote to 
       finishReason: "STOP",
     }),
   });
-  const avail = await (await h.send({
-    ...message(),
-    text: "Mai còn sân trốg từ 19h đến 20h không?",
-  })).json();
-  assertEquals(avail.intent, "SEARCH");
-  assertEquals(avail.missingField ?? null, null);
-  assertEquals(avail.patch, {
-    date: "2026-12-06",
-    startTime: "1900",
-    endTime: "2000",
-  });
+  for (const text of [
+    "Mai còn sân trốg từ 19h đến 20h không?",
+    "Mai còn sân trốg từ 19h đến 20h không, tìm giúp mình nhé?",
+  ]) {
+    const avail = await (await h.send({ ...message(), text })).json();
+    assertEquals(avail.intent, "SEARCH");
+    assertEquals(avail.missingField ?? null, null);
+    assertEquals(avail.patch, {
+      date: "2026-12-06",
+      startTime: "1900",
+      endTime: "2000",
+    });
+  }
 
   h.deps.provider = () => ({
     count: async () => 100,
@@ -1115,4 +1117,222 @@ Deno.test("023 ranking keeps ISO calendar dates across Vietnam midnight and uses
   assert(!seen[0].includes("20261206"));
   assert(!seen[0].includes("bookingMode"));
   assertEquals(h.fake.read("users/a/assistantUsage/20261206")?.usedTurns, 1);
+});
+
+Deno.test("V2.3 resolves complete, unambiguous requests before reserving Gemini", async () => {
+  const rows = [
+    ["Tìm sâan ở Quận 10", { districtId: "q10" }],
+    ["Mình mới dùng SmashNow lần đầu, giải thích bằng tiếng Việt. Tìm sân Quận 10 dưới 100k/giờ.",
+      { districtId: "q10", priceMax: 99999, priceUnit: "HOUR" }],
+    ["Gợi ý hai sân cho mình", { sort: "RATING" }],
+    ["San nao duoi 250k cho ca buoi?", { priceUnit: "TOTAL", priceMax: 249999 }],
+    ["Q10 nay 18h-19h còn sân ko?", { districtId: "q10", date: "2026-12-05", startTime: "1800", endTime: "1900" }],
+    ["Tìm sân trống từ 18h đến 20h", { startTime: "1800", endTime: "2000" }, "date"],
+    ["Mai còn sân trốg từ 19h đến 20h không?", { date: "2026-12-06", startTime: "1900", endTime: "2000" }],
+    ["Giữ nguyên khu vực, dưới 90k/h", { priceMax: 89999, priceUnit: "HOUR" }, null, { intent: "SEARCH", districtId: "q10" }],
+    ["Hnay mình có lịch ko?", { date: "2026-12-05" }, null, {}, "MY_BOOKINGS"],
+  ] as const;
+  for (const [text, patch, missing, context, intent] of rows) {
+    const h = setup();
+    const response = await handleAssistant(
+      new Request("http://local", { method: "POST", headers: { "X-Assistant-Version": "2" } }),
+      { ...message(), text, context: context ?? {} }, h.deps,
+    );
+    const result = await response.json();
+    assertEquals(result.source, "FIXED", text);
+    assertEquals(result.intent, intent ?? "SEARCH", text);
+    assertEquals(result.patch, patch, text);
+    assertEquals(result.missingField ?? null, missing ?? null, text);
+    assertEquals(h.calls(), { count: 0, generate: 0 });
+  }
+});
+
+Deno.test("V2.3 allows the reservation check to finish during connection warmup but blocks COUNT", async () => {
+  const h = setup();
+  const body = message();
+  const make = h.deps.provider!;
+  let state;
+  h.deps.provider = (cfg) => ({
+    ...make(cfg),
+    prepareConnection: async () => {
+      // One event loop turn drains the fake ledger's transaction microtasks.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      state = h.fake.read("users/a/assistantRequests/" + body.requestId)?.state;
+      assertEquals(h.calls(), { count: 0, generate: 0 });
+    },
+  });
+  const response = await h.send(body);
+  await response.json();
+  assertEquals(state, "COUNTING");
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+});
+
+Deno.test("V2.3 keeps the complete model path for uncertain districts, constraints and context", async () => {
+  const { directTask } = await import("./assistant-direct.ts");
+  const area = { id: "q10", name: "Quận 10" };
+  const now = new Date("2026-12-05T17:30:00Z");
+  for (const text of [
+    "Tìm sân ở Q10 dưới 100k",
+    "Tìm sân ở Q10 dưới -100k/h",
+    "Tìm sân ở Q10 dưới 70,5k/h",
+    "Tìm sân ở Q10 dưới 100k/h có gửi xe",
+    "Tìm sân trống từ 6h đến 7h",
+    "Tìm sân trống 18h-18h30",
+    "Tìm sân trống 13h-18h",
+    "Tìm sân trống từ 18h đến 20h mai hoặc ngày kia",
+    "Giữ location, dưới 90k/h",
+    "Mình mới dùng app ở Q3. Tìm sân ở Q10 dưới 75k/h",
+  ]) assertEquals(directTask(text, {}, [area], now), null, text);
+  const query = "Tìm sân ở Q10 dưới 75k/h";
+  assertEquals(directTask(query, {}, [], now), null);
+  assertEquals(directTask(query, {}, [area, { id: "alt", name: "Q.10" }], now), null);
+  assertEquals(directTask("Tìm sân trống 18h-20h", { intent: "SEARCH", date: "2026-12-07" }, [], now), null);
+  assertEquals(directTask("Mai còn sân trống 18h-20h?", {}, [], now)?.patch.date, "2026-12-07");
+  const h = setup();
+  const response = await h.send({ ...message(), text: "Gợi ý hai sân cho mình có chỗ gửi xe" });
+  await response.json();
+  assertEquals(h.calls(), { count: 1, generate: 1 });
+});
+
+Deno.test("V2.3 disabled config during warmup releases reservation before any paid call", async () => {
+  const h = setup();
+  const make = h.deps.provider!;
+  h.deps.provider = (cfg) => {
+    const runtime = h.fake.read("assistantRuntime/config")!;
+    h.fake.seed("assistantRuntime/config", { ...runtime, enabled: false });
+    return { ...make(cfg), prepareConnection: async () => {} };
+  };
+  const response = await h.send(message());
+  await response.json();
+  assertEquals(response.status, 503);
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+  const usage = h.fake.read("users/a/assistantUsage/20261205")!;
+  assertEquals(usage.reservedTokens, 0);
+  assertEquals(usage.usedTurns ?? 0, 0);
+});
+
+Deno.test("V2.3 explicit slot and own upcoming bookings match Android without paid calls", async () => {
+  const h = setup();
+  const slot = await (await h.send({
+    ...message(), text: "Check slot sân ngày mai 19h đến 20h",
+  })).json();
+  assertEquals(slot.intent, "SEARCH");
+  assertEquals(slot.patch, { date: "2026-12-06", startTime: "1900", endTime: "2000" });
+  const upcoming = await (await h.send({
+    ...message(), text: "Tôi mới dùng app. Đơn đặt sân nào của tôi sắp đến giờ nhất?",
+  })).json();
+  assertEquals(upcoming.intent, "MY_BOOKINGS");
+  assertEquals(upcoming.patch, { period: "UPCOMING" });
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+});
+
+Deno.test("V2.3 slot and booking shortcuts never discard a qualifier", async () => {
+  const { directTask } = await import("./assistant-direct.ts");
+  for (const text of [
+    "Check slot sân mai 6h-8h",
+    "Check slot sân 18h-20h ở Quận 1",
+    "Check slot sân mai 19h-20h có chỗ gửi xe",
+    "Đơn nào của bạn tôi sắp đến giờ nhất?",
+    "Đơn đặt sân nào của tôi sắp đến giờ nhất vào tuần sau?",
+    "Tôi mới dùng app ở Q10. Đơn nào của tôi sắp đến giờ nhất?",
+  ]) assertEquals(directTask(text, {}, [], new Date()), null, text);
+});
+
+Deno.test("explicit day and district survive model omissions and conflicts on playing windows", async () => {
+  for (const [text, expected] of [
+    ["Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối", ["q12", "2026-12-06", "1900", "2100"]],
+    ["Hôm nay chơi cầu lông tại Q.3 từ 15h đến 16h30", ["q3", "2026-12-05", "1500", "1630"]],
+  ] as const) {
+    const h = setup();
+    h.fake.seed("districts/q12", { name: "Quận 12" });
+    h.fake.seed("districts/q3", { name: "Quận 3" });
+    h.deps.provider = () => ({
+      count: async () => 100,
+      generate: async () => ({
+        output: { intent: "SEARCH", patch: {
+          districtId: "q10", date: "2026-12-07", startTime: "1800", endTime: "1900",
+        }, missingField: "location" },
+        usage: 120,
+        finishReason: "STOP",
+      }),
+    });
+    const r = await (await handleAssistant(
+      new Request("http://local", { method: "POST", headers: { "X-Assistant-Version": "2" } }),
+      { ...message(), text }, h.deps,
+    )).json();
+    assertEquals(r.source, "GENERATED");
+    assertEquals(r.missingField ?? null, null);
+    assertEquals([r.patch.districtId, r.patch.date, r.patch.startTime, r.patch.endTime], expected);
+  }
+});
+
+Deno.test("a negative, alternative area or another day cannot force a district or date", async () => {
+  for (const text of [
+    "Mai muốn đánh cầu ở Quận 12 hoặc Quận 10 từ 15h đến 17h",
+    "Mai muốn đánh cầu ở Quận 12 hoặc Tân Bình từ 15h đến 17h",
+    "Mai muốn đánh cầu ở Quận 12 hoặc ngày kia từ 15h đến 17h",
+    "Mai muốn đánh cầu nhưng không ở Quận 12 từ 15h đến 17h",
+  ]) {
+    const h = setup();
+    h.fake.seed("districts/q12", { name: "Quận 12" });
+    h.deps.provider = () => ({
+      count: async () => 100,
+      generate: async () => ({
+        output: { intent: "SEARCH", patch: { districtId: "q10", date: "2026-12-07" } },
+        usage: 120,
+        finishReason: "STOP",
+      }),
+    });
+    const r = await (await h.send({ ...message(), text })).json();
+    assertEquals(r.patch.districtId, "q10", text);
+    assertEquals(r.patch.date, "2026-12-07", text);
+  }
+});
+
+Deno.test("another venue retains a known area without asking for location again", async () => {
+  const text = "Cũng tiêu chí đó nhưng đổi chỗ khác giúp mình";
+  for (const [question, district, retain] of [
+    [text, "q12", true],
+    ["Giữ nguyên tiêu chí, tìm sân khác", "q12", true],
+    [text, undefined, false],
+    [text, "archived", false],
+    [text + " gần nhà", "q12", false],
+  ] as const) {
+    const h = setup();
+    h.fake.seed("districts/q12", { name: "Quận 12" });
+    h.deps.provider = () => ({
+      count: async () => 100,
+      generate: async () => ({
+        output: { intent: "SEARCH", patch: {}, missingField: "location" },
+        usage: 120,
+        finishReason: "STOP",
+      }),
+    });
+    const response = await handleAssistant(
+      new Request("http://local", { method: "POST", headers: { "X-Assistant-Version": "2" } }),
+      { ...message(), text: question, context: { intent: "SEARCH", ...(district ? { districtId: district } : {}), priceMax: 99999 } }, h.deps,
+    );
+    const r = await response.json();
+    if (retain) {
+      assertEquals(r.source, "GENERATED");
+      assertEquals(r.patch, { districtId: district });
+      assertEquals(r.missingField ?? null, null);
+    } else assertEquals(r.missingField, "location", question);
+  }
+});
+
+Deno.test("a plain single suggestion after an introduction is free of invented filters", async () => {
+  const h = setup();
+  const r = await (await h.send({
+    ...message(), text: "Mình mới dùng SmashNow lần đầu. Chọn giúp mình một sân cầu lông để tham khảo.",
+  })).json();
+  assertEquals(r.intent, "SEARCH");
+  assertEquals(r.patch, {});
+  assertEquals(h.calls(), { count: 0, generate: 0 });
+  const { directTask } = await import("./assistant-direct.ts");
+  for (const text of [
+    "Chọn giúp mình một sân cầu lông rẻ nhất",
+    "Chọn giúp mình một sân cầu lông để tham khảo ở Q12",
+    "Chọn giúp mình một sân cầu lông để tham khảo nhưng cần gần đây",
+  ]) assertEquals(directTask(text, {}, [], new Date()), null);
 });

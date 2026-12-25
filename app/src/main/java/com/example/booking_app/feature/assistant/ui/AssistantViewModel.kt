@@ -213,11 +213,10 @@ class AssistantViewModel @Inject constructor(
     }
 
     /** Reads only app-owned search data. Never widen a missing district or resend text. */
-    private suspend fun rankedFallback(
+    private suspend fun searchFallback(
         current: AssistantCorrelation,
-        query: AssistantSearchHints.RankedSearch?,
+        query: AssistantSearchHints.FallbackSearch?,
         options: AssistantSearchOptions,
-        base: AssistantPatch,
     ): AssistantPresentation? {
         if (query == null || !valid(current)) return null
         val result = try {
@@ -226,12 +225,7 @@ class AssistantViewModel @Inject constructor(
                     reader.activeDistrictId(it) ?: return@withTimeoutOrNull null
                 }
                 if (!valid(current)) return@withTimeoutOrNull null
-                val criteria = when {
-                    query.today -> AssistantPatch(districtId = area,
-                        date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString())
-                    area != null -> AssistantPatch(districtId = area)
-                    else -> base
-                }.copy(sort = "RATING")
+                val criteria = query.patch.copy(districtId = area ?: query.patch.districtId)
                 if (criteria.priceUnit == AssistantPriceUnit.UNKNOWN) return@withTimeoutOrNull null
                 criteria to reader.search(criteria, options)
             }
@@ -247,7 +241,7 @@ class AssistantViewModel @Inject constructor(
         }
         if (!valid(current)) return null
         if (result == null) return AssistantPresentation.create(
-            "DuBai chưa lấy được danh sách sân theo đánh giá. Bạn có thể mở Tìm sân để kiểm tra trực tiếp.",
+            "DuBai chưa lấy được danh sách sân theo yêu cầu. Bạn có thể mở Tìm sân để kiểm tra trực tiếp.",
             actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
         val (criteria, found) = result
         operations.ifCurrent(current) {
@@ -271,7 +265,7 @@ class AssistantViewModel @Inject constructor(
         var reading = false
         val freshSearch = AssistantSearchHints.startsDistrictSearch(text)
         val base = if (freshSearch) AssistantPatch() else patch
-        val ranking = AssistantSearchHints.rankedFallback(text)
+        val recovery = AssistantSearchHints.rankedFallback(text, base) ?: AssistantWindowQuery.endingFallback(text)
         val requestContext = if (freshSearch) AssistantContext() else context
         val previousVenueIds = state.value.messages.asSequence().filter { !it.fromUser && it.conversationId == current.conversationId }
             .flatMap { it.cards.asSequence() }.mapNotNull { it.action?.venueId }.take(150).toSet()
@@ -346,7 +340,10 @@ class AssistantViewModel @Inject constructor(
                 (requestContext.pendingField == "priceUnit" && selectedCard != null &&
                     (base.date == null || base.startTime == null || base.endTime == null)))
             val suggested = searching && requestContext.pendingField == null && previousCards.isNotEmpty() && base.date == null
-            val continuation = if (awaitingWindow || suggested || (searching && base.date != null)) AssistantWindowQuery.continuation(text, base, requestContext.dayPart) else null
+            val continuation = AssistantWindowQuery.availability(text, if (searching) base else AssistantPatch())
+                ?: if (awaitingWindow || suggested || (searching && base.date != null)) {
+                    AssistantWindowQuery.continuation(text, base, requestContext.dayPart)
+                } else null
             val normalized = AssistantSearchHints.normalize(text)
             val shift = when (normalized) {
                 "som hon 30 phut" -> -30
@@ -499,11 +496,14 @@ class AssistantViewModel @Inject constructor(
                 operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = if (local == AssistantActionKind.OPEN_SEARCH) AssistantContext(intent = AssistantIntent.SEARCH) else AssistantContext() } }
                 accept(current, result); return
             }
-            if (System.nanoTime() < retryUntil) throw AssistantFailure("RATE_LIMITED", "BUSY")
-            if (state.value.usageKnown && !state.value.usage.serviceAvailable) {
+            val coolingDown = System.nanoTime() < retryUntil
+            if (coolingDown && recovery == null && guides?.offline(text) == null) {
+                throw AssistantFailure("RATE_LIMITED", "BUSY")
+            }
+            if (coolingDown || (state.value.usageKnown && !state.value.usage.serviceAvailable)) {
                 displayed = "FALLBACK"
-                refreshUsage()
-                val localResult = rankedFallback(current, ranking, searchOptions, base)
+                if (!coolingDown) refreshUsage()
+                val localResult = searchFallback(current, recovery, searchOptions)
                 if (!valid(current) || state.value.notice == R.string.assistant_auth_v2) return
                 accept(current, localResult ?: guides?.offline(text) ?: AssistantPresentation.create(
                     "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
@@ -522,7 +522,7 @@ class AssistantViewModel @Inject constructor(
             // Only a turn that reached parse can have a billable result. Keep its identity
             // through delivery in case the connection drops during the subsequent data read.
             providerTurn = turn
-            val reply = if (ranking != null || guides?.offline(text) != null) {
+            val reply = if (recovery != null || guides?.offline(text) != null) {
                 withTimeoutOrNull(7_850L) { api.parse(request) }
                     ?: throw AssistantFailure("MODEL_TIMEOUT", "TIMEOUT")
             } else api.parse(request)
@@ -564,7 +564,7 @@ class AssistantViewModel @Inject constructor(
             failure?.retryAfterSeconds?.let { retryUntil = System.nanoTime() + it * 1_000_000_000L }
             if (awaitingProvider && (failure?.reason in setOf("BUSY", "UNAVAILABLE", "TIMEOUT", "SERVICE_LIMIT", "PERSONAL_LIMIT") ||
                     failure?.code in setOf("MODEL_TIMEOUT", "MODEL_UNAVAILABLE") || disconnected)) {
-                val recovered = rankedFallback(current, ranking, searchOptions, base) ?: guides?.offline(text)
+                val recovered = searchFallback(current, recovery, searchOptions) ?: guides?.offline(text)
                 if (!valid(current) || state.value.notice == R.string.assistant_auth_v2) return
                 if (recovered != null) {
                     displayed = "FALLBACK"

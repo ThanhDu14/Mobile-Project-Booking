@@ -719,7 +719,8 @@ export function defaultRecommendation(text: string): Parsed | null {
     "goi y vai san cho minh",
     "co cho nao danh cau long khong",
   ];
-  return phrases.includes(basic)
+  const counted = /^(?:goi+ y|de xuat|chon|recommend)(?: (?:giup|ho|cho) (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui))?$/;
+  return phrases.includes(basic) || counted.test(basic)
     ? { intent: "SEARCH", patch: { sort: "RATING" } }
     : null;
 }
@@ -752,6 +753,7 @@ export function simpleRanking(text: string, context: Doc): boolean {
   if (rankingOnly(text)) return true;
   const n = normalize(text).replace(/[.,!?]+/g, " ").replace(/\s+/g, " ")
     .trim();
+  if (/^(?:tu van|tim|goi y|de xuat) san (?:ma )?(?:nguoi choi(?: truoc)? )?nhan xet tich cuc$/.test(n)) return true;
   return /^(?:(?:hom nay|nay) )?(?:danh dau(?: cho vui)?|tim san|kiem san|goi y san)(?: uu tien)?(?: cho| san)?(?: duoc)? (?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)$/
     .test(n);
 }

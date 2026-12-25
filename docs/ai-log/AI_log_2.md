@@ -76,6 +76,9 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 72 | 2026-12-22 | Kiểm thử kỹ thuật T051, T052 và phiếu nghiệm thu DuBai V2.2 | 02 |
 | 73 | 2026-12-22 | Giữ lượt khi mất mạng và đối chiếu backend DuBai cho ba vai trò | 02 |
 | 74 | 2026-12-25 | [Năm ca hồi quy ngân sách DuBai khi tiếp tục xóa tài khoản](#mp74) | 02, 01 |
+| 75 | 2026-12-25 | [DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu](#mp75) | 02 |
+| 76 | 2026-12-25 | [DuBai V2.3, kiểm tra T051 và T052 với Android Emulator và Gemini](#mp76) | 02 |
+| 77 | 2026-12-25 | [DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54](#mp77) | 02 |
 
 
 
@@ -3129,6 +3132,8 @@ Xử lý nguy cơ tính thêm lượt khi phản hồi bị mất, bổ sung ki�
 - Backend trên nhánh đạt 181/181, không bỏ qua và đạt `deno check`. Mã v47 trả 200 cho hai thao tác Người chơi, 400 cho cả bốn yêu cầu tra cứu và mở màn hình của Chủ sân, Admin. Mã PR trả 200 cho cả sáu yêu cầu. Tám yêu cầu sai vai trò và bốn yêu cầu sau thu hồi quyền trả 403. Hai nhánh quản lý đã có trong PR, không cần đổi mã xử lý backend.
 - [Biên bản và giới hạn](../../specs/121-dubai-ai-v2/validation.md#net-roles-2212) · [Cách chạy lại](../../specs/121-dubai-ai-v2/quickstart.md#kiểm-tra-gián-đoạn-và-ba-vai-trò). Mã chờ chỉ tồn tại trong phiên hiện tại. Chưa thử ngắt mạng trên điện thoại, chưa phát hành lên Supabase hoặc xác nhận phục hồi trên hệ thống thật. T051 và T052 còn mở.
 
+---
+
 <a id="mp74"></a>
 ## Mục 74. Kiểm thử ngân sách DuBai khi tiếp tục xóa tài khoản
 
@@ -3164,3 +3169,88 @@ Chạy riêng năm ca từ thư mục gốc với Emulator dành cho kiểm th�
 firebase emulators:exec --project demo-smashnow --only auth,firestore \
   'cd supabase/functions && FIREBASE_PROJECT_ID=demo-smashnow deno test --no-lock --allow-env --allow-net=127.0.0.1,localhost --allow-read delete-account/handler.test.ts --filter "DuBai recovery"'
 ```
+
+<a id="mp75"></a>
+## Mục 75. DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-25, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-v2.3` từ `origin/main` tại `a4dda8f8` |
+
+### Yêu cầu và thay đổi
+
+Ưu tiên SC-004 và SC-005 trên nhánh mới, kiểm tra tài nguyên trước khi dựng ứng dụng và thêm kiểm thử hồi quy.
+
+- Android nhận diện thêm lỗi gõ “sâan”, “trốg”, câu mở đầu của người mới và yêu cầu giữ khu vực khi đổi giá. Khi đã có giờ bắt đầu và kết thúc, DuBai hỏi ngày rồi dùng lại cả hai mốc giờ. Các câu có điều kiện lạ hoặc giờ mơ hồ vẫn cần diễn giải.
+- Backend xử lý trực tiếp thêm các câu đủ thông tin. Các quận phải khớp duy nhất trong danh mục. Thu gọn yêu cầu xếp hạng theo nhận xét tích cực khi không có điều kiện khác. Bổ sung kiểm thử bảo đảm cả 10 câu bắt buộc vẫn đi qua Gemini.
+- Đọc danh mục cùng lúc với cấu hình và chuẩn bị kết nối trong khi kiểm tra lượt đã giữ. Giới hạn đọc nội dung lỗi 5xx ở 200 ms. Giữ hạn xử lý, hạn mức và quy tắc không tự gửi lại.
+- Sau khi đo, bổ sung hai trường hợp tra cứu trực tiếp trên Android cho lịch sắp tới và khung giờ rõ ràng. Với câu cần diễn giải, nếu Gemini bận thì ứng dụng có thể tính khung giờ theo thời lượng và giờ kết thúc buổi tối, hoặc xếp hạng trong quận đã chọn. Không tự bỏ điều kiện chưa hiểu. Tôn trọng thời gian chờ do dịch vụ trả về.
+
+### Kết quả và giới hạn
+
+- Trước Gradle, đo 6 giây thấy CPU rảnh trung bình 79%, RAM khả dụng 6 GiB, không có hoạt động swap. Giới hạn một lõi, một worker, heap 2 GiB và ưu tiên thấp.
+- Kiểm tra lại trước lần dựng sau khi bổ sung dự phòng, CPU rảnh trung bình 81%, RAM khả dụng 6,3 GiB, không ghi swap trong 6 giây đo. Dựng APK debug thành công trong 8 phút 12 giây. JVM đạt 1.964/1.964 ca, gồm 142 ca DuBai và 7 ca V2.3 mới, không bỏ qua.
+- Firebase Auth và Firestore Emulator đạt 189/189 ca `ai-search-parse`, gồm ba vai trò. `deno check` đạt. Kiểm thử bộ chấm đạt 14/14 ca Python và 4/4 ca Deno.
+- SC-004 chưa đủ bằng chứng. Đợt kiểm tra riêng đạt 4/4 câu qua handler với Gemini thật trong 628–2.955 ms. ADB chưa thấy điện thoại nên chưa đo 50 lượt Wi-Fi đến khung hình cuối.
+- SC-005 đạt 76/80 câu người chơi so với 69/80 ở V2.2, 30/30 hướng dẫn và 40/40 câu kiểm tra giới hạn. Chưa đạt yêu cầu 10/10 câu cần Gemini mới, thực tế là 8/10. Trong 42 câu qua handler có 13 câu trực tiếp và 29 lượt Gemini thật, gồm 25 đúng, 4 lỗi HTTP 503 và không có timeout. Không gửi lại các câu trượt.
+- Bốn lỗi HTTP 503 ở `availability5`, `availability13`, `bookings6` và `follow10` vẫn tính là trượt trong kết quả thật. Bổ sung ca hồi quy cho cả bốn ở tầng ViewModel. Xem [bảng điểm và mã đối chiếu](../../specs/121-dubai-ai-v2/evidence/v23/sc005.md) và [biên bản kỹ thuật](../../specs/121-dubai-ai-v2/validation.md#v23).
+
+<a id="mp76"></a>
+## Mục 76. DuBai V2.3, kiểm tra T051 và T052 với Android Emulator và Gemini
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-25, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-v2.3` từ `a4dda8f8` |
+
+### Phần triển khai
+
+- Ô lưới đặt sân cao 48dp, nhãn trợ năng theo tên sân, giờ và trạng thái. Cập nhật nhãn khi tái sử dụng ô hoặc đổi sân. Bổ sung lệnh chạy năm phiên mô phỏng độc lập và kiểm tra LatinIME với bốn cấu hình. [Phiếu ngoại tuyến](../../specs/121-dubai-ai-v2/evidence/v23/t051-nghiem-thu.html) yêu cầu xác nhận đã quan sát đủ năm người thật để xuất biên bản ẩn danh.
+- Backend nhận trực tiếp thêm câu tra giờ, lịch sắp tới và gợi ý một sân. Đối chiếu ngày và quận khi có khung giờ rõ ràng. Khi yêu cầu giữ tiêu chí và đổi sân, kiểm tra quận trong danh mục trước khi bỏ câu hỏi vị trí dư thừa. Kiểm thử cả khi thiếu ngữ cảnh, có phủ định hoặc có thêm điều kiện.
+- Thêm chế độ `loopback50` qua ADB reverse. Kiểm tra loại kết nối trong log, không cho dùng số liệu máy ảo để đóng Wi-Fi. Giữ nguyên bộ 150 câu và các ngưỡng.
+
+### Kết quả và giới hạn
+
+- Trước hai lần gọi Gradle, CPU rảnh trung bình 77% và 79%, mỗi lần còn 6,4 GiB RAM khả dụng và không ghi swap trong cửa sổ 6 giây. Lần đầu bị ngắt, lần sau dùng một worker trên hai lõi ưu tiên thấp, dựng hai APK thử riêng và chạy thành công 1.964/1.964 ca JVM, gồm 142 ca `feature.assistant`. Đã đợi Gradle kết thúc trước khi chạy AVD.
+- Android Emulator API 34 đạt 7/7 ca T051, 16 ảnh giả và 4/4 cấu hình bàn phím. Năm phiên mô phỏng chạy đủ ba nghiệp vụ. Lưới mẫu vẽ xong trong 313–458 ms, không chọn ô hay giữ chỗ. Kiểm thử phiếu ngoại tuyến bằng Chromium và kiểm tra bản in A4 một trang.
+- SC-005 từ 76/80 lên 77/80 rồi [80/80 ở bản cuối](../../specs/121-dubai-ai-v2/evidence/v23/sc005-final.md), hướng dẫn 30/30, giới hạn 40/40 và 10/10 câu cần sinh mới. Mỗi lần đo đầy đủ dùng riêng 42 mã, không ghép mẫu 39/42 đã gián đoạn. Lần cuối gồm 16 FIXED và 26 GENERATED với Gemini 3.5 Flash Lite. Không có 503 trong mẫu cuối. Từng có lỗi 503 ở các mẫu trước.
+- G1, S1, G2, S2 trên AVD đạt 4/4 với dịch vụ mô phỏng và 4/4 với Gemini thật, từ gửi đến hiển thị 1.487–2.087 ms ở vòng thật. Dùng Firebase Emulator và handler cục bộ. Kiểm thử QA đạt 14 ca Python, 4 ca Deno, kiểm tra kiểu Deno thành công.
+- Mẫu [50 lượt qua ADB reverse](../../specs/121-dubai-ai-v2/evidence/v23/loopback50.md) đạt 50/50 trong hạn, tối đa 5.789 ms. Có 20/20 lượt sinh mới từ Gemini, 15 trực tiếp, 5 nối tiếp và 10 dự phòng chủ động. Chưa đủ bằng chứng Wi-Fi của SC-004.
+- Backend Auth và Firestore Emulator đạt 195/195 trước và 195/195 sau đo Android. Hai tệp XML có cùng tập kiểm thử, gồm 18 ca 022 trong `handler.test.ts`. Đã gỡ hai gói thử và đóng máy ảo.
+- [Biên bản đầy đủ](../../specs/121-dubai-ai-v2/evidence/v23/acceptance.md). Giữ T051 và T052 mở. Chờ năm người mới, TalkBack, tải qua 4G, đếm bước trọn luồng, Wi-Fi trên điện thoại, review và hậu kiểm sau phát hành được phép. Chưa kết luận tình trạng production.
+- Trước lần dựng cấu hình debug thông thường, CPU rảnh trung bình 76%, RAM khả dụng 7,3 GiB, không ghi swap khi đo. `assembleDebug testDebugUnitTest` đạt trong 4 phút 39 giây, 1.964 ca JVM đạt. Kiểm tra manifest đúng gói `com.example.booking_app`, có launcher, chữ ký APK hợp lệ. Dùng lại đúng 42 phản hồi từ handler và XML Deno sau thử nghiệm để đối chiếu với XML JVM bản debug, báo cáo SC-005 giống hệt. APK debug không bao gồm thay đổi backend chưa phát hành.
+
+<a id="mp77"></a>
+## Mục 77. DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-25, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nhánh Git | `feature/023-dubai-v2.3` từ `a4dda8f8` |
+
+### Môi trường và kết quả
+
+- Sau khi người dùng bật gỡ lỗi USB, ADB nhận Galaxy A54, Android 14. Kiểm tra CPU trong 6 giây trước Gradle, rảnh trung bình 80%, RAM khả dụng 7,4 GiB, không ghi swap. Giới hạn một worker, hai lõi, ưu tiên thấp. Dựng riêng hai APK trong 6 phút 11 giây, kiểm tra chữ ký và giữ nguyên bản debug thông thường.
+- [Biên bản A54](../../specs/121-dubai-ai-v2/evidence/v23/a54/README.md). Đo qua Wi-Fi và HTTPS tới handler tại máy với Firestore, Auth Emulator và Gemini 3.5 Flash Lite thật. ADB qua USB điều khiển máy. Không cài đè ứng dụng chính, đã gỡ gói thử sau mỗi đợt.
+- [Đợt 1](../../specs/121-dubai-ai-v2/evidence/v23/a54/wifi-1.md) đúng nguồn 49/50, trong hạn 50/50. Lượt 33 gặp HTTP 503 tại GENERATE, hướng dẫn bản đồ dự phòng đúng sau 3.719 ms. Không tự gửi lại. Các lượt sau thành công. Chờ hơn một phút trước khi chạy lại cả mẫu.
+- [Đợt 2](../../specs/121-dubai-ai-v2/evidence/v23/a54/wifi-2.md) đạt SC-004 với **50/50** lượt đúng nguồn và trong hạn, gồm 20/20 phản hồi Gemini mới. Thời gian hiển thị lâu nhất 3.193 ms, phân vị 95 là 2.868 ms. Đối chiếu 40 mã hỗ trợ riêng giữa hai đợt.
+- Cùng 195/195 ca backend đạt trước và sau kiểm tra, gồm 18 ca 022 trong `handler.test.ts`. Bộ chấm đạt 14 ca Python và 4 ca Deno. Dùng lại đúng 42 phản hồi qua handler đã lưu, chấm lại SC-005 trước và sau cho kết quả trùng báo cáo 150/150 theo lớp, 10/10 câu bắt buộc Gemini.
+- T051 tự động đạt 7/7 trên điện thoại, 16 ảnh khớp từng byte với bộ A54 đã lưu. Chưa có số liệu của 5 người mới, TalkBack, 4G và số bước trọn luồng.
+
+### Trạng thái T052
+
+[Đã rà soát kỹ thuật trước phát hành](../../specs/121-dubai-ai-v2/validation.md#t052-a54-v23). SC-007 còn chờ người thử thật. Khi kết thúc đo điện thoại, nhánh V2.3 chưa có PR. Đang chờ review, merge, phát hành và đối chiếu 022/023 sau phát hành. Không thử trên production và chưa xác nhận sự cố vận hành đã phục hồi. Giữ T052 mở theo đặc tả.
+
+### Chuẩn bị PR vào main
+
+Người dùng yêu cầu commit, push và gửi Duy review. Đã kiểm tra `main` là nhánh mặc định của repo, không có nhánh `develop` trên remote tại thời điểm kiểm tra. Phạm vi PR gồm Android, backend, kiểm thử, tài liệu và bằng chứng DuBai. Trước lần chạy Gradle theo CI, CPU rảnh trung bình 75%, RAM khả dụng 7 GiB và không ghi swap trong 6 giây. Không merge hoặc triển khai production trong bước này.

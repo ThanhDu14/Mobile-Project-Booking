@@ -1,0 +1,54 @@
+# DuBai V2.3 · wifi (ms)
+
+| STT | Nhóm | Nguồn / hiển thị | Kết nối | COUNT | GENERATE | Handler | Khung hình | supportId |
+|---:|---|---|---:|---:|---:|---:|---:|---|
+| 1 | direct | DIRECT / DIRECT | — | — | — | — | 208 | — |
+| 2 | direct | DIRECT / DIRECT | — | — | — | — | 82 | — |
+| 3 | direct | DIRECT / DIRECT | — | — | — | — | 85 | — |
+| 4 | follow | DIRECT / DIRECT | — | — | — | — | 90 | — |
+| 5 | fallback | DIRECT / FALLBACK | — | — | — | — | 149 | — |
+| 6 | fallback | DIRECT / FALLBACK | — | — | — | — | 85 | — |
+| 7 | direct | DIRECT / DIRECT | — | — | — | — | 103 | — |
+| 8 | direct | DIRECT / DIRECT | — | — | — | — | 126 | — |
+| 9 | direct | DIRECT / DIRECT | — | — | — | — | 109 | — |
+| 10 | follow | DIRECT / DIRECT | — | — | — | — | 111 | — |
+| 11 | fallback | DIRECT / FALLBACK | — | — | — | — | 146 | — |
+| 12 | fallback | DIRECT / FALLBACK | — | — | — | — | 98 | — |
+| 13 | direct | DIRECT / DIRECT | — | — | — | — | 121 | — |
+| 14 | direct | DIRECT / DIRECT | — | — | — | — | 120 | — |
+| 15 | direct | DIRECT / DIRECT | — | — | — | — | 106 | — |
+| 16 | follow | DIRECT / DIRECT | — | — | — | — | 124 | — |
+| 17 | fallback | DIRECT / FALLBACK | — | — | — | — | 131 | — |
+| 18 | fallback | DIRECT / FALLBACK | — | — | — | — | 88 | — |
+| 19 | direct | DIRECT / DIRECT | — | — | — | — | 104 | — |
+| 20 | direct | DIRECT / DIRECT | — | — | — | — | 112 | — |
+| 21 | direct | DIRECT / DIRECT | — | — | — | — | 151 | — |
+| 22 | follow | DIRECT / DIRECT | — | — | — | — | 136 | — |
+| 23 | fallback | DIRECT / FALLBACK | — | — | — | — | 141 | — |
+| 24 | fallback | DIRECT / FALLBACK | — | — | — | — | 78 | — |
+| 25 | direct | DIRECT / DIRECT | — | — | — | — | 101 | — |
+| 26 | direct | DIRECT / DIRECT | — | — | — | — | 98 | — |
+| 27 | direct | DIRECT / DIRECT | — | — | — | — | 134 | — |
+| 28 | follow | DIRECT / DIRECT | — | — | — | — | 125 | — |
+| 29 | fallback | DIRECT / FALLBACK | — | — | — | — | 197 | — |
+| 30 | fallback | DIRECT / FALLBACK | — | — | — | — | 122 | — |
+| 31 | GUIDE | GENERATED / MODEL | 193 | 106 | 970 | 1900 | 2116 | 703066da-6acc-420c-8b24-9e1f7f1e9ba2 |
+| 32 | SEARCH | GENERATED / MODEL | 0 | 109 | 1008 | 1495 | 1856 | 9fc6479f-5c6b-4608-87da-1d0a31459859 |
+| 33 | GUIDE | GENERATED / MODEL | 0 | 118 | 852 | 1439 | 1804 | ddee3e96-c801-439b-8177-07d50b9a988f |
+| 34 | SEARCH | GENERATED / MODEL | 0 | 99 | 1769 | 2141 | 2480 | 57685568-c0db-4732-85fe-e31636b13401 |
+| 35 | GUIDE | GENERATED / MODEL | 0 | 92 | 910 | 1237 | 1514 | 652f6955-aba7-4e0d-956d-9e7ab86b2759 |
+| 36 | SEARCH | GENERATED / MODEL | 0 | 93 | 669 | 1003 | 1293 | a519aba3-04ee-4588-8472-8948d69ca6d6 |
+| 37 | GUIDE | GENERATED / MODEL | 0 | 99 | 1305 | 1629 | 1864 | a2d4a5ae-c7e3-4a22-8d82-42365d439bec |
+| 38 | SEARCH | GENERATED / MODEL | 0 | 97 | 1221 | 1486 | 1773 | 857c04b4-7a54-4435-be95-aae6180c17e3 |
+| 39 | GUIDE | GENERATED / MODEL | 0 | 92 | 857 | 1193 | 1469 | c27d1b0f-3811-4bc3-b9b3-8ea3d5861533 |
+| 40 | SEARCH | GENERATED / MODEL | 0 | 94 | 779 | 1040 | 1289 | c9bac19b-69a0-4b84-bbd2-e03b7ffc71de |
+| 41 | GUIDE | GENERATED / MODEL | 33 | 102 | 811 | 1132 | 1435 | 7054e4ef-2f90-44f5-a2f9-421064b188d7 |
+| 42 | SEARCH | GENERATED / MODEL | 0 | 102 | 2205 | 2529 | 2868 | 6cf3c41c-be58-4b95-bbbc-9267b08e0fa9 |
+| 43 | GUIDE | GENERATED / MODEL | 0 | 96 | 2170 | 2485 | 2789 | ac37e9ad-3501-4499-b9e2-fa11f5cbf612 |
+| 44 | SEARCH | GENERATED / MODEL | 0 | 99 | 2557 | 2847 | 3193 | 5d6b5c40-2893-487b-b99f-09e5545838d0 |
+| 45 | GUIDE | GENERATED / MODEL | 0 | 99 | 982 | 1274 | 1617 | 9e28bfe2-a002-4e3e-9f29-995870cef67d |
+| 46 | SEARCH | GENERATED / MODEL | 0 | 98 | 931 | 1197 | 1445 | a156786c-0c67-4029-b385-d5d716a9a47f |
+| 47 | GUIDE | GENERATED / MODEL | 0 | 100 | 819 | 1203 | 1476 | fb2e69e3-c030-4e2f-9fa0-1330fbd7cd37 |
+| 48 | SEARCH | GENERATED / MODEL | 0 | 97 | 2487 | 2719 | 3130 | 9ab25e99-ba0c-4515-88ed-686b6266d3b7 |
+| 49 | GUIDE | GENERATED / MODEL | 0 | 97 | 1873 | 2114 | 2418 | f10d250a-e27f-4b48-be9d-bad897867dc2 |
+| 50 | SEARCH | GENERATED / MODEL | 0 | 99 | 664 | 911 | 1224 | bc216d68-a5ec-47b0-9cab-5f959717dc92 |

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 case ${1:-fake} in
-  fake|live|wifi) mode=${1:-fake} ;;
+  fake|live|wifi|loopback50) mode=${1:-fake} ;;
   *) exit 2 ;;
 esac
 export FIREBASE_PROJECT_ID=demo-smashnow
@@ -19,7 +19,7 @@ fi
 [[ $FIRESTORE_EMULATOR_HOST == 127.0.0.1:18180 && $FIREBASE_AUTH_EMULATOR_HOST == 127.0.0.1:19199 ]]
 adb get-state | grep -qx device
 export DUBAI_TEST_SESSION=$(openssl rand -hex 32)
-unset GEMINI_API_KEY
+unset GEMINI_API_KEY DUBAI_WIFI_HOST DUBAI_WIFI_CLIENT DUBAI_WIFI_CERT DUBAI_LOOPBACK_50
 permissions=FIREBASE_PROJECT_ID,FIRESTORE_EMULATOR_HOST,FIREBASE_AUTH_EMULATOR_HOST,DUBAI_TEST_SESSION
 hosts=127.0.0.1:18180,127.0.0.1:19199,127.0.0.1:18423
 extra=()
@@ -28,7 +28,9 @@ if [[ $mode != fake ]]; then
   hosts+=,generativelanguage.googleapis.com:443
   extra+=(--env-file=supabase/.env.dubai-local)
 fi
-if [[ $mode == wifi ]]; then
+if [[ $mode == loopback50 ]]; then
+  export DUBAI_LOOPBACK_50=1
+elif [[ $mode == wifi ]]; then
   DUBAI_WIFI_CLIENT=$(adb shell ip -4 route show dev wlan0 | awk '/src / {print $NF; exit}' | tr -d '\r')
   [[ $DUBAI_WIFI_CLIENT =~ ^192\.168\.[0-9]+\.[0-9]+$ ]]
   DUBAI_WIFI_HOST=$(ip -4 route get "$DUBAI_WIFI_CLIENT" | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')
@@ -71,5 +73,5 @@ if [[ $mode != wifi ]]; then
 fi
 bash scripts/qa/dubai-device.sh
 expected=4
-if [[ $mode == wifi ]]; then expected=20; fi
+if [[ $mode == wifi || $mode == loopback50 ]]; then expected=20; fi
 [[ $(grep -c '"source":"GENERATED"' "$log") == "$expected" ]]

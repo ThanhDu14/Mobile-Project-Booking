@@ -136,3 +136,20 @@ Giữ 48/52 mục đã có bằng chứng. Xem [đợt kiểm tra bổ sung](val
 [Biên bản V2.2](validation.md#t051-t052) · [Phiếu bấm giờ](evidence/v22/t051-nghiem-thu.html) · [Bảng SC-005](evidence/v22/sc005.md)
 
 Vẫn 50/52 mục. T051 còn thử người mới, TalkBack, kiểm tra đủ tổ hợp bàn phím, 4G và số bước trọn luồng. T052 còn các tiêu chí thiếu bằng chứng hoặc chưa đạt, review, merge và hậu kiểm 022/023 sau khi phát hành được phép.
+
+## Đối chiếu DuBai V2.3 ngày 25/12/2026
+
+[Biên bản SC-004 và SC-005](validation.md#v23) · [Bộ 150 câu](evidence/v23/sc005.md)
+
+Giữ 50/52 mục. Cần đo lại 50 lượt Wi-Fi trên thiết bị và đạt đủ 10 câu bắt buộc qua Gemini. T051 và T052 vẫn mở.
+
+### Cập nhật nghiệm thu T051 và T052 cùng ngày
+
+[Đối chiếu hiện tại](validation.md#v23-acceptance) · [Bằng chứng](evidence/v23/acceptance.md) · [Phiếu bấm giờ](evidence/v23/t051-nghiem-thu.html)
+
+SC-005 đã đạt 80/80, 30/30, 40/40 và 10/10 bắt buộc qua Gemini theo lớp. Bàn phím đạt bốn cấu hình trên Android Emulator. Xem kết quả Wi-Fi trên điện thoại bên dưới.
+
+### T052 sau đo Wi-Fi trên A54 ngày 25/12/2026
+
+- **Đã xong phần rà soát trước phát hành.** [SC-004 đạt 50/50](evidence/v23/a54/README.md) với 20/20 câu qua Gemini thật trong đợt 2. Đã rà 150 câu, các mốc SC-001–007, điều kiện dừng và phục hồi, ghi trạng thái review và merge vào [biên bản](validation.md#t052-a54-v23).
+- **Chờ bằng chứng.** SC-007 thuộc T051 cần số liệu 5 người mới. T051 còn TalkBack, 4G và số bước. T052 còn đối chiếu sau khi có review, merge và phát hành được phép. Chưa xác nhận phục hồi production. Giữ 50/52 mục.

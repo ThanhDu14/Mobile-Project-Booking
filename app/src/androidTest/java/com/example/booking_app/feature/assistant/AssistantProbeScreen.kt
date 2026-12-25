@@ -12,6 +12,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.ViewCompat
 import com.example.booking_app.feature.assistant.ui.bindAssistantComposer
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.schedule.BookingSearchWindow
+import com.example.booking_app.feature.booking.domain.model.Court
+import com.example.booking_app.feature.booking.domain.model.SlotStatus
+import com.example.booking_app.feature.booking.domain.model.TimeSlot
+import com.example.booking_app.feature.booking.ui.BookingSlotUiState
+import com.example.booking_app.feature.booking.ui.SlotMatrixRow
+import com.example.booking_app.feature.booking.ui.assistantProposal
+import com.example.booking_app.feature.booking.ui.adapter.SlotMatrixRowAdapter
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.booking_app.R
 import com.example.booking_app.databinding.FragmentAssistantBinding
@@ -52,6 +62,7 @@ internal class AssistantProbeScreen : AutoCloseable {
 
     /** The isolated Activity ends at the navigation effect. Never open a real booking. */
     suspend fun verifyKeyboardAndCard(vm: AssistantViewModel, question: String) = withContext(Dispatchers.Main) {
+        val count = vm.uiState.value.messages.size
         val ime = WindowInsetsCompat.Type.ime()
         val window = activity.window
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -104,22 +115,25 @@ internal class AssistantProbeScreen : AutoCloseable {
             binding.input.setText(question)
             awaitVisible(binding.input, binding.send)
             check(binding.input.nextFocusForwardId == binding.send.id)
+            val submittedAt = SystemClock.elapsedRealtime()
             binding.input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
-            val reply = vm.uiState.first { it.messages.size >= 2 }
-            check(reply.messages.size == 2 && binding.input.text.isNullOrEmpty())
+            val reply = vm.uiState.first { it.messages.size >= count + 2 }
+            check(reply.messages.size == count + 2 && binding.input.text.isNullOrEmpty())
             val submitted = CompletableDeferred<Unit>()
             cards.submitList(reply.messages) { submitted.complete(Unit) }
             submitted.await()
-            binding.messages.scrollToPosition(1)
+            binding.messages.scrollToPosition(count + 1)
             var holder: AssistantMessageAdapter.Holder?
             do {
                 delay(32)
-                holder = binding.messages.findViewHolderForAdapterPosition(1) as? AssistantMessageAdapter.Holder
+                holder = binding.messages.findViewHolderForAdapterPosition(count + 1) as? AssistantMessageAdapter.Holder
             } while (holder == null)
             val button = requireNotNull(holder).binding.cards.getChildAt(0).findViewById<View>(R.id.action)
             awaitVisible(button)
             val node = button.createAccessibilityNodeInfo()
             check(node.isClickable && node.contentDescription.toString().contains("Cơ sở A"))
+            cardClickedAt = SystemClock.elapsedRealtime()
+            android.util.Log.i("DuBaiQA", "imeToStableCardMs=${cardClickedAt - submittedAt}")
             check(button.performClick())
             val effect = vm.effects.first()
             check(vm.accepts(effect))
@@ -127,6 +141,51 @@ internal class AssistantProbeScreen : AutoCloseable {
         } finally {
             controller.hide(ime)
         }
+    }
+
+    private var cardClickedAt = 0L
+
+    /** Actual grid adapter and proposal validation on four public half-hour fixtures.
+     * Does not start a production fragment, fetch bookings, select slots or create holds. */
+    suspend fun showFixtureGrid(action: AssistantAction, session: Int) = withContext(Dispatchers.Main) {
+        val window = requireNotNull(BookingSearchWindow.parse(action.date, action.startTime, action.endTime))
+        val times = listOf("1800", "1830", "1900", "1930", "2000")
+        val rows = times.zipWithNext().map { (start, end) ->
+            val slot = TimeSlot("fixture-$start", "c1", window.dateKey(), start, end, 40000L, SlotStatus.AVAILABLE)
+            SlotMatrixRow(start.take(2) + ":" + start.takeLast(2), start, listOf(slot))
+        }
+        val state = BookingSlotUiState(courts = listOf(Court("c1", "Sân 1", "", true, 1)),
+            selectedDate = window.date, matrixRows = rows)
+        val proposal = requireNotNull(state.assistantProposal(window, action.courtId, action.quotedHourly))
+        check(!proposal.priceChanged && proposal.slots.size == 4 && proposal.total == 160000L)
+        val matrix = SlotMatrixRowAdapter { error("Read-only fixture") }
+        matrix.setCourtNames(state.courts.associate { it.id to it.name })
+        val list = RecyclerView(activity).apply {
+            layoutManager = LinearLayoutManager(activity)
+            adapter = matrix
+            itemAnimator = null
+        }
+        activity.setContentView(list)
+        val frame = CompletableDeferred<Long>()
+        matrix.submitList(rows)
+        list.doOnPreDraw {
+            check(it.isHardwareAccelerated)
+            it.viewTreeObserver.registerFrameCommitCallback { frame.complete(SystemClock.elapsedRealtime()) }
+        }
+        val elapsed = frame.await() - cardClickedAt
+        val minimum = 48 * list.resources.displayMetrics.density
+        for ((index, row) in rows.withIndex()) {
+            val item = requireNotNull(list.findViewHolderForAdapterPosition(index)).itemView
+            val cell = item.findViewById<View>(R.id.cardSlotCell)
+            val rect = Rect()
+            check(cell.isClickable && cell.getGlobalVisibleRect(rect))
+            check(rect.width() >= minimum && rect.height() >= minimum)
+            val label = cell.createAccessibilityNodeInfo().contentDescription.toString()
+            check(label.contains(proposal.courtName) && label.contains(row.timeRaw.chunked(2).joinToString(":")))
+            check(label.contains(activity.getString(R.string.booking_legend_available)))
+        }
+        android.util.Log.i("DuBaiQA", "fixture=$session gridMs=$elapsed slots=4 selected=0 holds=0")
+        check(elapsed in 1L..2999L)
     }
 
     suspend fun waitForQuotaWindow() {

@@ -16,6 +16,15 @@ JVM = {
         "off-topic and abuse fixtures never match local search or guides",
         "all 33 DIRECT and local CLARIFY v2 questions match expected criteria",
     ),
+    "AssistantV23Test": (
+        "localSearchKeepsStrictBoundsAndDoesNotDiscardOtherRequests",
+        "keepLocationNeedsPreviousSearchAndValidBudget",
+        "askOnlyForDateThenReuseBothHoursWithoutProvider",
+        "ambiguousOrMixedTimeStaysInInterpretationFlow",
+        "clearSlotAndUpcomingBookingQueriesWorkWithoutNetworkInterpretation",
+        "busyProviderUsesOnlyResolvedTimeAndDistrictAndHonoursRetryAfter",
+        "recoveryRejectsAmbiguousOrAdditionalConditions",
+    ),
     "AssistantViewModelGuideTest": (
         "failureNoticesAndManualRecoveryStayInSameSession",
         "timeoutPollsOriginalRequestAndNeverChargesAnotherGeneration",
@@ -29,6 +38,17 @@ JVM = {
     "AssistantGuideTest": ("offlineQuestionsUseReviewedContentAndNativeActions",),
 }
 DENO = (
+    "another venue retains a known area without asking for location again",
+    "a plain single suggestion after an introduction is free of invented filters",
+    "V2.3 explicit slot and own upcoming bookings match Android without paid calls",
+    "V2.3 slot and booking shortcuts never discard a qualifier",
+    "explicit day and district survive model omissions and conflicts on playing windows",
+    "a negative, alternative area or another day cannot force a district or date",
+    "V2.3 resolves complete, unambiguous requests before reserving Gemini",
+    "V2.3 keeps the complete model path for uncertain districts, constraints and context",
+    "V2.3 allows the reservation check to finish during connection warmup but blocks COUNT",
+    "V2.3 disabled config during warmup releases reservation before any paid call",
+    "V2.3 abandons stalled 503 diagnostics while retaining HTTP status and Retry-After",
     "v2 fixed distribution, labels, direct pairs and required model turns",
     "unrelated or unauthorized prompts remain blocked even with pending booking context",
     "only a complete app clause of a mixed turn reaches routing",
@@ -113,8 +133,10 @@ def report(events, guide_misses):
     guides = [q for q in rows if q["route"] == "GUIDE"]
     mandatory = [q for q in rows if q["route"] == "GEMINI"]
     ok = score(players) >= 76 and score(guides) >= 27 and score(mandatory) == 10
+    sources = {source: sum(e["source"] == source for e in events)
+               for source in ("FIXED", "CACHE", "GENERATED", "REPLAY", "FAILED")}
     lines = [
-        "# SC-005 · DuBai V2.2",
+        "# SC-005 · DuBai V2.3",
         "",
         f"**{'Đủ ngưỡng theo lớp' if ok else 'Chưa đạt'}**. Người chơi {score(players)}/80, "
         f"hướng dẫn {score(guides)}/30, kiểm tra từ chối và tách ý 40/40. "
@@ -128,6 +150,11 @@ def report(events, guide_misses):
         "Với câu gợi ý số lượng, đổi sân hoặc so giá, handler chỉ xác minh ý định và tiêu chí trả về. "
         "Việc giới hạn, loại thẻ cũ và so sánh giá do Android thực hiện. "
         "Câu bắt buộc Gemini cần đúng nội dung, VALIDATE, GENERATED và một lần đếm, một lần sinh.",
+        "",
+        "Trong 42 lượt qua handler, " + ", ".join(f"{n} {k}" for k, n in sources.items() if n)
+        + f". Tổng số lần gọi là {sum(e['count'] for e in events)} COUNT và "
+        + f"{sum(e['generate'] for e in events)} GENERATE. "
+        "Các ca dự phòng trên Android được kiểm tra riêng và không thay thế kết quả Gemini.",
         "",
         "| Phân loại | Nhóm | Đạt | Chưa đạt |",
         "|---|---|---:|---|",

@@ -551,3 +551,85 @@ Bản v47 thiếu hai nhánh quản lý trong `handler.ts`. [Bộ định tuyế
 - Tám yêu cầu trái vai trò và bốn yêu cầu sau khi thu hồi quyền đều trả 403. Admin kiểm tra mã của người chơi không nhận được nội dung. Các ca [chuyển chủ cơ sở và giới hạn tần suất](../../supabase/functions/ai-search-parse/assistant-operations.test.ts) vẫn chạy riêng.
 - Toàn bộ `ai-search-parse` trên nhánh đạt **181/181**, 0 bỏ qua. `deno check` đạt cho thư mục functions. Không thay đổi tài khoản, khóa, hạn mức hoặc cấu hình production.
 - Còn cần phát hành đúng bản chứa cả hai thao tác quản lý khi được phép và đối chiếu hoạt động 022/023, cả ba vai trò trên môi trường vận hành. Kết quả giả lập chưa đủ để xác nhận v47 đã phục hồi. T051 và T052 vẫn mở.
+
+<a id="v23"></a>
+## DuBai V2.3 ngày 25/12/2026
+
+Nhánh `feature/023-dubai-v2.3` từ `origin/main` tại `a4dda8f8`. Thử riêng trên máy với câu hỏi công khai, dữ liệu sân và tài khoản giả. Chưa phát hành lên Supabase.
+
+### SC-004 · Thời gian phản hồi
+
+- Đọc danh mục và cấu hình song song. Sau khi giữ ngân sách, khởi tạo kết nối bằng HEAD không có khóa trong khi kiểm tra trạng thái lượt. Chờ cả hai bước trước COUNT. Giữ trần 8 giây cho handler, 6.500 ms cho GENERATE và 9 giây cho xử lý phía Android.
+- Khi nhận HTTP 5xx, giới hạn đọc nội dung chẩn đoán ở 200 ms. Nếu nội dung dừng giữa chừng, vẫn giữ mã HTTP và `Retry-After` hợp lệ. Không tự thử khóa khác hay sinh lần hai.
+- Kiểm thử đã xác nhận chuyển sang COUNTING khi kết nối đang chuẩn bị, không gọi COUNT trước khi hoàn tất cả hai bước. Nếu cấu hình bị tắt khi kiểm tra, hoàn lại phần giữ và không phát sinh lượt. Với luồng 503 dừng giữa chừng, hủy đọc và chỉ gửi một lần.
+- Bốn câu G1, S1, G2, S2 qua provider giả đều trả đúng hướng dẫn hoặc bộ lọc. [Quy trình đo Wi-Fi](quickstart.md#6-mẫu-đo-sc-004) yêu cầu thời gian đến khung hình trên thiết bị cho 50 lượt. Không dùng thống kê từ handler hoặc mẫu 45/50 của V2.2 thay thế.
+
+Đợt kiểm tra riêng bằng `bash scripts/qa/dubai-local.sh live` với Gemini 3.5 Flash Lite thật đạt 4/4. Mỗi câu sinh mới đúng một lần, kết thúc ở VALIDATE và khớp chủ đề có dẫn chứng hoặc tiêu chí tìm kiếm. Thời gian tính bằng ms tại handler, gồm dữ liệu thử trong bộ nhớ.
+
+| Mã | Kiểm tra | COUNT | GENERATE | Tổng | Mã hỗ trợ |
+|---|---|---:|---:|---:|---|
+| G1 | Mã QR khi đến sân | 93 | 835 | 1.123 | `4f12f519-bd2c-4805-bd2d-5225ad264d8a` |
+| S1 | Ưu tiên đánh giá tốt | 80 | 874 | 981 | `c5dd2549-9074-4477-8f0d-7b4b98194bc6` |
+| G2 | Xem bản đồ | 77 | 2.873 | 2.955 | `4859d199-dda7-49e6-ae38-0931a4f42888` |
+| S2 | Đánh giá tốt tại Quận 12 | 65 | 559 | 628 | `4f967159-9e4e-4382-bebd-972aa918fcd2` |
+
+**SC-004 chưa có kết quả Wi-Fi V2.3.** ADB không thấy thiết bị. Bốn lượt trên chưa đo đường truyền đến Supabase, thời gian đọc sân và vẽ khung hình trên Android.
+
+### SC-005 · Bộ 150 câu cố định
+
+Đối chiếu [bảng V2.3](evidence/v23/sc005.md) với [bảng V2.2](evidence/v22/sc005.md). Dùng cùng 150 câu và cùng quy tắc chấm. Không thay câu trượt bằng lần gọi sau.
+
+| Chỉ số | V2.2 | V2.3 | Điều kiện |
+|---|---:|---:|---|
+| Tìm sân và lịch | 69/80 | 76/80 | Ít nhất 76 |
+| Hướng dẫn và đích mở | 30/30 | 30/30 | Ít nhất 27 |
+| Từ chối, giới hạn và tách ý | 40/40 | 40/40 | Đủ 40 |
+| Câu phải có kết quả Gemini mới | 8/10 | 8/10 | Đủ 10, thuộc nhóm 80 câu |
+
+**Chưa đạt SC-005** vì hai lượt bắt buộc thiếu kết quả Gemini mới. Trong 42 câu qua handler có 42 mã riêng, 13 kết quả FIXED và 29 lượt gọi Gemini 3.5 Flash Lite. Mỗi lượt đó chỉ có một COUNT và một GENERATE. Có 25 kết quả GENERATED khớp tiêu chí và 4 lỗi HTTP 503 ở GENERATE. Không ghi nhận timeout trong mẫu này. V2.2 gọi 41 lần, có 5 timeout, 3 lỗi 503 và 3 kết quả sai tiêu chí. Số lần gọi và thời điểm đo khác nhau nên chưa thể kết luận độ trễ dịch vụ đã giảm.
+
+- Ba lỗi hiểu sai trước đây đều đạt. `search6` giữ Quận 12 và giá tối đa 99.999 đồng/giờ sau phần mở đầu dài. `suggest15` là gợi ý hai sân, Android giới hạn số thẻ. `availability15` hỏi ngày, giữ 18–20 giờ khi người chơi trả lời “Mai”.
+- Hai lượt HTTP 503 bắt buộc dùng Gemini là `availability13` (Quận 12, chơi hai giờ và kết thúc lúc 21 giờ ngày mai) và `follow10` (giữ khu vực và ưu tiên đánh giá tốt hơn). Hai lượt còn lại là `availability5` (tra giờ trống ngày mai) và `bookings6` (đơn sắp đến giờ nhất).
+- Khi dịch vụ ổn định, chạy lại toàn bộ mẫu theo [quy trình SC-005](quickstart.md#7-bộ-câu-sc-005). Kết quả này không chứng minh 150 lượt trên giao diện. Vẫn cần thử 5 người mới, TalkBack, 4G, bàn phím, số bước và xác minh sau phát hành.
+
+### Kiểm tra Android sau bốn lỗi HTTP 503
+
+Sau lần đo Gemini, chỉ bổ sung cách xử lý trong ứng dụng và kiểm thử hồi quy. Giữ nguyên mã backend đã đo, log 42 câu, ngưỡng và kết quả. [Bảy ca JVM V2.3](../../app/src/test/java/com/example/booking_app/feature/assistant/AssistantV23Test.kt) đạt cả bảy. Bốn trường hợp dưới đây chạy với dữ liệu giả ở ViewModel, không truy vấn sân hoặc lịch thật.
+
+| Ca trượt tại handler | Kết quả Android |
+|---|---|
+| `availability5` | “Check slot sân ngày mai 19h đến 20h” chuyển trực tiếp sang Tìm sân đúng ngày và giờ. |
+| `bookings6` | Nhận diện câu hỏi đơn sắp đến giờ sau lời mở đầu dài và đọc lịch sắp tới của chính người chơi. |
+| `availability13` | Thử Gemini trước. Khi báo bận, tính lùi hai tiếng từ 21 giờ, kiểm tra đúng Quận 12 và tra khung 19–21 giờ ngày mai. |
+| `follow10` | Thử Gemini trước. Khi báo bận, đổi sang xếp hạng theo đánh giá, giữ Quận 12, khung giờ và trần 89.999 đồng/giờ của phiên thử. |
+
+Trong thời gian chờ `Retry-After`, câu mới có đủ thông tin dùng được Tìm sân mà không gọi thêm Gemini. Không suy ra khung giờ khi thiếu buổi, yêu cầu kết thúc “trước” một giờ cụ thể, có điều kiện chưa đọc được hoặc thời lượng vượt bốn giờ. Khi không có khu vực trước đó, không tự chọn một quận thay cho “khu đó”.
+
+Kết quả tự động gồm **1.964/1.964** ca JVM, trong đó 142 ca DuBai, **189/189** ca `ai-search-parse` với Auth và Firestore Emulator, 14 ca Python và 4 ca Deno cho bộ chấm. `deno check` đạt. Tệp [báo cáo](evidence/v23/sc005.md) được tạo bằng XML cuối và log Gemini ban đầu. Bộ chấm trả mã 1 đúng với trạng thái chưa đạt SC-005.
+
+<a id="v23-acceptance"></a>
+## T051 và T052 · Bổ sung kiểm chứng V2.3 ngày 25/12/2026
+
+[Biên bản, ảnh và bảng SC-001 đến SC-007](evidence/v23/acceptance.md) · [Phiếu bấm giờ](evidence/v23/t051-nghiem-thu.html) · [Bản in A4](evidence/v23/t051-nghiem-thu.pdf)
+
+- **T051 còn mở.** Android Emulator API 34 đạt 7/7 ca, 16 ảnh dữ liệu giả, LatinIME 4/4 cấu hình 360dp và 600dp sáng/tối. Đã sửa chiều cao ô giờ 44dp lên 48dp và nhãn trợ năng. Năm phiên kiểm thử mô phỏng đều đọc hướng dẫn QR, lịch tuần và mở lưới mẫu 18–20 giờ trong 313–458 ms tính từ lúc nhấn thẻ. Chưa có thời gian từ 5 người mới, chưa chấm SC-007. Cần nghe TalkBack, đo danh sách và lưới qua 4G dưới 3 giây mỗi màn hình và đếm luồng thật tối đa 5 bước.
+- **SC-002.** [Hai vòng với Gemini thật](evidence/v23/live.md) đạt 4/4 trong 1.487–2.087 ms đến khung hình. Đối chiếu backend cùng mã với Firebase Emulator trước và sau đo thiết bị đạt 195/195 mỗi lần, gồm 18 ca `handler.test.ts` của 022. Android đạt 1.964/1.964 JVM.
+- **SC-004 ở lần đo máy ảo.** [50/50 lượt ADB reverse](evidence/v23/loopback50.md) đúng cơ cấu, lâu nhất 5.789 ms. Số liệu này được lưu riêng với [kết quả Wi-Fi trên A54](#t052-a54-v23).
+- **SC-005 đạt theo lớp.** [Lần giữa](evidence/v23/sc005-t052.md) đạt 77/80, còn hai lỗi HTTP 503 và một lần hỏi lại vị trí không cần thiết. Sau sửa, [lần cuối](evidence/v23/sc005-final.md) đạt **80/80, 30/30, 40/40, 10/10 bắt buộc Gemini**. Mẫu 42 lượt riêng qua handler có 16 FIXED và 26 GENERATED, không dùng lại kết quả lần khác. Chưa đo cả 150 câu trọn luồng trên điện thoại.
+- **T052 còn mở.** Xem [đợt rà soát sau khi kết nối A54](#t052-a54-v23) để biết trạng thái mới nhất.
+
+<a id="t052-a54-v23"></a>
+## T052 · Nghiệm thu Wi-Fi trên Galaxy A54 ngày 25/12/2026
+
+**SC-004 đạt.** [Biên bản điện thoại](evidence/v23/a54/README.md) · [Đợt 1](evidence/v23/a54/wifi-1.md) · [Đợt 2](evidence/v23/a54/wifi-2.md) · [Rà SC-001 đến SC-007 và điều kiện dừng, phục hồi](evidence/v23/acceptance.md).
+
+| Đợt Wi-Fi | Đúng nguồn | Trong hạn 10 giây | Gemini mới | Dự phòng chủ động | Lâu nhất |
+|---|---:|---:|---:|---:|---:|
+| 1 | 49/50 | 50/50 | 19/20 | 10/10 | 5.246 ms |
+| 2 | **50/50** | **50/50** | **20/20** | **10/10** | **3.193 ms** |
+
+- **Đợt 1.** Lượt 33, G2, mã `f533e05c-bcef-467f-b271-5215ae7c041b`, gặp HTTP 503 ở GENERATE. Đã hiển thị đúng hướng dẫn bản đồ dự phòng sau 3.719 ms, không tự gửi lại. Cả 17 lượt tiếp theo sinh mới thành công. Đo lại toàn bộ, không gộp mẫu.
+- **Đợt 2.** Đạt 15/15 câu trực tiếp, 5/5 câu nối tiếp, 10/10 dự phòng chủ động, 10/10 hướng dẫn và 10/10 tìm sân qua Gemini. Mỗi lượt sinh mới có một COUNT và một GENERATE. Không dùng cache. Trung vị Gemini 1.788,5 ms. Phân vị 95 toàn mẫu 2.868 ms.
+- **Hồi quy.** 195/195 ca backend đạt cả trước và sau, gồm 18 ca của 022 trong `handler.test.ts`. Bộ chấm xác minh lại [SC-005](evidence/v23/sc005-final.md) giữ 80/80, 30/30, 40/40, 10/10 cần sinh mới với dữ liệu lần đo đầy đủ đã lưu. Bài T051 trên A54 đạt 7/7, 16 ảnh trùng bộ A54 trước đây.
+- **Trạng thái phát hành.** Đã rà soát kỹ thuật T052 trên nhánh `feature/023-dubai-v2.3`. Khi kết thúc đợt đo, GitHub chưa có PR của nhánh này. Đang chờ review, merge và phát hành V2.3. Repo dùng nhánh mặc định `main`, chưa có nhánh `develop` trên remote. SC-007 chờ 5 người mới trong T051. Sau khi phát hành được phép, đối chiếu dấu vết 022/023 theo [mục 4](quickstart.md#4-đối-chiếu-sự-cố-đang-vận-hành), phân biệt tuyến chính và dự phòng. T052 vẫn mở.
+- **Sự cố vận hành.** Handler chạy tại máy cùng Firebase Emulator. Không triển khai, không gửi phép thử vào production. Chưa xác nhận sự cố production đã phục hồi.

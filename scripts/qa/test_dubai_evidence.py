@@ -82,7 +82,21 @@ class EvidenceTest(unittest.TestCase):
             server.extend(events)
             device.extend(turns)
         with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                verify("wifi", server, device, True)
+            for event in server:
+                event["link"] = "loopback"
+            with tempfile.TemporaryDirectory() as tmp:
+                report = Path(tmp) / "loopback50.md"
+                verify("loopback50", server, device, True, report)
+                self.assertIn("Không dùng để nghiệm thu Wi-Fi", report.read_text())
+            with self.assertRaises(SystemExit):
+                verify("wifi", server, device, True)
+            for event in server:
+                event["link"] = "wifi"
             verify("wifi", server, device, True)
+            with self.assertRaises(SystemExit):
+                verify("loopback50", server, device, True)
             device[0][1]["display"] = "FALLBACK"
             with self.assertRaises(SystemExit):
                 verify("wifi", server, device, True)

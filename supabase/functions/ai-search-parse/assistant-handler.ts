@@ -1,3 +1,4 @@
+import { directTask, numberedDistrict } from "./assistant-direct.ts";
 import {
   chooseSlot,
   type Keys,
@@ -434,9 +435,10 @@ export async function handleAssistant(
           usage: await ledger.usage(uid),
         });
       }
-      const cat = rag
-        ? { venues: [], districts: [], amenities: [] }
-        : await catalog(deps);
+      const [cat, runtime] = await Promise.all([
+        rag ? { venues: [], districts: [], amenities: [] } : catalog(deps),
+        deps.db.get("assistantRuntime/config"),
+      ]);
       alive();
       let context: Doc;
       try {
@@ -445,6 +447,16 @@ export async function handleAssistant(
           : safeContext(request.context, cat.venues);
       } catch {
         throw new AssistantError("INVALID_INPUT");
+      }
+      if (!rag) {
+        const direct = directTask(appText, context, cat.districts, deps.now());
+        if (direct) {
+          outcome = direct.intent;
+          return response({
+            ...await ledger.finishFixed(uid, id, validateParsed(direct, cat.venues)),
+            usage: await ledger.usage(uid),
+          });
+        }
       }
       const canonical = rag
         ? `app_question=${knowledge.safeQuestion}`
@@ -462,7 +474,6 @@ export async function handleAssistant(
         });
       }
       stage = "CONFIG";
-      const runtime = await deps.db.get("assistantRuntime/config");
       const cfg = await effectiveConfig(deps.env, runtime);
       const key = await semanticKey(
         uid,
@@ -525,11 +536,12 @@ export async function handleAssistant(
       );
       // Freeze the serialized payload so count/generate cannot observe different contents.
       const frozen: Doc = deepFreeze(JSON.parse(JSON.stringify(payload)));
-      if (provider.prepareConnection) {
-        await measure("connectMs", () => provider.prepareConnection!());
-        alive();
-      }
-      await ledger.markCounting(uid, id, Number(reserved.fence));
+      // Only the credential-free HEAD may overlap the reservation check.
+      // Neither a failed transaction nor a late warmup may reach countTokens.
+      await Promise.all([
+        ledger.markCounting(uid, id, Number(reserved.fence)),
+        provider.prepareConnection && measure("connectMs", () => provider.prepareConnection!()),
+      ]);
       alive();
       stage = "COUNT";
       calls.count++;
@@ -618,11 +630,7 @@ export async function handleAssistant(
           Array.from(canonical.matchAll(/\bq(\d{1,2})\b/g), (m) => m[1]),
         );
         if (numbers.size !== 1) return null;
-        const matches = cat.districts.filter((d) => {
-          const n = /^(?:quan |q\.?\s*)(\d{1,2})$/.exec(normalize(d.name));
-          return n && numbers.has(String(Number(n[1])));
-        });
-        return matches.length === 1 ? matches[0].id : null;
+        return numberedDistrict(cat.districts, [...numbers][0]);
       })();
       if (
         parsed.intent === "SEARCH" && parsed.patch.sort === "PRICE_ASC" &&
@@ -674,13 +682,39 @@ export async function handleAssistant(
           parsed.patch.districtId = String(context.districtId);
         }
       }
+      // The client excludes previously shown venues. Keep the existing
+      // filters only for a complete, unqualified request for another venue.
+      if (
+        parsed.intent === "SEARCH" && context.intent === "SEARCH" &&
+        !context.venueQuery && !context.courtLabel &&
+        typeof context.districtId === "string" &&
+        cat.districts.some((d) => d.id === context.districtId) &&
+        /^(?:cung tieu chi (?:do|cu)|giu (?:nguyen )?tieu chi(?: cu)?),? (?:nhung )?(?:doi|tim|chon) (?:cho|san|co so) khac(?: giup (?:minh|toi|tui))?[.?!]*$/
+          .test(normalize(appText))
+      ) {
+        parsed.patch = { districtId: context.districtId };
+        if (parsed.missingField === "location" || parsed.missingField === "venue") {
+          delete parsed.missingField;
+        }
+      }
       if (["SEARCH", "PREPARE_BOOKING"].includes(parsed.intent)) {
         const timeWindow = analyzeVietnameseTimeWindow(appText);
         if (timeWindow.kind === "WINDOW") {
           parsed.patch.startTime = timeWindow.startTime;
           parsed.patch.endTime = timeWindow.endTime;
           if (parsed.missingField === "time") delete parsed.missingField;
-          if (explicitTomorrow(appText) && !parsed.patch.date) {
+          // Only anchor an affirmative, single-district request followed
+          // entirely by time cues. A negation or alternative needs interpretation.
+          const dayAndArea = /^(hom nay|ngay mai|mai) (?:muon )?(?:danh|choi) cau(?: long)? (?:o |tai )?(?:quan |q\.? *)(?:[1-9]|1[0-2]) (?:[0-9h:.,?! –-]|\b(?:tu|den|luc|trong|tieng|gio|phut|sang|chieu|toi|xong|ket|thuc|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi)\b)+$/
+            .exec(normalize(appText));
+          if (dayAndArea && explicitDistrictMatch) {
+            parsed.patch.districtId = explicitDistrictMatch;
+            const offset = dayAndArea[1] === "hom nay" ? 0 : 86_400_000;
+            parsed.patch.date = vietnamDateIso(new Date(deps.now().getTime() + offset));
+            if (parsed.missingField === "date" || parsed.missingField === "location") {
+              delete parsed.missingField;
+            }
+          } else if (explicitTomorrow(appText) && !parsed.patch.date) {
             parsed.patch.date = vietnamDateIso(
               new Date(deps.now().getTime() + 86_400_000),
             );

@@ -110,8 +110,18 @@ class AssistantV2Test {
 
     @Test fun wifiSample() = runBlocking {
         org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments().containsKey("dubaiWifi"))
+        sample50()
+    }
+
+    @Test fun loopbackSample() = runBlocking {
+        val args = androidx.test.platform.app.InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue(args.containsKey("dubaiLoopback50") && !args.containsKey("dubaiWifi"))
+        sample50()
+    }
+
+    private suspend fun sample50() {
         val network = AssistantLocalModule()
-        exercise(null, wifi = network)
+        exercise(null, sampleApi = network)
         var errors = 0
         repeat(20) { index ->
             // Two players, each limited to five generations per minute.
@@ -135,13 +145,28 @@ class AssistantV2Test {
         exercise(null, keyboard = true)
     }
 
+    /** Five clean fixtures for SC-007 rehearsal. Never count these as participants. */
+    @Test fun rehearseFiveSessions() = runBlocking {
+        org.junit.Assume.assumeTrue(isolatedFixtureContext().packageName == "com.example.booking_app.adminlocal")
+        for (session in 1..5) {
+            screen = AssistantProbeScreen()
+            try {
+                exercise(null, keyboard = true, rehearsal = session)
+            } finally {
+                screen?.close()
+                screen = null
+            }
+        }
+    }
+
     private suspend fun exercise(remote: AssistantLocalModule?, index: Int = 0,
-                                 wifi: AssistantLocalModule? = null, keyboard: Boolean = false) {
+                                 sampleApi: AssistantLocalModule? = null, keyboard: Boolean = false, rehearsal: Int = 0) {
         val context = isolatedFixtureContext()
         check(context.packageName == "com.example.booking_app.adminlocal")
         val catalog = JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json").bufferedReader().use { it.readText() })
-        val session = AssistantFixtureSession("player-a")
-        session.sessionState.value = SessionState.SignedIn("player-a", AppRole.PLAYER, true)
+        val player = if (rehearsal == 0) "player-a" else "demo-$rehearsal"
+        val session = AssistantFixtureSession(player)
+        session.sessionState.value = SessionState.SignedIn(player, AppRole.PLAYER, true)
         val mode = object : AppModeController {
             override val mode = MutableStateFlow(AppMode.PLAYER)
             override fun modeFor(state: SessionState) = AppMode.PLAYER
@@ -169,11 +194,11 @@ class AssistantV2Test {
                 if (keyboard) {
                     check(patch.venueQuery == "Cơ sở A" && patch.courtLabel == "Sân 1")
                     val action = AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = "v1", courtId = "c1",
-                        date = requireNotNull(patch.date).replace("-", ""), startTime = patch.startTime, endTime = patch.endTime)
+                        date = requireNotNull(patch.date).replace("-", ""), startTime = patch.startTime, endTime = patch.endTime, quotedHourly = 80000L)
                     return AssistantPresentation.create("Kết quả thử",
                         cards = listOf(AssistantCard("Cơ sở A", "Sân 1", action)), sourceVersion = "040", complete = true)
                 }
-                val network = wifi ?: remote
+                val network = sampleApi ?: remote
                 if (network != null) {
                     val rows = network.candidates(patch.districtId, patch.priceMax)
                     val expected = when {
@@ -193,7 +218,10 @@ class AssistantV2Test {
                 if (offline) throw com.example.booking_app.core.network.AppError.Network
                 return AssistantPresentation.create("${patch.districtId ?: "all"}-${options.limit}", sourceVersion = "020", complete = true)
             }
-            override suspend fun myBookings(period: String?) = error("Unexpected read")
+            override suspend fun myBookings(period: String?): AssistantPresentation {
+                check(rehearsal > 0 && period == "THIS_WEEK" && session.currentUid() == player)
+                return AssistantPresentation.create("Lịch mẫu tuần này $rehearsal", sourceVersion = "060", complete = true)
+            }
             override suspend fun validateAction(action: AssistantAction): Boolean {
                 if (!keyboard) return false
                 check(validated == null)
@@ -203,9 +231,18 @@ class AssistantV2Test {
         }
         val vm = AssistantViewModel(remote ?: api, history, reader, AssistantGuideProvider { catalog }, session, mode, AssistantHistoryOperationCoordinator())
         try {
-            withTimeout(if (wifi != null && remote == null) 320_000L else 10_000L) {
+            withTimeout(if (sampleApi != null && remote == null) 320_000L else 10_000L) {
                 vm.uiState.first { it.guidesReady && it.usageKnown && !it.guest }
                 if (keyboard) {
+                    if (rehearsal > 0) {
+                        val host = requireNotNull(screen)
+                        val (guide, guideMs) = host.send(vm, if (rehearsal % 2 == 0) "Xem ma QR o dau" else "Xem mã QR ở đâu")
+                        check(guide.text == catalog.get("QR")?.text)
+                        check(guide.actions.single().kind == AssistantActionKind.OPEN_MY_BOOKINGS)
+                        val (week, weekMs) = host.send(vm, if (rehearsal % 2 == 0) "Lich tuan nay" else "Lịch đặt tuần này")
+                        check(week.text == "Lịch mẫu tuần này $rehearsal")
+                        android.util.Log.i("DuBaiQA", "fixture=$rehearsal guideMs=$guideMs weekMs=$weekMs")
+                    }
                     val date = day.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", java.util.Locale.ROOT))
                     val action = requireNotNull(screen).verifyKeyboardAndCard(vm,
                         "Sân 1 tại Cơ sở A ngày $date từ 18h đến 20h còn trống không?")
@@ -216,6 +253,7 @@ class AssistantV2Test {
                     assertEquals(day.toString().replace("-", ""), action.date)
                     assertEquals("1800", action.startTime)
                     assertEquals("2000", action.endTime)
+                    if (rehearsal > 0) requireNotNull(screen).showFixtureGrid(action, rehearsal)
                     assertEquals(0, calls)
                     return@withTimeout
                 }
@@ -230,7 +268,7 @@ class AssistantV2Test {
                     android.util.Log.i("DuBaiQA", "group=$group ms=$elapsed correct=$ok frame=true")
                     check(ok && elapsed <= 10000)
                 }
-                if (wifi != null && remote == null) {
+                if (sampleApi != null && remote == null) {
                     repeat(5) {
                         sample("direct", "Đề xuất 1 sân cho tôi đánh", "b")
                         sample("direct", "Đề xuất 1 sân cho tôi đánh đi", "b")

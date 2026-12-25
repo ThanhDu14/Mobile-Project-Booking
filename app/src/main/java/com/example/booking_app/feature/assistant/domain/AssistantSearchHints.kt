@@ -11,6 +11,15 @@ object AssistantSearchHints {
     internal fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
         .replace(Regex(" (di|nhe|nha|voi|a)$"), "")
+    // Only discard complete onboarding sentences. Unknown clauses and filters stay intact.
+    private val introduction = Regex(
+        """^(?:minh|toi|tui) (?:moi (?:dung|su dung|cai)|lan dau (?:dung|su dung)) (?:smashnow|app|ung dung)(?: lan dau)?""" +
+            """(?: va chua quen (?:cach )?thao tac(?: tren dien thoai)?)? """ +
+            """(?:(?:(?:minh|toi) da (?:thu )?xem qua vai man hinh nhung )?(?:van )?(?:can ban )?giai thich(?: ngan gon)?(?: bang tieng viet)? )?""" +
+            """(?:(?:neu co the thi )?huong dan tung buoc(?: giup (?:minh|toi))? )?"""
+    )
+    internal fun withoutIntroduction(normalized: String) = normalized.replaceFirst(introduction, "")
+
     private val generic = setOf("de xuat 1 san cho toi danh", "de xuat mot san cho toi danh", "kiem giup minh 1 san", "goi y cho minh mot san",
         "goi y giup minh mot san cau long", "chon cho toi mot san", "co san nao phu hop khong",
         "nen danh o san nao", "goi y vai san cho minh", "co cho nao danh cau long khong")
@@ -55,14 +64,30 @@ object AssistantSearchHints {
 
     // Fallback is deliberately a whole-turn grammar. Unknown constraints must
     // never disappear just because Gemini was unavailable.
-    data class RankedSearch(val districtNumber: String?, val today: Boolean)
+    data class FallbackSearch(val districtNumber: String?, val patch: AssistantPatch)
+    private val sameArea = Regex(
+        """(?:van o|giu nguyen) (?:khu|khu vuc|quan) (?:do|cu)(?: nhung)? (?:chon|tim|uu tien) (?:noi|san|cho) (?:duoc )?$rating hon"""
+    )
     private val rankedSearch = Regex(
         """(?:(hom nay|nay) )?(?:(?:minh |toi )?muon )?(?:tim san|kiem san|goi y san|san|danh cau(?: long)?|danh dau(?: cho vui)?)""" +
             """(?: (?:o |tai )?(?:quan |q ?)([1-9]|1[0-2]))?(?: uu tien)?(?: (?:cho|san)(?: nao)?)?(?: duoc)? $rating(?: nhi| khong)?"""
     )
-    fun rankedFallback(text: String): RankedSearch? {
-        val match = rankedSearch.matchEntire(normalize(text)) ?: return null
-        return RankedSearch(match.groupValues[2].ifEmpty { null }, match.groupValues[1].isNotEmpty())
+    fun rankedFallback(text: String, base: AssistantPatch = AssistantPatch()): FallbackSearch? {
+        val n = normalize(text)
+        if (sameArea.matches(n)) {
+            // "Khu đó" cannot identify an area without a previous district.
+            if (base.districtId == null || base.venueQuery != null || base.courtLabel != null) return null
+            return FallbackSearch(null, base.copy(sort = "RATING"))
+        }
+        val match = rankedSearch.matchEntire(n) ?: return null
+        val area = match.groupValues[2].ifEmpty { null }
+        val patch = when {
+            match.groupValues[1].isNotEmpty() -> AssistantPatch(
+                date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString())
+            area != null -> AssistantPatch()
+            else -> base
+        }
+        return FallbackSearch(area, patch.copy(sort = "RATING"))
     }
 
     private val availability = Regex("""\b(?:con (?:san|cho|trong)|san (?:nao )?trong(?! nha| khu| quan)|gio trong|kiem tra lich trong|slot|available|availability)\b""")
