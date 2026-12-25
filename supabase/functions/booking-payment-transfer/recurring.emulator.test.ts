@@ -1,3 +1,5 @@
+import { handlePlayerCancelBooking } from "../player-cancel-booking/handler.ts";
+import { handleOwnerMarkRefunded } from "../owner-mark-refunded/handler.ts";
 import { deepStrictEqual as assertEquals, ok as assert } from "node:assert/strict";
 import { handleOwnerApproveBooking } from "../owner-approve-booking/handler.ts";
 import * as fs from "../_shared/firestore.ts";
@@ -146,6 +148,26 @@ for (const option of ["TRANSFER_FULL", "TRANSFER_DEPOSIT"]) {
       assertEquals(approved.status, 200, await approved.text());
       assertEquals((await fs.get("bookings/" + rows[0].id))?.status, "CONFIRMED");
       assertEquals((await fs.get("bookings/" + rows[1].id))?.status, "PENDING");
+      const requestId = crypto.randomUUID();
+      const cancel = () => handlePlayerCancelBooking(bearer(token, {
+        body: JSON.stringify({ recurringGroupId: group, reason: "Bận", requestId }),
+      }));
+      const cancelled = await cancel();
+      const summary = await cancelled.json();
+      assertEquals(cancelled.status, 200, JSON.stringify(summary));
+      assertEquals([summary.count, summary.refundAmount, summary.penaltyAmount], [4, 4 * paid, 0]);
+      assertEquals(await (await cancel()).json(), summary);
+      for (const { id } of rows) {
+        const booking = await fs.get("bookings/" + id);
+        const refundId = "refund_" + id;
+        const refund = await fs.get("refunds/" + refundId);
+        assertEquals([booking?.status, booking?.paymentStatus, refund?.amount, refund?.status],
+          ["CANCELLED", "REFUND_PENDING", paid, "PENDING"]);
+        const marked = await handleOwnerMarkRefunded(bearer(ownerToken, { body: JSON.stringify({ refundId }) }));
+        assertEquals(marked.status, 200, await marked.text());
+        assertEquals((await fs.get("bookings/" + id))?.paymentStatus, "REFUNDED");
+      }
+      for (const id of slots) assertEquals(await fs.get("slots/" + id), null);
     },
   });
 }

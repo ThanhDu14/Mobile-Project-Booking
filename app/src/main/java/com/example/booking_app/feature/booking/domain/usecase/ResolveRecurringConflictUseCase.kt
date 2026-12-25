@@ -42,6 +42,7 @@ class ResolveRecurringConflictUseCase @Inject constructor(
                             slotId.replaceFirst("${session.courtId}_", "${action.newCourtId}_")
                         }
                         session.copy(
+                            isExcluded = false,
                             courtId = action.newCourtId,
                             courtName = action.newCourtName,
                             surfaceType = action.newSurfaceType,

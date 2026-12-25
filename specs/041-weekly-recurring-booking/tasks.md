@@ -164,13 +164,13 @@ US5: Tóm tắt chi phí, cọc 30% và chuyển tiếp sang thanh toán Spec 05
   - `BookingRecurringUiEffect`: `ShowConflictBottomSheet`, `NavigateToConfirmation`, `NavigateToPayment(HoldToPaymentArgs)`, `NavigateBackToGrid`, `ShowToast`, `ShowErrorDialog`.
 - [x] T035 [US1–US5] Cài đặt `BOOKING/ui/recurring/BookingRecurringViewModel.kt`:
   - Xử lý cấu hình chu kỳ và kích hoạt `CheckRecurringAvailabilityUseCase`.
-  - Nhận kết quả xung đột $\rightarrow$ phát `UiEffect.ShowConflictBottomSheet`.
+  - Hiển thị các buổi trùng lịch. Khi người chơi chọn đổi sân, mở BottomSheet liệt kê các sân trống cùng giờ. Bản triển khai dùng sự kiện bấm ở adapter thay cho `UiEffect.ShowConflictBottomSheet`.
   - Cập nhật phương án đổi sân / bỏ buổi và tính lại tổng tiền. Kiểm tra điều kiện chặn $< 4$ buổi.
   - Kích hoạt `CreateRecurringHoldTransactionUseCase` khi sang màn hình xác nhận.
   - Quản lý Ticker Flow đếm ngược 5 phút; tự động gọi `ReleaseRecurringHoldUseCase` nếu chạm 00:00 hoặc người dùng bấm Hủy.
 
 ### 4D. Fragments
-- [x] T036 [US1, US2] Cài đặt `BOOKING/ui/recurring/BookingRecurringConfigFragment.kt` và `BookingRecurringConflictBottomSheet.kt`.
+- [x] T036 [US1, US2] Cài đặt `BOOKING/ui/recurring/BookingRecurringConfigFragment.kt` và bảng đổi sân trong `ConflictResolutionAdapter.kt`.
 - [x] T037 [US3, US4, US5] Cài đặt `BOOKING/ui/recurring/BookingRecurringConfirmFragment.kt`: Quan sát đếm ngược 5 phút, hiển thị danh sách các buổi và nút chuyển sang thanh toán.
 
 **Checkpoint**: Toàn bộ luồng cấu hình, giải quyết xung đột đổi sân và xác nhận giữ chỗ hoạt động mượt mà.
@@ -200,10 +200,10 @@ US5: Tóm tắt chi phí, cọc 30% và chuyển tiếp sang thanh toán Spec 05
   - Kiểm thử chọn thứ, giờ, chu kỳ và tự động sinh buổi.
   - Kiểm thử nhận diện xung đột lịch và cập nhật phương án đổi sân cùng `surfaceType`.
   - Kiểm thử chặn nút tiếp tục khi số buổi hợp lệ $< 4$.
-- [x] T042 [P] Viết Integration Test `TEST/feature/booking/data/RecurringHoldTransactionTest.kt` chạy trên Firebase Emulator:
+- [x] T042 [P] Viết Integration Test `TEST/feature/booking/data/RecurringHoldTransactionTest.kt` (mock) và `firestore-tests/test/recurringHoldTransaction.test.ts` trên Firebase Emulator:
   - Kiểm thử giữ chỗ chu kỳ 12 tuần All-or-Nothing.
   - Kiểm thử rollback khi có 1 slot bất kỳ trong chu kỳ bị người khác giữ trước.
-- [ ] T043 Viết UI Test Espresso `ATEST/feature/booking/BookingRecurringFlowTest.kt`:
+- [x] T043 Viết UI Test Espresso `ATEST/feature/booking/BookingRecurringFlowTest.kt`:
   - Thao tác cấu hình lịch, mở BottomSheet đổi sân, chuyển sang màn hình xác nhận đếm ngược 5 phút.
 - [x] T044 Rà soát checklist chất lượng trong `specs/041-weekly-recurring-booking/checklists/` và chạy toàn bộ unit tests: `./gradlew testDebugUnitTest --tests "com.example.booking_app.feature.booking.*"`.
 
@@ -232,3 +232,7 @@ graph TD
 2. **Data & Infrastructure**: `T018`, `T019`, `T023` có thể triển khai song song với UI.
 3. **UI Layouts & Adapters**: `T024`, `T025`, `T026`, `T027`, `T028`, `T029`, `T030`, `T031`, `T032`, `T033` có thể thiết kế độc lập trước khi ráp vào Fragment và ViewModel.
 4. **Verification Tests**: `T041` và `T042` có thể viết song song sau khi hoàn tất ViewModel và Data Source.
+
+## Đối chiếu ngày 26/12/2026
+
+[Xem kết quả trên Galaxy A54, Emulator và phạm vi chưa nghiệm thu](../../docs/ai-log/AI_log_2.md#mp82).

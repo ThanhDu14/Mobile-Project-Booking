@@ -1,6 +1,8 @@
 package com.example.booking_app.feature.owner.di
 
 import com.example.booking_app.feature.owner.data.ManageSlotBlocksApi
+import com.example.booking_app.feature.owner.data.OwnerRefunds
+import com.example.booking_app.feature.owner.domain.OwnerRefundRepository
 import com.example.booking_app.feature.owner.data.OwnerBookingRepositoryImpl
 import com.example.booking_app.feature.owner.data.BookingCheckInRepositoryImpl
 import com.example.booking_app.feature.owner.data.OwnerDropInRepositoryImpl
@@ -29,6 +31,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class OwnerModule {
+    @Binds
+    abstract fun bindOwnerRefunds(impl: OwnerRefunds): OwnerRefundRepository
+
     @Binds
     @Singleton
     abstract fun bindOwnerOnboardingRepository(impl: OwnerOnboardingDataSource): OwnerOnboardingRepository

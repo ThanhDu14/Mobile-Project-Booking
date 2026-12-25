@@ -44,6 +44,8 @@ Người phụ trách viết bảng trường chi tiết, index, Rules và test 
 | `recurringGroups/{recurringGroupId}` | Nhóm đơn đặt cố định theo tuần | **B** | 04, 05, 06 |
 | `venues/{venueId}/vouchers/{code}` | Voucher của cơ sở | **B** (schema), **D** (tạo) | 05 áp dụng; 11 tạo |
 | `systemVouchers/{code}` | Voucher toàn hệ thống | **B** (schema), **D** (tạo) | 05 áp dụng; 12 tạo |
+| `paymentCodes/{code}`, `sepayTransactions/{sepayId}` | Yêu cầu và đối soát chuyển khoản 🔒 | **B** | 05 |
+| `refunds/{refundId}` | Khoản cần chuyển trả 🔒 | **B & D** | 05, 06, 11 |
 | `reviews/{reviewId}` | Đánh giá sân/buổi vãng lai | **C** | 07, 08; 11 phản hồi |
 | `users/{uid}/favorites/{venueId}` | Sân yêu thích (= theo dõi) | **C** | 07; 10 đọc để gửi khuyến mãi |
 | `dropInSessions/{id}` | Buổi chơi vãng lai | **C** | 08 đọc; 11 tạo |
@@ -104,7 +106,6 @@ Các bảng dưới đây là bản khởi đầu. Người phụ trách hoàn t
 | `accountStatus` 🔒 | String | `ACTIVE`, `LOCKED` |
 | `fcmTokens` | Array\<String> | Chỉ chủ tài khoản ghi |
 | `notificationPrefs` | Map\<String, Boolean> | Theo loại thông báo ở [4.13](#413-usersuidnotificationsid--d) |
-| `walletBalance` 🔒 | Long | Số dư ví giả lập (VND), khởi tạo 0 khi đăng ký. Chỉ Edge Function ghi (nạp ví giả lập, thanh toán, hoàn tiền); không bao giờ âm (spec 050) |
 | `termsAcceptedAt` 🔒 | Timestamp | Bắt buộc khi đăng ký. Chỉ `on-signup` ghi, bằng giờ server |
 | `deletionRequestedAt` 🔒 | Timestamp? | Ghi khi `delete-account` chốt xóa tài khoản. Có giá trị thì `requireUser()` trả `403 ACCOUNT_DELETING` (spec 011) |
 
@@ -147,6 +148,8 @@ Duyệt hồ sơ chạy bằng Edge Function `review-owner-application`: set cus
 
 **Bảng giá `priceRules/{id}`:** `daysOfWeek` (Array\<Int> 1–7), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, VND/giờ, chia hết cho 2.000), `label` (`NORMAL`, `PEAK`, `WEEKEND`). Giá mỗi khung 30 phút = `pricePerHour / 2` (phương án 1.A). Bảng giá áp dụng chung cho mọi sân con của cơ sở. Các rule cùng ngày không được chồng giờ; khung nào không có rule thì không đặt được.
 
+**Tài khoản nhận tiền của cơ sở** · `venues/{venueId}.payoutAccount` là map do chủ sân cập nhật, gồm `bankBin` (chuỗi 6 số), `bankShortName`, `accountNumber` (chuỗi 6–19 số, giữ số 0 đầu) và `accountHolderName` (viết hoa, không dấu). Chỉ dùng dữ liệu thử. Không dùng cho thanh toán thật.
+
 ### 4.4. `slots/{courtId}_{yyyyMMdd}_{HHmm}` — B
 
 Một document cho mỗi khung giờ **đang bị chiếm**. Không có document nghĩa là khung giờ trống.
@@ -156,17 +159,17 @@ Một document cho mỗi khung giờ **đang bị chiếm**. Không có document
 | `venueId`, `courtId` | String | |
 | `date` | String `yyyyMMdd` | Lưới giờ truy vấn theo `venueId` + `date` |
 | `startAt`, `endAt` | Timestamp | |
-| `status` | String | `HOLD` (đơn đang `HOLD`), `BOOKED` (từ khi đơn sang `PENDING`), `BLOCKED` |
-| `bookingId` | String? | Khi `HOLD`/`BOOKED` |
+| `status` | String | `HELD` (đơn đang `HOLD`), `BOOKED` (từ khi đơn sang `PENDING`), `BLOCKED` |
+| `bookingId` | String? | Mã nhóm hoặc đơn khi `HELD`, mã từng buổi khi `BOOKED` |
 | `holdBy` | String? | `uid` người đang giữ |
-| `holdExpiresAt` | Timestamp? | `serverTimestamp + 5 phút`. Đã hết hạn coi như trống |
+| `holdExpiresAt` | Timestamp? | 5 phút khi giữ, 15 phút từ lúc lập lệnh chuyển khoản. Đã hết hạn coi như trống |
 | `blockReason` | String? | `MAINTENANCE`, `EVENT`, `WALK_IN`, `DROP_IN` (khi `BLOCKED`) |
 
 Độ dài khung giờ: **30 phút** (thống nhất đồng bộ giữa B và D theo spec 111/112 và spec 040/041). Mở buổi vãng lai (11) phải ghi `BLOCKED` với `blockReason = DROP_IN` cho các slot của buổi đó, trong transaction.
 
 ### 4.5. `bookings/{bookingId}` — B
 
-`bookingId` = `requestId` (UUID client sinh khi bấm xác nhận) để chống tạo đơn trùng.
+Đơn lẻ dùng mã yêu cầu làm `bookingId`. Đơn chuỗi dùng mã nhóm làm mã yêu cầu thanh toán và lưu từng buổi dưới một `bookingId` riêng.
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
@@ -177,39 +180,55 @@ Một document cho mỗi khung giờ **đang bị chiếm**. Không có document
 | `recurringGroupId` | String? | Các đơn đặt cố định theo tuần dùng chung ID |
 | `status` 🔒 | String | Xem máy trạng thái bên dưới |
 | `subtotal`, `discount`, `total` 🔒 | Long | Tính ở server |
-| `voucherCode` | String? | |
-| `paymentMethod` | String | `AT_VENUE`, `DEPOSIT`, `MOCK_WALLET` |
-| `paymentStatus` 🔒 | String | `UNPAID`, `DEPOSITED`, `PAID`, `REFUNDED` |
-| `depositAmount` 🔒 | Long | |
-| `holdExpiresAt` | Timestamp | |
+| `voucherCode` 🔒 | String? | |
+| `voucherScope` 🔒 | String? | `VENUE`, `SYSTEM`: voucher nằm ở collection nào, dùng khi nhả hoặc chốt |
+| `paymentMethod` 🔒 | String | `AT_VENUE`, `TRANSFER_DEPOSIT`, `TRANSFER_FULL` |
+| `paymentStatus` 🔒 | String | `UNPAID`, `AWAITING_TRANSFER`, `DEPOSITED`, `PAID`, `REFUND_PENDING`, `REFUNDED` |
+| `amountDue` 🔒 | Long | Số phải chuyển (cọc hoặc `total`); 0 với `AT_VENUE` |
+| `depositAmount`, `paidAmount`, `remainingAmount` 🔒 | Long | Giữ nguyên tên đang dùng ở 060/112 |
+| `paymentCode` 🔒 | String? | `SNP` + 8 ký tự; có khi chọn chuyển khoản |
+| `holdExpiresAt` 🔒 | Timestamp | Khi chuyển khoản: `now + 15 phút` |
+| `paidAt`, `sepayTransactionId` 🔒 | Timestamp?, Long? | Ghi khi webhook xác nhận |
 | `qrToken` 🔒 | String | Chuỗi ngẫu nhiên, sinh khi `CONFIRMED` |
 | `checkedInAt` 🔒 | Timestamp? | Ghi khi chủ sân quét QR hoặc nhập mã đặt sân (Edge Function `checkin-booking`); đơn vẫn ở `CONFIRMED` |
 | `completedAt` 🔒 | Timestamp? | Ghi khi đơn chuyển `COMPLETED`; spec 070 tính hạn 7 ngày đánh giá từ mốc này |
 | `pendingAt`, `approvalDeadline` 🔒 | Timestamp? | Ghi khi đơn sang `PENDING`. `approvalDeadline = min(pendingAt + 60 phút, startAt)` |
-| `cancelReason`, `cancelledBy` | String? | `cancelledBy`: `USER`, `OWNER`, `SYSTEM`. Đơn quá hạn duyệt: `REJECTED`, `cancelledBy = SYSTEM`, `cancelReason = "Quá hạn duyệt"` |
-| `cancelledAt`, `refundAmount` 🔒 | Timestamp?, Long? | Thời điểm hủy/từ chối và số tiền đã hoàn vào ví giả lập |
+| `cancelReason`, `cancelledBy`, `rejectionReason`, `rejectedAt` 🔒 | String?, String?, String?, Timestamp? | Hủy bởi `USER` hoặc `OWNER`. Từ chối và quá hạn dùng cặp trường rejection |
+| `cancelledAt`, `refundAmount`, `penaltyAmount`, `fullRefundEligible` 🔒 | Timestamp?, Long?, Long?, Boolean? | Thời điểm hủy, số phải hoàn, số phạt và điều kiện trả lượt voucher |
 | `userDeleted` 🔒 | Boolean? | `true` khi người đặt đã xóa tài khoản; thông tin liên hệ của người đặt bị xóa (`anonymizeBookings`, spec 011). **Chờ B xác nhận** |
 | `rescheduleRequest` | Map? | `newItems`, `status` (`PENDING`, `ACCEPTED`, `DECLINED`) |
+
+**Chuyển `paymentStatus` hợp lệ**:
+
+```
+(chọn tại sân)        ──▶ UNPAID ─(chủ sân thu khi check-in, 112)──▶ PAID
+(tổng = 0)            ──▶ PAID
+(chọn chuyển khoản)   ──▶ AWAITING_TRANSFER ─(webhook đúng tiền)──▶ DEPOSITED | PAID
+                              └─(đổi sang tại sân)──▶ UNPAID
+DEPOSITED | PAID ─(từ chối / quá hạn duyệt / hủy)──▶ REFUND_PENDING ─(chủ sân bấm Đã hoàn)──▶ REFUNDED
+```
+
+Khi xác nhận thu phần còn lại tại sân, `DEPOSITED` chuyển sang `PAID`. Chỉ chuyển sang `REFUND_PENDING` nếu có khoản hoàn dương. Khoản hoàn vì sai số tiền hoặc đến muộn gắn với giao dịch riêng.
 
 **Máy trạng thái đơn:**
 
 ```
 HOLD ──(chọn thanh toán)──▶ PENDING ──(chủ sân duyệt)──▶ CONFIRMED ──(hết giờ, đã check-in)──▶ COMPLETED
   │                           │  └─(chủ sân từ chối)──▶ REJECTED      └──(hết giờ, chưa check-in)─▶ NO_SHOW
-  └─(quá 5 phút)──▶ EXPIRED   └──────────┬──────────────────┘
+  └─(hết hạn giữ)──▶ EXPIRED   └──────────┬──────────────────┘
                                          ▼
                                      CANCELLED (người chơi hủy theo chính sách / chủ sân hủy)
 ```
 
-Check-in tại sân chỉ ghi `checkedInAt`, đơn vẫn ở `CONFIRMED` cho tới khi hết giờ chơi. Khi qua giờ kết thúc muộn nhất trong `items`, `booking-finalize` chuyển đơn sang `COMPLETED` (nếu có `checkedInAt`, đồng thời ghi `completedAt`) hoặc `NO_SHOW` (nếu không có). Đơn đã check-in không hủy được nữa.
+Check-in tại sân chỉ ghi `checkedInAt`, đơn vẫn ở `CONFIRMED` cho tới khi hết giờ chơi. Khi qua giờ kết thúc muộn nhất trong `items`, `complete-bookings` chuyển đơn sang `COMPLETED` (nếu có `checkedInAt`, đồng thời ghi `completedAt`) hoặc `NO_SHOW` (nếu không có). Đơn đã check-in không hủy được nữa.
 
-Đơn `PENDING` quá `approvalDeadline` mà chủ sân chưa duyệt thì `booking-timeout` chuyển sang `REJECTED` và hoàn 100% số tiền đã trả vào ví giả lập (phương án 2.A).
+Đơn quá hạn duyệt chuyển sang `REJECTED`. Nếu đã trả, máy chủ lập khoản hoàn toàn bộ và chờ chủ sân xác nhận.
 
 Mọi chuyển trạng thái khác bị Rules/Edge Functions chặn. Khi đơn sang `EXPIRED`, `REJECTED`, `CANCELLED` thì xóa các document `slots` của đơn trong cùng transaction.
 
 ### 4.5a. `recurringGroups/{recurringGroupId}` — B
 
-Nhóm đơn đặt cố định theo tuần (spec 041). Mỗi buổi là một document `bookings` riêng có `recurringGroupId`; document nhóm chỉ giữ thông tin chung: `userId`, `venueId`, `daysOfWeek`, `startTime`, `endTime`, `startDate`, `endDate`, `totalSessions`, `subtotal`, `discount`, `total`, `depositAmount` 🔒, `paymentMethod`, `paymentStatus` 🔒, `voucherCode`, `createdAt`. Thanh toán một lần cho cả nhóm (spec 050); tiền giảm và tiền cọc được phân bổ xuống từng buổi theo spec 060. Trạng thái từng buổi nằm ở `bookings`, nhóm không có `status` riêng.
+Mỗi buổi là một document `bookings` riêng cùng `userId`, `venueId` và `recurringGroupId`. Nhóm lưu `totalSessions`, `status` (`HOLD` → `DONE` hoặc `EXPIRED`), `holdExpiresAt`, `createdAt`, `updatedAt`, các trường tiền, voucher, phương thức và trạng thái thanh toán ở $4.5. Chuyển khoản lưu thêm `paymentCode`, `paymentSessionIds`, `paidAt` và `sepayTransactionId`. Nhóm lưu số tiền lúc chốt. Mỗi buổi giữ phần giảm giá và tiền cọc theo giá trị, bù phần lẻ từ cuối. Hủy, check-in và hoàn tiền cập nhật từng buổi.
 
 ### 4.6. `venues/{venueId}/vouchers/{code}` & `systemVouchers/{code}` — B & D
 
@@ -217,9 +236,18 @@ Tách 2 collection độc lập (Thống nhất 12/10 phương án 3.B):
 - **Voucher cơ sở**: `venues/{venueId}/vouchers/{code}` (do chủ sân tạo ở spec 111).
 - **Voucher hệ thống**: `systemVouchers/{code}` (do admin tạo ở spec 120).
 
-Cả hai cùng chia sẻ cấu trúc trường: `code`, `type` (`PERCENT`, `FIXED`), `value`, `maxDiscount`, `minOrderTotal` (Long), `validFrom`, `validTo`, `usageLimit`, `usedCount` 🔒, `perUserLimit`, `isActive`. Lượt dùng lưu ở subcollection `redemptions/{bookingId}` (`userId`, `usedAt`) 🔒 bên dưới voucher tương ứng.
+Cả hai cùng chia sẻ cấu trúc trường: `code`, `type` (`PERCENT`, `FIXED`), `value`, `maxDiscount`, `minOrderTotal` (Long), `validFrom`, `validTo`, `usageLimit`, `usedCount` 🔒, `perUserLimit`, `isActive`. Máy chủ ghi `userUsage/{uid}` (`userId`, `count`) và `redemptions/{key}` (`userId`, `status`, `reservedAt`, `usedAt`). Khóa là mã đơn lẻ hoặc mã nhóm. `RESERVED` và `USED` đều chiếm lượt. Khi hết hạn giữ, nhả lượt `RESERVED`. Khi hủy đủ điều kiện hoàn toàn bộ, xóa lượt `USED` và giảm cả hai bộ đếm trong cùng transaction. Với chuỗi, mọi buổi phải thỏa điều kiện.
 
 ID document là chính mã `code` (chữ in hoa). Mã phải duy nhất trên toàn hệ thống, tính cả hai collection; Edge Function tạo voucher kiểm tra bằng collection group query trước khi ghi. Khi người chơi nhập mã, server tìm trong voucher của cơ sở đang đặt trước, rồi tới `systemVouchers`.
+
+### 4.6a. Đối soát và hoàn tiền 🔒
+
+| Đường dẫn | Dữ liệu và quyền |
+|---|---|
+| `paymentCodes/{code}` | Mã SNP + 8 ký tự, đơn hoặc nhóm, người chơi, cơ sở, số cần chuyển, trạng thái `active` và thời gian tạo. Chỉ máy chủ truy cập. |
+| `sepayTransactions/{sepayId}` | ID giao dịch chống trùng, số tiền, chiều giao dịch, nội dung, mã tham chiếu, kết quả đối soát, mã đơn/nhóm và khoản hoàn nếu có. Chỉ máy chủ truy cập. |
+| `refunds/{refundId}` | `refund_{bookingId}` hoặc `refund_sepay_{sepayId}`, `venueId`, `userId`, `bookingId`, `recurringGroupId`, `amount`, `penaltyAmount`, `reason`, `createdAt`, `doneAt`. Người đặt, chủ cơ sở và quản trị viên được đọc. Máy chủ ghi `PENDING` → `DONE`. |
+| `bookingCancellationRequests/{uid}/requests/{requestId}` | Biên nhận hủy chỉ máy chủ đọc/ghi, lưu đích, số buổi, tổng tiền hoàn/phạt và thời điểm. Dùng lại ID với đích khác bị từ chối. |
 
 ### 4.7. `reviews/{reviewId}` — C
 
@@ -323,7 +351,7 @@ Người phụ trách bổ sung vào `firestore.indexes.json` khi viết `plan.m
 | `bookings` | `userId`, `status`, `startAt` | Lịch của tôi (06) |
 | `bookings` | `venueId`, `status`, `startAt` | Duyệt đơn, lịch chủ sân (11) |
 | `bookings` | `status`, `approvalDeadline` | Quét đơn quá hạn duyệt (`booking-timeout`) |
-| `bookings` | `status`, `endAt` | Chuyển `COMPLETED`/`NO_SHOW` (`booking-finalize`) |
+| `bookings` | `status`, `endAt` | Chuyển `COMPLETED`/`NO_SHOW` (`complete-bookings`) |
 | `reviews` | `venueId`, `status`, `createdAt desc` | Chi tiết sân (03) |
 | `dropInSessions` | `status`, `startAt` | Danh sách không lọc (08) |
 | `dropInSessions` | `status`, `districtId`, `startAt` | Lọc khu vực (08) |
@@ -376,7 +404,7 @@ Ký hiệu: R đọc, C tạo, U sửa, D xóa. "Chủ" = người sở hữu do
 | `ownerApplications` | C, R của mình; U khi `REJECTED` (nộp lại) | R của mình | R, duyệt qua Edge Function | Ghi 🔒 |
 | `venues`, `courts`, `priceRules` | R khi `ACTIVE` | CRUD cơ sở của mình (trừ 🔒) | R, khóa | Ghi 🔒 |
 | `slots` | R; C/U chỉ trong transaction đặt sân với `holdBy == uid` | C/D `BLOCKED` cho sân của mình | R | Dọn slot hết hạn |
-| `bookings` | C `HOLD` của mình, R của mình, U → `CANCELLED` theo chính sách | R đơn sân mình, U duyệt/từ chối, check-in qua `checkin-booking` | R | Tính tiền, `EXPIRED`, `COMPLETED`, `NO_SHOW` |
+| `bookings` | C `HOLD` của mình, R của mình, hủy qua Edge Function | R đơn sân mình, U duyệt/từ chối, check-in qua `checkin-booking` | R | Tính tiền, `EXPIRED`, `COMPLETED`, `NO_SHOW` |
 | `recurringGroups` | R của mình | R nhóm thuộc sân mình | R | Ghi toàn bộ |
 | `venues/*/vouchers`, `systemVouchers` | R voucher đang hiệu lực | CRUD voucher sân mình (qua Edge Function kiểm tra mã trùng) | CRUD `systemVouchers` | Ghi `usedCount`, `redemptions` |
 | `reviews` | C qua Edge Function `review` (đơn `COMPLETED` hoặc lượt vãng lai `CHECKED_IN` đã kết thúc), U/D của mình | U `ownerReply` cho sân mình | U `status` | Cập nhật `ratingAvg` |
@@ -418,10 +446,14 @@ Mỗi dòng trên cần ít nhất một test Emulator "được phép" và mộ
 | `delete-account-sweeper` (pg_cron mỗi 5 phút) | Làm tiếp các `accountDeletions` chưa xong, lượt quét cuối sau 65 phút; header `x-cron-secret` | A |
 | `sync-account-email` | Chép email đã xác minh trong token vào `users.email` sau khi đổi email | A |
 | `ai-search-parse` | AI Assistant: kiểm tra lượt dùng và cache, gọi LLM, kiểm tra JSON theo schema, trả bộ lọc (xem [AI-feature.md](../../proposal/AI-feature.md)) | A |
-| `create-booking`, `cancel-booking` | Transaction giữ chỗ/đặt/hủy, tính tiền, áp voucher | B |
+| `booking-payment-confirm`, `booking-payment-transfer` | Chốt đơn tại sân/miễn phí hoặc giữ chỗ 15 phút và tạo mã chuyển khoản | B |
+| `sepay-webhook`, `booking-payment-simulate` | Đối soát theo mã và số tiền, chống lặp. Mô phỏng chỉ trong môi trường thử | B |
+| `player-cancel-booking` | Hủy một đơn hoặc các buổi còn lại, nhả slot, hoàn lượt đủ điều kiện và lập khoản hoàn | B |
+| `owner-cancel-booking`, `owner-reject-booking`, `owner-mark-refunded` | Hủy hoặc từ chối, lập khoản hoàn nếu đã trả. Xác nhận đã hoàn chỉ sau khi chuyển trả | D |
+| `refund-report`, `refund-reminders` | Gửi phản ánh chưa nhận tiền và nhắc khoản hoàn quá hạn | B |
 | `expire-holds` (pg_cron mỗi phút) | Chuyển đơn `HOLD` quá hạn sang `EXPIRED`, xóa slot | B |
-| `booking-timeout` (pg_cron mỗi phút) | Đơn `PENDING` quá `approvalDeadline` → `REJECTED`, hoàn 100% vào ví giả lập, xóa slot, gửi `BOOKING_REJECTED` | D |
-| `booking-finalize` (pg_cron mỗi phút) | Đơn `CONFIRMED` đã qua giờ kết thúc: có `checkedInAt` → `COMPLETED` + `completedAt`; không có → `NO_SHOW` | B |
+| `booking-timeout` (pg_cron mỗi phút) | Đơn `PENDING` quá `approvalDeadline` → `REJECTED`, lập khoản hoàn `APPROVAL_TIMEOUT` nếu đã trả, xóa slot, gửi `BOOKING_REJECTED` | D |
+| `complete-bookings` (pg_cron mỗi phút) | Đơn `CONFIRMED` đã qua giờ kết thúc: có `checkedInAt` → `COMPLETED` + `completedAt`; không có → `NO_SHOW` | B |
 | `checkin-booking` | Chủ sân check-in đơn đặt sân bằng QR hoặc mã đặt sân: kiểm tra quyền, trạng thái, khung giờ cho phép; ghi `checkedInAt`, và `paymentStatus = PAID` khi chủ sân xác nhận đã thu tiền | D |
 | `register-drop-in`, `cancel-drop-in` | Đăng ký/hủy, trả chỗ; vào/rời hàng chờ (081); hủy làm trả chỗ thì đẩy người chờ lên ngay trong cùng transaction | C |
 | `dropin-close` (pg_cron mỗi phút) | Đóng hàng chờ lúc T−30 phút (lượt chờ còn lại → `waitlistEndReason = CLOSED`, gửi `DROPIN_WAITLIST_CLOSED`); chuyển buổi đã qua sang `COMPLETED`; header `x-cron-secret` | C |
@@ -444,7 +476,7 @@ Mỗi dòng trên cần ít nhất một test Emulator "được phép" và mộ
 |---|---|---|
 | 1 | ~~Độ dài một slot: 30 hay 60 phút?~~ Đã chốt 10/10: Cố định **30 phút** toàn hệ thống | B, D |
 | 2 | ~~Đơn có cần chủ sân duyệt không?~~ Đã chốt 12/10: Đơn qua `PENDING` chờ chủ sân duyệt trong 60 phút; quá hạn Server Cron Job tự động hủy và hoàn 100% ví (thỏa thuận 2.A) | B, D |
-| 3 | ~~Chính sách hủy cụ thể~~ Đã chốt 12/10: Mốc 4 giờ cố định; hủy sớm hoàn 100%; hủy trễ mất cọc hoặc phạt 30% ví (hoàn 70%); quá giờ chuyển `NO_SHOW` khóa review (thỏa thuận 5.A) | B |
+| 3 | ~~Chính sách hủy cụ thể~~ Đã chốt 12/10: Mốc 4 giờ cố định; hủy sớm hoàn 100%; hủy trễ mất cọc hoặc phạt 30% tiền trả đủ (hoàn 70%); quá giờ chuyển `NO_SHOW` khóa review (thỏa thuận 5.A) | B |
 | 4 | "Sân yêu thích" và "sân đang theo dõi" có là một không? | C, D |
 | 5 | ~~Có bật gói Blaze không?~~ Đã chốt 05/10: không dùng Blaze; Storage và Functions chuyển sang Supabase | Cả nhóm |
 | 6 | Tìm theo tên bằng `nameKeywords` hay dùng dịch vụ tìm kiếm ngoài? | A |

@@ -24,12 +24,12 @@ Lưu trữ toàn bộ thông tin đơn đặt sân (cả đơn lẻ và từng b
 - `startAt`: `Timestamp` - Thời điểm bắt đầu buổi chơi (chuẩn server)
 - `endAt`: `Timestamp` - Thời điểm kết thúc buổi chơi (chuẩn server)
 - `status`: `String` - Trạng thái đơn: `"HOLD"`, `"PENDING"`, `"CONFIRMED"`, `"COMPLETED"`, `"CANCELLED"`, `"REJECTED"`, `"NO_SHOW"`
-- `subtotalAmount`: `Long` - Tổng tiền gốc trước voucher (VND, cấm âm)
-- `discountAmount`: `Long` - Số tiền được giảm qua voucher (VND)
+- `subtotal`: `Long` - Tổng tiền gốc trước voucher (VND, cấm âm)
+- `discount`: `Long` - Số tiền được giảm qua voucher (VND)
 - `depositAmount`: `Long` - Số tiền cọc quy định (30% hoặc 0đ)
 - `paidAmount`: `Long` - Số tiền người chơi thực tế đã trả trước (VND)
 - `remainingAmount`: `Long` - Số tiền còn lại phải trả tại sân khi check-in (VND)
-- `paymentMethod`: `String` - Phương thức thanh toán: `"AT_VENUE"`, `"DEPOSIT"`, `"MOCK_WALLET"`, `"FREE"`
+- `paymentMethod`: `String` - Phương thức thanh toán: `"AT_VENUE"`, `"TRANSFER_DEPOSIT"`, `"TRANSFER_FULL"`
 - `voucherCode`: `String?` - Mã khuyến mãi đã áp dụng (nếu có)
 - `isRecurring`: `Boolean` - Đơn này có thuộc chuỗi cố định tuần không
 - `recurringGroupId`: `String?` - ID nhóm chuỗi cố định (nếu `isRecurring == true`)
@@ -49,40 +49,14 @@ Lưu trữ toàn bộ thông tin đơn đặt sân (cả đơn lẻ và từng b
 - `updatedAt`: `Timestamp` - Thời điểm cập nhật cuối cùng
 
 ### 1.2. Collection `recurringGroups/{recurringGroupId}`
-Quản lý chuỗi lịch đặt định kỳ dài hạn từ Spec `[041]`.
-- `recurringGroupId`: `String` (Document ID) - Mã chuỗi đặt sân
-- `userId`: `String` - ID người chơi
-- `venueId`: `String` - ID cơ sở
-- `venueName`: `String` - Tên cơ sở
-- `courtId`: `String` - ID sân ưu tiên
-- `courtName`: `String` - Tên sân
-- `startHour`: `String` - Giờ bắt đầu mỗi buổi (`HH:mm`)
-- `endHour`: `String` - Giờ kết thúc mỗi buổi (`HH:mm`)
-- `dayOfWeeks`: `List<Int>` - Các thứ trong tuần (`Calendar.MONDAY` .. `Calendar.SUNDAY`)
-- `totalWeeks`: `Int` - Số tuần đã đặt (4 đến 12 tuần)
-- `totalSessions`: `Int` - Tổng số buổi trong chuỗi
-- `completedSessions`: `Int` - Số buổi đã hoàn thành
-- `cancelledSessions`: `Int` - Số buổi đã bị hủy
-- `subtotalAmount`: `Long` - Tổng tiền toàn chuỗi
-- `paidAmount`: `Long` - Số tiền đã thanh toán (100% hoặc cọc 30%)
-- `paymentMethod`: `String` - `"DEPOSIT"`, `"MOCK_WALLET"`
-- `status`: `String` - `"ACTIVE"`, `"COMPLETED"`, `"CANCELLED"`
-- `bookingIds`: `List<String>` - Danh sách ID các đơn buổi chơi cấu thành chuỗi
-- `createdAt`: `Timestamp`
-- `updatedAt`: `Timestamp`
 
-### 1.3. Subcollection `users/{userId}/walletTransactions/{txId}`
-Lưu trữ lịch sử giao dịch ví giả lập với Document ID tất định chống hoàn tiền trùng lặp (Idempotency).
-- `txId`: `String` - ID giao dịch tất định: `refund_{bookingId}` cho đơn hủy, hoặc UUID cho nạp tiền
-- `userId`: `String`
-- `type`: `String` - `"REFUND"`, `"PAYMENT"`, `"DEPOSIT"`, `"TOP_UP"`
-- `amount`: `Long` - Số tiền biến động (+ hoàn tiền, - thanh toán)
-- `balanceAfter`: `Long` - Số dư ví giả lập sau giao dịch
-- `bookingId`: `String?` - Mã đơn liên kết
-- `description`: `String` - Nội dung diễn giải (ví dụ: "Hoàn tiền hủy đơn BK_1729012345678 (70% do hủy trước giờ chơi < 4 tiếng)")
-- `createdAt`: `Timestamp`
+Đối chiếu [schema thanh toán](../050-payment-voucher/data-model.md) và [CSDL dùng chung](../../docs/design/database/README.md) khi đọc các ví dụ Kotlin cũ bên dưới. Nhóm lưu `userId`, `venueId`, `totalSessions`, tổng tiền, phương thức, trạng thái thanh toán, thông tin giữ chỗ và voucher. Trạng thái nhóm là `HOLD`, `DONE` hoặc `EXPIRED`. Khi đã chốt, truy vấn các đơn theo `recurringGroupId` và `userId`, xác minh đủ số lượng và đúng cơ sở trước khi hiển thị. Thanh toán chuyển khoản lưu `paymentSessionIds` để đối chiếu từng buổi. Không cộng lại tiền thu bổ sung khi check-in vào số đã chuyển cho nhóm.
 
----
+### 1.3. Hoàn tiền và chống gửi lặp
+
+- `refunds/refund_{bookingId}` dùng `amount`, `penaltyAmount`, `reason`, `status`, `userId`, `venueId`, `bookingId` và `recurringGroupId`. Máy chủ tạo một khoản `PENDING` nếu số hoàn dương. Chủ sân xác nhận đã chuyển trả để chuyển sang `DONE`.
+- `bookingCancellationRequests/{uid}/requests/{requestId}` lưu kết quả giao dịch hủy. Khóa dùng lại với đích khác bị từ chối. Client không có quyền đọc hoặc ghi trực tiếp.
+- `fullRefundEligible` lưu điều kiện hoàn toàn bộ từng buổi để xét hoàn lượt voucher chung. Hủy trễ có tiền phạt làm tròn về 0 cũng không trả lượt.
 
 ## 2. Kotlin Data Transfer Objects (Data Layer)
 

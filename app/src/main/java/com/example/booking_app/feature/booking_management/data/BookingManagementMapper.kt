@@ -44,7 +44,7 @@ internal object BookingManagementMapper {
                 PaymentStatus.valueOf(text(data, "paymentStatus")), optionalAmount("refundAmount"), optionalAmount("penaltyAmount")),
             recurringGroupId = data["recurringGroupId"] as? String, qrToken = data["qrToken"] as? String,
             checkedInAtMillis = optionalTime("checkedInAt"), holdExpiresAtMillis = optionalTime("holdExpiresAt"),
-            approvalDeadlineMillis = optionalTime("approvalDeadline"), cancelReason = data["cancelReason"] as? String,
+            approvalDeadlineMillis = optionalTime("approvalDeadline"), cancelReason = data["cancelReason"] as? String ?: data["rejectionReason"] as? String,
             cancelledBy = data["cancelledBy"] as? String, cancelledAtMillis = optionalTime("cancelledAt"),
             completedAtMillis = optionalTime("completedAt"), createdAtMillis = time(data, "createdAt"), updatedAtMillis = time(data, "updatedAt")
         )

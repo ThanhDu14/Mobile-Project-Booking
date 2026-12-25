@@ -94,19 +94,19 @@ Deno.test({name:"owner booking transaction: approve/reject race commits exactly 
   assert(booking?.status==="CONFIRMED" ? slot?.bookingId==="race" : slot===null);
 }});
 
-Deno.test({name:"owner booking transaction: full refund is credited once; unpaid at-venue is never credited",ignore:!local,fn:async()=>{
+Deno.test({name:"owner booking transaction: one manual refund only for a paid order",ignore:!local,fn:async()=>{
   const customer=await seedBooking("refund","CONFIRMED","PAID","MOCK_WALLET");
   const responses=await Promise.all([1,2].map(()=>handleOwnerCancelBooking(request({bookingId:"refund",reason:"Audit"}))));
   assertEquals(responses.map(r=>r.status),[200,200]);
   for(const response of responses) await response.body?.cancel();
-  assertEquals((await fs.get(`users/${customer}`))?.walletBalance,105000);
-  assertEquals((await fs.get("refunds/refund_refund"))?.refundAmount,100000);
+  assertEquals((await fs.get(`users/${customer}`))?.walletBalance,5000);
+  assertEquals((await fs.get("refunds/refund_refund"))?.amount,100000);
   assertEquals(await fs.get("slots/slot-refund"),null);
   const unpaid=await seedBooking("unpaid","CONFIRMED");
   const response=await handleOwnerCancelBooking(request({bookingId:"unpaid",reason:"Audit"}));
   assertEquals(response.status,200);await response.body?.cancel();
   assertEquals((await fs.get(`users/${unpaid}`))?.walletBalance,5000);
-  assertEquals((await fs.get("refunds/refund_unpaid"))?.refundAmount,0);
+  assertEquals(await fs.get("refunds/refund_unpaid"),null);
 }});
 
 Deno.test({name:"owner booking transaction: mismatched slot cannot be deleted or refunded",ignore:!local,fn:async()=>{

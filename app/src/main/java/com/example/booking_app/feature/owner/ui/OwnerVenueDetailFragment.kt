@@ -213,6 +213,12 @@ class OwnerVenueDetailFragment : Fragment(R.layout.fragment_owner_venue_detail) 
             binding.courtSurface.isEnabled = !state.isSubmitting && it.status != "LOCKED"
             binding.addPhoto.isEnabled = !state.isSubmitting && it.status != "LOCKED"
             binding.savePayout.isEnabled = !state.isSubmitting && it.status != "LOCKED"
+            val venueId = it.id
+            binding.pendingRefunds.setOnClickListener {
+                PendingRefundsSheet().apply {
+                    arguments = androidx.core.os.bundleOf("venueId" to venueId)
+                }.show(childFragmentManager, "pendingRefunds")
+            }
             val payout = it.payoutAccount
             binding.payoutStatus.text = payout?.let { account -> getString(R.string.owner_payout_current, account.bankShortName, account.accountNumber) }
                 ?: getString(R.string.owner_payout_none)

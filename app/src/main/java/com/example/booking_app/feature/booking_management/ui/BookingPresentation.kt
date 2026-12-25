@@ -1,5 +1,7 @@
 package com.example.booking_app.feature.booking_management.ui
 
+import com.example.booking_app.core.format.MoneyFormat
+import com.example.booking_app.feature.booking_management.domain.PaymentStatus
 import com.example.booking_app.feature.booking_management.domain.BookingDetail
 import com.example.booking_app.feature.booking_management.domain.BookingFinance
 import com.example.booking_app.feature.booking_management.domain.RefundPolicy
@@ -87,6 +89,15 @@ object BookingPresentation {
 
     /** Chính sách hủy theo đúng phương thức thanh toán của đơn (FR-017 đến FR-020). */
     fun cancellationPolicy(booking: BookingDetail, formatTime: (Long) -> String): String {
+        val amount = booking.finance.refundAmount?.let { " ${MoneyFormat.vnd(it)}" }.orEmpty()
+        when (booking.finance.paymentStatus) {
+            PaymentStatus.REFUND_PENDING -> return "Chờ chủ sân hoàn tiền$amount."
+            PaymentStatus.REFUNDED -> return "Chủ sân đã xác nhận hoàn tiền$amount."
+            else -> Unit
+        }
+        if (booking.status in setOf(RefundPolicy.Status.REJECTED, RefundPolicy.Status.CANCELLED)) {
+            return "Không phát sinh khoản hoàn tiền."
+        }
         if (booking.status == RefundPolicy.Status.PENDING) {
             return "Chính sách hủy: đơn chưa được duyệt, hủy trước giờ chơi được hoàn 100% số tiền đã trả."
         }
@@ -99,7 +110,7 @@ object BookingPresentation {
                     "Hủy sau mốc đó mất tiền cọc. Chủ sân hoàn tiền bằng chuyển khoản. Đơn đã check-in không hủy được."
             RefundPolicy.PaymentMethod.TRANSFER_FULL ->
                 "Chính sách hủy: hủy trước $deadline hôm chơi (từ 4 giờ trở lên) được hoàn 100%. " +
-                    "Hủy sau mốc đó phạt 30%, hoàn 70%. Chủ sân hoàn tiền bằng chuyển khoản. Đơn đã check-in không hủy được."
+                    "Hủy sau mốc đó phạt 30% làm tròn xuống nghìn đồng, hoàn phần còn lại. Chủ sân hoàn tiền bằng chuyển khoản. Đơn đã check-in không hủy được."
         }
     }
 }

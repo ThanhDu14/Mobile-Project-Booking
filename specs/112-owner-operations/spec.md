@@ -230,3 +230,7 @@ Khi người chơi đến sân, owner quét mã QR trên đơn đặt sân (spec
 - `specs/111-owner-venue-setup/spec.md` đã xác định `DROP_IN` là loại `blockReason` thuộc spec vận hành và việc ghi slot phải khớp mô hình 30 phút. Không thấy mâu thuẫn; spec này giữ nguyên quy tắc đó.
 - Đã đối chiếu với spec 040, 041, 050, 060, 080, 081, 100, 111, 120 ngày 2026-10-13.
 - Quyết định bổ sung 2026-11-21: check-in drop-in dùng cửa sổ từ 30 phút trước `startAt` đến trước `endAt`; thời gian và quyền được kiểm tra lại trong transaction server. Áp dụng cho QR và mã vé chữ, giữ nguyên status/counters/schema của 080/081.
+
+## Hoàn tiền thủ công · 050/T059–T060
+
+Từ chi tiết cơ sở, chủ sân mở **Cần hoàn tiền** để xem các khoản `PENDING` theo `venueId`. Mỗi dòng có số tiền, mã người chơi, mã hoàn và lý do. Khi từ chối, hủy hoặc quá hạn duyệt, máy chủ tạo khoản hoàn nếu đã thu tiền, đưa đơn về `REFUND_PENDING` và nhả slot. Chỉ sau khi chuyển trả, chủ sân chọn **Đã hoàn tiền** và xác nhận. `owner-mark-refunded` kiểm tra quyền, chuyển khoản hoàn sang `DONE` và cập nhật đơn tương ứng thành `REFUNDED`. Gọi lại không chuyển tiền hoặc ghi thêm. Khoản chuyển muộn/sai số tiền được đối soát riêng.

@@ -81,6 +81,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 77 | 2026-12-25 | [DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54](#mp77) | 02 |
 | 80 | 2026-12-26 | [Sửa P0 thanh toán chuỗi 041 → 050 → 060](#mp80) | 04, 05, 06 |
 | 81 | 2026-12-26 | [Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi](#mp81) | 04, 05, 06 |
+| 82 | 2026-12-26 | [Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060](#mp82) | 04, 05, 06 |
 
 
 
@@ -3304,3 +3305,34 @@ Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex để tách thay đổi th
 
 - Theo checkbox, 041 đạt 43/44, 050 đạt 57/69 và 060 đạt 43/48. Tổng 143/161, còn 18. Mục mới tích so với main là 060/T046 về [khóa redemption theo nhóm](../../specs/050-payment-voucher/data-model.md#L83-L88), đã có [kiểm thử voucher](../../supabase/functions/_shared/payment-voucher.test.ts). Việc hoàn lượt đã dùng khi hủy nhóm vẫn thuộc T021.
 - Trong 10 mục P0 liên quan trực tiếp từ giữ chỗ đến đọc lịch, đã xử lý các phát hiện ở 041/T015, T017, T019, T021, T037, T040 và 060/T018, T045. Các ô này đã được tích trước khi sửa. 041/T035 còn thiếu hiệu ứng mở bảng xử lý xung đột theo đặc tả. 041/T042 đã có rollback trên Emulator khi trùng mã giữ khác của cùng người. Ca người chơi khác giữ ô giữa chuỗi mới kiểm tra bằng mock.
+
+---
+
+<a id="mp82"></a>
+## Mục 82. Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060
+
+Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex để rà soát 18 task còn mở trên nhánh `fix/041-050-060-recurring-payment-p0` của PR #98, kiểm thử bằng điện thoại đã kết nối và giữ nguyên production. Nhóm đồng ý làm rõ quy định sandbox và yêu cầu PR riêng, chưa merge.
+
+### Các thay đổi
+
+- **041/T043** · Từ cấu hình tuần, người chơi có thể chọn sân thay thế trong BottomSheet. Chọn lại một buổi đã bỏ sẽ đưa buổi đó trở lại danh sách giữ chỗ và tổng tiền. Bổ sung ca 12 tuần, 24 slot có người khác giữ một slot tuần thứ sáu. Khi xung đột, cả giao dịch bị hủy và lượt giữ trước được bảo toàn.
+- **050/T059–T061** · Khi chủ sân từ chối, hủy hoặc quá hạn duyệt, máy chủ ghi khoản hoàn `PENDING` nếu đã nhận tiền. Không cộng ví. Chủ sân xem các khoản theo cơ sở và xác nhận sau khi chuyển trả. Xác nhận khoản chuyển sai số tiền không được chốt nhầm khoản hoàn do hủy. Đã đối chiếu form tài khoản nhận tiền có sẵn (5/5 ca `OwnerPayoutAccountTest` qua) và cập nhật spec 111, 112.
+- **050/T062–T065, T069** · Cập nhật [schema](../design/database/README.md), [wireframe](../../specs/050-payment-voucher/ui/README.md) và bỏ API xác nhận đơn cũ khỏi ứng dụng. Chỉ giữ bộ dựng dữ liệu cũ trong nguồn test. [PR #99](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/99) ở `8bccc98e` chỉ sửa Constitution VI phiên bản 1.2.1, chưa merge. Đã đối chiếu mục 45–51 của [AI_log_1](AI_log_1.md) về các đợt `/speckit-implement` của thành viên A. Lần này ghi riêng vào nhật ký của B.
+- **060/T021, T028, T037** · Mở danh sách từ chi tiết đơn, hủy riêng hoặc hủy các buổi còn đủ điều kiện. Máy chủ kiểm tra chủ đơn, tổng nhóm, tiền từng buổi, thời điểm và slot. Trong cùng transaction, ghi trạng thái hủy, nhả slot, lập khoản hoàn, trả lượt voucher đủ điều kiện và lưu biên nhận theo UID và mã yêu cầu. Hủy một phần hoặc từng có buổi hủy trễ không trả voucher chung.
+- **060/T042, T047** · Kiểm tra gửi lặp, tranh chấp với duyệt/check-in, mốc 240 phút và trước mốc 1 ms, buổi đã chơi, sai chủ slot, sai phân bổ, sai redemption và rollback. Trả đủ hủy trễ phạt 30% làm tròn xuống nghìn đồng, cọc trễ mất cọc. Check-in nhận cả `TRANSFER_DEPOSIT` và yêu cầu xác nhận thu phần còn lại. Đối chiếu luồng `complete-bookings` và chặn đánh giá `NO_SHOW` ở 070.
+
+### Bằng chứng tại máy
+
+- Firebase Auth/Firestore Emulator với dự án demo và Supabase Storage cục bộ biệt lập. Deno chạy với `--cached-only --no-lock --no-check` và giới hạn kết nối ở localhost, **929/929** qua. Chạy riêng `deno check` cho các handler và test đã sửa. Hai ca tạo chuỗi bốn buổi 120.000 đ, trả đủ 480.000 đ hoặc cọc 144.000 đ, mô phỏng thanh toán hai lần, duyệt một buổi, hủy cả nhóm rồi xác nhận từng khoản hoàn. Gọi lại không tạo khoản hoàn mới.
+- Vitest chạy toàn bộ trên Firestore Emulator, **373/373** qua, không bỏ qua ca nào. Trong đó có 20 ca Rules thanh toán, 7 ca giữ chuỗi, 12 ca thiết lập cơ sở và 13 ca đánh giá. Dùng cổng riêng cho Emulator để tránh ảnh hưởng dự án khác.
+- **050/T067** · Trước mỗi lần chạy Gradle kiểm tra CPU, RAM và swap. Giới hạn hai lõi, một worker, heap 1.800 MB và ưu tiên thấp. Chạy `:app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug`. Kết quả XML có **1.972/1.972** JVM qua, không bỏ qua, gồm 137 ca booking, 63 ca payment và 77 ca booking_management. Đã khai báo phụ thuộc của hai tác vụ Lint vào `prepareFeature120DeviceTests` khi dùng bộ nguồn kiểm thử cục bộ. Build thành công. Lint có **0 lỗi, 947 cảnh báo** toàn ứng dụng, kể cả cảnh báo về chuỗi hiển thị viết trực tiếp ở hai bảng mới.
+- **041/T043, 050/T060, T066, 060/T037** · Galaxy A54 (SM-A546E, Android 14), **5/5 ca qua hai lần liên tiếp** (9,427 giây và 8,904 giây). Dùng bản debug riêng với `-PadminLocalAppId=true -PadminFeature120Only=true -PadminTestRunner=com.example.booking_app.feature.admin.AdminLocalTestRunner`, Firebase demo và kho dữ liệu thử. Dùng init script cục bộ đặt `defaultConfig.testApplicationId` thành `com.example.booking_app.booking98.test` để tránh ghi đè gói test có chữ ký khác. Gói ứng dụng chính không thay đổi.
+  - `BookingRecurringFlowTest` chọn thứ Hai tuần tới, gặp xung đột buổi thứ hai, đổi sang sân B, giữ tám buổi rồi kiểm tra đồng hồ bắt đầu ở 05:00 hoặc 04:5x.
+  - `PaymentScreensTest` dựng ba màn thanh toán, chuyển khoản và phiếu ở 360/600 dp, sáng và tối. Kiểm tra nhãn QR và kích thước vùng chạm của các thành phần có ID. Đã sửa năm trường sao chép ở màn chuyển khoản có chiều cao dưới 48 dp. `MyBookingsScreensUiTest` kiểm tra các màn lịch và thao tác chính. Cấu hình 600 dp được mô phỏng trên điện thoại, chưa thử trên máy tính bảng thật.
+  - `CancellationSheetsTest` kiểm tra lý do bắt buộc, bỏ qua buổi đã check-in, gửi đúng mã nhóm, hiển thị chờ hoàn, yêu cầu xác nhận và tải lại danh sách sau khi chủ sân đánh dấu đã hoàn. Lần chạy đầu Espresso chọn nhầm cửa sổ. Đã chọn riêng hộp thoại và kích hoạt nút hiển thị qua `ACTION_CLICK` của Android. Hai ca này chưa kiểm tra thao tác chạm bằng tay hay TalkBack.
+
+### Phạm vi còn lại
+
+- 041 đạt 44/44, 050 đạt 67/69, 060 đạt 48/48 theo checklist triển khai. Đã xử lý thêm 16/18 mục, tổng 159/161. T063 được tính ở mức đã soạn và mở PR theo xác nhận của nhóm. [PR #99](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/99) có 3/3 job thành công cho thay đổi quy định, chưa merge. Mã thanh toán, kiểm thử và mục 82 thuộc [PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98). Các mục 78 và 79 thuộc đợt tài liệu riêng.
+- **050/T049** chờ phiên SePay Test mode của nhóm để đối chiếu webhook, mã thanh toán, secret, triển khai đồng bộ sáu function và chạy các kịch bản 2–4 trên cloud theo [quickstart](../../specs/050-payment-voucher/quickstart.md). Tên secret có sẵn chưa xác minh được cấu hình thực tế.
+- **050/T068** còn 10 kịch bản thủ công trên Android Emulator kết nối môi trường cloud với SePay Test mode. Các bài trên điện thoại dùng dữ liệu thử và các bài backend chạy riêng trên Emulator. Chưa kiểm chứng toàn tuyến từ điện thoại đến webhook. Không triển khai production, không chạy SePay Live hoặc chuyển tiền thật.

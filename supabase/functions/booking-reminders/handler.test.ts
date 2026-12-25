@@ -49,7 +49,12 @@ for (const decision of ["APPROVE", "REJECT", "CANCEL"] as const) T(`W1 ${decisio
   await fs.commit([fs.updateWrite(`users/${uid}`, { fcmTokens: [`fake-${uid}`] })]);
   await runDeliveryWorker(fs, async () => ({ kind: "retry" }));
   assertEquals((await inbox(uid)).length, 1);
-  if (decision !== "APPROVE") assertEquals((await fs.get(`users/${uid}`))?.walletBalance, 105000);
+  if (decision !== "APPROVE") {
+    const refund = await fs.get(`refunds/refund_${id}`);
+    assertEquals([refund?.amount, refund?.status, refund?.reason], [100000, "PENDING", decision === "REJECT" ? "REJECTED" : "CANCELLED"]);
+    assertEquals((await fs.get(`bookings/${id}`))?.paymentStatus, "REFUND_PENDING");
+    assertEquals((await fs.get(`users/${uid}`))?.walletBalance, 5000);
+  }
 });
 T("W1 timeout refunds once, uses REJECTED and survives replay", async () => {
   const id = `${prefix}-timeout`, uid = await seed(id, "PENDING");
@@ -59,7 +64,7 @@ T("W1 timeout refunds once, uses REJECTED and survives replay", async () => {
     assertEquals(r.status, 200); await r.body?.cancel();
   }
   const rows = await inbox(uid); assertEquals(rows.length, 1); assertEquals(rows[0].data.type, "BOOKING_REJECTED");
-  assert(rows[0].data.body!.toString().includes("100000")); assertEquals((await fs.get(`users/${uid}`))?.walletBalance, 105000);
+  assert(rows[0].data.body!.toString().includes("100000")); assertEquals((await fs.get(`users/${uid}`))?.walletBalance, 5000);
 });
 T("player self-cancel creates no own notification or delivery on replay", async () => {
   const id = `${prefix}-self`, uid = await seed(id, "PENDING");

@@ -51,7 +51,9 @@ async function mark(
 
   const writes: Write[] = [updateWrite(`refunds/${refundId}`, { status: "DONE", doneAt: now })];
   // Tiền về muộn/sai số tiền không đổi trạng thái thanh toán của đơn, chỉ khoản đơn đang chờ hoàn mới sang REFUNDED.
-  const flip = path != null && booking?.paymentStatus === "REFUND_PENDING";
+  const flip = path != null && refund.sepayTransactionId == null &&
+    refund.reason !== "LATE_TRANSFER" && refund.reason !== "AMOUNT_MISMATCH" &&
+    booking?.paymentStatus === "REFUND_PENDING";
   if (flip) writes.push(updateWrite(path!, { paymentStatus: "REFUNDED", updatedAt: now }));
   return { result: { refundId, status: "DONE", bookingPaymentStatus: flip ? "REFUNDED" : null }, writes };
 }

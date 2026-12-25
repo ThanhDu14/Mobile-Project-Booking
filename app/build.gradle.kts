@@ -68,8 +68,11 @@ android {
             }
             sourceSets.getByName("androidTest").kotlin.srcDir(stagedSources)
             tasks.configureEach {
-                if (name == "compileDebugAndroidTestKotlin" || name == "kspDebugAndroidTestKotlin") {
-                    dependsOn(feature120Sources)
+                // Lint also reads the staged Android test sources, even without compiling them.
+                when (name) {
+                    "compileDebugAndroidTestKotlin", "kspDebugAndroidTestKotlin",
+                    "generateDebugAndroidTestLintModel", "lintAnalyzeDebugAndroidTest" ->
+                        dependsOn(feature120Sources)
                 }
             }
         } else {

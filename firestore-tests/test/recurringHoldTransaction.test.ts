@@ -30,8 +30,9 @@ afterAll(async () => {
 });
 
 describe('T042: Recurring Hold Transaction End-to-End on Firestore Emulator', () => {
-  for (const conflict of [false, true]) {
-    it(`12 weeks, 24 slots, same player · ${conflict ? 'active hold in week 6 rolls back all writes' : 'atomic success'}`, async () => {
+  for (const holder of [null, 'player1', 'player2']) {
+    const conflict = holder !== null;
+    it(`12 weeks, 24 slots, ${holder ?? 'free'} · ${conflict ? 'active hold in week 6 rolls back all writes' : 'atomic success'}`, async () => {
       const fs = player();
       const holdExpiresAt = Timestamp.fromMillis(Date.now() + 240_000);
       const group = doc(fs, 'recurringGroups/chain');
@@ -43,7 +44,7 @@ describe('T042: Recurring Hold Transaction End-to-End on Firestore Emulator', ()
       }));
       const hold = { status: 'HELD', holdBy: 'player1', holdExpiresAt, bookingId: group.id };
       const busy = rows[5].slots[1];
-      if (conflict) await setDoc(busy, { ...hold, bookingId: 'another-group' });
+      if (holder) await setDoc(doc(otherPlayer(holder), busy.path), { ...hold, holdBy: holder, bookingId: 'another-group' });
 
       const create = runTransaction(fs, async tx => {
         tx.set(group, { userId: 'player1', venueId: 'demo-venue-01', status: 'HOLD', totalSessions: 12, holdExpiresAt });
@@ -62,7 +63,9 @@ describe('T042: Recurring Hold Transaction End-to-End on Firestore Emulator', ()
         expect((await getDoc(row.booking)).exists()).toBe(!conflict);
         for (const slot of row.slots) {
           const expected = conflict ? (slot.id === busy.id ? 'another-group' : undefined) : group.id;
-          expect((await getDoc(slot)).data()?.bookingId).toBe(expected);
+          const data = (await getDoc(slot)).data();
+          expect(data?.bookingId).toBe(expected);
+          if (holder && slot.id === busy.id) expect(data?.holdBy).toBe(holder);
         }
       }
     });

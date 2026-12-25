@@ -1,3 +1,5 @@
+import { paidByPlayer, returnAfterRejection } from "./cancellation.ts";
+import { refundCreateWrite, refundIdFor } from "./refunds.ts";
 import { HttpError, errorResponse, verifyIdToken, type VerifiedToken } from "./auth.ts";
 import * as fs from "./firestore.ts";
 import { prepareNotification } from "./notification-enqueue.ts";
@@ -35,7 +37,10 @@ export async function ownerBookingCommand(req:Request,decision:Decision,deps:Own
       if(!booking || booking.venueId!==venueId) throw new HttpError(404,"NOT_FOUND","Không tìm thấy đơn đặt trong cơ sở");
       const ledgerPath=`refunds/refund_${bookingId}`;
       const ledger=decision!=="APPROVE" ? await tx.get(ledgerPath) : null;
-      if(decision==="CANCEL" && booking.status==="CANCELLED" && ledger) return {success:true,bookingId,status:"CANCELLED",refundAmount:money(ledger.refundAmount)};
+      if((decision==="CANCEL" && booking.status==="CANCELLED" && booking.cancelledBy==="OWNER") ||
+        (decision==="REJECT" && booking.status==="REJECTED" && booking.rejectedBy==="OWNER")) {
+        return {success:true,bookingId,status:booking.status,refundAmount:money(booking.refundAmount)};
+      }
       const required=decision==="CANCEL"?"CONFIRMED":"PENDING";
       if(booking.status!==required) throw new HttpError(409,"INVALID_BOOKING_STATUS","Trạng thái đơn đã thay đổi. Hãy tải lại.");
       const now=Date.now();
@@ -57,18 +62,12 @@ export async function ownerBookingCommand(req:Request,decision:Decision,deps:Own
         }
       }
       let refundAmount=0;
-      let customer:Record<string,unknown>|null=null;
+
       const customerId=typeof booking.userId==="string" ? booking.userId : "";
       if(!customerId || customerId.includes("/")) throw new HttpError(409,"INVALID_CUSTOMER","Đơn thiếu thông tin người đặt");
       if(decision!=="APPROVE") {
         if(ledger) throw new HttpError(409,"REFUND_CONFLICT","Đơn đã có bản ghi hoàn tiền, hãy tải lại");
-        refundAmount=booking.paymentStatus==="PAID" ? money(booking.paidAmount ?? booking.total) :
-          booking.paymentStatus==="DEPOSITED" ? money(booking.paidAmount ?? booking.depositAmount) : 0;
-        if(booking.paymentMethod==="AT_VENUE" && booking.paymentStatus!=="PAID") refundAmount=0;
-        if(refundAmount>0) {
-          customer=await tx.get(`users/${customerId}`);
-          if(!customer) throw new HttpError(409,"REFUND_UNAVAILABLE","Không tìm thấy ví người đặt để hoàn tiền");
-        }
+        refundAmount=paidByPlayer(booking);
       }
       const at=new Date(now);
       const notificationWrites = await prepareNotification(tx, "booking", JSON.stringify([bookingId,
@@ -76,19 +75,23 @@ export async function ownerBookingCommand(req:Request,decision:Decision,deps:Own
         customerId, crypto.randomUUID(), {
           type:decision==="APPROVE"?"BOOKING_CONFIRMED":decision==="REJECT"?"BOOKING_REJECTED":"BOOKING_CANCELLED",
           title:decision==="APPROVE"?"Đơn đặt đã được xác nhận":"Đơn đặt đã được từ chối hoặc hủy",
-          body:decision==="APPROVE"?"Chủ sân đã duyệt đơn của bạn.":`${reason}. Đã hoàn ${refundAmount} đ vào ví.`,
+          body:decision==="APPROVE"?"Chủ sân đã duyệt đơn của bạn.":refundAmount>0?`${reason}. Chờ chủ sân hoàn ${refundAmount} đ.`:reason,
           data:{bookingId,venueId},
         }, at);
       const status=decision==="APPROVE"?"CONFIRMED":decision==="REJECT"?"REJECTED":"CANCELLED";
       const fields:Record<string,unknown>={status,updatedAt:at};
       if(decision==="APPROVE") { fields.qrToken=crypto.randomUUID();fields.confirmedAt=at; }
       else {
-        Object.assign(fields,{refundAmount,refundStatus:"COMPLETED",...(refundAmount>0?{paymentStatus:"REFUNDED"}:{})});
-        if(decision==="REJECT") Object.assign(fields,{rejectedAt:at,rejectionReason:reason});
+        Object.assign(fields,{refundAmount,fullRefundEligible:true,penaltyAmount:0,...(refundAmount>0?{paymentStatus:"REFUND_PENDING"}:{})});
+        if(decision==="REJECT") Object.assign(fields,{rejectedBy:"OWNER",rejectedAt:at,rejectionReason:reason});
         else Object.assign(fields,{cancelledAt:at,cancelReason:reason,cancelledBy:"OWNER"});
         for(const id of slotIds) tx.write(fs.deleteWrite(`slots/${id}`,true));
-        if(customer) tx.write(fs.updateWrite(`users/${customerId}`,{walletBalance:money(customer.walletBalance)+refundAmount,updatedAt:at}));
-        tx.write(fs.createWrite(ledgerPath,{bookingId,userId:customerId,requestId:`owner_${decision}_${bookingId}`,refundAmount,penaltyAmount:0,createdAt:at}));
+        for(const write of await returnAfterRejection(tx,bookingId,booking)) tx.write(write);
+        if(refundAmount>0) tx.write(refundCreateWrite({
+          id:refundIdFor({bookingId}),bookingId,userId:customerId,venueId,amount:refundAmount,
+          recurringGroupId:typeof booking.recurringGroupId==="string"?booking.recurringGroupId:null,
+          penaltyAmount:0,reason:decision==="REJECT"?"REJECTED":"CANCELLED",
+        }));
       }
       tx.write(fs.updateWrite(path,fields));
       for (const write of notificationWrites) tx.write(write);

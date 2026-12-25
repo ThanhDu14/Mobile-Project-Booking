@@ -135,7 +135,14 @@ export function commitWrites(ref: VoucherRef, key: string, redemption: Redemptio
 
 /** Nhả lượt đang giữ: giảm hai bộ đếm, xóa redemption. Chỉ nhả `RESERVED`; lượt `USED` giữ nguyên. */
 export function releaseWrites(ref: VoucherRef, key: string, redemption: Redemption | null): Write[] {
-  if (redemption?.status !== "RESERVED") return [];
+  return redemption?.status === "RESERVED" ? removeRedemption(ref, key, redemption) : [];
+}
+
+export function returnUsedWrites(ref: VoucherRef, key: string, redemption: Redemption): Write[] {
+  return redemption.status === "USED" ? removeRedemption(ref, key, redemption) : [];
+}
+
+function removeRedemption(ref: VoucherRef, key: string, redemption: Redemption): Write[] {
   const base = voucherPath(ref);
   return [
     incrementWrite(base, "usedCount", -1, true),

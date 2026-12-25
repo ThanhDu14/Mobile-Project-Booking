@@ -109,4 +109,16 @@ class ResolveRecurringConflictUseCaseTest {
         val error = result as ConflictResolutionResult.ErrorLessThanMinSessions
         assertEquals(3, error.validCount)
     }
+
+    @Test
+    fun changeCourtRestoresAnExcludedSessionToTheHoldAndPrice() {
+        val rows = createDummySessions(5, conflictIndex = 2)
+        val date = rows[1].date
+        val skipped = useCase(rows, date, ConflictAction.SkipSession) as ConflictResolutionResult.Success
+        val restored = useCase(skipped.updatedSessions, date, ConflictAction.ChangeCourt("court-02", "Sân 2", "PU"))
+            as ConflictResolutionResult.Success
+        assertTrue(restored.updatedSessions[1].isIncluded)
+        assertEquals(5, restored.summary.totalSessions)
+        assertEquals(1_000_000L, restored.summary.subtotalAmount)
+    }
 }

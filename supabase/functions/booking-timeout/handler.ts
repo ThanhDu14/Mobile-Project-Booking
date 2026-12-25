@@ -1,14 +1,16 @@
+import { paidByPlayer, returnAfterRejection } from "../_shared/cancellation.ts";
+import { refundCreateWrite, refundIdFor } from "../_shared/refunds.ts";
 import { errorResponse, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { prepareNotification } from "../_shared/notification-enqueue.ts";
-import { createWrite, deleteWrite, encodeValue, updateWrite, type Write } from "../_shared/firestore.ts";
+import { deleteWrite, updateWrite, type Write } from "../_shared/firestore.ts";
 
 /**
  * Chuyển đơn PENDING quá hạn duyệt sang REJECTED (spec 060 FR-005, Clarifications 2026-10-12).
  *
  * Chủ sân không duyệt hay từ chối được sau approvalDeadline (owner-booking-command trả DEADLINE_EXPIRED),
  * nên thiếu job này thì đơn kẹt PENDING vĩnh viễn và giữ chỗ sân. Mỗi đơn chạy trong một transaction:
- * nhả slot BOOKED của chính đơn, hoàn tiền đã trả (nếu có) vào ví, ghi bản ghi hoàn tiền và thông báo.
+ * nhả slot BOOKED của chính đơn, ghi bản ghi hoàn tiền và thông báo.
  */
 export interface BookingTimeoutDeps {
   firestore?: Pick<typeof defaultFirestore, "query" | "runTransaction">;
@@ -34,16 +36,6 @@ function millis(value: unknown): number | null {
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
-}
-
-const money = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
-
-/** Số tiền người chơi thực đã trả, cùng quy tắc với owner-booking-command khi từ chối. */
-function paidByPlayer(booking: Record<string, unknown>): number {
-  if (booking.paymentMethod === "AT_VENUE" && booking.paymentStatus !== "PAID") return 0;
-  if (booking.paymentStatus === "PAID") return money(booking.paidAmount ?? booking.total);
-  if (booking.paymentStatus === "DEPOSITED") return money(booking.paidAmount ?? booking.depositAmount);
-  return 0;
 }
 
 function slotIdsOf(booking: Record<string, unknown>): string[] {
@@ -96,47 +88,44 @@ export async function handleBookingTimeout(req: Request, injected: BookingTimeou
 
         const ledgerPath = `refunds/refund_${doc.id}`;
         const ledger = await tx.get(ledgerPath);
+        // A pre-existing refund on an otherwise pending booking needs reconciliation.
+        if (ledger) return { result: false, writes: [] };
         const ownedSlots: string[] = [];
         for (const id of slotIdsOf(current)) {
           const slot = await tx.get(`slots/${id}`);
           if (slot?.status === "BOOKED" && slot.bookingId === doc.id) ownedSlots.push(id);
         }
 
-        const refundAmount = ledger ? 0 : paidByPlayer(current);
+        const refundAmount = paidByPlayer(current);
         const bookingUpdate: Record<string, unknown> = {
           status: "REJECTED",
           rejectedAt: now,
           rejectionReason: TIMEOUT_REASON,
           refundAmount,
-          refundStatus: "COMPLETED",
+          fullRefundEligible: true,
+          penaltyAmount: 0,
           updatedAt: now,
         };
-        if (refundAmount > 0) bookingUpdate.paymentStatus = "REFUNDED";
+        if (refundAmount > 0) bookingUpdate.paymentStatus = "REFUND_PENDING";
 
         const writes: Write[] = [
           updateWrite(bookingPath, bookingUpdate),
           ...ownedSlots.map((id) => deleteWrite(`slots/${id}`, false)),
         ];
+        writes.push(...await returnAfterRejection(tx, doc.id, current));
         if (refundAmount > 0) {
-          const wallet = updateWrite(`users/${userId}`, { updatedAt: now });
-          wallet.updateTransforms = [{ fieldPath: "walletBalance", increment: encodeValue(refundAmount) }];
-          writes.push(
-            wallet,
-            createWrite(ledgerPath, {
-              bookingId: doc.id,
-              userId,
-              requestId: `timeout_${doc.id}`,
-              refundAmount,
-              penaltyAmount: 0,
-              createdAt: now,
-            }),
-          );
+          writes.push(refundCreateWrite({
+            id: refundIdFor({ bookingId: doc.id }), bookingId: doc.id, userId,
+            recurringGroupId: typeof current.recurringGroupId === "string" ? current.recurringGroupId : null,
+            venueId: typeof current.venueId === "string" ? current.venueId : "",
+            amount: refundAmount, penaltyAmount: 0, reason: "APPROVAL_TIMEOUT",
+          }));
         }
         writes.push(...await prepareNotification(tx, "booking", JSON.stringify([doc.id, "BOOKING_REJECTED"]), userId, crypto.randomUUID(), {
           type: "BOOKING_REJECTED",
           title: "Đơn đặt chưa được duyệt",
           body: refundAmount > 0
-            ? `${TIMEOUT_REASON}. Đã hoàn ${refundAmount} đ vào ví.`
+            ? `${TIMEOUT_REASON}. Chờ chủ sân hoàn ${refundAmount} đ.`
             : `${TIMEOUT_REASON}. Khung giờ đã được mở lại, bạn có thể đặt sân khác.`,
           data: { bookingId: doc.id, venueId: typeof current.venueId === "string" ? current.venueId : null },
         }, now));
