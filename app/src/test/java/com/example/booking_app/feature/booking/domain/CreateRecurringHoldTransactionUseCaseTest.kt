@@ -108,53 +108,24 @@ class CreateRecurringHoldTransactionUseCaseTest {
     }
 
     @Test
-    fun transactionWrites_500Writes_passesGuard() = runTest {
-        // 1 group + 50 sessions + 449 slots = 500 writes
-        val sessions = (1..50).map { i ->
-            val slotCount = if (i == 1) 449 - 49 else 1 // session 1 has 401 slots, remaining 49 have 1 slot each = 449 slots
-            val slots = (1..slotCount).map { s -> "c1_${i}_$s" }
-            RecurringSession(
+    fun transactionBudgetIncludesReadsAndRejectsDuplicateSlots() = runTest {
+        // 3 + 56 buổi + 2 × 220 slot = 499 thao tác.
+        val sessions = List(56) { i ->
+            sampleValidSessions().first().copy(
                 date = LocalDate.of(2026, 11, 1).plusDays(i.toLong()),
-                startTime = "0600",
-                endTime = "0800",
-                courtId = "c1",
-                courtName = "Sân 1",
-                slotIds = slots,
-                price = 100_000L,
-                status = RecurringSessionStatus.AVAILABLE
+                slotIds = List(if (i < 4) 3 else 4) { "c1_${i}_$it" }
             )
         }
-        val expectedExpiresAt = System.currentTimeMillis() + 300_000L
         coEvery {
             repository.holdRecurringBookingTransaction(any(), any(), any(), any(), any())
-        } returns Result.success(RecurringHoldResult.Success("group-500", expectedExpiresAt))
+        } returns Result.success(RecurringHoldResult.Success("group-499", 123L))
 
-        val result = useCase(venueId, config, sessions, userId, requestId)
-        assertTrue(result.isSuccess)
-    }
-
-    @Test
-    fun transactionWrites_501Writes_failsGuard() = runTest {
-        // 1 group + 50 sessions + 450 slots = 501 writes
-        val sessions = (1..50).map { i ->
-            val slotCount = if (i == 1) 450 - 49 else 1 // session 1 has 402 slots, remaining 49 have 1 slot each = 450 slots
-            val slots = (1..slotCount).map { s -> "c1_${i}_$s" }
-            RecurringSession(
-                date = LocalDate.of(2026, 11, 1).plusDays(i.toLong()),
-                startTime = "0600",
-                endTime = "0800",
-                courtId = "c1",
-                courtName = "Sân 1",
-                slotIds = slots,
-                price = 100_000L,
-                status = RecurringSessionStatus.AVAILABLE
-            )
-        }
-
-        val result = useCase(venueId, config, sessions, userId, requestId)
-        assertTrue(result.isFailure)
-        val ex = result.exceptionOrNull()
-        assertTrue(ex is IllegalArgumentException)
-        assertTrue(ex?.message?.contains("vượt quá giới hạn 500") == true)
+        suspend fun hold(rows: List<RecurringSession>) = useCase(venueId, config, rows, userId, requestId)
+        assertTrue(hold(sessions).isSuccess)
+        val split = sessions.last().slotIds.chunked(2).map { sessions.last().copy(slotIds = it) }
+        assertTrue(hold(sessions.dropLast(1) + split).isFailure) // 500
+        assertTrue(hold(sessions + sampleValidSessions()).isFailure)
+        assertTrue(hold(sampleValidSessions() + sampleValidSessions().first()).isFailure)
+        coVerify(exactly = 1) { repository.holdRecurringBookingTransaction(any(), any(), any(), any(), any()) }
     }
 }

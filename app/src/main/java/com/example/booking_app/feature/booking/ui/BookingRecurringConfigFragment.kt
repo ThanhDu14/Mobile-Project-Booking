@@ -14,7 +14,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.booking_app.R
-import com.example.booking_app.core.navigation.HoldToPaymentArgs
 import com.example.booking_app.databinding.FragmentBookingRecurringConfigBinding
 import com.example.booking_app.feature.booking.domain.model.Court
 import com.example.booking_app.feature.booking.ui.adapter.ConflictResolutionAdapter
@@ -198,8 +197,8 @@ class BookingRecurringConfigFragment : Fragment() {
                 conflictAdapter.submitList(emptyList())
             }
 
-            sessionSummaryAdapter.submitList(state.sessions.take(4))
-            val remainingSessions = state.sessions.size - 4
+            sessionSummaryAdapter.submitList(state.validSessions.take(4).map(SessionRow::from))
+            val remainingSessions = validCount - 4
             if (remainingSessions > 0) {
                 binding.tvMoreSessions.visibility = View.VISIBLE
                 binding.tvMoreSessions.text = "… và $remainingSessions buổi nữa"
@@ -278,19 +277,7 @@ class BookingRecurringConfigFragment : Fragment() {
                                 .show()
                         }
                         is BookingRecurringUiEffect.NavigateToConfirm -> {
-                            val state = viewModel.uiState.value
-                            val validSessions = state.validSessions
-                            val args = HoldToPaymentArgs(
-                                bookingId = effect.recurringGroupId,
-                                venueId = state.venueId,
-                                venueName = state.venueName.ifEmpty { "Cơ sở cầu lông" },
-                                isRecurring = true,
-                                totalSessions = validSessions.size,
-                                subtotalAmount = state.summary?.subtotalAmount ?: 0L,
-                                slotIds = validSessions.flatMap { it.slotIds }.toTypedArray(),
-                                holdExpiresAtMillis = System.currentTimeMillis() + state.holdCountdownSeconds * 1000L,
-                                depositAmount = state.summary?.depositAmount ?: 0L
-                            )
+                            val args = effect.args
                             val bundle = Bundle().apply {
                                 putParcelable("args", args)
                             }

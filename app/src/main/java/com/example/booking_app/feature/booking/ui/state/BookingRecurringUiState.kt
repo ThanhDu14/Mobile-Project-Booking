@@ -19,7 +19,6 @@ data class BookingRecurringUiState(
     val sessions: List<RecurringSession> = emptyList(),
     val summary: RecurringSummary? = null,
     val hasConflicts: Boolean = false,
-    val holdCountdownSeconds: Int = 300,
     val activeRecurringGroupId: String? = null,
     val errorMessage: String? = null
 ) {
@@ -31,7 +30,7 @@ data class BookingRecurringUiState(
         }
 
     val validSessions: List<RecurringSession>
-        get() = sessions.filter { !it.isExcluded && it.status != RecurringSessionStatus.MUST_SKIP }
+        get() = sessions.filter(RecurringSession::isIncluded)
 
     val hasUnresolvedConflicts: Boolean
         get() = sessions.any { it.status == RecurringSessionStatus.SUGGEST_CHANGE_COURT }

@@ -1,0 +1,124 @@
+{
+  "TRANSFER_FULL": {
+    "userId": "p1",
+    "recurringGroupId": "9a8b7c6d-0000-4111-8222-333344445555",
+    "venueId": "v1",
+    "courtId": "c1",
+    "courtName": "Sân 1 · PU",
+    "date": "20261127",
+    "startTime": "1800",
+    "endTime": "1900",
+    "slotIds": [
+      "c1_20261127_1800",
+      "c1_20261127_1830"
+    ],
+    "status": "PENDING",
+    "price": 120000,
+    "depositAmount": 0,
+    "venueSnapshot": {
+      "name": "Sân giả",
+      "address": "Mẫu",
+      "phone": null,
+      "photoUrl": null
+    },
+    "items": [
+      {
+        "slotId": "c1_20261127_1800",
+        "courtId": "c1",
+        "courtName": "Sân 1 · PU",
+        "startAt": "2026-11-27T11:00:00.000Z",
+        "endAt": "2026-11-27T11:30:00.000Z",
+        "price": 60000
+      },
+      {
+        "slotId": "c1_20261127_1830",
+        "courtId": "c1",
+        "courtName": "Sân 1 · PU",
+        "startAt": "2026-11-27T11:30:00.000Z",
+        "endAt": "2026-11-27T12:00:00.000Z",
+        "price": 60000
+      }
+    ],
+    "startAt": "2026-11-27T11:00:00.000Z",
+    "endAt": "2026-11-27T12:00:00.000Z",
+    "createdAt": "2026-11-20T03:00:00.000Z",
+    "updatedAt": "2026-11-20T03:00:00.000Z",
+    "subtotal": 120000,
+    "discount": 0,
+    "total": 120000,
+    "voucherCode": null,
+    "voucherScope": null,
+    "paymentStatus": "PAID",
+    "paymentMethod": "TRANSFER_FULL",
+    "paymentCode": "SNPAAAA2222",
+    "amountDue": 120000,
+    "paidAmount": 120000,
+    "remainingAmount": 0,
+    "holdExpiresAt": null,
+    "paidAt": "2026-11-20T03:00:00.000Z",
+    "sepayTransactionId": 2,
+    "pendingAt": "2026-11-20T03:00:00.000Z",
+    "approvalDeadline": "2026-11-20T04:00:00.000Z"
+  },
+  "TRANSFER_DEPOSIT": {
+    "userId": "p1",
+    "recurringGroupId": "9a8b7c6d-0000-4111-8222-333344445555",
+    "venueId": "v1",
+    "courtId": "c1",
+    "courtName": "Sân 1 · PU",
+    "date": "20261127",
+    "startTime": "1800",
+    "endTime": "1900",
+    "slotIds": [
+      "c1_20261127_1800",
+      "c1_20261127_1830"
+    ],
+    "status": "PENDING",
+    "price": 120000,
+    "depositAmount": 36000,
+    "venueSnapshot": {
+      "name": "Sân giả",
+      "address": "Mẫu",
+      "phone": null,
+      "photoUrl": null
+    },
+    "items": [
+      {
+        "slotId": "c1_20261127_1800",
+        "courtId": "c1",
+        "courtName": "Sân 1 · PU",
+        "startAt": "2026-11-27T11:00:00.000Z",
+        "endAt": "2026-11-27T11:30:00.000Z",
+        "price": 60000
+      },
+      {
+        "slotId": "c1_20261127_1830",
+        "courtId": "c1",
+        "courtName": "Sân 1 · PU",
+        "startAt": "2026-11-27T11:30:00.000Z",
+        "endAt": "2026-11-27T12:00:00.000Z",
+        "price": 60000
+      }
+    ],
+    "startAt": "2026-11-27T11:00:00.000Z",
+    "endAt": "2026-11-27T12:00:00.000Z",
+    "createdAt": "2026-11-20T03:00:00.000Z",
+    "updatedAt": "2026-11-20T03:00:00.000Z",
+    "subtotal": 120000,
+    "discount": 0,
+    "total": 120000,
+    "voucherCode": null,
+    "voucherScope": null,
+    "paymentStatus": "DEPOSITED",
+    "paymentMethod": "TRANSFER_DEPOSIT",
+    "paymentCode": "SNPAAAA2222",
+    "amountDue": 36000,
+    "paidAmount": 36000,
+    "remainingAmount": 84000,
+    "holdExpiresAt": null,
+    "paidAt": "2026-11-20T03:00:00.000Z",
+    "sepayTransactionId": 2,
+    "pendingAt": "2026-11-20T03:00:00.000Z",
+    "approvalDeadline": "2026-11-20T04:00:00.000Z"
+  }
+}

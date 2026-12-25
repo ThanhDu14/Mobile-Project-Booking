@@ -9,7 +9,7 @@ Nguồn quyết định: [spec.md](spec.md), đặc biệt Clarifications 2026-1
 ## Phụ thuộc và điểm cần xác minh
 
 - [x] T045 Đối chiếu `docs/design/database/README.md` và dữ liệu thực tế 040/041/050: cấu trúc booking, `items.price`, nhóm, slot, thanh toán và phân bổ. Không tự chia đều giá slot đã có trong `items`; phân bổ tiền cọc/voucher theo tỷ lệ giá trị buổi, phần dư đồng vào buổi cuối, bảo toàn tổng.
-- [ ] T046 Xác minh hợp đồng redemption 050 thực tế, đặc biệt cách liên kết voucher dùng chung với nhóm và hoàn lượt. Không giả định đường dẫn hoặc khóa redemption nhóm; chặn hoàn voucher chuỗi cho tới khi hợp đồng được xác nhận.
+- [x] T046 Xác minh hợp đồng redemption 050 thực tế, đặc biệt cách liên kết voucher dùng chung với nhóm và hoàn lượt. Không giả định đường dẫn hoặc khóa redemption nhóm; chặn hoàn voucher chuỗi cho tới khi hợp đồng được xác nhận.
 - [ ] T047 Xác minh hoặc bổ sung tích hợp server có thẩm quyền cho hủy, ví, slot và voucher trong cùng transaction; code cũ thiếu hoàn tiền không được coi là đã hoàn thành. Xác minh 050/112 thực sự cung cấp timeout PENDING, từ chối và hoàn tiền; tác vụ chuyển COMPLETED/NO_SHOW, check-in và khóa review 070 là phụ thuộc liên feature chưa được chứng minh hoàn tất.
 - [x] T048 Xác minh nguồn giờ server, phân trang ổn định, chỉ mục và hợp đồng điều hướng thực tế 040/050/070; không giả định Safe Args hoặc endpoint đã tồn tại. HOLD tiếp tục dùng hạn cũ, không reset; đặt lại kiểm tra venue đang hoạt động.
 

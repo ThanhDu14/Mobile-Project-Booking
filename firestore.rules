@@ -383,7 +383,7 @@ service cloud.firestore {
 
       allow update: if isSignedIn()
                     && (
-                      // Đặt giữ chỗ slot đã tồn tại nhưng đã hết hạn hoặc do chính mình giữ
+                      // Slot HELD còn hạn chỉ cho phép thử lại cùng người, cùng mã đơn.
                       (
                         request.resource.data.status == 'HELD'
                         && request.resource.data.holdBy == request.auth.uid
@@ -391,7 +391,9 @@ service cloud.firestore {
                         && request.resource.data.holdExpiresAt <= request.time + duration.value(5, 'm')
                         && request.resource.data.holdExpiresAt > request.time
                         && (resource.data.status != 'BOOKED' && resource.data.status != 'BLOCKED')
-                        && (resource.data.status != 'HELD' || resource.data.holdExpiresAt < request.time || resource.data.holdBy == request.auth.uid)
+                        && (resource.data.status != 'HELD' || resource.data.holdExpiresAt <= request.time
+                            || (resource.data.holdBy == request.auth.uid
+                                && resource.data.get('bookingId', null) == request.resource.data.get('bookingId', null)))
                       )
                       // Hủy giữ chỗ: chỉ nhả slot ĐANG HELD do chính mình giữ. Slot đã BOOKED vẫn còn
                       // holdBy của người đặt, nên thiếu điều kiện status sẽ cho phép trả sân đã đặt về trống

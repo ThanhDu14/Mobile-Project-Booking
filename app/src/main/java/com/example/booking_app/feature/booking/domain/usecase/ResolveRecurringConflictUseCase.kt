@@ -39,10 +39,7 @@ class ResolveRecurringConflictUseCase @Inject constructor(
                     is ConflictAction.ChangeCourt -> {
                         val newSlotIds = session.slotIds.map { slotId ->
                             // Thay thế courtId cũ bằng newCourtId ở tiền tố slotId: {courtId}_{date}_{startTime}
-                            val parts = slotId.split("_")
-                            if (parts.size >= 3) {
-                                "${action.newCourtId}_${parts[1]}_${parts[2]}"
-                            } else slotId
+                            slotId.replaceFirst("${session.courtId}_", "${action.newCourtId}_")
                         }
                         session.copy(
                             courtId = action.newCourtId,

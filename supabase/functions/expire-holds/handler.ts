@@ -83,6 +83,8 @@ export async function handleExpireHolds(
     let skipped = 0;
 
     for (const doc of candidates) {
+      // Buổi dùng chung mã và voucher của nhóm. Chỉ transaction nhóm bên dưới được nhả chúng.
+      if (doc.data.recurringGroupId) continue;
       const expiry = millis(doc.data.holdExpiresAt);
       if (expiry === null || expiry > now.getTime()) {
         skipped++;
@@ -90,7 +92,7 @@ export async function handleExpireHolds(
       }
       const didExpire = await deps.firestore.runTransaction(async (tx) => {
         const current = await tx.get(`bookings/${doc.id}`);
-        if (!current || current.status !== "HOLD") {
+        if (!current || current.recurringGroupId || current.status !== "HOLD") {
           return { result: false, writes: [] };
         }
         const currentExpiry = millis(current.holdExpiresAt);

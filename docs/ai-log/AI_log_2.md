@@ -79,6 +79,8 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 75 | 2026-12-25 | [DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu](#mp75) | 02 |
 | 76 | 2026-12-25 | [DuBai V2.3, kiểm tra T051 và T052 với Android Emulator và Gemini](#mp76) | 02 |
 | 77 | 2026-12-25 | [DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54](#mp77) | 02 |
+| 80 | 2026-12-26 | [Sửa P0 thanh toán chuỗi 041 → 050 → 060](#mp80) | 04, 05, 06 |
+| 81 | 2026-12-26 | [Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi](#mp81) | 04, 05, 06 |
 
 
 
@@ -3254,3 +3256,51 @@ firebase emulators:exec --project demo-smashnow --only auth,firestore \
 ### Chuẩn bị PR vào main
 
 Người dùng yêu cầu commit, push và gửi Duy review. Đã kiểm tra `main` là nhánh mặc định của repo, không có nhánh `develop` trên remote tại thời điểm kiểm tra. Phạm vi PR gồm Android, backend, kiểm thử, tài liệu và bằng chứng DuBai. Trước lần chạy Gradle theo CI, CPU rảnh trung bình 75%, RAM khả dụng 7 GiB và không ghi swap trong 6 giây. Không merge hoặc triển khai production trong bước này.
+
+---
+
+<a id="mp80"></a>
+## Mục 80. Sửa P0 thanh toán chuỗi từ 041 qua 050 đến 060
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-26, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 04, 05, 06 |
+| Công cụ AI | OpenAI Codex |
+| Phạm vi | Mã nguồn và kiểm thử cục bộ trên nhánh `docs/023-dubai-v23-postdeploy` |
+
+### Lỗi và cách sửa
+
+Chạy lại [hai ca audit](../../specs/060-my-bookings/evidence/2026-12-25-recurring-payment.md) trước khi sửa, cả hai đều trượt. 041 ghi `price`, còn webhook lấy `total` chưa có trên buổi và dồn tiền vào buổi cuối. Lịch đặt thiếu dữ liệu giờ và giá từng ô.
+
+- **041** dùng cùng danh sách buổi hợp lệ khi xem giá, tính cọc và giữ chỗ. Loại `MUST_SKIP` và buổi đã bỏ, làm tròn cọc một lần cho cả nhóm. Màn xác nhận nhận giá và tên sân từng buổi cùng hạn giữ gốc. Bỏ đồng hồ thứ hai có thể nhả chỗ sau khi chuyển màn. Thử lại cùng mã phải còn đúng nhóm, buổi và slot. Không nhả slot đã chuyển nhóm hoặc chờ chuyển khoản. Kiểm tra số lượt đọc cộng ghi dưới 500 theo T021.
+- **050** tính lại từ bảng giá máy chủ, lưu các ô giờ, thông tin cơ sở, thời điểm, giá và số tiền từng buổi khi cấp mã. [Hàm phân bổ](../../supabase/functions/_shared/recurring-payment.ts) chia voucher theo giá gốc và tiền chuyển theo giá sau giảm, bù phần lẻ từ cuối trong giới hạn từng buổi. Đối chiếu danh sách buổi và tổng trước khi trả lại QR hoặc xác nhận. Chốt slot theo mã buổi để chủ sân duyệt riêng. Khi hết hạn, giao dịch nhóm xử lý mã và voucher chung. Giữ quy tắc ân hạn của [050/R4](../../specs/050-payment-voucher/research.md#r4-webhook-sepay-tái-dùng-_sharedsepayts-đổi-đích-từ-ví-sang-đơn).
+- **060** dùng [mẫu chung](../../specs/050-payment-voucher/contracts/recurring-payment-sessions.json) giữa Deno và Kotlin để kiểm tra mapper. Nút “Thanh toán tiếp” đọc lại đủ nhóm trên máy chủ, kiểm tra người đặt và hạn, dùng mã nhóm, toàn bộ khung giờ, voucher và phương thức đã giữ. Chặn hiển thị QR sai số tiền.
+
+### Kết quả kiểm chứng
+
+| Bốn buổi, mỗi buổi 120.000đ | Đã trả mỗi buổi | Còn lại mỗi buổi | Đã trả cả nhóm | Còn lại cả nhóm |
+|---|---:|---:|---:|---:|
+| Trả đủ | 120.000đ | 0đ | 480.000đ | 0đ |
+| Đặt cọc | 36.000đ | 84.000đ | 144.000đ | 336.000đ |
+
+- [Hồi quy Deno](../../supabase/functions/booking-payment-transfer/recurring.test.ts) đạt 17/17 ca khi cấm mạng. Trong đó có 16.200 phép đối chiếu phân bổ cho nhóm 4–84 buổi. Bao phủ khác giá, voucher lẻ, buổi miễn phí, callback lặp, slot đã nhả, nhóm sai dữ liệu và đổi sang trả tại sân.
+- [Firebase Emulator](../../supabase/functions/booking-payment-transfer/recurring.emulator.test.ts) kiểm tra cả hai phương thức, gửi lại giao dịch, đọc đủ bốn buổi, kiểm tra tám slot và duyệt riêng một buổi. Firestore Rules đạt 371/371, gồm giao dịch 12 tuần thành công và rollback khi tuần thứ sáu có lượt giữ khác của cùng người.
+- Kiểm tra CPU, RAM, tiến trình và swap trước mỗi lần chạy Gradle. CPU rảnh 74–84% khi lấy mẫu, RAM khả dụng khoảng 5,9–6,0 GB. Giới hạn hai lõi, một worker, ưu tiên thấp. Bộ JVM chọn lọc ban đầu đạt 275/275. Khi bổ sung khôi phục voucher, lần biên dịch đầu báo sai kiểu `AppliedVoucher`. Đã sửa để truyền số tiền giảm.
+- Lần chạy cuối `:app:testDebugUnitTest :app:assembleDebug` thành công sau 5 phút 48 giây. JUnit đạt **1.971/1.971**, không bỏ qua ca nào. Trong đó có 137 ca đặt sân, 63 ca thanh toán và 76 ca quản lý lịch. Kiểm tra cấu trúc APK debug bằng `unzip -tq` thành công. Còn cảnh báo API Android đã đánh dấu deprecated như `bundleOf`.
+- Bộ Deno liên quan đạt **151/151** với Auth và Firestore Emulator, gồm 17 ca hồi quy ngoại tuyến nêu trên. `deno check` đạt cho hai tệp hồi quy và handler dọn hết hạn. Ba tệp TypeScript mới đạt lint và kiểm tra định dạng. `git diff --check` đạt.
+
+### Giới hạn và phát hành
+
+Chưa cài APK hay thao tác giao diện trên điện thoại. Dùng cơ sở dữ liệu giả, Firebase Emulator và thanh toán mô phỏng. Chưa triển khai Rules hoặc các function lên production. Khi phát hành cần đồng bộ `booking-payment-transfer`, `booking-payment-confirm`, `sepay-webhook`, `booking-payment-simulate` và `expire-holds` cùng mã dùng chung. Phiên cũ thiếu tổng từng buổi không đủ điều kiện chốt. Webhook ghi một yêu cầu hoàn thủ công theo giao dịch. Không tự sửa đơn lịch sử. Hủy một phần, hủy các buổi còn lại, hoàn voucher chung và thống nhất chính sách hoàn khi từ chối hoặc quá hạn duyệt vẫn cần xử lý riêng.
+
+---
+
+<a id="mp81"></a>
+## Mục 81. Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi
+
+Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex để tách thay đổi thanh toán sang nhánh `fix/041-050-060-recurring-payment-p0` từ `origin/main` tại `724e78e7`. Đối chiếu báo cáo kiểm thử của mục 80 và kiểm tra diff trước khi gửi PR. Hai mục 78 và 79 thuộc đợt tài liệu riêng.
+
+- Theo checkbox, 041 đạt 43/44, 050 đạt 57/69 và 060 đạt 43/48. Tổng 143/161, còn 18. Mục mới tích so với main là 060/T046 về [khóa redemption theo nhóm](../../specs/050-payment-voucher/data-model.md#L83-L88), đã có [kiểm thử voucher](../../supabase/functions/_shared/payment-voucher.test.ts). Việc hoàn lượt đã dùng khi hủy nhóm vẫn thuộc T021.
+- Trong 10 mục P0 liên quan trực tiếp từ giữ chỗ đến đọc lịch, đã xử lý các phát hiện ở 041/T015, T017, T019, T021, T037, T040 và 060/T018, T045. Các ô này đã được tích trước khi sửa. 041/T035 còn thiếu hiệu ứng mở bảng xử lý xung đột theo đặc tả. 041/T042 đã có rollback trên Emulator khi trùng mã giữ khác của cùng người. Ca người chơi khác giữ ô giữa chuỗi mới kiểm tra bằng mock.

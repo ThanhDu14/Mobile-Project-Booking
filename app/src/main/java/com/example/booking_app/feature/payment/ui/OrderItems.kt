@@ -21,7 +21,7 @@ internal object OrderItems {
         return listOf(name, parts[3], parts[4], price).filter { !it.isNullOrBlank() }.joinToString(" · ")
     }
 
-    /** 041 không gửi `courtDetails`: mỗi buổi (ngày) một dòng `dd/MM/yyyy HH:mm – HH:mm`. */
+    /** Dữ liệu cũ thiếu `courtDetails`: mỗi buổi (ngày) một dòng `dd/MM/yyyy HH:mm – HH:mm`. */
     fun fromSlotIds(slotIds: List<String>): List<String> = slotIds
         .mapNotNull { id ->
             val parts = id.split("_")
