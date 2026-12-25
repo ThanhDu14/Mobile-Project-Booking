@@ -198,3 +198,15 @@ Phạm vi là 81 task gốc và 10 task RAG/mở rộng. Bản rà soát ban đ�
 | 011 | Bộ Deno dùng provider giả kiểm tra tối đa một lượt đếm và sinh, giới hạn 4.096/384 token và ngân sách khi chạy đồng thời. Còn thiếu các bước nghiệm thu môi trường T077–T078. |
 
 [Hậu kiểm v50](../121-dubai-ai-v2/validation.md#t052-v50) chỉ xác nhận lượt đọc hạn mức 023 trong đợt quan sát. Không suy ra có lượt sinh Gemini hoặc có lượt 022. Giữ mở 121/T051 và 121/T052.
+
+<a id="t030-a54"></a>
+## T030 · Guest, FAQ và đổi mode · 26/12/2026
+
+Trên Samsung Galaxy A54 (SM-A546E, API 34), ca Espresso đầu tiên phát hiện dòng FAQ của Guest còn trong cây giao diện khi ô nhập của phiên mới đã hiện. Khi đổi phiên, AssistantFragment gỡ adapter, hủy danh sách cũ và gắn lại trước khi hiển thị tin nhắn mới.
+
+Sau sửa, cả hai ca đều đạt trên gói `com.example.booking_app.adminlocal.test` với `AdminLocalTestRunner` và `-e assistantStorageChecks true`.
+
+- `AssistantGuideFlowTest#guestFaqBackstackAndModeSwitchEndToEnd` kiểm tra Guest không có ô nhập, bấm QR nhận đúng nội dung từ asset, Back giữ màn chi tiết, mở lại còn FAQ. Đăng nhập ở Player xóa câu trả lời Guest. Chuyển sang Owner đóng DuBai, Back về màn gốc. Không gọi parse và không ghi lịch sử.
+- `AssistantScreensUiTest#guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` kiểm tra Guest vẫn có hướng dẫn khi lỗi và không hiện nút thử lại hay thao tác nghiệp vụ.
+
+Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fragment kiểm tra Back. Phiên, bộ chuyển mode, API và lịch sử được mô phỏng. Không kiểm tra đăng nhập production, Gemini thật hay toàn bộ điểm mở DuBai trong lần này. Chỉ chốt T030 trong phạm vi MVP.

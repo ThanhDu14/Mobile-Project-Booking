@@ -125,6 +125,13 @@ class AssistantFragment : DialogFragment() {
                     vm.uiState.collect { state ->
                         if (state.initialized && !state.available) { dismissAllowingStateLoss(); return@collect }
                         if (state.sessionGeneration != renderedSession) {
+                            // Drop previous-session rows immediately, including pending list diffs and exit animations.
+                            if (renderedSession != -1L) {
+                                b.messages.adapter = null
+                                adapter.submitList(null)
+                                b.messages.adapter = adapter
+                                lastMessageId = null
+                            }
                             clearConfirmation?.dismiss(); clearConfirmation = null
                             b.input.text?.clear(); renderedSession = state.sessionGeneration
                         }

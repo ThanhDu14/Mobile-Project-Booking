@@ -274,6 +274,23 @@ class AssistantScreensUiTest {
         assertNotEquals("Light and dark assistant surfaces must differ", lightSurface, darkSurface)
     }
 
+    @Test
+    fun guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions() {
+        val context = isolatedFixtureContext()
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val themed = ContextThemeWrapper(context, R.style.Theme_Bookingapp)
+            val root = LayoutInflater.from(themed).inflate(R.layout.fragment_assistant, null, false)
+            val binding = FragmentAssistantBinding.bind(root)
+            val state = AssistantUiState(guest = true, phase = AssistantPhase.FAILED,
+                notice = R.string.assistant_auth_v2, retryText = "Tìm sân", retryEnabled = true)
+            binding.renderAssistantStatus(state)
+            assertTrue(binding.error.isVisible)
+            assertFalse(binding.manualActions.isVisible)
+            assertFalse(binding.retryQuestion.isVisible)
+            assertTrue(binding.guideQr.isVisible && binding.guideHelp.isVisible)
+        }
+    }
+
     private fun dp(context: Context, value: Int) = dpF(context, value.toFloat()).toInt()
 
     private fun dpF(context: Context, value: Float) =

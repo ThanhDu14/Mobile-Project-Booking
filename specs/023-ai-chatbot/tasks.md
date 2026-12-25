@@ -63,7 +63,7 @@
 - [X] T027 [US1] Triển khai guide/search/list navigation allowlist cơ bản trong `app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt` và `app/src/main/res/navigation/nav_main.xml`; full-height dialog giữ màn dưới, Back đóng dialog, không URL tùy ý hoặc action riêng graph030.
 - [X] T028 [US1] Tích hợp vùng icon dành riêng tại `app/src/main/res/layout/activity_main.xml` và host trong `app/src/main/java/com/example/booking_app/MainActivity.kt`; chừa vùng map/lưới/nút chính, dùng interface core, không listener dư và không mất scroll/filter/hold timer.
 - [X] T029 [US1] Kết nối guide/error/login actions vào `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` và `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantFragment.kt`; action chưa có dữ liệu dẫn tới picker/màn gốc, không tự chọn booking/owner.
-- [ ] T030 [US1] Chạy và bổ sung Espresso guest/FAQ/backstack/mode trong `app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantGuideFlowTest.kt`; xác nhận criteriaUS1 và ghi minh chứng MVP tại `specs/023-ai-chatbot/validation.md`, chưa đánh dấu toàn feature hoàn tất.
+- [X] T030 [US1] Chạy và bổ sung Espresso guest/FAQ/backstack/mode trong `app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantGuideFlowTest.kt`; xác nhận criteriaUS1 và ghi minh chứng MVP tại `specs/023-ai-chatbot/validation.md`, chưa đánh dấu toàn feature hoàn tất. [Kết quả A54](validation.md#t030-a54).
 
 **Checkpoint**: Hoàn thành và kiểm tra các hành vi của phase; chưa vượt qua checkpoint thì không coi tích hợp phase đã xong.
 

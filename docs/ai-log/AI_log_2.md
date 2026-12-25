@@ -84,6 +84,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 81 | 2026-12-26 | [Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi](#mp81) | 04, 05, 06 |
 | 82 | 2026-12-26 | [Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060](#mp82) | 04, 05, 06 |
 | 83 | 2026-12-26 | [Lưới giữ chỗ 040 và đối chiếu DuBai V1 với V2.3](#mp83) | 02, 04 |
+| 85 | 2026-12-26 | [DuBai T030 trên Galaxy A54](#mp85) | 02 |
 
 
 
@@ -3393,3 +3394,17 @@ Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex trên nhánh `fix/041-050-
 Đã kiểm tra CPU và RAM trước từng lượt Gradle. Dùng một worker, tối đa hai lõi, hạ mức ưu tiên và không chạy song song hai build. Lần cuối CPU rảnh 75–77%, RAM khả dụng khoảng 6,6 GB. Đã sửa lỗi Espresso trùng nhãn “Thử lại”, lỗi MockK khi đọc dữ liệu ghi và khi lấy UUID của hàm suspend. Kiểm tra cuối dùng kết quả chạy lại sau các sửa đổi này.
 
 Chưa đo độ trễ 4G hoặc độ trễ giữ chỗ với backend thật. Không tạo đơn, đăng nhập hay xóa tài khoản production, không gọi Gemini thật và không triển khai dịch vụ trong đợt này.
+
+<a id="mp85"></a>
+## Mục 85. DuBai T030 trên Galaxy A54 · 26/12/2026
+
+Kiểm tra CPU trước mỗi lần build, giới hạn Gradle một worker và hai lõi. Không tính lần chạy sai gói không thực thi ca nào.
+
+Trên Samsung Galaxy A54 (SM-A546E, API 34), ca Espresso đầu tiên phát hiện dòng FAQ của Guest còn trong cây giao diện khi ô nhập của phiên mới đã hiện. Khi đổi phiên, AssistantFragment gỡ adapter, hủy danh sách cũ và gắn lại trước khi hiển thị tin nhắn mới.
+
+Sau sửa, cả hai ca đều đạt trên gói `com.example.booking_app.adminlocal.test` với `AdminLocalTestRunner` và `-e assistantStorageChecks true`.
+
+- `AssistantGuideFlowTest#guestFaqBackstackAndModeSwitchEndToEnd` kiểm tra Guest không có ô nhập, bấm QR nhận đúng nội dung từ asset, Back giữ màn chi tiết, mở lại còn FAQ. Đăng nhập ở Player xóa câu trả lời Guest. Chuyển sang Owner đóng DuBai, Back về màn gốc. Không gọi parse và không ghi lịch sử.
+- `AssistantScreensUiTest#guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` kiểm tra Guest vẫn có hướng dẫn khi lỗi và không hiện nút thử lại hay thao tác nghiệp vụ.
+
+Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fragment kiểm tra Back. Phiên, bộ chuyển mode, API và lịch sử được mô phỏng. Không kiểm tra đăng nhập production, Gemini thật hay toàn bộ điểm mở DuBai trong lần này. Chỉ chốt T030 trong phạm vi MVP.
