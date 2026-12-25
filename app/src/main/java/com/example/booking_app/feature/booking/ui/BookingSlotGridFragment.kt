@@ -310,6 +310,7 @@ class BookingSlotGridFragment : Fragment() {
         // 6. Header các cột sân con (Ma trận lưới Q3)
         if (state.courts.isNotEmpty() && (state.courts != renderedCourts || binding.layoutCourtHeaders.childCount == 0)) {
             renderedCourts = state.courts
+            matrixAdapter.setCourtNames(state.courts.associate { it.id to it.name })
             renderCourtHeaders(state.courts)
             applyColumnWidths()
         }

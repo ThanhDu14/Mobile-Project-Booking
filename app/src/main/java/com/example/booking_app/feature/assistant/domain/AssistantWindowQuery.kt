@@ -67,6 +67,41 @@ object AssistantWindowQuery {
     private const val relative = "(hôm nay|hom nay|nay|ngày mai|ngay mai|mai|ngày kia|ngay kia)"
     private const val time = """(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))?"""
     private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|-|–) *$time(?: $relative)?""", RegexOption.IGNORE_CASE)
+    private val availableWindow = Regex(
+        """(?:$relative )?(?:tìm|tim|kiếm|kiem|còn|con) (?:sân|san) (?:trống|trong|trốg|trog) (.+?)(?: không| khong| ko)?""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val slotRequest = Regex("""(?:check|kiểm tra|kiem tra) slot(?: sân| san)? (.+)""", RegexOption.IGNORE_CASE)
+
+    fun availability(text: String, previous: AssistantPatch): AssistantPatch? {
+        val clean = text.trim().trimEnd('.', '?', '!').replace(Regex("""\s+"""), " ")
+        val input = slotRequest.matchEntire(clean)?.groupValues?.get(1)
+            ?: availableWindow.matchEntire(clean)?.destructured?.let { (day, range) -> "$day $range".trim() }
+            ?: return null
+        if (!shortWindow.matches(input)) return null
+        return continuation(input, previous)?.takeIf { it.startTime != null && it.endTime != null }
+    }
+
+    // This requires interpreting a duration. Only use the grammar as a fallback,
+    // after the normal provider path, and only with an explicit day and end period.
+    private val endingAt = Regex(
+        """(hom nay|ngay mai|mai) (?:muon )?(?:danh|choi) cau(?: long)? (?:o |tai )?(?:quan |q ?)([1-9]|1[0-2]) """ +
+            """(?:trong )?(mot|hai|ba|bon|[1-4]) (?:tieng|gio) (?:xong|ket thuc) (?:luc )?""" +
+            """(sau|bay|tam|chin|muoi|muoi mot|[6-9]|10|11) (?:gio|h) toi"""
+    )
+    private val numbers = listOf("", "mot", "hai", "ba", "bon", "nam", "sau", "bay", "tam", "chin", "muoi", "muoi mot")
+
+    fun endingFallback(text: String): AssistantSearchHints.FallbackSearch? {
+        if (Regex("""[+−-]|\d[.,]\d""").containsMatchIn(text)) return null
+        val (day, area, duration, hour) = endingAt.matchEntire(AssistantSearchHints.normalize(text))?.destructured ?: return null
+        fun number(word: String) = word.toIntOrNull() ?: numbers.indexOf(word)
+        val end = number(hour) + 12
+        val start = end - number(duration)
+        val patch = continuation("$day ${start}h-${end}h", AssistantPatch()) ?: return null
+        if (patch.date == null || patch.startTime == null || patch.endTime == null) return null
+        return AssistantSearchHints.FallbackSearch(area, patch)
+    }
+
     private val dateOnly = Regex(relative, RegexOption.IGNORE_CASE)
 
     /** Parse only the entire reply. Preserve punctuation so that a time range cannot become a price. */

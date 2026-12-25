@@ -71,3 +71,51 @@ Deno.test("SC-005 preserves previous constraints and rejects incompatible intent
     }, now),
   );
 });
+
+Deno.test("SC-005 direct grammar fixes previous mismatches without intercepting mandatory Gemini turns", async () => {
+  const { directTask } = await import(
+    "../../supabase/functions/ai-search-parse/assistant-direct.ts"
+  );
+  const { defaultRecommendation } = await import(
+    "../../supabase/functions/_shared/assistant-scope.ts"
+  );
+  const districts = [1, 2, 3, 10, 12].map((n) => ({
+    id: "q" + n,
+    name: "Quận " + n,
+  }));
+  function parse(q: typeof questions[number]) {
+    const context = q.previous
+      ? { intent: "SEARCH", ...q.previous }
+      : { intent: "UNCLEAR" };
+    return defaultRecommendation(q.text) ??
+      directTask(q.text, context, districts, now);
+  }
+  for (const q of questions.filter((q) => q.route === "GEMINI")) {
+    assert(parse(q) === null, q.id);
+  }
+  for (
+    const id of [
+      "search3",
+      "search6",
+      "search26",
+      "suggest15",
+      "availability2",
+      "availability3",
+      "availability5",
+      "availability15",
+      "bookings2",
+      "bookings6",
+      "follow5",
+    ]
+  ) {
+    const q = row(id);
+    const parsed = parse(q);
+    assert(parsed && criteria(q, parsed, now), id);
+    if (id === "availability15") {
+      assert(
+        parsed.patch.startTime === "1800" && parsed.patch.endTime === "2000",
+      );
+      assert(!parsed.patch.date);
+    }
+  }
+});

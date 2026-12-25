@@ -25,6 +25,13 @@ class SlotMatrixRowAdapter(
     }
 
     private var colorHolder: ColorHolder? = null
+    private var courtNames: Map<String, String> = emptyMap()
+
+    fun setCourtNames(names: Map<String, String>) {
+        if (names == courtNames) return
+        courtNames = names
+        notifyItemRangeChanged(0, itemCount, PAYLOAD_UPDATE)
+    }
 
     /** Độ rộng ô theo màn hình (SlotMatrixColumns); 0 = giữ độ rộng trong layout. */
     private var cellWidthPx: Int = 0
@@ -202,6 +209,21 @@ class SlotMatrixRowAdapter(
                     cellBinding.tvCellTime.text = formattedTime
                 }
 
+                // A recycled cell can keep the same status while changing court or time.
+                val status = when (slot.status) {
+                    SlotStatus.AVAILABLE -> R.string.booking_legend_available
+                    SlotStatus.SELECTED -> R.string.booking_legend_selected
+                    SlotStatus.HELD -> R.string.booking_legend_held
+                    SlotStatus.BOOKED -> R.string.booking_legend_booked
+                    SlotStatus.BLOCKED -> if (isDropIn) R.string.booking_slot_drop_in else R.string.booking_legend_blocked
+                    SlotStatus.PAST -> R.string.booking_legend_past
+                }
+                val court = courtNames[slot.courtId]?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.booking_slot_column, i + 1)
+                val end = slot.endTime.let { if (it.length == 4) it.take(2) + ":" + it.takeLast(2) else it }
+                cellBinding.root.contentDescription = context.getString(
+                    R.string.booking_slot_a11y, court, formattedTime, end, context.getString(status)
+                )
                 cellBinding.root.setOnClickListener {
                     onSlotClick(slot)
                 }
@@ -219,7 +241,8 @@ class SlotMatrixRowAdapter(
             for (i in oldItem.slots.indices) {
                 val s1 = oldItem.slots[i]
                 val s2 = newItem.slots[i]
-                if (s1.slotId != s2.slotId ||
+                if (s1.slotId != s2.slotId || s1.courtId != s2.courtId ||
+                    s1.startTime != s2.startTime || s1.endTime != s2.endTime ||
                     s1.status != s2.status ||
                     s1.price != s2.price ||
                     s1.blockReason != s2.blockReason

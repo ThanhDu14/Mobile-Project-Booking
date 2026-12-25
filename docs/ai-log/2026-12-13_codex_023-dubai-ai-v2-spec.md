@@ -103,3 +103,19 @@ Người dùng yêu cầu kiểm tra lại giá rẻ, thời lượng, khả nă
 ### 22/12/2026 · Kiểm thử tự động T051 và T052
 
 [Đối chiếu SC-001–007](../../specs/121-dubai-ai-v2/validation.md#t051-t052) và [AI-log 2 mục 72](AI_log_2.md#mp72). V2.2 có kiểm tra bàn phím, nhãn thao tác theo thẻ và phiếu ngoại tuyến cho năm người. Bộ câu cố định được báo cáo riêng theo lớp, chưa đủ ngưỡng SC-005. Giữ nguyên kết quả lịch sử V2 và V2.1, chưa đóng hai task hoặc xác nhận phục hồi sau phát hành.
+
+### 25/12/2026 · DuBai V2.3
+
+[Biên bản SC-004 và SC-005](../../specs/121-dubai-ai-v2/validation.md#v23) và [AI-log 2 mục 75](AI_log_2.md#mp75). Đã kiểm tra bốn câu qua handler tại máy với Gemini thật. Còn thiếu mẫu Wi-Fi trên thiết bị và hai câu bắt buộc gặp HTTP 503.
+
+### 25/12/2026 · Tiếp tục T051 và T052
+
+[AI-log 2 mục 76](AI_log_2.md#mp76) · [Biên bản và đối chiếu SC-001 đến SC-007](../../specs/121-dubai-ai-v2/evidence/v23/acceptance.md) · [Kết quả SC-005 sau sửa](../../specs/121-dubai-ai-v2/evidence/v23/sc005-final.md)
+
+Sửa cách giữ ngày, giờ và quận, xử lý câu đổi sân, hỏi lịch sắp đến và gợi ý một sân. Đã qua toàn bộ ngưỡng SC-005 theo lớp với 10/10 câu bắt buộc sinh mới. Hai vòng trên Android Emulator với Gemini thật đạt 4/4. Bổ sung vùng chạm và nhãn lưới, kiểm tra bàn phím bốn cấu hình và chạy năm phiên mô phỏng. Dùng phiếu mới để thu số liệu SC-007 trực tiếp. Vẫn cần người thử thật, TalkBack, 4G, đếm bước, Wi-Fi, review và hậu kiểm bản phát hành được phép. Chưa xác nhận phục hồi production.
+
+### 25/12/2026 · T052 trên Galaxy A54
+
+[Biên bản Wi-Fi](../../specs/121-dubai-ai-v2/evidence/v23/a54/README.md) · [Trạng thái T052](../../specs/121-dubai-ai-v2/validation.md#t052-a54-v23) · [AI-log 2 mục 77](AI_log_2.md#mp77)
+
+SC-004 đạt 50/50 ở đợt thứ hai sau một lỗi HTTP 503 ở đợt đầu. Đã xác minh 20/20 lượt Gemini thật, thời gian tối đa 3.193 ms. Hồi quy backend đạt 195/195 cả trước và sau, T051 trên điện thoại đạt 7/7 ca tự động. Cần hoàn tất số liệu người mới, review và merge, rồi đối chiếu 022/023 sau phát hành được phép. Chưa xác nhận tình trạng production.

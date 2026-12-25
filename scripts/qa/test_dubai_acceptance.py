@@ -44,6 +44,20 @@ class AcceptanceTest(unittest.TestCase):
         self.assertIn("9/9", text)
         self.assertIn("Trượt (TIMEOUT)", text)
 
+    def test_provider_errors_are_visible_even_when_overall_player_threshold_is_met(self):
+        for event in self.events:
+            if event["id"] in {"availability5", "availability13", "bookings6", "follow10"}:
+                event.update(ok=False, match=False, source="FAILED", status=503, stage="GENERATE")
+            if event["id"] == "suggest15":
+                event.update(count=0, generate=0, source="FIXED", stage="BUDGET")
+        text, ok = report(self.events, set())
+        self.assertFalse(ok)
+        self.assertIn("76/80", text)
+        self.assertIn("8/10", text)
+        self.assertIn("1 FIXED, 37 GENERATED, 4 FAILED", text)
+        self.assertIn("41 COUNT và 41 GENERATE", text)
+        self.assertEqual(4, text.count("Trượt (HTTP 503)"))
+
     def test_partial_repeat_and_duplicate_calls_fail_closed(self):
         with self.assertRaises(ValueError):
             report(self.events[:-1], set())

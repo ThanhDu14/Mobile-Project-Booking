@@ -15,7 +15,11 @@ def require(condition, description):
 
 
 def verify(mode, server, device, completed, report=None):
-    expected = ["G1", "S1", "G2", "S2"] * (5 if mode == "wifi" else 1)
+    full_sample = mode in ("wifi", "loopback50")
+    if full_sample:
+        link = "wifi" if mode == "wifi" else "loopback"
+        require(all(row.get("link") == link for row in server), "missing or mismatched transport")
+    expected = ["G1", "S1", "G2", "S2"] * (5 if full_sample else 1)
     usage = [row for row in server if row.get("probe") == "USAGE"]
     require(all(row["count"] == row["generate"] == 0 for row in usage), "generation during usage check")
     events = [row for row in server if row.get("probe") != "USAGE"]
@@ -50,7 +54,7 @@ def verify(mode, server, device, completed, report=None):
         print("observed displays", dict(Counter(t["display"] for t in turns)))
         raise SystemExit("FAIL: failed device probe")
     require(completed, "missing instrumentation result")
-    groups = (["direct"] * 3 + ["follow", "fallback", "fallback"]) * 5 if mode == "wifi" else []
+    groups = (["direct"] * 3 + ["follow", "fallback", "fallback"]) * 5 if full_sample else []
     groups.extend("GUIDE" if probe.startswith("G") else "SEARCH" for probe in expected)
     require([item["group"] for item in frames] == groups, "unexpected frame sequence")
     require(len(turns) == len(frames) == len({item["local"] for item in turns}), "turn mismatch")
@@ -87,7 +91,10 @@ def verify(mode, server, device, completed, report=None):
                          f"{cells} | {elapsed} | {event.get('supportId', '—')} |")
     if report:
         with report.open("x", encoding="utf-8") as output:
-            output.write("# DuBai V2.2 · " + mode + " (ms)\n\n" + "\n".join(table) + "\n")
+            output.write("# DuBai V2.3 · " + mode + " (ms)\n\n")
+            if mode == "loopback50":
+                output.write("Đo qua ADB reverse. Không dùng để nghiệm thu Wi-Fi SC-004.\n\n")
+            output.write("\n".join(table) + "\n")
     print("mode", mode, "verified", len(turns), dict(Counter(groups)))
     for group in dict.fromkeys(groups):
         times = [int(row["ms"]) for row in frames if row["group"] == group]
@@ -98,7 +105,7 @@ def verify(mode, server, device, completed, report=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["fake", "live", "wifi"])
+    parser.add_argument("mode", choices=["fake", "live", "wifi", "loopback50"])
     parser.add_argument("log", type=Path)
     parser.add_argument("--report", type=Path, help="New Markdown file for a fully verified run")
     args = parser.parse_args()

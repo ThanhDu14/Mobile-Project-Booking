@@ -28,14 +28,16 @@ data class AssistantLocalSearch(
 
         internal fun normalizeBudget(text: String): String = AssistantSearchHints.normalize(text)
             .replace(Regex("""\b(?:khong|ko) (?:qua|vuot qua|hon)\b"""), "toi da")
-            .replace(Regex("""\btieng\b"""), "gio")
+            .replace(Regex("""\btieng\b(?! viet)"""), "gio")
             .replace(Regex("""\b(\d+ *(?:k|nghin|ngan|dong|d)(?: (?:mot |moi )?(?:gio|h))?) (?:do lai|tro xuong)\b"""), "toi da $1")
             .replace(Regex("""\bgia (?=tu |duoi |tren |toi da )"""), "")
+
+        private val courtTypo = Regex("""\bsaan(?= (?:o |tai )?(?:quan|q) *\d)""")
 
         fun parse(text: String): AssistantLocalSearch? {
             // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
             if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
-            val budget = normalizeBudget(text)
+            val budget = AssistantSearchHints.withoutIntroduction(normalizeBudget(text)).replace(courtTypo, "san")
             val normalized = budget.replace(Regex(""" (?:cho )?ca buoi$"""), "")
                 .replace(Regex("""\btong (?:tien )?(?=duoi |toi da |tu |tren )"""), "")
             val total = budget != normalized

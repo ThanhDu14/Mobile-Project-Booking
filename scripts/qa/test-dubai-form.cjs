@@ -21,7 +21,7 @@ const { chromium } = require("playwright"),
       require("node:url").pathToFileURL(
         path.resolve(
           __dirname,
-          "../../specs/121-dubai-ai-v2/evidence/v22/t051-nghiem-thu.html",
+          "../../specs/121-dubai-ai-v2/evidence/v23/t051-nghiem-thu.html",
         ),
       ).href,
     );
@@ -62,8 +62,24 @@ const { chromium } = require("playwright"),
       if (i === 3) assert.match(await el("#summary").textContent(), /Chờ đủ/);
     }
     const summary = () => el("#summary").textContent();
+    assert(await el("#report").isDisabled());
+    assert(await el("#witness").isDisabled());
+    await el("#day").fill("2026-12-25");
+    await el("#build").fill("TEST-ONLY");
+    await el("#device").fill("FixtureDevice");
+    await el("#target").fill("PrivateFixture");
+    assert.match(await summary(), /Chờ xác nhận/);
+    await el("#witness").check();
     assert.match(await summary(), /4\/5.*Đạt SC-007/);
+    const report = page.waitForEvent("download");
+    await el("#report").click();
+    const markdown = fs.readFileSync(await (await report).path(), "utf8");
+    assert.match(markdown, /4\/5.*Đạt SC-007/);
+    assert.equal(markdown.match(/^\| P[1-5] /gm).length, 5);
+    assert(!/TEST-ONLY|FixtureDevice|PrivateFixture/.test(markdown));
     await one(0).locator("select").selectOption("help");
+    assert(await el("#report").isDisabled());
+    await el("#witness").check();
     assert.match(await summary(), /3\/5.*Chưa đạt/);
     await el("#P1-0").fill("-1");
     assert.match(await summary(), /Chờ đủ/);
@@ -72,9 +88,12 @@ const { chromium } = require("playwright"),
     await one(0).locator(".ended input").fill("120");
     assert.match(await summary(), /Chờ đủ/);
     await one(0).locator(".ended input").fill("300");
+    await el("#witness").check();
     assert.match(await summary(), /3\/5.*Chưa đạt/);
     await el("#build").fill("=1+1");
     await el("#target").fill('Vị trí, "kiểm thử"');
+    assert(await el("#report").isDisabled());
+    await el("#witness").check();
     const download = page.waitForEvent("download");
     await el("#csv").click();
     const out = fs.readFileSync(await (await download).path(), "utf8");

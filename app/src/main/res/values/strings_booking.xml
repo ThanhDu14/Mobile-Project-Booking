@@ -107,4 +107,7 @@
     <string name="booking_bottom_pay_at_venue_subtext">• Trả tại sân</string>
     <string name="booking_bottom_deposit_subtext">• Cọc 30%</string>
     <string name="booking_bottom_wallet_subtext">• Ví SmashNow</string>
+    <string name="booking_slot_a11y">%1$s, %2$s đến %3$s, %4$s</string>
+    <string name="booking_slot_column">Cột sân %1$d</string>
+    <string name="booking_slot_drop_in">Đã dành cho buổi ghép</string>
 </resources>
