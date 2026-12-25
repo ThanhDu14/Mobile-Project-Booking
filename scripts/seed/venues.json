@@ -1,5 +1,5 @@
 {
-  "_note": "10 sân cầu lông lấy từ datlich.alobo.vn ngày 24/10/2026, chỉ dùng cho mục đích học tập. pricePerHour = giá vãng lai, recurringPricePerHour = giá cố định (chưa ghi lên Firestore, chờ nhóm chốt schema). Tọa độ gần đúng (approx). Xem README.md.",
+  "_note": "10 cơ sở từ datlich.alobo.vn ngày 24/10/2026 và 18 cơ sở ảo [Demo], dùng cho mục đích học tập. pricePerHour = giá vãng lai, recurringPricePerHour = giá cố định (chưa ghi lên Firestore, chờ nhóm chốt schema). Tọa độ gần đúng hoặc giả lập (approx). Xem README.md.",
   "venues": [
     {
       "id": "demo-truong-chinh-909",
@@ -252,6 +252,366 @@
         { "days": "T7-CN", "start": "2200", "end": "2400", "pricePerHour": 50000, "recurringPricePerHour": 40000 }
       ],
       "source": "https://datlich.alobo.vn/san/sport_san_cau_long_minh_tam"
+    },
+    {
+      "id": "demo-virtual-01",
+      "name": "[Demo] Cầu lông Hừng Đông",
+      "address": "Lô A11, Đường Sao Sớm, Quận 1, TP. Hồ Chí Minh",
+      "districtId": "q1",
+      "location": { "lat": 10.779, "lng": 106.6977, "approx": true },
+      "openTime": "0530",
+      "closeTime": "2230",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0530", "end": "1700", "pricePerHour": 74000 },
+        { "days": "T2-T6", "start": "1700", "end": "2100", "pricePerHour": 132000 },
+        { "days": "T2-T6", "start": "2100", "end": "2230", "pricePerHour": 98000 },
+        { "days": "T7-CN", "start": "0530", "end": "1530", "pricePerHour": 104000 },
+        { "days": "T7-CN", "start": "1530", "end": "2230", "pricePerHour": 144000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-02",
+      "name": "[Demo] Cầu lông Vòm Trúc",
+      "address": "Lô B24, Đường Vệt Trúc, Quận 1, TP. Hồ Chí Minh",
+      "districtId": "q1",
+      "location": { "lat": 10.7707, "lng": 106.6928, "approx": true },
+      "openTime": "0600",
+      "closeTime": "2300",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0600", "end": "1730", "pricePerHour": 96000 },
+        { "days": "T2-T6", "start": "1730", "end": "2130", "pricePerHour": 158000 },
+        { "days": "T2-T6", "start": "2130", "end": "2300", "pricePerHour": 118000 },
+        { "days": "T7-CN", "start": "0600", "end": "1430", "pricePerHour": 124000 },
+        { "days": "T7-CN", "start": "1430", "end": "2300", "pricePerHour": 164000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-03",
+      "name": "[Demo] Cầu lông Hạc Giấy",
+      "address": "Lô C36, Đường Hạc Nâu, Quận 1, TP. Hồ Chí Minh",
+      "districtId": "q1",
+      "location": { "lat": 10.7616, "lng": 106.6896, "approx": true },
+      "openTime": "0630",
+      "closeTime": "2330",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4", "Sân 5"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0630", "end": "1800", "pricePerHour": 120000 },
+        { "days": "T2-T6", "start": "1800", "end": "2230", "pricePerHour": 172000 },
+        { "days": "T2-T6", "start": "2230", "end": "2330", "pricePerHour": 144000 },
+        { "days": "T7-CN", "start": "0630", "end": "1500", "pricePerHour": 150000 },
+        { "days": "T7-CN", "start": "1500", "end": "2330", "pricePerHour": 180000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-04",
+      "name": "[Demo] Cầu lông Nhịp Lam",
+      "address": "Lô A15, Đường Thềm Lam, Quận 3, TP. Hồ Chí Minh",
+      "districtId": "q3",
+      "location": { "lat": 10.7822, "lng": 106.6863, "approx": true },
+      "openTime": "0500",
+      "closeTime": "2230",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0500", "end": "1730", "pricePerHour": 68000 },
+        { "days": "T2-T6", "start": "1730", "end": "2130", "pricePerHour": 128000 },
+        { "days": "T2-T6", "start": "2130", "end": "2230", "pricePerHour": 94000 },
+        { "days": "T7-CN", "start": "0500", "end": "1430", "pricePerHour": 102000 },
+        { "days": "T7-CN", "start": "1430", "end": "2230", "pricePerHour": 138000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-05",
+      "name": "[Demo] Cầu lông Mái Vòm Xanh",
+      "address": "Lô B27, Đường Vòm Lá, Quận 3, TP. Hồ Chí Minh",
+      "districtId": "q3",
+      "location": { "lat": 10.7816, "lng": 106.6795, "approx": true },
+      "openTime": "0600",
+      "closeTime": "2330",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0600", "end": "1700", "pricePerHour": 88000 },
+        { "days": "T2-T6", "start": "1700", "end": "2200", "pricePerHour": 146000 },
+        { "days": "T2-T6", "start": "2200", "end": "2330", "pricePerHour": 110000 },
+        { "days": "T7-CN", "start": "0600", "end": "1530", "pricePerHour": 116000 },
+        { "days": "T7-CN", "start": "1530", "end": "2330", "pricePerHour": 156000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-06",
+      "name": "[Demo] Cầu lông Vệt Nắng",
+      "address": "Lô C38, Đường Nắng Non, Quận 3, TP. Hồ Chí Minh",
+      "districtId": "q3",
+      "location": { "lat": 10.7883, "lng": 106.68, "approx": true },
+      "openTime": "0700",
+      "closeTime": "2300",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4", "Sân 5"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0700", "end": "1800", "pricePerHour": 112000 },
+        { "days": "T2-T6", "start": "1800", "end": "2130", "pricePerHour": 166000 },
+        { "days": "T2-T6", "start": "2130", "end": "2300", "pricePerHour": 130000 },
+        { "days": "T7-CN", "start": "0700", "end": "1600", "pricePerHour": 140000 },
+        { "days": "T7-CN", "start": "1600", "end": "2300", "pricePerHour": 174000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-07",
+      "name": "[Demo] Cầu lông Bến Gió",
+      "address": "Lô A12, Đường Gió Sông, Quận 4, TP. Hồ Chí Minh",
+      "districtId": "q4",
+      "location": { "lat": 10.7612, "lng": 106.6997, "approx": true },
+      "openTime": "0530",
+      "closeTime": "2200",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0530", "end": "1700", "pricePerHour": 62000 },
+        { "days": "T2-T6", "start": "1700", "end": "2030", "pricePerHour": 118000 },
+        { "days": "T2-T6", "start": "2030", "end": "2200", "pricePerHour": 86000 },
+        { "days": "T7-CN", "start": "0530", "end": "1400", "pricePerHour": 92000 },
+        { "days": "T7-CN", "start": "1400", "end": "2200", "pricePerHour": 130000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-08",
+      "name": "[Demo] Cầu lông Sông Mây",
+      "address": "Lô B23, Đường Bến Mây, Quận 4, TP. Hồ Chí Minh",
+      "districtId": "q4",
+      "location": { "lat": 10.7604, "lng": 106.7074, "approx": true },
+      "openTime": "0600",
+      "closeTime": "2230",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0600", "end": "1730", "pricePerHour": 82000 },
+        { "days": "T2-T6", "start": "1730", "end": "2100", "pricePerHour": 140000 },
+        { "days": "T2-T6", "start": "2100", "end": "2230", "pricePerHour": 102000 },
+        { "days": "T7-CN", "start": "0600", "end": "1500", "pricePerHour": 108000 },
+        { "days": "T7-CN", "start": "1500", "end": "2230", "pricePerHour": 148000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-09",
+      "name": "[Demo] Cầu lông Bờ Lau",
+      "address": "Lô C34, Đường Bãi Lau, Quận 4, TP. Hồ Chí Minh",
+      "districtId": "q4",
+      "location": { "lat": 10.7592, "lng": 106.7132, "approx": true },
+      "openTime": "0630",
+      "closeTime": "2300",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4", "Sân 5"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0630", "end": "1800", "pricePerHour": 106000 },
+        { "days": "T2-T6", "start": "1800", "end": "2130", "pricePerHour": 158000 },
+        { "days": "T2-T6", "start": "2130", "end": "2300", "pricePerHour": 122000 },
+        { "days": "T7-CN", "start": "0630", "end": "1530", "pricePerHour": 134000 },
+        { "days": "T7-CN", "start": "1530", "end": "2300", "pricePerHour": 170000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-10",
+      "name": "[Demo] Cầu lông Hoa Đèn",
+      "address": "Lô A16, Đường Đèn Ngọc, Quận 5, TP. Hồ Chí Minh",
+      "districtId": "q5",
+      "location": { "lat": 10.7579, "lng": 106.6786, "approx": true },
+      "openTime": "0500",
+      "closeTime": "2130",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0500", "end": "1730", "pricePerHour": 64000 },
+        { "days": "T2-T6", "start": "1730", "end": "2030", "pricePerHour": 122000 },
+        { "days": "T2-T6", "start": "2030", "end": "2130", "pricePerHour": 90000 },
+        { "days": "T7-CN", "start": "0500", "end": "1430", "pricePerHour": 96000 },
+        { "days": "T7-CN", "start": "1430", "end": "2130", "pricePerHour": 132000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-11",
+      "name": "[Demo] Cầu lông Trăng Gạch",
+      "address": "Lô B28, Đường Trăng Gốm, Quận 5, TP. Hồ Chí Minh",
+      "districtId": "q5",
+      "location": { "lat": 10.7546, "lng": 106.6648, "approx": true },
+      "openTime": "0530",
+      "closeTime": "2300",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0530", "end": "1700", "pricePerHour": 84000 },
+        { "days": "T2-T6", "start": "1700", "end": "2130", "pricePerHour": 144000 },
+        { "days": "T2-T6", "start": "2130", "end": "2300", "pricePerHour": 106000 },
+        { "days": "T7-CN", "start": "0530", "end": "1500", "pricePerHour": 114000 },
+        { "days": "T7-CN", "start": "1500", "end": "2300", "pricePerHour": 154000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-12",
+      "name": "[Demo] Cầu lông Phố Đèn Lụa",
+      "address": "Lô C39, Đường Vòm Lụa, Quận 5, TP. Hồ Chí Minh",
+      "districtId": "q5",
+      "location": { "lat": 10.7518, "lng": 106.6558, "approx": true },
+      "openTime": "0700",
+      "closeTime": "2330",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4", "Sân 5"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0700", "end": "1830", "pricePerHour": 108000 },
+        { "days": "T2-T6", "start": "1830", "end": "2200", "pricePerHour": 164000 },
+        { "days": "T2-T6", "start": "2200", "end": "2330", "pricePerHour": 126000 },
+        { "days": "T7-CN", "start": "0700", "end": "1630", "pricePerHour": 136000 },
+        { "days": "T7-CN", "start": "1630", "end": "2330", "pricePerHour": 176000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-13",
+      "name": "[Demo] Cầu lông Vườn Cầu",
+      "address": "Lô A14, Đường Thảm Cỏ Mềm, Quận 6, TP. Hồ Chí Minh",
+      "districtId": "q6",
+      "location": { "lat": 10.7505, "lng": 106.6474, "approx": true },
+      "openTime": "0500",
+      "closeTime": "2200",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0500", "end": "1700", "pricePerHour": 60000 },
+        { "days": "T2-T6", "start": "1700", "end": "2100", "pricePerHour": 114000 },
+        { "days": "T2-T6", "start": "2100", "end": "2200", "pricePerHour": 80000 },
+        { "days": "T7-CN", "start": "0500", "end": "1400", "pricePerHour": 88000 },
+        { "days": "T7-CN", "start": "1400", "end": "2200", "pricePerHour": 126000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-14",
+      "name": "[Demo] Cầu lông Cánh Én",
+      "address": "Lô B26, Đường Hiên Én, Quận 6, TP. Hồ Chí Minh",
+      "districtId": "q6",
+      "location": { "lat": 10.7466, "lng": 106.636, "approx": true },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0600", "end": "1800", "pricePerHour": 78000 },
+        { "days": "T2-T6", "start": "1800", "end": "2130", "pricePerHour": 136000 },
+        { "days": "T2-T6", "start": "2130", "end": "2200", "pricePerHour": 100000 },
+        { "days": "T7-CN", "start": "0600", "end": "1500", "pricePerHour": 106000 },
+        { "days": "T7-CN", "start": "1500", "end": "2200", "pricePerHour": 146000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-15",
+      "name": "[Demo] Cầu lông Vòm Gạch",
+      "address": "Lô C35, Đường Gạch Nắng, Quận 6, TP. Hồ Chí Minh",
+      "districtId": "q6",
+      "location": { "lat": 10.7432, "lng": 106.6272, "approx": true },
+      "openTime": "0630",
+      "closeTime": "2400",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4", "Sân 5"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0630", "end": "1730", "pricePerHour": 102000 },
+        { "days": "T2-T6", "start": "1730", "end": "2200", "pricePerHour": 156000 },
+        { "days": "T2-T6", "start": "2200", "end": "2400", "pricePerHour": 120000 },
+        { "days": "T7-CN", "start": "0630", "end": "1600", "pricePerHour": 128000 },
+        { "days": "T7-CN", "start": "1600", "end": "2400", "pricePerHour": 168000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-16",
+      "name": "[Demo] Cầu lông Gió Nam",
+      "address": "Lô A18, Đường Gió Vườn, Quận 7, TP. Hồ Chí Minh",
+      "districtId": "q7",
+      "location": { "lat": 10.7387, "lng": 106.7141, "approx": true },
+      "openTime": "0530",
+      "closeTime": "2330",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0530", "end": "1800", "pricePerHour": 72000 },
+        { "days": "T2-T6", "start": "1800", "end": "2100", "pricePerHour": 134000 },
+        { "days": "T2-T6", "start": "2100", "end": "2330", "pricePerHour": 96000 },
+        { "days": "T7-CN", "start": "0530", "end": "1430", "pricePerHour": 104000 },
+        { "days": "T7-CN", "start": "1430", "end": "2330", "pricePerHour": 142000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-17",
+      "name": "[Demo] Cầu lông Vườn Lam",
+      "address": "Lô B29, Đường Lam Thủy, Quận 7, TP. Hồ Chí Minh",
+      "districtId": "q7",
+      "location": { "lat": 10.7282, "lng": 106.7214, "approx": true },
+      "openTime": "0630",
+      "closeTime": "2230",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0630", "end": "1730", "pricePerHour": 92000 },
+        { "days": "T2-T6", "start": "1730", "end": "2130", "pricePerHour": 152000 },
+        { "days": "T2-T6", "start": "2130", "end": "2230", "pricePerHour": 112000 },
+        { "days": "T7-CN", "start": "0630", "end": "1530", "pricePerHour": 122000 },
+        { "days": "T7-CN", "start": "1530", "end": "2230", "pricePerHour": 162000 }
+      ],
+      "source": "synthetic"
+    },
+    {
+      "id": "demo-virtual-18",
+      "name": "[Demo] Cầu lông Ánh Triều",
+      "address": "Lô C41, Đường Triều Biếc, Quận 7, TP. Hồ Chí Minh",
+      "districtId": "q7",
+      "location": { "lat": 10.7115, "lng": 106.731, "approx": true },
+      "openTime": "0700",
+      "closeTime": "2400",
+      "phone": "",
+      "photoUrls": [],
+      "courts": ["Sân 1", "Sân 2", "Sân 3", "Sân 4", "Sân 5"],
+      "priceRules": [
+        { "days": "T2-T6", "start": "0700", "end": "1800", "pricePerHour": 116000 },
+        { "days": "T2-T6", "start": "1800", "end": "2230", "pricePerHour": 174000 },
+        { "days": "T2-T6", "start": "2230", "end": "2400", "pricePerHour": 142000 },
+        { "days": "T7-CN", "start": "0700", "end": "1600", "pricePerHour": 148000 },
+        { "days": "T7-CN", "start": "1600", "end": "2400", "pricePerHour": 178000 }
+      ],
+      "source": "synthetic"
     }
   ]
 }

@@ -83,6 +83,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 77  | 2026-12-04 | Kiểm chứng bản xem trước DIRECT trên vivo khi khóa và mở khóa bảo mật                                                                                                                                             | 10             |
 | 78  | 2026-12-04 | Sửa lỗi tải Trung tâm thông báo do ngày ISO cũ, cài APK mới trên vivo và AVD                                                                                                                                      | 10             |
 | 79  | 2026-12-10 | Sửa lỗi chọn ngày và điều hướng ở Người chơi, Chủ sân, Quản trị viên. Kiểm thử hồi quy trên vivo                                                                                                                   | 01, 09, 10, 11, 12 |
+| 80  | 2026-12-20 | Bổ sung 18 cơ sở demo cho SmashNow, kiểm tra bộ lọc quận, giá và trang chi tiết trên Emulator                                                                                                                        | 02, 03        |
 
 ---
 
@@ -7024,5 +7025,54 @@ fix ở cả player, owner, admin
 - `assembleDebug` thành công và `AccountEntryNavigatorTest` đạt 4/4. Tôi cài đè APK debug trên vivo V2247, giữ phiên đăng nhập rồi thử lại Chọn ngày, avatar ở ba tab chủ sân và thao tác từ Thông báo sang Tìm kiếm.
 - `AdminLocalRoleNavigationTest` đạt 6/6 trên vivo với Firebase Emulator. Các ca kiểm tra nhập ngày, chọn bằng lịch và Hủy, giữ trạng thái khi Back hoặc bấm lại tab, mở hội thoại và deep link tin nhắn. Tôi cũng thử avatar ở chế độ Người chơi và khách, cùng đường từ Thông báo sang Công cụ và bộ chọn ngày voucher của Admin. [Bộ kiểm thử](../../app/src/adminLocalAndroidTest/java/com/example/booking_app/feature/admin/AdminLocalRoleNavigationTest.kt)
 - Tôi dùng cấu hình `adminFeature120Only` cho lượt chạy trên thiết bị vì một số test OWNER cũ còn tham chiếu các ID giao diện đã đổi, như `addVenue` và `managePrices`.
+
+---
+
+## Mục 80: Bổ sung 18 cơ sở demo cho SmashNow
+
+| Thông tin                | Nội dung                                                     |
+| ------------------------ | ------------------------------------------------------------ |
+| Ngày                     | 2026-12-20                                                   |
+| Người thực hiện          | Minh Nhựt                                                   |
+| Nhóm tính năng liên quan | 02 (tìm sân và bản đồ), 03 (chi tiết sân)                    |
+| Công cụ AI               | Codex (GPT-6)                                                |
+| Mục đích                 | Thêm dữ liệu để thử bộ lọc quận, giá, bản đồ và chi tiết sân |
+| Nhánh Git                | `chatbot-owner-admin`                                        |
+
+### Prompt đã dùng
+
+```text
+Bộ seed SmashNow hiện có 10 cơ sở. Mình đề xuất thêm 50 cơ sở demo, mỗi cơ sở 3 đến 5 sân con. Chia đều cho 6 quận để có đủ dữ liệu thử bộ lọc khu vực, giá và bản đồ. Bộ seed hiện tại
+
+Hãy bổ sung 18 cơ sở cầu lông ảo cho SmashNow. Chọn 6 quận trong `scripts/seed/catalog.json`, ưu tiên những quận đang có ít cơ sở. Mỗi quận thêm 3 cơ sở và mỗi cơ sở có 3 đến 5 sân con, đặt tên Sân 1, Sân 2, v.v.
+
+Bổ sung dữ liệu vào `scripts/seed/venues.json` theo cấu trúc hiện có và dùng lại `scripts/seed/seed.mjs` để tạo `courts` và `priceRules`. Đặt ID cố định từ `demo-virtual-01` đến `demo-virtual-18` và thêm `[Demo]` vào đầu tên cơ sở. Dùng địa chỉ hư cấu, tọa độ giả lập nằm trong quận tương ứng và ảnh mặc định của app.
+
+Cho các cơ sở có giờ mở cửa và mức giá khác nhau. Dùng giá tham khảo từ 60.000 đến 180.000 đồng mỗi giờ, chia hết cho 2.000. Tạo giá giờ thấp điểm, buổi tối và cuối tuần. Các khung giá theo mốc 30 phút, phủ đủ giờ hoạt động mỗi ngày và tránh chồng nhau.
+
+Chạy `npm run check` trong `scripts/seed` trước khi nạp. Thử trên Firebase Emulator và giới hạn ghi vào nhóm `demo-virtual-`. Chạy lại để kiểm tra số lượng bản ghi vẫn khớp. Sau đó thử tìm theo quận và khoảng giá, mở một cơ sở mới để xem danh sách sân con và bảng giá.
+
+Báo lại số cơ sở, số sân con theo từng quận và câu lệnh đã dùng để nạp dữ liệu.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi chọn Quận 1, 3, 4, 5, 6 và 7 theo thứ tự trong `catalog.json` vì cả sáu quận đều chưa có cơ sở trong seed. Mỗi quận thêm ba cơ sở có lần lượt 3, 4 và 5 sân con, tổng cộng 18 cơ sở và 72 sân con.
+- Các cơ sở có ID từ `demo-virtual-01` đến `demo-virtual-18`, tên bắt đầu bằng `[Demo]` và dùng địa chỉ hư cấu. Tôi đối chiếu tọa độ giả lập với địa giới từng quận và để trống danh sách ảnh để app dùng ảnh mặc định. [Dữ liệu địa giới TP.HCM](https://github.com/duongthanhthai/don-vi-hanh-chinh-viet-nam/blob/master/data/gis/79.json)
+- Giờ mở cửa khác nhau giữa các cơ sở. Giá giờ thấp điểm, buổi tối và cuối tuần nằm trong khoảng 60.000 đến 180.000 đồng mỗi giờ và chia hết cho 2.000. Các khung theo mốc 30 phút nối liền từ giờ mở đến giờ đóng cửa mỗi ngày.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                       | Quyết định                                                               | Lý do                                                  |
+| -------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `scripts/seed/venues.json` | Thêm các cơ sở `[Demo]` theo cấu trúc seed hiện có.                      | Dùng `seed.mjs` để sinh `courts` và `priceRules`.      |
+| `scripts/seed/seed.mjs`    | Thêm `--virtual-only` và kiểm tra mức giá, mốc giờ, độ phủ của bảng giá. | Lượt nạp nhóm ảo chỉ ghi dưới `venues/demo-virtual-*`. |
+| `scripts/seed/README.md`   | Ghi cách chạy kiểm tra và nạp nhóm ảo.                                   | Có thể chạy lại lệnh với cùng phạm vi ghi.             |
+
+### Cách kiểm chứng
+
+- Tôi chạy `npm run check` trong `scripts/seed`. Cả 28 cơ sở qua kiểm tra. Các cảnh báo làm tròn đến từ giá của bộ seed gốc.
+- Tôi chạy `node seed.mjs --emulator --virtual-only` hai lần trên dự án Emulator `demo-smashnow`. Cả hai lần có cùng tập ID cho 18 cơ sở, 72 sân con và 90 dòng giá. Dấu thời gian cập nhật của 177 bản ghi có sẵn khớp trước và sau khi nạp.
+- Trên Android Emulator, Quận 1 có 3 kết quả. Khi lọc thêm khoảng 90.000 đến 110.000 đ/giờ, danh sách còn `[Demo] Cầu lông Vòm Trúc` (`demo-virtual-02`), giá từ 96.000 đ/giờ. Trang chi tiết hiển thị 4 sân con và 5 dòng giá. Truy vấn Firestore ở chế độ khách trả về `Sân 1` đến `Sân 4`.
 
 ---

@@ -3,7 +3,7 @@
 Nạp vào Firestore:
 
 - `districts` (22 quận/huyện TP.HCM) và `amenities` (4 tiện ích) từ `catalog.json`.
-- 10 cơ sở cầu lông `venues/demo-*` kèm `courts` và `priceRules` từ `venues.json`.
+- 10 cơ sở cầu lông và 18 cơ sở ảo `venues/demo-virtual-*` kèm `courts` và `priceRules` từ `venues.json`.
 
 Chưa nạp `slots`, `bookings`, `users`, `reviews`. Các spec cần những dữ liệu đó tự viết seed riêng (ví dụ spec 070 T025).
 
@@ -15,11 +15,12 @@ Cần Node 20+. Chạy Emulator thì cần thêm Java (dùng Java đi kèm Andro
 cd scripts/seed
 npm install
 
-npm run check                       # chỉ kiểm tra dữ liệu, không ghi gì
+npm run check                       # kiểm tra cả 28 cơ sở
 
 # Emulator (mở emulator ở terminal khác: npx firebase-tools@15 emulators:start --only auth,firestore --project demo-smashnow)
-node seed.mjs --emulator
-node seed.mjs --emulator --reset    # xóa venues/demo-* rồi nạp lại
+node seed.mjs --emulator                # nạp danh mục và 10 cơ sở ban đầu
+node seed.mjs --emulator --virtual-only # chỉ nạp 18 cơ sở ảo và các bộ sưu tập con
+node seed.mjs --emulator --reset        # xóa rồi nạp lại nhóm cơ sở ban đầu
 
 # Project thật: đăng nhập ADC trước (gcloud auth application-default login), script sẽ hỏi xác nhận
 node seed.mjs --project=mobile-22e6c
@@ -27,9 +28,13 @@ node seed.mjs --project=mobile-22e6c
 
 Chạy lại nhiều lần không tạo bản ghi trùng: ID cố định (`demo-…`, `court-01`, `rule-01`). `createdAt`, `ratingAvg` và `ratingCount` đã có thì được giữ nguyên.
 
+Chế độ `--virtual-only` dùng trên Emulator và chỉ ghi dưới `venues/demo-virtual-*`. Bộ lọc quận trong app đọc danh mục `districts` đã có trên Emulator.
+
 ## Nguồn dữ liệu
 
 10 sân cầu lông có thật, lấy từ trang [datlich.alobo.vn](https://datlich.alobo.vn) ngày 24/10/2026, chỉ dùng cho mục đích học tập. Hiện chỉ có sân cầu lông; sân pickleball sẽ bổ sung sau khi xong phần cầu lông. Link trang gốc của từng sân nằm ở trường `source`.
+
+18 cơ sở `[Demo]` dùng địa chỉ hư cấu và tọa độ giả lập đối chiếu theo địa giới của sáu quận trong catalog. Trường `photoUrls` để trống để app hiển thị ảnh mặc định.
 
 ## Những chỗ khác với dữ liệu gốc hoặc với schema
 
