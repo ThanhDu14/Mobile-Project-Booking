@@ -84,7 +84,9 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 81 | 2026-12-26 | [Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi](#mp81) | 04, 05, 06 |
 | 82 | 2026-12-26 | [Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060](#mp82) | 04, 05, 06 |
 | 83 | 2026-12-26 | [Lưới giữ chỗ 040 và đối chiếu DuBai V1 với V2.3](#mp83) | 02, 04 |
+| 84 | 2026-12-26 | [DuBai V1 và kiểm thử tự động](#mp84) | 02 |
 | 85 | 2026-12-26 | [DuBai T030 trên Galaxy A54](#mp85) | 02 |
+| 86 | 2026-12-26 | [DuBai T032–T044 tìm sân và đặt sân](#mp86) | 02, 04 |
 
 
 
@@ -3395,6 +3397,29 @@ Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex trên nhánh `fix/041-050-
 
 Chưa đo độ trễ 4G hoặc độ trễ giữ chỗ với backend thật. Không tạo đơn, đăng nhập hay xóa tài khoản production, không gọi Gemini thật và không triển khai dịch vụ trong đợt này.
 
+
+---
+<a id="mp84"></a>
+## Mục 84. Triển khai tự động DuBai V1 · T003, T021 và T032–T061
+
+Ngày 26/12/2026, đã rà implementation hiện hữu và chạy targeted JVM tests trước khi cập nhật task. Chốt thêm T003, T032, T033, T035, T041 và T042 nhờ ports/action sealed, preselection guard, recurring revalidation, venue/court resolver và native navigation tests.
+
+Giữ mở T021, T030, T036, T039, T040, T044 và T045–T061 vì còn thiếu test epoch/guest Espresso, luồng search→chat→grid, query range/pagination, calculator báo cáo, policy quote/no-write hoặc bridge MyBookings. Không đánh dấu hoàn thành chỉ dựa trên class gần tên hoặc tài liệu.
+
+CPU trước Gradle: RAM khả dụng khoảng 5.3 GB, vmstat cho thấy CPU idle 58%, chạy một worker trên hai lõi với Gradle offline. Kết quả targeted test sẽ ghi bổ sung sau khi hoàn tất.
+
+### Kết quả targeted test T003/T032–T042
+
+`./gradlew --offline --no-daemon --max-workers=1 :app:testDebugUnitTest --tests AssistantNavigationReaderTest --tests AssistantGridProposalTest --tests DefaultAssistantNavigatorTest --tests AssistantViewModelGuideTest --continue` đạt `BUILD SUCCESSFUL` sau 4m36s. CPU/RAM được kiểm tra trước chạy, dùng một worker và hai lõi. Không có lỗi test trong nhóm navigation, proposal, recurring và guide.
+
+
+### Kết quả T021 và T030 · 26/12/2026
+
+- T021 bổ sung hai regression test: callback parser cũ bị loại sau `newConversation()` và `clearHistory()`, không ghi lịch sử, không để pending turn cũ. `AssistantViewModelGuideTest` đạt **toàn bộ test**, Gradle `BUILD SUCCESSFUL` trong 1m25s ở lần chạy cuối.
+- T030 bổ sung Espresso `guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` vào `AssistantScreensUiTest`. APK debug và APK androidTest build thành công. Lần chạy trước chưa xác nhận đúng gói. Xem kết quả ở mục 85.
+- T030 chưa chốt checkbox vì còn thiếu một ca end-to-end duy nhất bao gồm guest → FAQ → backstack → đổi mode. Không dùng ca layout đơn lẻ để tuyên bố đủ toàn bộ US1.
+- CPU/RAM được kiểm tra trước hai lần Gradle. Lần chạy AndroidTest cuối dùng một worker, hai lõi, RAM khả dụng khoảng 5 GB.
+
 <a id="mp85"></a>
 ## Mục 85. DuBai T030 trên Galaxy A54 · 26/12/2026
 
@@ -3408,3 +3433,12 @@ Sau sửa, cả hai ca đều đạt trên gói `com.example.booking_app.adminlo
 - `AssistantScreensUiTest#guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` kiểm tra Guest vẫn có hướng dẫn khi lỗi và không hiện nút thử lại hay thao tác nghiệp vụ.
 
 Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fragment kiểm tra Back. Phiên, bộ chuyển mode, API và lịch sử được mô phỏng. Không kiểm tra đăng nhập production, Gemini thật hay toàn bộ điểm mở DuBai trong lần này. Chỉ chốt T030 trong phạm vi MVP.
+
+<a id="mp86"></a>
+## Mục 86. DuBai V1 · T032–T044 · 26/12/2026
+
+- Rà lại nhóm US2 và chốt T036, T037, T039, T040, T044. Checklist tại máy đạt 67/91, bao gồm các thay đổi cục bộ từ trước.
+- Tách xử lý điều kiện tìm kiếm nhiều lượt, hủy công việc cũ khi đổi phiên hoặc xóa hội thoại. Kiểm tra hỗ trợ đặt tuần trước khi hiện nút và khi mở 041. Mang giới hạn giá từ thẻ sang lưới và so lại giá hiện hành.
+- Chờ dữ liệu realtime, kiểm tra cả khoảng giờ trước khi thay lựa chọn trong một lần. Xác nhận đổi sân và giá mới, cuộn tới cột sân và giờ tương ứng, giữ lưới cũ khi mở thẻ lần nữa. Khóa chuyển lưới khi đang giữ chỗ. Chỉ luồng 040 gốc mới tạo hold.
+- Đo CPU và RAM trước Gradle. Dùng một worker, hai lõi, heap 1.800 MB. Build cuối thành công trong 2 phút 15 giây. JVM đạt 192/192. Lần chạy đầu Espresso chọn nhầm cửa sổ nền ở hai ca. Đã giới hạn bộ chọn vào hộp thoại và chạy lại. Bản cuối trên Galaxy A54 API 34 đạt 14/14, không bỏ qua ca nào.
+- [Biên bản và giới hạn kiểm thử](../../specs/023-ai-chatbot/validation.md#us2-a54). Dùng dữ liệu mô phỏng, không gọi Gemini thật hoặc tạo giao dịch production. Chưa kiểm thử xoay vật lý hay mở màn chi tiết 030 với dữ liệu thật.

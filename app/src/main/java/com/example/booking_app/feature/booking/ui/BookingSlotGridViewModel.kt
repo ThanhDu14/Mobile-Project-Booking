@@ -100,6 +100,7 @@ class BookingSlotGridViewModel @Inject constructor(
     private var realtimeSlotsJob: Job? = null
     private var periodicExpiryJob: Job? = null
     private var latestBusySlots: List<TimeSlot> = emptyList()
+    private var ownHoldObserved = false
     private var latestBusySlotsUpdate: BusySlotsUpdate? = null
     private var currentRequestId: String = UUID.randomUUID().toString()
 
@@ -128,26 +129,59 @@ class BookingSlotGridViewModel @Inject constructor(
         ?.takeIf { it.date == date && savedStateHandle.get<Boolean>("searchWindowShown") != true }
         ?.start?.toHhmm()
 
-    private val assistantUser = if (savedStateHandle.get<String>("assistantCourtId") != null) sessionManager.currentUid() else null
+    private val actionId = savedStateHandle.get<String>("assistantActionId")?.takeIf { it.isNotBlank() }
+    private val suggestedCourt = if (actionId != null) savedStateHandle.get<String>("courtId")
+        else savedStateHandle.get<String>("assistantCourtId") // restored pre-Safe Args route
+    private val assistantUser = suggestedCourt?.let { sessionManager.currentUid() }
+
+    internal fun holdInProgress() = uiState.value.isHolding || ownHoldObserved ||
+        (savedStateHandle.get<Long>("holdUntil") ?: 0L) > serverTime.now()
+
+    internal fun dismissProposal() {
+        savedStateHandle["consumedAssistantAction"] = actionId ?: "legacy"
+    }
 
     internal fun currentProposal(): AssistantGridProposal? {
         val window = requestedWindow ?: return null
-        if (assistantUser == null || assistantUser != sessionManager.currentUid() ||
-            selectionState.selectedSlots.isNotEmpty() || savedStateHandle.contains("pending_selected_slot_ids") ||
+        val grid = uiState.value
+        if (latestBusySlotsUpdate == null || holdInProgress() || grid.errorMessage != null ||
+            assistantUser == null || assistantUser != sessionManager.currentUid() ||
+            savedStateHandle.get<String>("consumedAssistantAction") == (actionId ?: "legacy") ||
+            savedStateHandle.contains("pending_selected_slot_ids") ||
+            grid.selectedSlotIds != selectionState.selectedSlots.map { it.slotId }.toSet() ||
+            grid.matrixRows.any { row -> row.slots.any { it.status == SlotStatus.HELD && it.holdRequestId == currentRequestId } } ||
             !window.isBookableAt(Instant.ofEpochMilli(serverTime.now()).atZone(BookingWindow.ZONE))) return null
         val hourly = savedStateHandle.get<Long>("assistantHourly")?.takeIf { it >= 0 } ?: return null
-        return uiState.value.assistantProposal(window, savedStateHandle["assistantCourtId"], hourly)
+        // Preview a replacement without clearing the user's actual selection.
+        val preview = if (grid.selectedSlotIds.isEmpty()) grid else grid.copy(
+            selectedSlots = emptyList(), selectedSlotIds = emptySet(),
+            matrixRows = grid.matrixRows.map { row -> row.copy(slots = row.slots.map {
+                if (it.status == SlotStatus.SELECTED && it.slotId in grid.selectedSlotIds)
+                    it.copy(status = SlotStatus.AVAILABLE) else it
+            }) }
+        )
+        val proposal = preview.assistantProposal(window, suggestedCourt, hourly) ?: return null
+        if (latestBusySlots.any { busy -> proposal.slots.any { it.slotId == busy.slotId } }) return null
+        val amount = when (savedStateHandle.get<String>("assistantPriceUnit")) {
+            "TOTAL" -> proposal.total
+            "HOUR" -> com.example.booking_app.core.pricing.SlotPricing.perHour(proposal.total, window.start, window.end)
+            null -> null
+            else -> return null
+        }
+        if (amount != null && (amount < (savedStateHandle.get<Long>("assistantMin") ?: 0L) ||
+                savedStateHandle.get<Long>("assistantMax")?.let { it >= 0 && amount > it } == true)) return null
+        return proposal.copy(replaces = grid.selectedSlotIds, actionId = actionId)
     }
 
     internal fun confirmProposal(proposal: AssistantGridProposal): Boolean {
         if (currentProposal() != proposal) return false
-        val all = uiState.value.matrixRows.flatMap { it.slots }
-        val checked = proposal.slots.fold(selectionState) { state, slot ->
-            validateSlotSelectionUseCase(state, slot, all)
+        val checked = proposal.slots.fold(SlotSelectionState()) { state, slot ->
+            validateSlotSelectionUseCase(state, slot, proposal.slots)
         }
-        if (checked.errorMessage != null || checked.selectedSlots.map { it.slotId } != proposal.slots.map { it.slotId }) return false
-        // Reuse the grid's selection logic only. Holding still requires the normal Continue action.
-        proposal.slots.forEach { onSlotClicked(it) }
+        if (!checked.isValid || checked.errorMessage != null ||
+            checked.selectedSlots.map { it.slotId } != proposal.slots.map { it.slotId }) return false
+        dismissProposal()
+        applySelection(checked)
         return true
     }
 
@@ -456,6 +490,10 @@ class BookingSlotGridViewModel @Inject constructor(
             }
         }
 
+        applySelection(newState)
+    }
+
+    private fun applySelection(newState: SlotSelectionState) {
         val oldSelectedSlots = selectionState.selectedSlots
         selectionState = newState.copy(errorMessage = null)
         if (oldSelectedSlots != selectionState.selectedSlots) {
@@ -595,6 +633,7 @@ class BookingSlotGridViewModel @Inject constructor(
             result.onSuccess { holdResult ->
                 when (holdResult) {
                     is HoldResult.Success -> {
+                        savedStateHandle["holdUntil"] = holdResult.holdExpiresAtMillis
                         val courtDetails = buildCourtDetailsForConfirm(requested.selectedSlots)
                         val args = HoldToPaymentArgs(
                             bookingId = holdResult.bookingId,
@@ -633,6 +672,8 @@ class BookingSlotGridViewModel @Inject constructor(
     }
 
     fun onHoldReleased() {
+        savedStateHandle.remove<Long>("holdUntil")
+        ownHoldObserved = false
         currentRequestId = UUID.randomUUID().toString()
     }
 
@@ -821,6 +862,7 @@ class BookingSlotGridViewModel @Inject constructor(
     private fun observeRealtimeSlots(date: LocalDate) {
         realtimeSlotsJob?.cancel()
         val dateString = date.format(dateFormatter)
+        _uiState.update { it.copy(availabilityReceived = false) }
         latestBusySlotsUpdate = null
         latestBusySlots = emptyList()
 
@@ -832,10 +874,13 @@ class BookingSlotGridViewModel @Inject constructor(
                 .collect { update ->
                     // A listener can observe our own successful write before the transaction returns.
                     fun ours(slot: TimeSlot) = slot.status == SlotStatus.HELD && slot.holdRequestId == currentRequestId
+                    if (_uiState.value.selectedDate.format(dateFormatter) != dateString) return@collect
+                    ownHoldObserved = update.allBusySlots.any(::ours)
                     onBusySlotsUpdate(update.copy(
                         allBusySlots = update.allBusySlots.filterNot(::ours),
                         changes = update.changes.filterNot { ours(it.slot) && it.type != SlotChangeType.REMOVED }
                     ), dateString)
+                    _uiState.update { it.copy(availabilityReceived = true) }
                     checkAndRestorePendingSelection()
                 }
         }

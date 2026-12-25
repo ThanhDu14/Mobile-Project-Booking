@@ -49,6 +49,31 @@ class AssistantDomainReaderTest {
         verify(exactly = 4) { search.search(any(), null) }
     }
 
+    @Test fun recurringIsVenueOnlyAndRequiresFreshUnambiguousSupport() = runTest {
+        val repository = mockk<com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository>()
+        val reader = DomainAssistantReader(search, bookings, venues, session, clock, repository, mockk())
+        val venue = HomeVenue("v1", "CLB A", "Q1", null, 100000, 4.0, 1)
+        val page = CourtSearchPage(listOf(venue), complete = true, capped = false)
+        every { search.search(match { it.window == null && it.requestedCourt == null }, null) } returns flowOf(page)
+        coEvery { venues.fetchStatusFromServer("v1") } returns VenueAvailability.ACTIVE
+        val criteria = AssistantPatch(venueQuery = "CLB A", bookingMode = AssistantBookingMode.RECURRING,
+            date = "2020-02-02", startTime = "1700", endTime = "1800", courtLabel = "Sân 1")
+        coEvery { repository.isRecurringAccepted("v1", true) } returns Result.success(true)
+        val action = requireNotNull(reader.search(criteria).cards.single().action)
+        assertEquals(AssistantActionKind.OPEN_RECURRING_BOOKING, action.kind)
+        assertEquals("v1", action.venueId)
+        assertNull(action.date)
+        assertNull(action.courtId)
+        coEvery { repository.isRecurringAccepted("v1", true) } returns Result.success(false)
+        assertFalse(reader.validateAction(action))
+        assertNull(reader.search(criteria).cards.single().action)
+        coEvery { repository.isRecurringAccepted("v1", true) } throws java.io.IOException()
+        assertNull(reader.search(criteria).cards.single().action)
+        coEvery { repository.isRecurringAccepted("v1", true) } returns Result.success(true)
+        every { search.search(any(), null) } returns flowOf(page.copy(venues = listOf(venue, venue.copy(id = "v2"))))
+        assertTrue(reader.search(criteria).cards.all { it.action == null })
+    }
+
     @Test fun verifiedWindowAppearsOnCardAndMatchesNavigation() = runTest {
         val patch = AssistantPatch(date = "2026-12-19", startTime = "1930", endTime = "2100")
         val window = requireNotNull(com.example.booking_app.core.schedule.BookingSearchWindow.parse("20261219", "1930", "2100"))

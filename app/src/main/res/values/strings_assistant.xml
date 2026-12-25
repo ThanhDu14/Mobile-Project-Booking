@@ -67,4 +67,7 @@
     <string name="assistant_usage_loading">Đang kiểm tra lượt AI…</string>
     <string name="assistant_locked_time">Ô nhập tạm khóa đến %1$s. Bạn vẫn có thể dùng hướng dẫn.</string>
     <string name="assistant_usage_unknown">Chưa tải được số lượt AI còn lại.</string>
+    <string name="assistant_grid_replace">Thay lựa chọn hiện tại bằng gợi ý DuBai?</string>
+    <string name="assistant_grid_keep">Mở lưới mới? Bạn có thể quay lại lưới hiện tại để xem lựa chọn cũ. DuBai không giữ chỗ.</string>
+    <string name="assistant_grid_hold">Hãy xử lý lượt giữ chỗ hiện tại trước khi mở lưới mới.</string>
 </resources>

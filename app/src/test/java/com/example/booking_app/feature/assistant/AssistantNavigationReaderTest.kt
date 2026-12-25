@@ -8,7 +8,7 @@ import com.example.booking_app.feature.assistant.data.DomainAssistantReader
 import com.example.booking_app.feature.assistant.data.NavigationAssistantReader
 import com.example.booking_app.feature.assistant.domain.AssistantPatch
 import com.example.booking_app.feature.booking.domain.model.*
-import com.example.booking_app.feature.booking.domain.repository.BookingRepository
+import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
 import com.example.booking_app.feature.booking.ui.*
 import com.example.booking_app.feature.booking_management.domain.BookingDetail
 import com.example.booking_app.feature.booking_management.domain.BookingManagementRepository
@@ -43,7 +43,7 @@ class AssistantNavigationReaderTest {
         val searches = mockk<CourtSearchRepository>()
         val bookings = mockk<BookingManagementRepository>()
         val venues = mockk<VenueDetailRepository>()
-        val booking = mockk<BookingRepository>()
+        val booking = mockk<RecurringBookingRepository>()
         val session = mockk<SessionManager> { every { currentUid() } answers { currentUid } }
         val clock = mockk<AppClock> { every { now() } returns now }
         val reader = DomainAssistantReader(searches, bookings, venues, session, clock, booking, mockk())
@@ -54,8 +54,8 @@ class AssistantNavigationReaderTest {
         coEvery { venues.fetchStatusFromServer("v1") } returns VenueAvailability.ACTIVE
         coEvery { venues.fetchStatusFromServer("v-locked") } returns VenueAvailability.SUSPENDED
         every { searches.search(any(), null) } returns flowOf(CourtSearchPage(listOf(activeVenue), complete = true, capped = false))
-        coEvery { booking.getVenueInfo("v1", forceRefresh = true) } returns Result.success(VenueInfo("v1", "Cơ sở A", "", "Quận 12", "0500", "2400", acceptsRecurring = true))
-        coEvery { booking.getVenueInfo("v-no-rec", forceRefresh = true) } returns Result.success(VenueInfo("v-no-rec", "Cơ sở B", "", "Quận 12", "0500", "2400", acceptsRecurring = false))
+        coEvery { booking.isRecurringAccepted("v1", forceRefresh = true) } returns Result.success(true)
+        coEvery { booking.isRecurringAccepted("v-no-rec", forceRefresh = true) } returns Result.success(false)
         coEvery { venues.fetchStatusFromServer("v-no-rec") } returns VenueAvailability.ACTIVE
         val ownBooking = mockk<BookingDetail> { every { userId } returns "player-a" }
         val foreignBooking = mockk<BookingDetail> { every { userId } returns "player-b" }

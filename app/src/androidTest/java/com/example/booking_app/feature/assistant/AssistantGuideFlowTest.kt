@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -94,10 +95,10 @@ class AssistantGuideFlowTest {
                 AssistantFragment().showNow(fm, AssistantFragment.TAG)
             }
             runBlocking { withTimeout(5000) { vm.uiState.first { it.guidesReady && it.available } } }
-            onView(withId(R.id.guestRow)).check(matches(isDisplayed()))
+            onView(withId(R.id.guestRow)).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(withId(R.id.composer)).check(matches(withEffectiveVisibility(Visibility.GONE)))
             onView(withId(R.id.guideQr)).perform(click())
-            onView(withText(answer)).check(matches(isDisplayed()))
+            onView(withText(answer)).inRoot(isDialog()).check(matches(isDisplayed()))
             pressBack()
             scenario.onActivity { host ->
                 val fm = host.supportFragmentManager
@@ -107,13 +108,13 @@ class AssistantGuideFlowTest {
                 assertSame(detail, fm.findFragmentById(android.R.id.content))
                 AssistantFragment().showNow(fm, AssistantFragment.TAG)
             }
-            onView(withText(answer)).check(matches(isDisplayed()))
+            onView(withText(answer)).inRoot(isDialog()).check(matches(isDisplayed()))
             scenario.onActivity {
                 session.isGuest.value = false
                 session.sessionState.value = SessionState.SignedIn("owner", AppRole.OWNER, true)
             }
             onView(withId(R.id.composer)).check(matches(isDisplayed()))
-            onView(withText(answer)).check(doesNotExist())
+            onView(withText(answer)).inRoot(isDialog()).check(doesNotExist())
             runBlocking {
                 modes.switchTo(AppMode.OWNER).getOrThrow()
                 withTimeout(5000) { vm.uiState.first { !it.available } }

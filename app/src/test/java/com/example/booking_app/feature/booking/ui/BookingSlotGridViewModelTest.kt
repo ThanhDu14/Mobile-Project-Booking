@@ -56,6 +56,58 @@ class BookingSlotGridViewModelTest {
 
     private val venueId = "demo-truong-chinh-909"
 
+    @Test fun suggestionWaitsForAvailabilityAndRejectsLostSlotOrStaleTakeover() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val date = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
+            .format(DateTimeFormatter.BASIC_ISO_DATE)
+        val args = mapOf("venueId" to venueId, "date" to date, "startTime" to "1900", "endTime" to "2000",
+            "courtId" to "c1", "assistantActionId" to "suggestion-1", "assistantHourly" to 130000L)
+        val updates = MutableSharedFlow<BusySlotsUpdate>()
+        every { repository.getBusySlotsRealtime(venueId, date) } returns updates
+        val handle = SavedStateHandle(args)
+        val vm = createViewModel(handle)
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, vm.currentProposal())
+        updates.emit(BusySlotsUpdate(emptyList(), true))
+        testScheduler.advanceUntilIdle()
+        val first = requireNotNull(vm.currentProposal())
+        val other = vm.uiState.value.matrixRows.first { it.timeRaw == "1900" }.slots.single { it.courtId == "c2" }
+        vm.onSlotClicked(other)
+        assertFalse(vm.confirmProposal(first))
+        val replacement = requireNotNull(vm.currentProposal())
+        assertEquals(setOf(other.slotId), replacement.replaces)
+        updates.emit(BusySlotsUpdate(listOf(first.slots.last().copy(status = SlotStatus.BOOKED)), true))
+        testScheduler.advanceUntilIdle()
+        assertFalse(vm.confirmProposal(replacement))
+        assertEquals(setOf(other.slotId), vm.uiState.value.selectedSlotIds)
+        vm.dismissProposal()
+        assertEquals("suggestion-1", handle.get<String>("consumedAssistantAction"))
+        io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun budgetIsCheckedAgainAndConsentReplacesTheWholeSelectionOnce() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val handle = SavedStateHandle(mapOf("venueId" to venueId,
+            "date" to LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
+                .format(DateTimeFormatter.BASIC_ISO_DATE),
+            "startTime" to "1900", "endTime" to "2000", "courtId" to "c1",
+            "assistantActionId" to "suggestion-2", "assistantHourly" to 90000L,
+            "assistantPriceUnit" to "TOTAL", "assistantMax" to 129999L))
+        val vm = createViewModel(handle)
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, vm.currentProposal())
+        handle["assistantMax"] = 130000L
+        vm.onSlotClicked(vm.uiState.value.matrixRows.first { it.timeRaw == "1900" }.slots.last())
+        val proposal = requireNotNull(vm.currentProposal())
+        assertTrue(proposal.replaces.isNotEmpty())
+        assertTrue(vm.confirmProposal(proposal))
+        assertEquals(proposal.slots.map { it.slotId }.toSet(), vm.uiState.value.selectedSlotIds)
+        assertEquals(130000L, vm.uiState.value.totalPrice)
+        assertEquals(null, vm.currentProposal())
+        assertFalse(vm.confirmProposal(proposal))
+        io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+    }
+
     @Test fun assistantProposalRequiresExplicitSelectionAndNeverHolds() = runTest {
         sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
         val date = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
@@ -656,7 +708,9 @@ class BookingSlotGridViewModelTest {
             val result = (awaitItem() as BookingSlotUiEffect.NavigateToBookingSummary).args
             assertEquals(80000L, result.subtotalAmount)
             assertEquals(retry.requestId, result.bookingId)
+            assertTrue(vm.holdInProgress())
             vm.onHoldReleased()
+            assertFalse(vm.holdInProgress())
             vm.retryHold(retry.requestId, true)
             testScheduler.advanceUntilIdle()
             io.mockk.coVerify(exactly = 1) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }

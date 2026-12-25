@@ -210,3 +210,20 @@ Sau sửa, cả hai ca đều đạt trên gói `com.example.booking_app.adminlo
 - `AssistantScreensUiTest#guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` kiểm tra Guest vẫn có hướng dẫn khi lỗi và không hiện nút thử lại hay thao tác nghiệp vụ.
 
 Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fragment kiểm tra Back. Phiên, bộ chuyển mode, API và lịch sử được mô phỏng. Không kiểm tra đăng nhập production, Gemini thật hay toàn bộ điểm mở DuBai trong lần này. Chỉ chốt T030 trong phạm vi MVP.
+
+<a id="us2-a54"></a>
+## US2 · Tìm sân và chuyển sang lưới đặt sân · 26/12/2026
+
+Cập nhật cho dòng T032–T044 ở mốc đối chiếu V2.3. Dùng các lớp hiện hành của ứng dụng cho các nhiệm vụ có tên file khác trong kế hoạch ban đầu.
+
+| Phạm vi | Bằng chứng |
+|---|---|
+| T032, T038–T040 | `AssistantGridProposalTest` và `BookingSlotGridViewModelTest` kiểm tra đủ slot liên tục, giá hiện hành, mất slot, chờ dữ liệu realtime, lựa chọn cũ và mã đã dùng. Chỉ áp dụng một lần sau khi người dùng đồng ý. Lượt giữ đang xử lý chặn mở lưới khác, không tự giải phóng. |
+| T033, T042 | `AssistantDomainReaderTest` và `AssistantNavigationReaderTest` kiểm tra hỗ trợ đặt định kỳ trước khi hiện nút và khi bấm, bao gồm lỗi đọc, trùng tên và đổi trạng thái. Chỉ chuyển venueId sang 041. |
+| T034–T036 | `DomainAssistantReader` dùng lại 020 và giá cả khoảng giờ. `SearchConversationUseCase` xử lý điều kiện còn thiếu, tách lịch tuần khỏi ngày đơn. `AssistantConversationTest` gồm 20 hội thoại và kiểm tra mốc ngày. `AssistantViewModelGuideTest` kiểm tra kết quả cũ sau khi đổi cuộc trò chuyện hoặc xóa lịch sử. |
+| T037, T041, T043 | Safe Args courtId và assistantActionId tùy chọn. Kiểm tra lại sân, khoảng giờ, giá HOUR/TOTAL và phiên. Khi giá vượt trần 1 đồng không đề xuất. Khi giá thay đổi trong giới hạn phải xác nhận giá hiện hành. |
+| T044 | `AssistantBookingFlowTest` đạt 7/7 trên Samsung Galaxy A54 SM-A546E, API 34. Hai đường cũ 020/030 không chọn giờ. Mất một slot chặn cả đề xuất. Đồng ý hoặc từ chối thay sân giữ đúng lựa chọn. Giá 90.000 → 120.000 đ yêu cầu đồng ý. Tạo lại Activity không tự áp dụng lần hai. Mở thẻ từ lưới rồi Back giữ lựa chọn trước. Không gọi giữ hoặc nhả chỗ trong 7 ca. |
+
+**Kết quả cuối**. JVM đạt 192/192 trên 33 lớp với bộ lọc `com.example.booking_app.feature.assistant.*`, `*BookingSlotGridViewModelTest`, `*ValidateSlotSelectionUseCaseTest`. Espresso đạt 14/14 với 7 ca trên, 5 ca `BookingSlotGridFragmentTest`, 1 ca `BookingRecurringFlowTest` và 1 ca `AssistantGuideFlowTest`. Trên máy thật dùng `com.example.booking_app.adminlocal.test`, `AdminLocalTestRunner` và `assistantStorageChecks=true`.
+
+**Giới hạn**. Dùng màn tìm sân, hộp thoại DuBai, kiểm tra điều hướng và lưới thật trong host debug. Mở hộp thoại bằng test. Mô phỏng phiên, phản hồi parser, dữ liệu sân và giao dịch. Đường 030 dùng graph thật với Fragment thay thế để tránh tải cơ sở từ xa. Tạo lại Activity bằng `scenario.recreate()`, chưa đo xoay vật lý. Không dùng Gemini production, không đặt sân hay thanh toán thật.

@@ -8,7 +8,7 @@ import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.booking_management.domain.*
-import com.example.booking_app.feature.booking.domain.repository.BookingRepository
+import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
 import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
@@ -32,7 +32,7 @@ class DomainAssistantReader @Inject constructor(
     private val venues: VenueDetailRepository,
     private val session: SessionManager,
     private val clock: AppClock,
-    private val booking: BookingRepository,
+    private val recurring: RecurringBookingRepository,
     private val districts: DistrictRepository,
 ) : AssistantReader {
     override suspend fun namedDistrictId(name: String): String? =
@@ -45,7 +45,19 @@ class DomainAssistantReader @Inject constructor(
             it.isActive && AssistantSearchHints.normalize(it.name) in setOf("quan $number", "q$number", "q $number")
         }?.id
 
-    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
+    private suspend fun supportsRecurring(id: String): Boolean = try {
+        recurring.isRecurringAccepted(id, forceRefresh = true).getOrNull() == true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation =
+        searchVenues(SearchConversationUseCase.normalize(patch), options)
+
+    private suspend fun searchVenues(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
+        val series = patch.bookingMode == AssistantBookingMode.RECURRING
         val totalBudget = patch.priceUnit == AssistantPriceUnit.TOTAL
         if ((patch.priceMin != null || patch.priceMax != null) && patch.priceUnit != AssistantPriceUnit.HOUR &&
             (!totalBudget || patch.date == null || patch.startTime == null || patch.endTime == null)) {
@@ -99,10 +111,15 @@ class DomainAssistantReader @Inject constructor(
         }
         val cards = selected.map { venue ->
             val action = when {
-                patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
+                series -> if (page.complete && !page.capped &&
+                    page.venues.count { normalizedSearchText(it.name) == normalizedSearchText(venue.name) } == 1 &&
+                    supportsRecurring(venue.id)) AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
+                    else null
                 patch.venueQuery != null && window != null -> AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = venue.id,
                     date = date, startTime = patch.startTime, endTime = patch.endTime,
-                    courtId = venue.matchedCourtId, matchedCourtName = patch.courtLabel,
+                    priceConstraint = patch.priceUnit?.takeIf { patch.priceMax != null || patch.priceMin != null }
+                        ?.let { AssistantPriceConstraint(it.name, patch.priceMin, patch.priceMax) },
+                    courtId = venue.matchedCourtId.takeIf { patch.courtLabel != null }, matchedCourtName = patch.courtLabel,
                     matchedVenueName = venue.name, quotedHourly = venue.windowPricePerHour)
                 else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id,
                     date = window?.dateKey(), startTime = window?.start?.toHhmm(), endTime = window?.end?.toHhmm())
@@ -114,12 +131,16 @@ class DomainAssistantReader @Inject constructor(
                 "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
             AssistantCard(venue.name, (venue.districtName ?: "") + price + total + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
-                (if (dayLabel != null) "\nChưa kiểm tra chỗ trống ngày $dayLabel."
+                (if (series) {
+                    if (action == null) "\nChưa xác minh được hỗ trợ đặt định kỳ."
+                    else "\nChọn lịch định kỳ trên trang đặt sân. Chưa giữ chỗ."
+                } else if (dayLabel != null) "\nChưa kiểm tra chỗ trống ngày $dayLabel."
                 else if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
                 else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
-            if (nearest) {
+            if (series) "Kết quả tìm cơ sở. Chỉ cơ sở đã xác minh hỗ trợ mới có nút đặt định kỳ."
+            else if (nearest) {
                 val summary = if (cards.isEmpty()) "Chưa thấy sân phù hợp trong phần đã kiểm tra."
                     else "Có ${cards.size} gợi ý theo bộ lọc, chưa xếp theo khoảng cách."
                 "$summary Nút Tìm sân gần tôi mở tìm kiếm riêng theo vị trí, bạn cần chọn lại bộ lọc."
@@ -224,7 +245,7 @@ class DomainAssistantReader @Inject constructor(
                 val id = action.venueId?.takeIf { validId(it) } ?: return@withTimeout false
                 if (venues.fetchStatusFromServer(id) != VenueAvailability.ACTIVE) return@withTimeout false
                 if (action.kind == AssistantActionKind.OPEN_RECURRING_BOOKING)
-                    return@withTimeout booking.getVenueInfo(id, forceRefresh = true).getOrNull()?.acceptsRecurring == true
+                    return@withTimeout supportsRecurring(id)
                 if (action.kind == AssistantActionKind.OPEN_BOOKING_GRID) {
                     val uid = session.currentUid() ?: return@withTimeout false
                     val window = BookingSearchWindow.parse(action.date, action.startTime, action.endTime) ?: return@withTimeout false
@@ -236,11 +257,22 @@ class DomainAssistantReader @Inject constructor(
                     val name = action.matchedVenueName.orEmpty()
                     val query = CourtSearchCriteria(keyword = name, requestedCourt = action.matchedCourtName,
                         boundedCandidates = true, window = window)
-                    val results = searches.search(query, null).first { it.complete }.venues
+                    val page = searches.search(query, null).first { it.complete }
+                    if (page.capped && court != null) return@withTimeout false
+                    val results = page.venues
                     val fresh = results.singleOrNull { it.id == id } ?: return@withTimeout false
                     if (name.isNotBlank() && normalizedSearchText(fresh.name) != normalizedSearchText(name)) return@withTimeout false
                     if (court != null && (fresh.matchedCourtId != court ||
                             results.count { normalizedSearchText(it.name) == normalizedSearchText(name) } > 1)) return@withTimeout false
+                    action.priceConstraint?.let { price ->
+                        val amount = when (price.unit) {
+                            "TOTAL" -> fresh.windowTotal
+                            "HOUR" -> fresh.windowPricePerHour
+                            else -> null
+                        } ?: return@withTimeout false
+                        if (price.minVnd?.let { amount < it } == true || price.maxVnd?.let { amount > it } == true)
+                            return@withTimeout false
+                    }
                     if (fresh.window != window || fresh.windowPricePerHour == null || session.currentUid() != uid) return@withTimeout false
                 }
                 true

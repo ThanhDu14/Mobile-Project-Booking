@@ -835,4 +835,28 @@ class AssistantViewModelGuideTest {
         assertEquals(AssistantPatch(date = today, sort = "RATING"), seen.single())
         assertTrue(api.calls.isEmpty())
     }
+    @Test fun `new conversation invalidates a late parser result and history write`() = runTest {
+        val (vm, api, history) = setup(aiEnabled = true); runCurrent()
+        assertTrue(vm.send("Câu hỏi cần AI chưa có mẫu")); runCurrent()
+        assertEquals(1, api.calls.size)
+        vm.newConversation(); runCurrent()
+        api.finish(0, "q99"); runCurrent()
+        advanceTimeBy(100)
+        assertTrue(vm.uiState.value.messages.none { it.text.contains("q99") })
+        assertTrue(history.saved.none { it.text.contains("q99") })
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+    }
+
+    @Test fun `clear invalidates a late parser result and leaves no stale pending turn`() = runTest {
+        val (vm, api, history) = setup(aiEnabled = true); runCurrent()
+        vm.send("Câu hỏi cần AI chưa có mẫu"); runCurrent()
+        assertEquals(1, api.calls.size)
+        vm.clearHistory(); runCurrent()
+        api.finish(0, "q88"); runCurrent()
+        advanceTimeBy(100)
+        assertTrue(vm.uiState.value.messages.isEmpty())
+        assertTrue(history.saved.isEmpty())
+        assertFalse(vm.uiState.value.canCheckPending)
+    }
+
 }

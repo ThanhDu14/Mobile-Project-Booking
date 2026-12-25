@@ -81,7 +81,7 @@ class AssistantViewModel @Inject constructor(
                 val nextUid = (s as? SessionState.SignedIn)?.uid?.takeIf { available }
                 val oldUid = uid
                 usageJob?.cancel(); usageJob = null; usageVersion++
-                retryUntil = 0L; sendRevision++; sending = false; forgetPending()
+                retryUntil = 0L; sendRevision++; turnJob?.cancel(); sending = false; forgetPending()
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
@@ -142,6 +142,7 @@ class AssistantViewModel @Inject constructor(
         state.update { it.copy(canCheckPending = false, suggestions = emptyList()) }
     }
 
+    private var turnJob: Job? = null
     private var sendRevision = 0L
 
     fun send(text: String): Boolean {
@@ -162,7 +163,7 @@ class AssistantViewModel @Inject constructor(
         val revision = ++sendRevision
         sending = true
         forgetPending()
-        viewModelScope.launch {
+        turnJob = viewModelScope.launch {
             var started: AssistantCorrelation? = null
             try {
                 val remaining = ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1L)
@@ -621,7 +622,7 @@ class AssistantViewModel @Inject constructor(
         val revision = ++sendRevision
         sending = true
         state.update { it.copy(phase = AssistantPhase.READING, canCheckPending = false, notice = null, error = null) }
-        viewModelScope.launch {
+        turnJob = viewModelScope.launch {
             try {
                 val done = withTimeoutOrNull(9_000) {
                     kotlinx.coroutines.delay(1_000) // server allows one usage poll per second
@@ -693,22 +694,7 @@ class AssistantViewModel @Inject constructor(
                 actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020"))
             return
         }
-        val merged = checked.let {
-            if (it.sort == "NEAREST" && !Regex("""\b(gan|quanh|vi tri|nearby|nearest)\b""").containsMatchIn(AssistantSearchHints.normalize(text))) {
-                it.copy(sort = "RATING")
-            } else it
-        }
-        val pending = when {
-            isSearch && merged.priceUnit == AssistantPriceUnit.UNKNOWN -> "priceUnit"
-            isSearch && reply.missingField == null && merged.date != null &&
-                merged.startTime == null && merged.endTime == null &&
-                (reply.intent == AssistantIntent.PREPARE_BOOKING || merged.courtLabel != null ||
-                    AssistantSearchHints.asksAvailability(text)) -> "time"
-            !isSearch || merged.priceUnit != AssistantPriceUnit.TOTAL -> reply.missingField
-            merged.startTime == null || merged.endTime == null -> "time"
-            merged.date == null -> "date"
-            else -> reply.missingField?.takeUnless { it == "priceUnit" }
-        }
+        val (merged, pending) = SearchConversationUseCase.plan(checked, reply, text)
         val result = if (pending != null) {
             AssistantPresentation.create(question(pending), sourceVersion = "023")
         } else when (reply.intent) {
@@ -758,6 +744,7 @@ class AssistantViewModel @Inject constructor(
     fun newConversation() {
         if (state.value.clearing || state.value.clearFailed || state.value.historyFailed) return
         sendRevision++
+        turnJob?.cancel()
         forgetPending()
         sending = false
         viewModelScope.launch {
@@ -771,7 +758,7 @@ class AssistantViewModel @Inject constructor(
     fun clearHistory(expectedSessionGeneration: Long? = null) {
         if (!state.value.available || state.value.clearing || (expectedSessionGeneration != null && expectedSessionGeneration != state.value.sessionGeneration)) return
         val account = uid
-        sendRevision++; sending = false; forgetPending()
+        sendRevision++; turnJob?.cancel(); sending = false; forgetPending()
         state.update { it.copy(clearing = true, error = null, notice = null, retryText = null) }
         viewModelScope.launch {
             try {
@@ -799,7 +786,7 @@ class AssistantViewModel @Inject constructor(
             try {
                 if (reader.validateAction(action) && valid(c)) operations.ifCurrent(c) {
                     if (valid(c)) navigation.trySend(AssistantNavigation(action, c, guestEpoch))
-                } else if (valid(c)) state.update { it.copy(error = "Dữ liệu đã thay đổi hoặc bạn không có quyền mở mục này.") }
+                } else if (valid(c)) state.update { it.copy(error = "Dữ liệu đã thay đổi hoặc bạn không có quyền mở mục này. Hãy kiểm tra lại giờ và ngân sách.") }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (valid(c)) state.update { it.copy(error = "Chưa kiểm tra được dữ liệu. Hãy thử lại.") } }
         }

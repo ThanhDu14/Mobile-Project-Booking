@@ -46,7 +46,7 @@ import org.junit.Test
 class BookingSlotGridFragmentTest {
     @get:Rule val hilt = HiltAndroidRule(this)
     @Inject lateinit var clock: ServerTimeOffsetProvider
-    private val data = GridData()
+    private val data by lazy { GridData(tomorrow, clock) }
     private val tomorrow = LocalDate.now(BookingWindow.ZONE).plusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE)
 
     private var routedVenue: String? = null
@@ -196,7 +196,7 @@ class BookingSlotGridFragmentTest {
         }
     }
 
-    private class Player(guest: Boolean) : SessionManager {
+    internal class Player(guest: Boolean) : SessionManager {
         override val sessionState = MutableStateFlow<SessionState>(
             if (guest) SessionState.SignedOut(null) else SessionState.SignedIn("demo", AppRole.PLAYER, true)
         )
@@ -207,7 +207,9 @@ class BookingSlotGridFragmentTest {
         override suspend fun signOut() = Unit
     }
 
-    private inner class GridData : BookingRepository {
+    internal class GridData(private val tomorrow: String, private val clock: ServerTimeOffsetProvider) : BookingRepository {
+        var busy = emptyList<TimeSlot>()
+        var holdCalls = 0
         val finish = CompletableDeferred<Unit>()
         val requests = mutableListOf<String>()
         var released: String? = null
@@ -220,10 +222,11 @@ class BookingSlotGridFragmentTest {
             Result.success(listOf(PriceRule("r", (1..7).toList(), "1700", "1900", 120000L, "NORMAL")))
         override suspend fun getActiveCourts(venueId: String, forceRefresh: Boolean) =
             Result.success(listOf("A", "B", "C").map { Court(it, "Sân $it", "PVC", true, 1) })
-        override fun getBusySlotsRealtime(venueId: String, date: String) = flowOf(BusySlotsUpdate(emptyList(), true))
+        override fun getBusySlotsRealtime(venueId: String, date: String) = flowOf(BusySlotsUpdate(busy, true))
         override suspend fun holdSlotsAtomic(
             venueId: String, courtId: String, date: String, slotIds: List<String>, userId: String, requestId: String
         ): Result<HoldResult> {
+            holdCalls++
             check(date == tomorrow && userId == "demo" && venueId == "demo" && requestId.isNotBlank())
             check(slotIds == listOf("A_${date}_1700", "A_${date}_1730"))
             requests += requestId

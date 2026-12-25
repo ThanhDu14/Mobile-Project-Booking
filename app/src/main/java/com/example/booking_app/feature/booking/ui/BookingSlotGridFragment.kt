@@ -47,6 +47,8 @@ class BookingSlotGridFragment : Fragment() {
 
     private val viewModel: BookingSlotGridViewModel by viewModels()
 
+    internal fun holdInProgress() = viewModel.holdInProgress()
+
     // Trái tim yêu thích của spec 070 (C)
     private val favoriteViewModel: FavoriteToggleViewModel by viewModels()
 
@@ -95,6 +97,12 @@ class BookingSlotGridFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        // Two grids may share a venue but must never share a view or its listeners on the back stack.
+        if (arguments?.getString("assistantActionId") != null) {
+            val fresh = FragmentBookingSlotGridBinding.inflate(inflater, container, false)
+            _binding = fresh
+            return fresh.root
+        }
         val currentVenueId = arguments?.getString("venueId") ?: ""
         if (cachedVenueId != null && cachedVenueId != currentVenueId) {
             clearViewCache()
@@ -233,9 +241,12 @@ class BookingSlotGridFragment : Fragment() {
         }
     }
 
+    private var proposalDialog: android.app.Dialog? = null
+
     private fun focusRequestedWindow(state: BookingSlotUiState) {
         val rootView = view ?: return
         if (viewModel.uiState.value.selectedDate != state.selectedDate) return
+        if (arguments?.getString("assistantActionId") != null && !state.availabilityReceived) return
         val start = viewModel.requestedStartFor(state.selectedDate) ?: return
         val row = matrixAdapter.currentList.indexOfFirst { it.timeRaw == start }
         if (row < 0 || rootView !== binding.root) return
@@ -243,15 +254,25 @@ class BookingSlotGridFragment : Fragment() {
         val day = state.dates.indexOf(state.selectedDate)
         if (day >= 0) binding.rvDateSelector.scrollToPosition(day)
         viewModel.markRequestedWindowShown()
-        val proposal = viewModel.currentProposal() ?: return
+        val proposal = viewModel.currentProposal() ?: run {
+            if (arguments?.getString("assistantActionId") != null)
+                Toast.makeText(rootView.context, R.string.assistant_grid_stale, Toast.LENGTH_LONG).show()
+            return
+        }
+        val column = state.courts.indexOfFirst { it.id == proposal.slots.first().courtId }
+        val header = binding.layoutCourtHeaders.getChildAt(column)
+        header?.post {
+            if (view === rootView) binding.scrollViewMatrix.scrollTo(header.left, 0)
+        }
         val message = if (proposal.priceChanged) R.string.assistant_grid_price_changed else R.string.assistant_grid_review
         val amount = com.example.booking_app.feature.assistant.domain.AssistantDisplay.money(proposal.total)
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.assistant_grid_title)
+        proposalDialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (proposal.replaces.isEmpty()) R.string.assistant_grid_title else R.string.assistant_grid_replace)
+            .setOnCancelListener { viewModel.dismissProposal() }
             .setMessage(getString(message, proposal.courtName, state.selectedDate.toString(),
                 proposal.slots.first().startTime.chunked(2).joinToString(":"),
                 proposal.slots.last().endTime.chunked(2).joinToString(":"), amount))
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> viewModel.dismissProposal() }
             .setPositiveButton(R.string.assistant_grid_select) { _, _ ->
                 if (view === rootView && !viewModel.confirmProposal(proposal)) {
                     Toast.makeText(rootView.context, R.string.assistant_grid_stale, Toast.LENGTH_LONG).show()
@@ -573,6 +594,8 @@ class BookingSlotGridFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        proposalDialog?.dismiss()
+        proposalDialog = null
         super.onDestroyView()
         _binding?.let {
             it.scrollViewMatrix.removeOnLayoutChangeListener(matrixWidthListener)
@@ -583,7 +606,9 @@ class BookingSlotGridFragment : Fragment() {
             it.scrollStickyHeaders.isVisible = false
         }
         // Tháo view khỏi ViewGroup cha để có thể tái gắn vào container ở lần hiển thị kế tiếp
-        (globalCachedView?.parent as? ViewGroup)?.removeView(globalCachedView)
+        if (_binding?.root === globalCachedView) {
+            (globalCachedView?.parent as? ViewGroup)?.removeView(globalCachedView)
+        }
         _binding = null
     }
 
