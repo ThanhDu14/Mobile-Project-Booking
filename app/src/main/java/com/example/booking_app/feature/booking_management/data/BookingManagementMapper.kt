@@ -5,6 +5,18 @@ import com.google.firebase.Timestamp
 
 /** Strictly reads persisted values; absent or malformed required data is never invented. */
 internal object BookingManagementMapper {
+    fun rangeRow(id: String, data: Map<String, Any?>, owner: String): BookingRangeRow {
+        require(data["userId"] == owner)
+        val group = data["recurringGroupId"] as? String
+        val missing = listOf("subtotal", "discount", "total", "depositAmount", "paidAmount", "remainingAmount")
+            .any { data[it] == null }
+        if (group.isNullOrBlank() || (!missing && data["financialAllocationKnown"] != false)) return BookingRangeRow(map(id, data, owner))
+        fun time(key: String) = (data[key] as Timestamp).toDate().time
+        return BookingRangeRow(id, owner, data["venueId"] as String,
+            (data["venueSnapshot"] as Map<*, *>)["name"] as String, time("startAt"), time("createdAt"), time("updatedAt"),
+            RefundPolicy.Status.valueOf(data["status"] as String), PaymentStatus.valueOf(data["paymentStatus"] as String), null)
+    }
+
     fun map(id: String, data: Map<String, Any?>, owner: String): BookingDetail {
         fun text(m: Map<*, *>, key: String) = (m[key] as? String)?.takeIf { it.isNotBlank() }
             ?: error("Missing $key")

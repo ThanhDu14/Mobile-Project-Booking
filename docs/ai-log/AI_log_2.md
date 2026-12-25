@@ -87,6 +87,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 84 | 2026-12-26 | [DuBai V1 và kiểm thử tự động](#mp84) | 02 |
 | 85 | 2026-12-26 | [DuBai T030 trên Galaxy A54](#mp85) | 02 |
 | 86 | 2026-12-26 | [DuBai T032–T044 tìm sân và đặt sân](#mp86) | 02, 04 |
+| 87 | 2026-12-26 | [DuBai US3 và US4 · Lịch đặt và hoàn tiền](#mp87) | 02, 06 |
 
 
 
@@ -3442,3 +3443,12 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - Chờ dữ liệu realtime, kiểm tra cả khoảng giờ trước khi thay lựa chọn trong một lần. Xác nhận đổi sân và giá mới, cuộn tới cột sân và giờ tương ứng, giữ lưới cũ khi mở thẻ lần nữa. Khóa chuyển lưới khi đang giữ chỗ. Chỉ luồng 040 gốc mới tạo hold.
 - Đo CPU và RAM trước Gradle. Dùng một worker, hai lõi, heap 1.800 MB. Build cuối thành công trong 2 phút 15 giây. JVM đạt 192/192. Lần chạy đầu Espresso chọn nhầm cửa sổ nền ở hai ca. Đã giới hạn bộ chọn vào hộp thoại và chạy lại. Bản cuối trên Galaxy A54 API 34 đạt 14/14, không bỏ qua ca nào.
 - [Biên bản và giới hạn kiểm thử](../../specs/023-ai-chatbot/validation.md#us2-a54). Dùng dữ liệu mô phỏng, không gọi Gemini thật hoặc tạo giao dịch production. Chưa kiểm thử xoay vật lý hay mở màn chi tiết 030 với dữ liệu thật.
+
+<a id="mp87"></a>
+## Mục 87. DuBai V1 · Lịch đặt, báo cáo và chính sách · 26/12/2026
+
+- Chốt thêm 15 task của 023. T046 và T057 đã có từ trước. Checklist đạt 82/91, còn 9 task.
+- Thay cách tổng hợp từ từng tab bằng truy vấn ngày theo UID. Trả 50 đơn mỗi trang, giới hạn 200 buổi, xử lý dữ liệu thiếu và tiền chưa phân bổ. Sau invalidation, 060 nạp lại từ đầu và loại trùng theo mã đơn.
+- Báo giá đọc từ 060, kiểm tra lại quyền và trạng thái đơn trước khi mở chi tiết. Nếu nhiều đơn, yêu cầu chọn. Không tự hủy, hoàn tiền hay gửi tin.
+- Đã kiểm tra CPU và RAM trước Gradle, giới hạn một worker và hai lõi. Sửa xử lý mất mạng, ca cursor lặp và bộ chọn Espresso trùng nút chi tiết. Build cuối thành công sau 1 phút 55 giây. JVM đạt 236/236, Firestore Emulator đạt 5/5 trên cổng riêng vì 8080 đang được sử dụng, Galaxy A54 API 34 đạt 10/10.
+- [Biên bản, phạm vi và câu thử](../../specs/023-ai-chatbot/validation.md#us34-a54). Trên điện thoại dùng dữ liệu thử và báo giá mô phỏng. Chưa triển khai index, chưa gọi Gemini thật hoặc tạo giao dịch production.

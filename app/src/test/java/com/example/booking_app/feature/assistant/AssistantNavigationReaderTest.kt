@@ -57,7 +57,7 @@ class AssistantNavigationReaderTest {
         coEvery { booking.isRecurringAccepted("v1", forceRefresh = true) } returns Result.success(true)
         coEvery { booking.isRecurringAccepted("v-no-rec", forceRefresh = true) } returns Result.success(false)
         coEvery { venues.fetchStatusFromServer("v-no-rec") } returns VenueAvailability.ACTIVE
-        val ownBooking = mockk<BookingDetail> { every { userId } returns "player-a" }
+        val ownBooking = mockk<BookingDetail> { every { userId } returns "player-a"; every { bookingId } returns "b-own" }
         val foreignBooking = mockk<BookingDetail> { every { userId } returns "player-b" }
         coEvery { bookings.getBookingFromServer("b-own") } returns ownBooking
         coEvery { bookings.getBookingFromServer("b-foreign") } returns foreignBooking

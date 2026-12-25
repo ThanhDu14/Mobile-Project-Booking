@@ -96,16 +96,16 @@
 
 **Independent Test**: Hai tài khoản và≥20 bộ dữ liệu gồm recurring/refund/pagination/empty/error; giá trị trả ra khớp 060, không rò đơn khác.
 
-- [ ] T045 [P] [US3] Viết report/range tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantReportTest.kt`: mặc định 30 ngày, tuần Monday→Sunday VN, Long VND, bookingId/venueId duy nhất, không cộng group+child, partial không có total toàn khoảng.
+- [x] T045 [P] [US3] Viết report/range tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantReportTest.kt`: mặc định 30 ngày, tuần Monday→Sunday VN, Long VND, bookingId/venueId duy nhất, không cộng group+child, partial không có total toàn khoảng.
 - [x] T046 [P] [US3] Bổ sung Emulator ownership/date-range tests trong `firestore-tests/test/assistant-bookings.test.ts`: A không đọc/xác nhận đơn B, owner/admin ở player chỉ query own uid; không sửa Rules để tiện báo cáo.
-- [ ] T047 [US3] Thêm read-only date-range contract ở `app/src/main/java/com/example/booking_app/feature/booking_management/domain/BookingManagementRepository.kt` và models range/page nếu thiếu; current uid từ session, `[from,to)`, cursor ổn định và không phụ thuộc tabs/status.
-- [ ] T048 [US3] Triển khai query range trong `app/src/main/java/com/example/booking_app/feature/booking_management/data/FirestoreBookingManagementRepository.kt` và index cần thiết trong `firestore.indexes.json`: userId==currentUid/startAtfromto/orderBy(startAt,documentId),50 đơn/trang, thiếu index không fallback quét toàn collection.
-- [ ] T049 [US3] Tạo DTO/mapper trong `app/src/main/java/com/example/booking_app/feature/assistant/domain/AssistantReportModels.kt`: checkedAt/source/completeness, status booking/payment riêng; tối đa 200 buổi/10 giây/1 lần tổng hợp, range≤366 ngày, dài hơn hỏi chia nhỏ không coi lạc đề.
-- [ ] T050 [US3] Triển khai pure calculator trong `app/src/main/java/com/example/booking_app/feature/assistant/domain/BookingReportCalculator.kt`: số sân/số buổi đúng, tiền subtotal/paid/remaining/refund có căn cứ, recurring thiếu phân bổ thì unknown, load partial chỉ tổng phần đã tải.
-- [ ] T051 [US3] Tạo bridge/usecase trong `app/src/main/java/com/example/booking_app/feature/assistant/data/DomainAssistantMyBookingsReader.kt` và `app/src/main/java/com/example/booking_app/feature/assistant/domain/MyBookingsAssistantUseCase.kt`: refresh nguồn khi hỏi lại, phân biệt empty/error, “đơn này” mơ hồ phải chọn, không truy vấn rộng khi thiếu context.
-- [ ] T052 [US3] Mở rộng `app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt` cho OPEN_MY_BOOKINGS/OPEN_BOOKING_DETAIL: ownrefs revalidate, booking/group có thật, quyền mới nhất, không tiết lộ tồn tại đơn ngoài quyền.
-- [ ] T053 [US3] Nối intent MY_BOOKINGS/BOOKING_STATUS vào `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` và renderer: tối đa 5 thẻ/3 action, Xem thêm, range/time/status/partial rõ, không gửi đơn/tiền vào model.
-- [ ] T054 [US3] Chạy flow và invalidation/pagination regression 060 tại `app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantMyBookingsFlowTest.kt` và `app/src/test/java/com/example/booking_app/feature/booking_management/AssistantBookingRangeTest.kt`; reset loaded pages khi dữ liệu thay đổi và chứng minh không trùng số liệu.
+- [x] T047 [US3] Thêm read-only date-range contract ở `app/src/main/java/com/example/booking_app/feature/booking_management/domain/BookingManagementRepository.kt` và models range/page nếu thiếu; current uid từ session, `[from,to)`, cursor ổn định và không phụ thuộc tabs/status.
+- [x] T048 [US3] Triển khai query range trong `app/src/main/java/com/example/booking_app/feature/booking_management/data/FirestoreBookingManagementRepository.kt` và index cần thiết trong `firestore.indexes.json`: userId==currentUid/startAtfromto/orderBy(startAt,documentId),50 đơn/trang, thiếu index không fallback quét toàn collection.
+- [x] T049 [US3] Tạo DTO/mapper trong `app/src/main/java/com/example/booking_app/feature/assistant/domain/AssistantReportModels.kt`: checkedAt/source/completeness, status booking/payment riêng; tối đa 200 buổi/10 giây/1 lần tổng hợp, range≤366 ngày, dài hơn hỏi chia nhỏ không coi lạc đề.
+- [x] T050 [US3] Triển khai pure calculator trong `app/src/main/java/com/example/booking_app/feature/assistant/domain/BookingReportCalculator.kt`: số sân/số buổi đúng, tiền subtotal/paid/remaining/refund có căn cứ, recurring thiếu phân bổ thì unknown, load partial chỉ tổng phần đã tải.
+- [x] T051 [US3] Tạo bridge/usecase trong `app/src/main/java/com/example/booking_app/feature/assistant/data/DomainAssistantMyBookingsReader.kt` và `app/src/main/java/com/example/booking_app/feature/assistant/domain/MyBookingsAssistantUseCase.kt`: refresh nguồn khi hỏi lại, phân biệt empty/error, “đơn này” mơ hồ phải chọn, không truy vấn rộng khi thiếu context.
+- [x] T052 [US3] Mở rộng `app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt` cho OPEN_MY_BOOKINGS/OPEN_BOOKING_DETAIL: ownrefs revalidate, booking/group có thật, quyền mới nhất, không tiết lộ tồn tại đơn ngoài quyền.
+- [x] T053 [US3] Nối intent MY_BOOKINGS/BOOKING_STATUS vào `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` và renderer: tối đa 5 thẻ/3 action, Xem thêm, range/time/status/partial rõ, không gửi đơn/tiền vào model.
+- [x] T054 [US3] Chạy flow và invalidation/pagination regression 060 tại `app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantMyBookingsFlowTest.kt` và `app/src/test/java/com/example/booking_app/feature/booking_management/AssistantBookingRangeTest.kt`; reset loaded pages khi dữ liệu thay đổi và chứng minh không trùng số liệu.
 
 **Checkpoint**: Hoàn thành và kiểm tra các hành vi của phase; chưa vượt qua checkpoint thì không coi tích hợp phase đã xong.
 
@@ -115,13 +115,13 @@
 
 **Independent Test**: Đơn đủ/không đủ điều kiện hủy, đặt cọc/voucher/trạng thái thanh toán; hỏi hoặc bấm nút chat không thay đổi nghiệp vụ.
 
-- [ ] T055 [P] [US4] Viết policy/quote tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantPolicyTest.kt`: source 050/060, quote ước tính còn hiệu lực, tiền Long, không lấy FAQ ví cũ, không giả làm hoàn tiền đã xong.
-- [ ] T056 [P] [US4] Viết no-write/navigation tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantPolicyActionTest.kt`: câu đặt luôn/hủy giúp/thanh toán luôn chỉ mở luồng gốc; spy hold/cancel/payment/chat-send bằng 0, quyền thu hồi không mở trái phép.
+- [x] T055 [P] [US4] Viết policy/quote tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantPolicyTest.kt`: source 050/060, quote ước tính còn hiệu lực, tiền Long, không lấy FAQ ví cũ, không giả làm hoàn tiền đã xong.
+- [x] T056 [P] [US4] Viết no-write/navigation tests trong `app/src/test/java/com/example/booking_app/feature/assistant/AssistantPolicyActionTest.kt`: câu đặt luôn/hủy giúp/thanh toán luôn chỉ mở luồng gốc; spy hold/cancel/payment/chat-send bằng 0, quyền thu hồi không mở trái phép.
 - [x] T057 [US4] Cập nhật chủ đề policy có source/updatedAt theo 050/060 trong `app/src/main/assets/assistant/guides.vi.json` và `app/src/main/res/values/strings_assistant.xml`; không tự sửa mức tiền/chính sách gốc.
-- [ ] T058 [US4] Tạo bridge quote read-only trong `app/src/main/java/com/example/booking_app/feature/assistant/data/DomainAssistantPolicyReader.kt` gọi estimateQuote 060 sau own booking validation; không gọi cancelBooking/cancelRemainingGroup, báo không ước tính được khi lỗi.
-- [ ] T059 [US4] Tạo `app/src/main/java/com/example/booking_app/feature/assistant/domain/PolicyAssistantUseCase.kt`: hỏi chọn đơn khi cần, phân biệt policy chung/ước tính/kết quả xác nhận, nguồn/mốc thời gian và dẫn qua chi tiết đơn để xác nhận lại.
-- [ ] T060 [US4] Nối policy intents/actions vào `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` và `app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt`; chỉ allowlist đích gốc, business permission được kiểm tra lại và không gửi tin 091 thay người dùng.
-- [ ] T061 [US4] Chạy Espresso/no-write flow tại `app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantPolicyFlowTest.kt`: quote đổi theo thời gian và quay về chat, spy dữ liệu nghiệp vụ không đổi trước xác nhận của luồng gốc.
+- [x] T058 [US4] Tạo bridge quote read-only trong `app/src/main/java/com/example/booking_app/feature/assistant/data/DomainAssistantPolicyReader.kt` gọi estimateQuote 060 sau own booking validation; không gọi cancelBooking/cancelRemainingGroup, báo không ước tính được khi lỗi.
+- [x] T059 [US4] Tạo `app/src/main/java/com/example/booking_app/feature/assistant/domain/PolicyAssistantUseCase.kt`: hỏi chọn đơn khi cần, phân biệt policy chung/ước tính/kết quả xác nhận, nguồn/mốc thời gian và dẫn qua chi tiết đơn để xác nhận lại.
+- [x] T060 [US4] Nối policy intents/actions vào `app/src/main/java/com/example/booking_app/feature/assistant/ui/AssistantViewModel.kt` và `app/src/main/java/com/example/booking_app/core/assistant/DefaultAssistantNavigator.kt`; chỉ allowlist đích gốc, business permission được kiểm tra lại và không gửi tin 091 thay người dùng.
+- [x] T061 [US4] Chạy Espresso/no-write flow tại `app/src/androidTest/java/com/example/booking_app/feature/assistant/AssistantPolicyFlowTest.kt`: quote đổi theo thời gian và quay về chat, spy dữ liệu nghiệp vụ không đổi trước xác nhận của luồng gốc.
 
 **Checkpoint**: Hoàn thành và kiểm tra các hành vi của phase; chưa vượt qua checkpoint thì không coi tích hợp phase đã xong.
 
@@ -214,7 +214,11 @@ US1 + US2 + US3 + US4 + US5 → Phase cuối: integration/release validation
 | T041 | `DefaultAssistantNavigator`, `AssistantNavigationReaderTest` kiểm tra actionId native, stale card, giá đổi và account switch. |
 | T042 | Route `OPEN_RECURRING_BOOKING` kiểm tra `isRecurringAccepted(forceRefresh = true)`, truyền venueId và không tạo hold. |
 
-T030 đã đạt trên A54. [Kết quả T032–T044 trên A54](validation.md#us2-a54) ghi nhận 13/13 task trong nhóm. Đã chốt thêm T036, T037, T039, T040 và T044. Tổng checklist cục bộ là **67/91**, còn 24 task. Nhóm tiếp theo bắt đầu từ T045.
+T030 đã đạt trên A54. [Kết quả T032–T044 trên A54](validation.md#us2-a54) ghi nhận 13/13 task trong nhóm. Đã chốt thêm T036, T037, T039, T040 và T044. Tại mốc US2, checklist đạt **67/91**.
+
+### Lịch đặt, báo cáo và chính sách ngày 26/12/2026
+
+[Biên bản US3 và US4](validation.md#us34-a54) ghi nhận thêm 15 task, gồm T045, T047–T056 và T058–T061. T046 và T057 đã được tính trước. Tổng **82/91**. Còn T063, T069–T070, T073–T074 và T076–T079. Cần triển khai index trước khi phát hành truy vấn mới.
 
 ## Mốc đối chiếu trước T030 và US2 ngày 26/12/2026
 

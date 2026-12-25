@@ -70,4 +70,5 @@
     <string name="assistant_grid_replace">Thay lựa chọn hiện tại bằng gợi ý DuBai?</string>
     <string name="assistant_grid_keep">Mở lưới mới? Bạn có thể quay lại lưới hiện tại để xem lựa chọn cũ. DuBai không giữ chỗ.</string>
     <string name="assistant_grid_hold">Hãy xử lý lượt giữ chỗ hiện tại trước khi mở lưới mới.</string>
+    <string name="assistant_more_bookings">Xem thêm trong Lịch đặt</string>
 </resources>

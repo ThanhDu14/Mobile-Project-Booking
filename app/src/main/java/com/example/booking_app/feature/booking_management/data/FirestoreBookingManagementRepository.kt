@@ -65,6 +65,32 @@ class FirestoreBookingManagementRepository @Inject constructor(
             .orderBy(FieldPath.documentId(), sort.direction)
     }
 
+    override suspend fun getRangePage(range: BookingRange, cursor: String?): BookingRangePage {
+        val uid = requireNotNull(session.currentUid())
+        val prefix = "${uid.length}:$uid:${range.from}:${range.until}:"
+        var query = firestore.collection("bookings")
+            .whereEqualTo("userId", uid)
+            .whereGreaterThanOrEqualTo("startAt", Timestamp(java.util.Date(range.from)))
+            .whereLessThan("startAt", Timestamp(java.util.Date(range.until)))
+            .orderBy("startAt").orderBy(FieldPath.documentId())
+        if (cursor != null) {
+            require(cursor.startsWith(prefix))
+            val (seconds, nanos, id) = cursor.removePrefix(prefix).split(':', limit = 3)
+            query = query.startAfter(Timestamp(seconds.toLong(), nanos.toInt()), id)
+        }
+        // One lookahead document distinguishes exactly 200 sessions from a truncated report.
+        val snapshot = query.limit(51L).get(Source.SERVER).await()
+        check(session.currentUid() == uid && isAuthoritativeSnapshot(snapshot.metadata.isFromCache, snapshot.metadata.hasPendingWrites()))
+        val docs = snapshot.documents.take(50)
+        val rows = docs.map { BookingManagementMapper.rangeRow(it.id, requireNotNull(it.data), uid) }
+        val next = if (snapshot.size() > 50) {
+            val last = docs.last()
+            val at = requireNotNull(last.getTimestamp("startAt"))
+            "$prefix${at.seconds}:${at.nanoseconds}:${last.id}"
+        } else null
+        return BookingRangePage(rows, next)
+    }
+
     override suspend fun getPage(tab: BookingTab, cursor: String?, pageSize: Int): BookingPage {
         require(pageSize in 1..100)
         val uid = requireNotNull(session.currentUid()) { "Sign in required" }

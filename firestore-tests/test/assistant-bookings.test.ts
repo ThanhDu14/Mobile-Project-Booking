@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, documentId, limit, orderBy, startAfter, writeBatch, getDoc, getDocs, query, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { createTestEnv, seedCurrentAdmin } from './setup';
 
 // 023/T046. Privileged roles retain their normal rules. The player-mode query itself must be UID scoped.
@@ -12,7 +12,7 @@ describe('DuBai player-mode booking history', () => {
   beforeAll(async () => {
     env = await createTestEnv();
     await env.clearFirestore();
-    await seedCurrentAdmin(env);
+    await seedCurrentAdmin(env, 'admin');
     await env.withSecurityRulesDisabled(async ctx => {
       const db = ctx.firestore();
       await setDoc(doc(db, 'users/owner'), { role: 'OWNER', ownerStatus: 'APPROVED', accountStatus: 'ACTIVE' });
@@ -36,6 +36,32 @@ describe('DuBai player-mode booking history', () => {
     await assertFails(updateDoc(ref, { status: 'CONFIRMED' }));
     await assertFails(getDocs(query(collection(db, 'bookings'), where('userId', '==', 'b'),
       where('startAt', '>=', Timestamp.fromMillis(from)), where('startAt', '<', Timestamp.fromMillis(until)))));
+  });
+
+  it('resumes at the document ID for equal start times, without filtering status', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      const batch = writeBatch(db);
+      for (let i = 0; i < 101; i++) {
+        batch.set(doc(db, 'bookings', 'range-' + String(i).padStart(3, '0')), {
+          userId: 'range', venueId: 'demo', status: i % 2 ? 'CONFIRMED' : 'CANCELLED',
+          startAt: Timestamp.fromMillis(from),
+        });
+      }
+      await batch.commit();
+    });
+    const db = env.authenticatedContext('range', { appRole: 'PLAYER' }).firestore();
+    const base = query(collection(db, 'bookings'), where('userId', '==', 'range'),
+      where('startAt', '>=', Timestamp.fromMillis(from)), where('startAt', '<', Timestamp.fromMillis(until)),
+      orderBy('startAt'), orderBy(documentId()));
+    const ids: string[] = [];
+    for (const size of [50, 50, 1]) {
+      const page = await getDocs(query(base, ...(ids.length ? [startAfter(Timestamp.fromMillis(from), ids.at(-1))] : []), limit(51)));
+      const shown = page.docs.slice(0, 50);
+      expect(shown).toHaveLength(size);
+      ids.push(...shown.map(row => row.id));
+    }
+    expect(new Set(ids).size).toBe(101);
   });
 
   for (const [uid, appRole] of [['a', 'PLAYER'], ['owner', 'OWNER'], ['admin', 'ADMIN']]) {

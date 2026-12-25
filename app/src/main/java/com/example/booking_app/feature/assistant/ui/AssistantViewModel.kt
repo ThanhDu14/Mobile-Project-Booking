@@ -307,13 +307,24 @@ class AssistantViewModel @Inject constructor(
                 accept(current, AssistantPresentation.create(prompt, sourceVersion = "040"))
                 return
             }
-            val period = AssistantFollowUp.bookingPeriod(text)
+            val lastCards = state.value.messages.lastOrNull {
+                !it.fromUser && it.conversationId == current.conversationId
+            }?.cards.orEmpty()
+            PolicyAssistantUseCase.answer(text, lastCards, reader)?.let { answer ->
+                if (valid(current)) {
+                    patch = AssistantPatch()
+                    context = AssistantContext(intent = AssistantIntent.POLICY)
+                    accept(current, answer)
+                }
+                return
+            }
+            val period = AssistantFollowUp.bookingPeriod(text) ?: MyBookingsAssistantUseCase.period(text)
             if (period == null && AssistantFollowUp.asksCalendarDate(text)) {
                 accept(current, AssistantPresentation.create("Ngày xem lịch không hợp lệ. Bạn kiểm tra lại ngày nhé.", sourceVersion = "060"))
                 return
             }
             if (period != null) {
-                val result = reader.myBookings(period)
+                val result = loadBookings(period)
                 operations.ifCurrent(current) {
                     if (valid(current)) {
                         patch = AssistantPatch()
@@ -493,7 +504,7 @@ class AssistantViewModel @Inject constructor(
                     AssistantPresentation.create("Mở Tìm sân để xem danh sách và bản đồ cơ sở.", actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
                 } else if (local == AssistantActionKind.OPEN_MY_BOOKINGS && AssistantSearchHints.normalize(text).startsWith("mo ")) {
                     AssistantPresentation.create("Chọn Lịch đặt của tôi để xem các đơn đã đặt.", actions = listOf(AssistantAction(local)), sourceVersion = "060")
-                } else if (local == AssistantActionKind.OPEN_SEARCH) reader.search(AssistantPatch(), searchOptions) else reader.myBookings(null)
+                } else if (local == AssistantActionKind.OPEN_SEARCH) reader.search(AssistantPatch(), searchOptions) else loadBookings(null)
                 operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = if (local == AssistantActionKind.OPEN_SEARCH) AssistantContext(intent = AssistantIntent.SEARCH) else AssistantContext() } }
                 accept(current, result); return
             }
@@ -700,7 +711,7 @@ class AssistantViewModel @Inject constructor(
         } else when (reply.intent) {
             AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback(text)
             AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> reader.search(merged, searchOptions)
-            AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> reader.myBookings(bookingDate ?: merged.period)
+            AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> loadBookings(bookingDate ?: merged.period)
             AssistantIntent.POLICY -> guides?.grounded(reply) ?: guides?.topic("CANCEL") ?: fallback(text)
             AssistantIntent.OFF_TOPIC -> AssistantPresentation.create("Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?", sourceVersion = "023")
             AssistantIntent.UNCLEAR -> fallback(text)
@@ -708,6 +719,17 @@ class AssistantViewModel @Inject constructor(
         if (!valid(current)) return
         operations.ifCurrent(current) { if (valid(current)) { patch = merged; context = AssistantContext.of(reply.intent, pending, merged).copy(guideTopic = reply.guideTopic) } }
         accept(current, result)
+    }
+
+    private suspend fun loadBookings(period: String?): AssistantPresentation = try {
+        reader.myBookings(period)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (e.connectionLost() || e.requiresLogin()) throw e
+        AssistantPresentation.create("Chưa tải được lịch đặt. Hãy thử lại.",
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)),
+            checkedAtMillis = System.currentTimeMillis(), sourceVersion = "060", complete = true)
     }
 
     private suspend fun accept(c: AssistantCorrelation, result: AssistantPresentation) {

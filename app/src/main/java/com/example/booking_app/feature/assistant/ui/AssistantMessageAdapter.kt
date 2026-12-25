@@ -28,11 +28,13 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
         b.text.text = if (message.fromUser) message.text else message.text.lineSequence()
             .filterNot { it.startsWith("Nguồn: DuBai RAG") }.joinToString("\n").trimEnd()
         b.cards.removeAllViews(); b.actions.removeAllViews()
+        val report = message.cards.any { it.action?.kind == AssistantActionKind.OPEN_BOOKING_DETAIL } &&
+            message.actions.any { it.kind == AssistantActionKind.OPEN_MY_BOOKINGS }
         var buttons = 0
         for (card in message.cards.take(5)) {
             val child = ItemAssistantCardBinding.inflate(LayoutInflater.from(context), b.cards, false)
             child.title.text = card.title; child.detail.text = card.detail
-            child.action.isVisible = card.action != null && buttons < 3
+            child.action.isVisible = card.action != null && buttons < (if (report) 2 else 3)
             if (child.action.isVisible) {
                 val action = requireNotNull(card.action)
                 buttons++
@@ -48,7 +50,7 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
         for (action in message.actions.take((3 - buttons).coerceAtLeast(0))) {
             val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
             sizeAction(button)
-            button.setText(if (action.kind == AssistantActionKind.OPEN_SEARCH && action.nearest) R.string.assistant_nearest else label(action.kind)); button.setOnClickListener { onAction(action) }
+            button.setText(if (report && action.kind == AssistantActionKind.OPEN_MY_BOOKINGS) R.string.assistant_more_bookings else if (action.kind == AssistantActionKind.OPEN_SEARCH && action.nearest) R.string.assistant_nearest else label(action.kind)); button.setOnClickListener { onAction(action) }
             b.actions.addView(button, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }

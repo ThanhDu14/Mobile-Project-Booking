@@ -227,3 +227,29 @@ Cập nhật cho dòng T032–T044 ở mốc đối chiếu V2.3. Dùng các l�
 **Kết quả cuối**. JVM đạt 192/192 trên 33 lớp với bộ lọc `com.example.booking_app.feature.assistant.*`, `*BookingSlotGridViewModelTest`, `*ValidateSlotSelectionUseCaseTest`. Espresso đạt 14/14 với 7 ca trên, 5 ca `BookingSlotGridFragmentTest`, 1 ca `BookingRecurringFlowTest` và 1 ca `AssistantGuideFlowTest`. Trên máy thật dùng `com.example.booking_app.adminlocal.test`, `AdminLocalTestRunner` và `assistantStorageChecks=true`.
 
 **Giới hạn**. Dùng màn tìm sân, hộp thoại DuBai, kiểm tra điều hướng và lưới thật trong host debug. Mở hộp thoại bằng test. Mô phỏng phiên, phản hồi parser, dữ liệu sân và giao dịch. Đường 030 dùng graph thật với Fragment thay thế để tránh tải cơ sở từ xa. Tạo lại Activity bằng `scenario.recreate()`, chưa đo xoay vật lý. Không dùng Gemini production, không đặt sân hay thanh toán thật.
+
+<a id="us34-a54"></a>
+## US3 và US4 · Lịch đặt, báo cáo và chính sách · 26/12/2026
+
+Thay thế nhận định còn thiếu về hai nhóm này tại mốc đối chiếu V2.3. Đã kiểm thử mã trong workspace. Chưa triển khai index lên production.
+
+| Phạm vi | Hành vi và bằng chứng |
+|---|---|
+| T045–T050 | `getRangePage` dùng UID phiên và thời điểm bắt đầu trong khoảng từ đầu ngày đến trước đầu ngày kế tiếp theo giờ Việt Nam. Mặc định tra 30 ngày tới thời điểm hiện tại. Tuần bắt đầu thứ Hai. Khoảng nhập tay tối đa 366 ngày. Cursor giữ timestamp tới nano giây và ID, kèm UID và phạm vi. Đọc 50 dòng và một dòng nhìn trước để xác định còn trang. Tối đa 4 trang, 200 buổi trong 8 giây bên trong hạn 9 giây của chat. |
+| T049–T051 | `AssistantReportTest`, `AssistantBookingPeriodTest` và `AssistantDomainReaderTest` bao phủ biên ngày, 0 đến 500 dòng, trùng đơn, tài khoản khác, timeout và lỗi trang sau. Đếm cơ sở theo venueId và buổi theo bookingId. Tách giá gốc, sau giảm, đã trả, còn lại và tiền đã hoàn. Thiếu phân bổ thì ghi chưa rõ. Khi chưa đọc hết chỉ tính trên phần đã tải. |
+| T052–T054 | Dùng lại điều hướng gốc 060. Kiểm tra lại UID và ID đơn từ máy chủ trước khi mở. Nhóm định kỳ được mở từ chi tiết đơn gốc. Hiện tối đa ba thẻ, hai nút chi tiết và một nút Xem thêm trong Lịch đặt. `AssistantBookingRangeTest` xác nhận làm mới từ trang đầu và không cộng trùng. `AssistantMyBookingsFlowTest` mở chi tiết trên A54 rồi quay lại hỏi cùng câu sau khi dữ liệu đổi. |
+| T055–T061 | `DomainAssistantPolicyReader` kiểm tra đơn trước và sau khi gọi `estimateQuote` của 060. Nếu dữ liệu thay đổi, quyền bị thu hồi hoặc đọc lỗi, không dùng lại ước tính cũ. `AssistantPolicyTest` và `AssistantPolicyActionTest` kiểm tra đơn mơ hồ, đã check-in, quá giờ, quyền và các câu mệnh lệnh. `AssistantPolicyFlowTest` mở màn chi tiết 060 thật rồi quay lại hỏi báo giá lần hai. |
+
+### Kết quả
+
+- Gradle offline, một worker, hai lõi. Build debug, AndroidTest và 236/236 JVM trên 49 lớp thuộc assistant và booking_management đạt. Không bỏ qua ca nào.
+- Firestore Emulator với demo-smashnow đạt 5/5 ca trong `firestore-tests/test/assistant-bookings.test.ts`. Có 101 đơn trùng giờ chia 50 + 50 + 1, kiểm tra chặn chéo tài khoản và lọc UID ở PLAYER, OWNER, ADMIN. Không đổi Rules. Emulator không xác nhận trạng thái sẵn sàng của index production.
+- Galaxy A54 SM-A546E API 34 đạt 10/10 qua `AdminLocalTestRunner` trên `com.example.booking_app.adminlocal.test`. Hai ca mới, một ca Guest và bảy ca hồi quy tìm sân, đặt sân. Dùng host debug, phiên và kho đơn thử. Mô phỏng báo giá sớm/trễ, không đổi đồng hồ điện thoại. Kiểm đếm không có lượt parse Gemini hoặc gọi hủy đơn/nhóm trong hai ca mới. Với giữ sân, thanh toán và gửi chat, kiểm tra cấu trúc phụ thuộc trong mã trợ lý và đích điều hướng. Không thực hiện giao dịch production.
+- Cần triển khai và chờ index `bookings(userId, startAt, __name__)` sẵn sàng trước khi phát hành. Chưa kiểm thử với dữ liệu production hoặc Gemini thật. Không chạy toàn bộ bộ kiểm thử phát hành T077.
+
+### Câu thử lại
+
+- “Tôi đã đặt sân nào?” và “Tuần này tôi có lịch gì?”
+- “Báo cáo từ 01/12/2026 đến 26/12/2026” và “Báo cáo từ 01/01/2024 đến 01/01/2025”.
+- “Lịch sắp tới” rồi “Hủy đơn này được hoàn bao nhiêu?”. Khi có nhiều đơn, thử “Hủy đơn thứ 2 được hoàn bao nhiêu?”.
+- “Hủy giúp tôi”, “Thanh toán luôn” và “Gửi tin nhắn giúp tôi”. Đối chiếu không có thay đổi trước khi xác nhận ở chức năng gốc.

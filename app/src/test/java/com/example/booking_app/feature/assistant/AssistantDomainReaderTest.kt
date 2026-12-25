@@ -9,7 +9,7 @@ import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.data.DomainAssistantReader
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.booking_management.domain.BookingManagementRepository
-import com.example.booking_app.feature.booking_management.domain.BookingPage
+import com.example.booking_app.feature.booking_management.domain.BookingRangePage
 import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
@@ -138,7 +138,7 @@ class AssistantDomainReaderTest {
         verify { search.search(match { it.boundedCandidates }, null) }
     }
     @Test fun `booking summary only reports the loaded scope and foreign booking is never opened`() = runTest {
-        coEvery { bookings.getPage(any(), null, 10) } returns BookingPage(emptyList(), "next")
+        coEvery { bookings.getRangePage(any(), any()) } returns BookingRangePage(emptyList(), "next")
         val result = reader().myBookings("THIS_WEEK")
         assertFalse(result.complete); assertTrue(result.text.contains("phần đã tải"))
         coEvery { bookings.getBookingFromServer("foreign") } returns null
@@ -174,7 +174,7 @@ class AssistantDomainReaderTest {
         assertTrue(overflow.emptyRange)
         every { search.search(any(), null) } throws IllegalStateException("network down")
         assertTrue(runCatching { reader().search(AssistantPatch(districtId = "q12")) }.isFailure)
-        coEvery { bookings.getPage(any(), any(), 10) } throws IllegalStateException("offline")
+        coEvery { bookings.getRangePage(any(), any()) } throws IllegalStateException("offline")
         assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
     }
 
