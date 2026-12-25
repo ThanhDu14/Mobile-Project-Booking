@@ -34,6 +34,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 28 | 2026-10-30 | Làm trước phần nền US1 của spec 070: Rules `reviews`, index, mã lỗi và DTO Edge Function | 07 |
 | 29 | 2026-11-06 | Triển khai US1 viết đánh giá sân của spec 070 (Edge Function review + màn hình Android) bằng `/speckit-implement` | 07 |
 | 30 | 2026-11-06 | Triển khai US2, US4, US5, US6 của spec 070 (ảnh, chủ sân phản hồi, sửa/xóa, danh sách đánh giá) bằng `/speckit-implement` | 07 |
+| 39 | 2026-12-22, 24 | Xóa dữ liệu DuBai khi xóa tài khoản, dọn yêu cầu treo, bộ hồi quy RAG (PR #94) | 01, 02 |
 
 ---
 
@@ -2364,3 +2365,69 @@ ghi AI log cho phần việc này.
 - `firestore-tests`: 24/25 file xanh; 4 ca fail ở `court-detail.test.ts` (spec 030, nhãn `[BLOCKED: D]`) có từ trước, không liên quan 080.
 - Sau khi deploy, gọi `review` không kèm token thì nhận `401 UNAUTHENTICATED` do function trả về, tức function đã chạy.
 - Chưa làm: chạy T020 và T061 trên máy ảo, test tay đánh giá buổi vãng lai trên app, quickstart Q1–Q15 (T065).
+
+## Mục 39: Xóa dữ liệu DuBai khi xóa tài khoản, dọn yêu cầu treo và bộ hồi quy RAG (spec 023, PR #94)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-22, 15:40 – 16:46 và 23:49 – 00:16 hôm sau; 2026-12-24, 13:21 – 14:06 (UTC+7) |
+| Người thực hiện | Nguyễn Đức Duy |
+| Nhóm tính năng liên quan | 02 – Trợ lý DuBai (spec 023); 01 – Tài khoản (xóa tài khoản) |
+| Công cụ AI | Claude Code 2.1.355 (Claude Opus 5.5) ngày 22/12, có subagent; Claude Code 2.1.355 và 2.1.358 (Claude Opus 5.6) ngày 24/12 |
+| Mục đích | Tách phần việc còn thiếu của DuBai thành một PR nhỏ, viết code và test, sửa theo review của Hưng |
+| Nhánh Git | `feature/023-ai-hardening` → PR #94 |
+| Lịch sử chat | Phiên `6aeed02d-4673-48b3-9881-ff5a120e671a` và `c7bdeed7-46b5-4312-b514-47e2fb7685f1` (cung cấp khi được yêu cầu) |
+
+### Prompt đã dùng
+
+*Viết lại cho đủ ý từ các câu lệnh ngắn trong phiên.*
+
+**Prompt 1: Tiếp tục việc DuBai (22/12)**
+
+```
+Bối cảnh: nhánh nâng cấp DuBai của mình đang làm dở, trong khi Hưng đã mở PR #92 cho cùng tính năng.
+Yêu cầu: kéo main mới nhất, so nhánh của mình với #92, cho biết tuần này cần làm gì. Sau đó làm hết các
+việc còn lại, chia cho nhiều subagent chạy song song.
+Kết quả mong muốn: phần #92 chưa có được tách thành nhánh riêng, có test; báo kết quả trước khi đăng lên GitHub.
+```
+
+**Prompt 2: Mở PR và xử lý review (22/12)**
+
+```
+Đồng ý làm tiếp: đăng review #92 và #93, push nhánh và mở PR #94. Sau đó kiểm tra lại các PR và xử lý
+review của Hưng trên #94.
+```
+
+**Prompt 3: Sửa hai lỗi P1 (24/12)**
+
+```
+Bối cảnh: Hưng tìm ra hai lỗi P1 ở #94: tác vụ dọn bỏ sót yêu cầu đã quá hạn 7 ngày, và xóa tài khoản khi
+yêu cầu còn đang giữ chỗ làm kẹt ngân sách AI chung.
+Yêu cầu: sửa cả hai lỗi, chạy test, rồi push và nhờ Hưng review lại.
+Quyết định: bỏ video demo cho lần này.
+```
+
+### Tóm tắt phản hồi của AI
+
+- **So sánh với #92:** AI thử merge và thấy 14 file xung đột, nên đề xuất chỉ giữ bốn phần #92 chưa có: xóa dữ liệu DuBai, dọn yêu cầu treo, key Gemini dự phòng và bộ câu hỏi RAG.
+- **Xóa tài khoản** (`59129329`): xóa thêm `assistantRequests`, `assistantUsage`, `assistantControl`. Trước đó dữ liệu này vẫn còn sau khi xóa tài khoản.
+- **Dọn định kỳ** (`2863955b`): `expire-holds` xử lý yêu cầu treo và xóa yêu cầu quá 7 ngày. Lượt đã gửi sang Gemini không được hoàn.
+- **Bộ RAG** (`faa9491c`, `d6eb0501`): 36 câu diễn đạt khác. Lần đo đầu đạt 22/36 ở vị trí đầu; sau khi #92 chỉnh truy xuất thì đạt 36/36 và được khóa làm bộ hồi quy.
+- **Sửa hai lỗi P1** (`2576cc0d`): lưu `expiresAt` đúng kiểu thời gian và dọn cả bản ghi cũ dạng chuỗi; xóa yêu cầu và trả ngân sách đang giữ trong cùng một transaction. Hai lỗi này nằm ở bản trước của #94, do Hưng phát hiện khi review.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Xóa dữ liệu DuBai, dọn định kỳ, bộ RAG | Dùng, có sửa sau review | #92 chưa có các phần này |
+| Key Gemini dự phòng trong cùng yêu cầu | Bỏ | Hưng chỉ ra có thể gọi Gemini hai lần, trái FR-007 |
+| Phần trùng với #92 trong nhánh cũ | Bỏ | Tránh ghi đè việc của Hưng |
+| Video demo | Bỏ (AI đề xuất, Duy đồng ý) | Chỉ sửa ở server, giao diện không đổi |
+
+### Cách kiểm chứng
+
+- Claude Code chạy test trên Firebase Emulator: 216/216 đạt ngày 22/12; 225/225 đạt ngày 24/12. `deno check` không có lỗi.
+- 4 test mới cho hai lỗi P1 đều thất bại trên code cũ và đạt sau khi sửa.
+- Hưng chạy lại độc lập: 2/2 ca P1 và 220/220 test đạt, rồi duyệt PR. CI đạt 3/3.
+- Duy tự kiểm chứng: đọc diff của PR #94 và đọc review của Hưng.
+- Giới hạn: bộ 36 câu đã dùng để tinh chỉnh nên không đo được câu hỏi mới. Chưa ghi nhận việc deploy lên production.
