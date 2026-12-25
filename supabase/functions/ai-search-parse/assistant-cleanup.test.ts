@@ -1,6 +1,7 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { AssistantLedger } from "../_shared/assistant-budget.ts";
 import { reclaimStuckAssistantRequests } from "../_shared/assistant-cleanup.ts";
-import { fixtureDb, fixtureEnv } from "./assistant-test-fixtures.ts";
+import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";
 
 Deno.test("assistant cleanup: a stuck reservation is refunded once; dispatched and live requests are untouched, expired ones are deleted", async () => {
   const { fake, db } = fixtureDb();
@@ -34,4 +35,40 @@ Deno.test("assistant cleanup: a stuck reservation is refunded once; dispatched a
   }
   // A second sweep finds nothing left to refund.
   assertEquals(await reclaimStuckAssistantRequests(db, now, fixtureEnv), 0);
+});
+
+Deno.test("023: sweeping COUNTING fences late workers while expired DISPATCHED keeps its charge", async () => {
+  const { db, fake } = fixtureDb();
+  let now = new Date("2026-12-05T03:00:00Z");
+  const ledger = new AssistantLedger(db, fixtureEnv, () => now);
+  const a = message(), b = message();
+  async function counting(uid: string, r: ReturnType<typeof message>) {
+    await ledger.receive(uid, r, r.requestId);
+    const fence = Number((await ledger.reserve(uid, r.requestId)).fence);
+    await ledger.markCounting(uid, r.requestId, fence);
+    return fence;
+  }
+  const late = await counting("a", a);
+  const sent = await counting("b", b);
+  await ledger.counted("b", b.requestId, 100, sent);
+  await ledger.dispatch("b", b.requestId, sent);
+  const path = "users/a/assistantRequests/" + a.requestId;
+  assertEquals(fake.read(path)?.state, "COUNTING");
+  now = new Date(+now + 120_000);
+  assertEquals(await reclaimStuckAssistantRequests(db, now, fixtureEnv), 1);
+  assertEquals(fake.read(path)?.fence, late + 1);
+  await assertRejects(() => ledger.counted("a", a.requestId, 100, late));
+  await assertRejects(() => ledger.dispatch("a", a.requestId, late));
+  assertEquals(await reclaimStuckAssistantRequests(db, now, fixtureEnv), 0);
+  const released = await ledger.usage("a");
+  assertEquals([released.turnsUsed, released.reservedTurns, released.reservedTokens], [0, 0, 0]);
+  assertEquals(fake.read("users/b/assistantRequests/" + b.requestId)?.state, "DISPATCHED");
+  await ledger.fail("b", b.requestId, "MODEL_TIMEOUT", null);
+  const charged = await ledger.usage("b");
+  assertEquals([charged.turnsUsed, charged.tokensUsed], [1, 484]);
+  now = new Date(+now + 8 * 86_400_000);
+  await reclaimStuckAssistantRequests(db, now, fixtureEnv);
+  assertEquals(fake.read("users/b/assistantRequests/" + b.requestId), null);
+  const budget = fake.read("assistantBudgets/20261205");
+  assertEquals([budget?.reservedTokens, budget?.usedTurns, budget?.settledTokens], [0, 1, 484]);
 });

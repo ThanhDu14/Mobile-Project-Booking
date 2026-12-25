@@ -1,5 +1,7 @@
 # Validation — 023 AI Chatbot
 
+Xem [đối chiếu mới nhất với V2.3](#v23-023).
+
 Branch: `feature/023-ai-chatbot`. Trạng thái: **LLM/RAG đã triển khai và test Gemini thật**, toàn bộ spec 023 chưa đạt DoD. Những mục cũ bên dưới là lịch sử theo từng checkpoint; xem checkpoint RAG mới nhất để biết trạng thái hiện tại. Không push code trong đợt này.
 
 ## Kết quả đã xác nhận (2026-12-05)
@@ -127,3 +129,72 @@ Phản hồi người dùng: “Đề xuất 1 sân cho tôi đánh” chưa đ�
 - Thẻ gợi ý nói rõ giá tham khảo và cần chọn ngày/giờ để kiểm tra lịch. Không suy diễn người chơi đang ở gần cơ sở, không cam kết “phù hợp nhất/còn trống”. Không hiện lại nhãn nguồn RAG/feature.
 
 Chưa coi đây là đánh giá37 lượt hội thoại Gemini thực hoặc test đủ tất cả luồng của023. Các task court/slot preselection, TOTAL quote, cleanup và user study vẫn theo kế hoạch gốc.
+
+<a id="v23-023"></a>
+## Đối chiếu 023 với DuBai V2.3 ngày 26/12/2026
+
+Phạm vi là 81 task gốc và 10 task RAG/mở rộng. Bản rà soát ban đầu đã ghi nhận T034, T038, T043, T057, T072. Lần này đối chiếu lại 44 ô còn trống theo hành vi và kiểm thử. Tên lớp ở 121 có thể khác thiết kế 023. Mã số SC, T giữa hai spec không tương đương.
+
+### Bằng chứng theo task
+
+| 023 | Phạm vi đã kiểm tra |
+|---|---|
+| T031 | `AssistantConversationTest`, `AssistantSearchHintsTest`, `AssistantLocalV2Test`, `AssistantV21Test`, `AssistantContractTest` kiểm tra giữ/sửa bộ lọc, ngày, giờ mơ hồ, giá và tên trùng. `AssistantDomainReaderTest.totalBudgetUsesTwoHourCourtQuoteBeforeDiscountOrDepositAndWaitsForCompletePage` dùng `SlotPricing` cộng hai mức giá. Trần 149.000 đồng loại tổng 150.000 đồng, giữ đúng 149.000 đồng, chờ trang đầy đủ và không tự bỏ giá. Cọc, voucher không thay đơn giá. |
+| T046 | [Kiểm thử Rules](../../firestore-tests/test/assistant-bookings.test.ts) dùng bốn phiên giả. A không đọc, truy vấn hay xác nhận đơn của B. Truy vấn chế độ người chơi của Player, Owner và Admin có ràng buộc UID và khoảng từ đầu kỳ đến trước cuối kỳ. Không thay đổi quyền quản trị. T047 và T048 còn thiếu API truy vấn khoảng ngày trong ứng dụng. |
+| T062 | `AssistantHistoryTest`, `AssistantHistoryCryptoTest` và `AssistantHistoryOperationCoordinatorTest` kiểm tra 50 tin trên toàn tài khoản, lọc nội dung nhạy cảm, phiên bản lạ, hỏng dữ liệu, lỗi ghi, đồng thời và khóa theo UID. `AssistantHistoryFlowTest` kiểm tra AtomicFile, Android Keystore, xóa giữa lúc ghi, tệp phụ và thử lại sau lỗi. `AssistantHistoryRestartTest` đọc lại bằng PID mới và dọn khóa thử. |
+| T064 | `assistant-{limits,budget,fixtures,scope,handler,quota}.test.ts` kiểm tra phạm vi, khóa 3 lần lạc đề, biên 299.999/300.000 ms, lỗi và câu chưa rõ, giới hạn lượt và token, khởi tạo lại ledger, truy vấn trạng thái không sinh thêm. |
+| T071 | [Dọn yêu cầu](../../supabase/functions/ai-search-parse/assistant-cleanup.test.ts) chặn worker COUNTING đến muộn. DISPATCHED chưa biết số token vẫn giữ chi phí khi hết hạn lưu. [Bộ xóa tài khoản](../../supabase/functions/delete-account/handler.test.ts) kiểm tra xóa theo UID, không ảnh hưởng tài khoản khác, quyết toán một lần khi tiếp tục từ RESERVED, COUNTING, COUNTED, DISPATCHED hoặc quét muộn. Cache nằm trong bản ghi yêu cầu. |
+| T080, T081 | [Quickstart](quickstart.md), [hợp đồng](contracts/assistant-api.md), [hướng dẫn tính năng](../../docs/features/02-court-search/README.md), [log 023](../../docs/ai-log/2026-12-05_codex_023-ai-chatbot-spec.md) và bảng đối chiếu này. |
+
+### Kiểm thử ngày 26/12
+
+- JVM **144/144** ca trong package `feature.assistant`. Bao gồm ca tổng tiền theo bảng giá và ca ghi lịch sử thất bại.
+- Galaxy A54, bản debug tách biệt, **7/7** ca lịch sử và **2/2** ca ghi, dừng tiến trình và đọc lại bằng PID khác. Các fixture được dọn sau khi chạy.
+- **4/4** ca truy vấn lịch trong **50/50** ca Rules của `slots`, `bookings` và `assistant-bookings` trên Emulator.
+- **77/77** Deno theo [lệnh kiểm tra nhanh](quickstart.md), không gọi provider thật. **9/9** ca có tên DuBai ở `delete-account/handler.test.ts`, chạy với Auth và Firestore Emulator của dự án demo, Storage giả. Có kiểm tra TTL logic 7 ngày, bản ghi cũ và tiếp tục xóa sau gián đoạn.
+
+### Các task chưa đủ điều kiện
+
+| Task 023 | Phần cần bổ sung |
+|---|---|
+| T003, T021, T030 | Action hiện dùng enum và payload. Còn thiếu bộ kiểm thử đổi quận/ngày khi kết quả cũ về muộn trong cùng hội thoại và Espresso trọn luồng khách, FAQ, Back, đổi chế độ. |
+| T032, T033, T035–T037, T039–T042, T044 | Hỏi trước khi thay lựa chọn hoặc lượt giữ cũ, mã hành động dùng một lần, giữ điều kiện giá có kiểu khi đọc lại thẻ, xác minh từng sân và cuộn đúng cột lẫn giờ. Đặt tuần có kiểm tra khi bấm, còn thiếu kiểm tra trước khi hiện nút và đủ ca thay đổi hỗ trợ. Thiếu Espresso tìm kiếm → chat → lưới. T041, T042 ở **040** chỉ kiểm tra phần lưới. |
+| T045, T047–T054 | Lịch đã tải theo tab chưa đủ cho báo cáo theo khoảng tùy chọn, phân trang 50 bản ghi, giới hạn 200 đơn/366 ngày, tổng hợp tiền và trạng thái đủ/thiếu dữ liệu. Cần kiểm tra hành động sang 060, làm mới và quyền từng đơn trong nhóm. |
+| T055, T056, T058–T061 | Có hướng dẫn chính sách. Thiếu tính khoản hủy/hoàn theo đúng đơn, luồng chọn đơn và kiểm thử xác nhận không ghi dữ liệu. |
+| T063, T069, T070 | Cần kiểm tra đầy đủ kết quả muộn theo phiên, vòng đời và xóa tài khoản khi chưa mở màn chat. UI còn cần phân biệt hết lượt cá nhân với hết token. |
+| T073, T074 | Đã thử noBackupFilesDir và khởi động lại. Còn chuyển thiết bị, khôi phục bản sao lưu, gỡ ứng dụng, xóa tài khoản qua luồng thật và xác thực lại hành động từ lịch sử. |
+| T076–T079 | Thiếu toàn bộ chỉ số vận hành riêng tư, bộ môi trường Supabase local và model giả theo quickstart, bằng chứng điều kiện model miễn phí của V1, 4G, năm người mới và nghiệm thu giao diện đầy đủ. |
+
+### Đối chiếu yêu cầu chức năng
+
+| FR | Hiện trạng và nơi kiểm tra |
+|---|---|
+| 001–003 | Nút mở, điều kiện hiển thị và vai trò tin nhắn có `AssistantVisibilityTest`, `AssistantPresentationTest`, `AssistantScreensUiTest`. Chưa đủ toàn bộ đường điều hướng T030. |
+| 004–006 | `AssistantGuideTest` và `AssistantViewModelGuideTest` kiểm tra hướng dẫn, khách và đường cục bộ. Phần tổng hợp đơn vẫn thiếu. |
+| 007–009 | T031 xác minh bộ lọc và giá. `AssistantGridProposalTest` và `AssistantNavigationReaderTest` kiểm tra đề xuất giờ và xác minh lại. Còn các trường hợp thẻ cũ, đặt tuần và lựa chọn trước đó. |
+| 010–012 | `DomainAssistantReader` và T046 giới hạn dữ liệu cá nhân. Chưa đủ báo cáo khoảng ngày, nhãn thời điểm, tổng tiền và liên kết chi tiết cho mọi trường hợp. |
+| 013–015 | Hướng dẫn có nguồn, mở màn hình theo quyền và không tự giữ chỗ. Thiếu báo giá hủy và bộ kiểm tra không ghi dữ liệu cho từng nhánh chính sách. |
+| 016–018 | Kiểm thử lọc đầu vào, lịch sử mã hóa, khóa ghi và loại phản hồi cũ. Còn các ca vòng đời, xóa và chuyển thiết bị. |
+| 019–022 | Hạn mức 023, khóa lạc đề, fallback và kiểm tra UUID cũ có T064 cùng `AssistantViewModelGuideTest`. Còn phân loại thông báo của T070. |
+| 023–025 | `DefaultAssistantNavigatorTest` và `AssistantNavigationReaderTest` xác minh đích ứng dụng, quyền và dữ liệu thay đổi. T039–T042 còn thiếu các ràng buộc ở trên. |
+| 026–028 | `assistant-{request,scope,handler,budget}.test.ts` kiểm tra chặn yêu cầu không hợp lệ, trộn ý định, không phát sinh lần sinh thứ hai. |
+| 029–032 | `assistant-{budget,quota,limits,cache}.test.ts` kiểm tra trần đầu vào/đầu ra, lượt, token, giới hạn tốc độ, khóa và cache. |
+| 033 | Đã có mã hỗ trợ và số đếm tách biệt. T076 còn thiếu kiểm tra đầy đủ các chỉ số dọn dữ liệu, hạn mức và ngắt dịch vụ. |
+
+### Đối chiếu tiêu chí thành công của 023
+
+| SC | Bằng chứng và giới hạn |
+|---|---|
+| 001 | Đã thử biểu tượng và Back, chưa đủ mọi màn hình hỗ trợ. |
+| 002 | [Nghiệm thu 121](../121-dubai-ai-v2/validation.md) ghi 30/30 hướng dẫn. Cần giữ riêng kiểm tra câu thiếu nguồn. |
+| 003 | 20/20 hội thoại ở 121. T031 đối chiếu thêm toán tử và giá thực từ các ô. Chưa có biên bản so sánh thủ công đủ 20 hội thoại. |
+| 004 | Chưa có 20 bộ báo cáo đơn, hoàn tiền và phân trang. |
+| 005 | Quyền chéo và đổi tài khoản có kiểm thử. Còn thiếu toàn bộ tình huống phản hồi muộn và nhóm đơn. |
+| 006 | 50/50 lượt Wi-Fi của 121 không thay được 50 lượt 4G. |
+| 007 | Chưa có 5 người mới thử độc lập. Tài khoản giả không thay người tham gia. |
+| 008 | Đã thử timeout, mất phản hồi, không gửi lại và lưu trữ. Thiếu ma trận vòng đời T063. |
+| 009 | 121 có 15 ca thẻ. Vẫn thiếu ca giữ lựa chọn cũ và điều kiện giá sau khi khôi phục lịch sử. |
+| 010 | Bộ 44 ca phạm vi và [bộ câu V2.3](../121-dubai-ai-v2/evidence/v23/sc005-final.md) có kết quả riêng cho lạc đề, lạm dụng, trộn ý định và hướng dẫn. |
+| 011 | Bộ Deno dùng provider giả kiểm tra tối đa một lượt đếm và sinh, giới hạn 4.096/384 token và ngân sách khi chạy đồng thời. Còn thiếu các bước nghiệm thu môi trường T077–T078. |
+
+[Hậu kiểm v50](../121-dubai-ai-v2/validation.md#t052-v50) chỉ xác nhận lượt đọc hạn mức 023 trong đợt quan sát. Không suy ra có lượt sinh Gemini hoặc có lượt 022. Giữ mở 121/T051 và 121/T052.

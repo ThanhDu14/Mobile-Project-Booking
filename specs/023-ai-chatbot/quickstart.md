@@ -1,10 +1,24 @@
 # Quickstart validation: 023 AI Chatbot
 
-Đây là hướng dẫn nghiệm thu sau triển khai; hiện mới có tài liệu thiết kế. Các lớp/test023 dự kiến chưa tồn tại, không coi lệnh test hiện tại là chứng minh feature đã hoạt động.
+DuBai V2.3 kế thừa 023. Xem [đối chiếu theo task gốc](validation.md#v23-023) và [hậu kiểm v50](../121-dubai-ai-v2/validation.md#t052-v50). Các mục dưới đây mô tả cả các ca còn cần nghiệm thu. Không dùng số thứ tự SC của 121 để chốt SC cùng số ở 023.
+
+## Kiểm tra nhanh trên V2.3
+
+1. Với khách, mở hướng dẫn cố định. Với tài khoản thử, hỏi “Tìm sân Quận 10”, sau đó “dưới 90k/h”. Kiểm tra còn quận 10 và trần 89.999 đồng mỗi giờ. Khi hỏi “149k cả buổi từ 18h đến 20h ngày mai”, so tổng các ô với 149.000 đồng trước voucher và cọc. Không tự nới giá.
+2. Thử thẻ chọn giờ khi đã có lựa chọn trên lưới. Không tự giữ chỗ. Chỉ thao tác trên lưới sau khi người chơi đồng ý. Còn thiếu một số ca ghi đè lựa chọn cũ và phục hồi thẻ, xem T032–T044.
+3. Với provider giả, ngắt phản hồi sau khi đã gửi. Quan sát `ASSISTANT_USAGE` theo mã cũ, không gửi lại nội dung. Lặp lại với lỗi 503, khóa 5 phút và hết ngân sách. Theo dõi riêng lượt 022 và 023. Xóa lịch sử không đặt lại hạn mức.
+4. Chạy nhóm Deno dưới đây, sau đó kiểm tra `test/assistant-bookings.test.ts` từ `firestore-tests` với Firestore Emulator. Kiểm tra CPU và RAM trước khi chạy Gradle. Xem mục 9 để thử lại lịch sử trên thiết bị riêng.
+
+```bash
+(cd supabase/functions/ai-search-parse && deno test --allow-env --allow-read \
+  assistant-{limits,cleanup,budget,fixtures,request,handler,scope,cache,quota}.test.ts)
+```
+
+Các ca tự động này dùng dữ liệu giả. Mục 5 và mục tiêu 4G, thử với người mới cần bằng chứng riêng.
 
 ## 1. Prerequisites
 
-- Dùng branch feature/023-ai-chatbot, JDK/Android SDK/Deno/Node/Docker theo repo; thiết bị USB debugging đã cấp quyền.
+- Dùng bản tích hợp 023 và 121, JDK/Android SDK/Deno/Node/Docker theo repo; thiết bị USB debugging đã cấp quyền.
 - Chỉ project Firebase demo/emulator, Supabase local, tài khoản và dữ liệu giả. Không import credentials hoặc dữ liệu người dùng thật vào test.
 - Fake provider trả typed result/count/usage, fake clock và fake Firestore transaction cho unit. Mặc định AI_CHAT_ENABLED=false, không gọi model thật trong automated tests.
 - Có fixture: hai tài khoản A/B, chủ sân/admin chuyển mode, hai venue trùng tên, court thuộc venue khác, giờ/giá thay đổi, đơn thường/định kỳ/hủy/refund/pagination.
@@ -17,7 +31,7 @@
 
 Kỳ vọng không Lint Error, test023/domain040/060 và regression022 qua; build chỉ chứa config app public, không provider/service-account key. Không dùng bài test chỉ mirror code: test race budget, quyền, lifecycle, tiền và selection semantics.
 
-Từ thư mục supabase/functions sau khi thêm test023:
+Từ thư mục `supabase/functions` với các Emulator đã sẵn sàng:
 
 ```bash
 deno test -A ai-search-parse

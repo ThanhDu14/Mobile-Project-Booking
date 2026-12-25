@@ -79,9 +79,11 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 75 | 2026-12-25 | [DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu](#mp75) | 02 |
 | 76 | 2026-12-25 | [DuBai V2.3, kiểm tra T051 và T052 với Android Emulator và Gemini](#mp76) | 02 |
 | 77 | 2026-12-25 | [DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54](#mp77) | 02 |
+| 78 | 2026-12-25 | [Phát hành DuBai V2.3 và hậu kiểm 022, 023 trên v50](#mp78) | 02 |
 | 80 | 2026-12-26 | [Sửa P0 thanh toán chuỗi 041 → 050 → 060](#mp80) | 04, 05, 06 |
 | 81 | 2026-12-26 | [Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi](#mp81) | 04, 05, 06 |
 | 82 | 2026-12-26 | [Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060](#mp82) | 04, 05, 06 |
+| 83 | 2026-12-26 | [Lưới giữ chỗ 040 và đối chiếu DuBai V1 với V2.3](#mp83) | 02, 04 |
 
 
 
@@ -3260,6 +3262,28 @@ Người dùng yêu cầu commit, push và gửi Duy review. Đã kiểm tra `ma
 
 ---
 
+<a id="mp78"></a>
+## Mục 78. Phát hành DuBai V2.3 và hậu kiểm T052
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-25, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nguồn và nhánh ghi biên bản | `main` tại `724e78e7`, `docs/023-dubai-v23-postdeploy` |
+
+### Triển khai và kiểm chứng
+
+- Sau khi DucDuyNguyen15-IT duyệt [PR #96](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/96) và PR được merge, chủ dự án yêu cầu phát hành riêng `ai-search-parse`. Supabase ghi nhận **v50 ACTIVE** lúc 22:21:11 (15:21:11 UTC). Bản lưu v49 khớp 23/23 tệp với `a4dda8f8`. Bản v50 tải lại khớp 24/24 tệp với `724e78e7`. Giữ xác thực Firebase, cấu hình, khóa và 51 hàm khác. Không phát hành APK.
+- `deno check` đạt. Bản tải lại qua **195/195** ca với Auth và Firestore Emulator, gồm 18 ca 022, tắt độc lập hai tính năng và luồng ba vai trò. Bộ kiểm tra chấm điểm đạt 14 ca Python và 4 ca Deno.
+
+### Hậu kiểm vận hành
+
+[Biên bản T052](../../specs/121-dubai-ai-v2/validation.md#t052-v50) ghi hai lần đối chiếu. ADB nhận Galaxy A54, Android 14, app 1.0. Bộ đệm không còn log DuBai để nối mã. Đến 23:54:12, v50 có một lượt đọc hạn mức 023 thành công lúc 22:39:41, HTTP 200, 244 ms trong handler, không đếm token hoặc sinh câu trả lời. Không có chỉ số 022 để xác định tuyến. Chỉ đọc nhật ký đã lọc và số liệu tổng hợp, không gửi câu thử hay đổi trạng thái hệ thống. T052 còn thiếu bằng chứng sử dụng thật cho hai luồng. Chưa kết luận sự cố đã phục hồi.
+
+---
+
 <a id="mp80"></a>
 ## Mục 80. Sửa P0 thanh toán chuỗi từ 041 qua 050 đến 060
 
@@ -3336,3 +3360,36 @@ Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex để rà soát 18 task c�
 - 041 đạt 44/44, 050 đạt 67/69, 060 đạt 48/48 theo checklist triển khai. Đã xử lý thêm 16/18 mục, tổng 159/161. T063 được tính ở mức đã soạn và mở PR theo xác nhận của nhóm. [PR #99](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/99) có 3/3 job thành công cho thay đổi quy định, chưa merge. Mã thanh toán, kiểm thử và mục 82 thuộc [PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98). Các mục 78 và 79 thuộc đợt tài liệu riêng.
 - **050/T049** chờ phiên SePay Test mode của nhóm để đối chiếu webhook, mã thanh toán, secret, triển khai đồng bộ sáu function và chạy các kịch bản 2–4 trên cloud theo [quickstart](../../specs/050-payment-voucher/quickstart.md). Tên secret có sẵn chưa xác minh được cấu hình thực tế.
 - **050/T068** còn 10 kịch bản thủ công trên Android Emulator kết nối môi trường cloud với SePay Test mode. Các bài trên điện thoại dùng dữ liệu thử và các bài backend chạy riêng trên Emulator. Chưa kiểm chứng toàn tuyến từ điện thoại đến webhook. Không triển khai production, không chạy SePay Live hoặc chuyển tiền thật.
+
+---
+
+<a id="mp83"></a>
+## Mục 83. Lưới giữ chỗ 040 và đối chiếu DuBai V1 với V2.3
+
+Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex trên nhánh `fix/041-050-060-recurring-payment-p0` để hoàn tất T041, T042 của 040 và kiểm tra các yêu cầu cũ của 023.
+
+### 040 · Chọn giờ và giữ chỗ
+
+- Bổ sung Espresso dùng màn hình và điều hướng thật, phiên và repository giả. Đoạn từ lưới sang đặt tuần chuyển đúng cơ sở. Hai cụm giờ cách nhau không còn hiển thị thành một khoảng bao gồm cả thời gian nghỉ. Đối chiếu giới hạn từng sân và cách xử lý khoảng nghỉ theo `0b9a41df` và `6136cd04`.
+- Giữ nguyên lựa chọn khách còn trống sau đăng nhập hoặc Back. Lọc lại ô đã qua giờ theo đồng hồ máy chủ, chặn chọn mới khi mất mạng, khóa thao tác trong lúc gửi và giữ nguyên báo giá đã gửi. Khi gặp timeout, dùng lại mã cũ cho cùng yêu cầu. Khi lựa chọn thay đổi, nút thử lại cũ không còn hiệu lực.
+- Transaction không gia hạn thêm 5 phút khi nhận lại yêu cầu đã giữ, không tạo lại một phần và không nhầm ID sân có dấu gạch dưới. Khi quay lại hoặc đổi giờ, nhả theo cơ sở, người giữ và mã giữ. Khi ứng dụng trở lại từ nền, tính lại thời gian còn lại.
+- [Biên bản 040](../../specs/040-booking-slot-grid/validation.md) đối chiếu 26 tình huống thuộc 5 story và Q1–Q13. Hoàn tất **48/48 dòng**, trong đó T042 xuất hiện hai lần, tương ứng **47 mã task riêng**.
+
+### 023 · Bảy task V1 có đủ bằng chứng
+
+- T031 kiểm tra tổng tiền 2 giờ theo 2 bảng giá. T046 kiểm tra quyền theo UID và biên ngày. T062 kiểm tra lỗi ghi, mã hóa, xóa và khởi động lại. T064 kiểm tra khóa đúng 5 phút và hạn mức. T071 kiểm tra thu hồi trước khi gửi, ngăn xử lý muộn và không hoàn sai lượt đã gửi.
+- T080 và T081 cập nhật quickstart, hợp đồng, tài liệu tính năng và [đối chiếu FR-001–033, SC-001–011](../../specs/023-ai-chatbot/validation.md#v23-023). Từ 47 lên **54/91** dòng, gồm 44/81 task gốc và 10/10 task bổ sung. Còn 37, chủ yếu là hành động từ thẻ cũ, báo cáo đơn theo kỳ, hủy/hoàn theo từng đơn, vòng đời và nghiệm thu.
+- 121 vẫn **50/52**. T051 còn 5 người mới, TalkBack, 4G và số bước. T052 cần hậu kiểm 022 và lượt sinh 023 trên v50. Lượt đọc hạn mức không đủ để kết luận.
+
+### Kiểm thử
+
+| Môi trường | Kết quả |
+|---|---|
+| Galaxy A54, Android 14, gói thử tách biệt | 040 **5/5**, lặp lại **5/5**. DuBai **7/7** ca lưu trữ, **2/2** ca ghi và đọc qua hai PID. Không thay bản app chính. |
+| Android debug | Hai APK build thành công. JVM **1.984/1.984**, không bỏ qua, gồm booking **147/147**, assistant **144/144**. Lint **0 lỗi, 940 cảnh báo**. |
+| Firestore Emulator | **50/50** ca của slots, bookings và assistant-bookings. 10 phiên tranh một ô chỉ 1 phiên giữ được. Hai yêu cầu chồng lấn không ghi dở dang. |
+| Deno | **77/77** ca về yêu cầu, phạm vi, hạn mức, ngân sách, cache và dọn dữ liệu. **9/9** ca DuBai của delete-account trên Auth và Firestore Emulator, Storage giả. |
+
+Đã kiểm tra CPU và RAM trước từng lượt Gradle. Dùng một worker, tối đa hai lõi, hạ mức ưu tiên và không chạy song song hai build. Lần cuối CPU rảnh 75–77%, RAM khả dụng khoảng 6,6 GB. Đã sửa lỗi Espresso trùng nhãn “Thử lại”, lỗi MockK khi đọc dữ liệu ghi và khi lấy UUID của hàm suspend. Kiểm tra cuối dùng kết quả chạy lại sau các sửa đổi này.
+
+Chưa đo độ trễ 4G hoặc độ trễ giữ chỗ với backend thật. Không tạo đơn, đăng nhập hay xóa tài khoản production, không gọi Gemini thật và không triển khai dịch vụ trong đợt này.

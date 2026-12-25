@@ -51,22 +51,22 @@ Bản đầu đã tích hợp trên main. Xem [đặc tả](../../../specs/023-a
 
 [DuBai v2](../../../specs/121-dubai-ai-v2/spec.md) trên nhánh `feature/023-dubai-ai-v2` đã hoàn thiện [kế hoạch](../../../specs/121-dubai-ai-v2/plan.md), [danh sách công việc](../../../specs/121-dubai-ai-v2/tasks.md) và [hướng dẫn kiểm chứng](../../../specs/121-dubai-ai-v2/quickstart.md). Ngày 18/12/2026 đã triển khai riêng ai-search-parse v46, giữ nguyên cấu hình khóa. [Sáu câu kiểm tra trên Galaxy A54](../../../specs/121-dubai-ai-v2/validation.md#v46) gồm diễn giải thời lượng, hỏi lại giờ, đổi ngày, ưu tiên đánh giá, kiểm tra cơ sở thứ hai và yêu cầu đặt sân. Kết quả 80/80 câu người chơi, 40/40 câu ngoài phạm vi hoặc trộn ý và 30/30 hướng dẫn ngày 13/12 được tổng hợp từ nhiều lớp kiểm thử. Xem [lịch sử kiểm thử](../../../specs/121-dubai-ai-v2/validation.md).
 
-### DuBai V2.1 trên nhánh phát triển
+### DuBai V2.1
 
-[Kiểm tra ngày 19/12](../../../specs/121-dubai-ai-v2/validation.md#v21-1912) xác nhận bốn phản hồi Gemini mới trên A54 với dữ liệu thử (T020). [T030](../../../specs/121-dubai-ai-v2/validation.md#t030-1912) đạt 21/21 ca dự phòng và 50/50 lượt Wi-Fi trên backend thử sau khi bổ sung bước chuẩn bị kết nối. Một phiên trước gặp lỗi 503 tại S2. Bản sửa chưa triển khai lên Supabase. Cần kiểm tra TalkBack, 4G và năm người mới. [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92) đang chờ review. Chưa xác nhận sự cố trên hệ thống vận hành đã phục hồi.
+[Kiểm tra ngày 19/12](../../../specs/121-dubai-ai-v2/validation.md#v21-1912) xác nhận bốn phản hồi Gemini mới trên A54 với dữ liệu thử (T020). [T030](../../../specs/121-dubai-ai-v2/validation.md#t030-1912) đạt 21/21 ca dự phòng và 50/50 lượt Wi-Fi trên backend thử sau khi bổ sung bước chuẩn bị kết nối. Một phiên trước gặp lỗi 503 tại S2. Cần kiểm tra TalkBack, 4G và năm người mới. [PR #92](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/92) đã merge vào `main`. Chưa xác nhận sự cố trên hệ thống vận hành đã phục hồi.
 
 DuBai có thể hỏi tiếp ngày, giờ và đơn vị giá, kiểm tra tổng tiền theo khung, so giá với một thẻ và đổi giờ 30 phút. Ví dụ, thử “Tìm sân Q12” → “Tối mai” → “6 tới 8” → “Sớm hơn 30 phút”. Nút **Kiểm tra kết quả** dùng lại mã của yêu cầu đang chờ. Hướng dẫn mới về đặt cố định, đánh giá và đặt lại đã có trong app. Ngày 19/12 đã triển khai `ai-search-parse` v47 và kiểm tra mã 20/20 tệp. Bản sửa S1 nằm ở Android. Xem [kịch bản và giới hạn kiểm chứng V2.1](../../../specs/121-dubai-ai-v2/validation.md#v21).
 
-### DuBai V2.2 trên nhánh phát triển
+### DuBai V2.2
 
 - Khi chờ AI quá lâu hoặc mất mạng trong lúc gửi, chọn **Kiểm tra kết quả** sau khi có mạng. Nhập lại đúng câu đang chờ cũng chỉ tra cứu mã cũ. Cơ chế này áp dụng cho lượt hiện tại trong cùng phiên. Nếu không tìm thấy kết quả hoặc lượt đó đã thất bại, ứng dụng cảnh báo trước khi gửi một lượt mới.
 - Thử “Muốn đánh cầu ở Quận 12, chỗ nào được đánh giá tốt nhỉ?”. Nếu Gemini hết giờ, DuBai dùng Tìm sân để xếp hạng trong Quận 12. Nếu chưa xác minh được quận hoặc chưa tải được dữ liệu, DuBai cho mở Tìm sân.
 - Thử “Tìm sân Q12 có chỗ giữ xe, dưới 100k” rồi chọn “Mỗi giờ”. DuBai giữ quận, chỗ giữ xe và giới hạn dưới 100.000 đồng. “18h-20h, tổng dưới 300k” dùng ngân sách cả buổi.
 - Với “Kiếm sân gần trường”, DuBai hỏi khu vực. Khi mở thẻ đặt sân có khung giờ, ứng dụng kiểm tra lại còn sân trống suốt khung giờ đó.
 
-Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và [đối chiếu ba vai trò](../../../specs/121-dubai-ai-v2/validation.md#net-roles-2212). Bản v47 tải về thiếu hai thao tác quản lý. Mã nhánh đã xử lý cả hai trên emulator, còn chờ triển khai và xác nhận vận hành.
+Xem [kết quả kiểm thử V2.2](../../../specs/121-dubai-ai-v2/validation.md#v22) và [đối chiếu ba vai trò](../../../specs/121-dubai-ai-v2/validation.md#net-roles-2212). Bản v47 tải về thiếu hai thao tác quản lý. Bản v50 tải lại đã xử lý cả hai trên Emulator. Cần xác nhận qua hoạt động thường ngày.
 
-### DuBai V2.3 trên nhánh phát triển
+### DuBai V2.3
 
 | Câu nên thử | Kết quả mong đợi |
 |---|---|
@@ -95,4 +95,10 @@ Nút mở sân có nhãn gồm thao tác và tên trên thẻ. Khi đang chờ, 
 - Ô giờ cao 48dp, có mô tả tên sân, giờ và trạng thái. Bàn phím hệ thống đã qua bốn cấu hình sáng/tối trên máy ảo. Năm phiên mô phỏng kiểm tra hướng dẫn, lịch tuần và lưới giờ với dữ liệu thử.
 - SC-005 đạt theo lớp với 80/80 câu người chơi, 30/30 hướng dẫn, 40/40 giới hạn và 10/10 câu cần Gemini thật.
 - [SC-004 đạt 50/50 trên Galaxy A54 qua Wi-Fi](../../../specs/121-dubai-ai-v2/evidence/v23/a54/README.md). Đợt đầu 49/50 do một lỗi 503. Đợt 2 có 20/20 phản hồi Gemini mới, lâu nhất 3.193 ms. Dùng handler cục bộ và dữ liệu thử. Cả 7 ca giao diện và hồi quy điện thoại đều đạt.
-- T051 còn 5 người mới, TalkBack, tốc độ 4G và số bước trọn luồng. T052 đã rà soát trước phát hành, chờ SC-007, review, merge và hậu kiểm 022/023. Chưa kết luận phục hồi production.
+- T051 còn 5 người mới, TalkBack, tốc độ 4G và số bước trọn luồng. [Hậu kiểm T052](../../../specs/121-dubai-ai-v2/validation.md#t052-v50) sau khi merge #96 và triển khai riêng backend v50 ghi nhận 023 đọc hạn mức thành công. Chưa có lượt sinh Gemini hoặc lượt 022 để so sánh tuyến chính và dự phòng.
+
+### Đối chiếu DuBai V1 với V2.3 · 26/12/2026
+
+Xem [các yêu cầu 023 được V2.3 đáp ứng](../../../specs/023-ai-chatbot/validation.md#v23-023) và [cách kiểm tra](../../../specs/023-ai-chatbot/quickstart.md). Giá cả buổi lấy từ các ô thực tế trước giảm giá và đặt cọc. Khi mất phản hồi, dùng mã yêu cầu cũ để kiểm tra trạng thái. Lượt tìm sân 022 và lượt trợ lý 023 được tính riêng. Chỉ nút giữ chỗ trên lưới mới bắt đầu giao dịch 040.
+
+Lịch theo các trang đã tải chưa đủ để lập báo cáo tài chính tùy khoảng ngày. Hướng dẫn chính sách cũng chưa thay được báo giá hủy riêng cho từng đơn.

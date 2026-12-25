@@ -2,6 +2,9 @@ package com.example.booking_app.feature.assistant
 
 import com.example.booking_app.core.assistant.*
 import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.core.pricing.PriceRule
+import com.example.booking_app.core.pricing.SlotPricing
+import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.data.DomainAssistantReader
 import com.example.booking_app.feature.assistant.domain.*
@@ -148,6 +151,38 @@ class AssistantDomainReaderTest {
         assertTrue(runCatching { reader().search(AssistantPatch(districtId = "q12")) }.isFailure)
         coEvery { bookings.getPage(any(), any(), 10) } throws IllegalStateException("offline")
         assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
+    }
+
+    @Test fun totalBudgetUsesTwoHourCourtQuoteBeforeDiscountOrDepositAndWaitsForCompletePage() = runTest {
+        val window = requireNotNull(BookingSearchWindow.parse("20261219", "1800", "2000"))
+        val patch = AssistantPatch(date = "2026-12-19", startTime = "1800", endTime = "2000",
+            districtId = "q10", priceUnit = AssistantPriceUnit.TOTAL, priceMax = 149000L)
+        val days = (1..7).toList()
+        fun quote(peak: Long) = requireNotNull(SlotPricing.priceForWindow(listOf(
+            PriceRule("early", days, "1800", "1900", 60000L, "NORMAL"),
+            PriceRule("late", days, "1900", "2000", peak, "PEAK")
+        ), window.date, window.start, window.end))
+        val expensive = HomeVenue("a", "Sân A", "Quận 10", null, 45000, 4.0, 1,
+            windowPricePerHour = 75000, window = window, windowTotal = quote(90000L))
+        val exact = expensive.copy(id = "b", name = "Sân B", windowTotal = quote(89000L))
+        assertEquals(150000L, expensive.windowTotal)
+        // A 30% deposit or a 10k voucher would fit. Neither changes the original court price.
+        assertTrue(quote(90000L) * 30 / 100 < patch.priceMax!!)
+        assertTrue(quote(90000L) - 10000 < patch.priceMax!!)
+        every { search.search(match { it.window == window && it.districtId == "q10" &&
+            it.totalBudget && it.priceMax == 149000L }, null) } returns flowOf(
+            CourtSearchPage(emptyList(), false, false),
+            CourtSearchPage(listOf(expensive, exact), true, false)
+        )
+        val result = reader().search(patch)
+        assertEquals("b", result.cards.single().action?.venueId)
+        assertTrue(result.cards.single().detail.contains(AssistantDisplay.money(149000)))
+        every { search.search(any(), null) } returns flowOf(CourtSearchPage(listOf(expensive), true, false))
+        val empty = reader().search(patch)
+        assertTrue(empty.complete && empty.cards.isEmpty())
+        assertTrue(empty.text.contains("bỏ lọc giá"))
+        verify(exactly = 2) { search.search(any(), null) }
+        verify(exactly = 0) { search.search(match { it.priceMax == null || it.districtId == null }, null) }
     }
 
     @Test fun totalsComeFromActualSlotsAndRatingCanStopBeforeTheNextBatch() = runTest {
