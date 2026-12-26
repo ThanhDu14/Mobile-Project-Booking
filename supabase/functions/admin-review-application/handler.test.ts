@@ -174,3 +174,10 @@ Deno.test("admin-review-application: geohash encodes coordinates correctly", () 
   assertEquals(typeof hash, "string");
   assertEquals(hash.length, 10);
 });
+
+Deno.test("021 approval and seed encode the same ten-character geohashes", async () => {
+  const path = new URL("../../../scripts/seed/geohash.vectors.json", import.meta.url);
+  const vectors = JSON.parse(await Deno.readTextFile(path));
+  assertEquals(vectors.length, 14);
+  for (const row of vectors) assertEquals(geohash(row.lat, row.lng), row.geohash);
+});

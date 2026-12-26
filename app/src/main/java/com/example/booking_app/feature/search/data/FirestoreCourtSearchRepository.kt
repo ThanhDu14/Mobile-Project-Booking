@@ -255,7 +255,11 @@ class FirestoreCourtSearchRepository @Inject constructor(
     private class SearchReads {
         private val total = java.util.concurrent.atomic.AtomicInteger()
         fun add(snapshot: QuerySnapshot) {
-            if (BuildConfig.DEBUG) android.util.Log.d("SearchReads", "reads=" + total.addAndGet(snapshot.size().coerceAtLeast(1)))
+            if (BuildConfig.DEBUG) {
+                val reads = total.addAndGet(snapshot.size().coerceAtLeast(1))
+                android.util.Log.d("SearchReads", "reads=$reads")
+                android.util.Log.d("MapReads", "sharedSearchReads=$reads")
+            }
         }
     }
 

@@ -107,8 +107,19 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     @Inject lateinit var authNavigator: AuthNavigator
 
     private var locationReason = LocationReason.SORT
-    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        viewModel.locationResult(locationReason, grants.values.any { it })
+    @Inject lateinit var permissionStore: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>
+    private val locationPermission = com.example.booking_app.core.location.LocationPermissionHelper(this) {
+        viewModel.locationResult(locationReason, it)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        locationReason = savedInstanceState?.getString("locationReason")?.let { LocationReason.valueOf(it) } ?: LocationReason.SORT
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("locationReason", locationReason.name)
+        super.onSaveInstanceState(outState)
     }
 
     /** Bản đồ tạo lần đầu khi chuyển sang chế độ bản đồ, gắn với view hiện tại (spec 021). */
@@ -123,6 +134,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     /** Điện thoại xoay ngang: ẩn tiêu đề khi xem bản đồ, thẻ ở góc trái nên nút vị trí không cần nhích. */
     private val compactLandscape: Boolean get() = resources.getBoolean(R.bool.map_compact_landscape)
     private var lastFocusId: Int? = null
+    private var fittedDistrict: String? = null
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.voicePermission(granted)
@@ -132,6 +144,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     override fun onResume() {
         super.onResume()
         viewModel.voicePermissionChecked(hasMicPermission())
+        viewModel.refreshLocationPermission()
     }
 
     override fun onDestroyView() {
@@ -264,7 +277,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                             val text = if (viewModel.map.value.visible && state.notice == SearchNotice.LOCATION_UNAVAILABLE) {
                                 R.string.map_no_location
                             } else noticeText(state.notice)
-                            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).show()
+                            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).apply {
+                                if (state.notice == SearchNotice.LOCATION_UNAVAILABLE) {
+                                    setAction(R.string.search_voice_open_settings) { locationPermission.openSettings() }
+                                }
+                            }.show()
                         }
                         previous = state
                     }
@@ -1006,22 +1023,15 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             is CourtSearchEffect.Policy -> showPolicy(effect.topic)
             is CourtSearchEffect.Sources -> showSources(effect)
             is CourtSearchEffect.Explanation -> showExplanation(effect)
-            is CourtSearchEffect.RequestLocation -> MaterialAlertDialogBuilder(requireContext())
-                .setTitle(when (effect.reason) {
-                    LocationReason.SORT -> R.string.search_location_title
-                    LocationReason.MAP -> R.string.map_my_location
-                    LocationReason.NEARBY -> R.string.nearby_title
-                })
-                .setMessage(when (effect.reason) {
-                    LocationReason.SORT -> R.string.search_location_rationale
-                    LocationReason.MAP -> R.string.map_location_rationale
-                    LocationReason.NEARBY -> R.string.nearby_location_rationale
-                })
-                .setNegativeButton(R.string.common_cancel, null)
-                .setPositiveButton(android.R.string.ok) { _, _ ->
-                    locationReason = effect.reason
-                    locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                }.show()
+            is CourtSearchEffect.RequestLocation -> {
+                locationReason = effect.reason
+                val (title, body) = when (effect.reason) {
+                    LocationReason.SORT -> R.string.search_location_title to R.string.search_location_rationale
+                    LocationReason.MAP -> R.string.map_my_location to R.string.map_location_rationale
+                    LocationReason.NEARBY -> R.string.nearby_title to R.string.nearby_location_rationale
+                }
+                locationPermission.request(permissionStore, title, body)
+            }
         }
     }
 
@@ -1234,6 +1244,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         binding.header.root.isVisible = !(map.visible && compactLandscape)
         if (twoPane) renderListPane(binding, map) else binding.results.isVisible = !map.visible
         if (!map.visible) {
+            if (state.criteria.districtId != fittedDistrict) fittedDistrict = null
             mapController?.setVisible(false)
             return
         }
@@ -1244,6 +1255,10 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 it.restore(map.viewport)
             }
         controller.setVisible(true)
+        val district = state.criteria.districtId
+        if (district == null) fittedDistrict = null
+        else if (district != fittedDistrict && state.complete && !map.moved && map.selectedId == null &&
+            controller.fitDistrict(state.venues)) fittedDistrict = district
         map.focus?.takeIf { it.id != lastFocusId }?.let {
             lastFocusId = it.id
             controller.focus(it.center, it.zoom)
@@ -1252,7 +1267,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         val visible = viewport?.let { CourtMap.visible(state.venues, it) }
         val shown = visible?.venues.orEmpty()
         controller.showMyLocation(map.myLocation)
-        controller.render(shown, map.selectedId)
+        controller.render(shown.map { venue ->
+            val here = map.myLocation
+            if (here == null) venue else venue.copy(distanceMeters = CourtMap.meters(here, venue.position!!))
+        }, map.selectedId)
+        controller.reportResults(shown, state.complete && !state.failed && viewport != null, state.searchStartedAt)
         renderMapCards(binding, shown, map)
         renderMapStatus(binding, state, visible)
         // Chỉ có ích khi đang lọc theo quận: kết quả không lọc quận đã gồm mọi sân khớp bộ lọc (FR-005).

@@ -14,7 +14,6 @@ import coil3.load
 import coil3.request.error
 import coil3.request.placeholder
 import com.example.booking_app.R
-import com.example.booking_app.core.location.DistanceFormatter
 import com.example.booking_app.databinding.ItemSearchVenueBinding
 import com.example.booking_app.feature.search.domain.model.HomeVenue
 import com.google.android.material.color.MaterialColors
@@ -72,26 +71,17 @@ class VenueCardAdapter(
             bound = venue
             if (itemView.isAttachedToWindow) watch()
             val context = binding.root.context
+            val cardText = VenueCardFormatter(context, venue, showFree = true)
             binding.name.text = venue.name
-            val district = venue.districtName
-            val distance = venue.distanceMeters?.let(DistanceFormatter::format)
-            val location = if (district != null && distance != null) {
-                context.getString(R.string.search_result_distance, district, distance)
-            } else district ?: distance
-            binding.district.text = location
-            binding.district.isVisible = location != null
-            val rate = HomeFormat.price(context, venue)
-            val price = venue.freeCourts?.let { rate + "\n" + context.getString(R.string.search_free_courts, it) } ?: rate
-            val rating = HomeFormat.rating(context, venue)
-            binding.price.text = price
-            binding.rating.text = rating
+            binding.district.text = cardText.location
+            binding.district.isVisible = cardText.location != null
+            binding.price.text = cardText.price
+            binding.rating.text = cardText.rating
             binding.photo.load(venue.photoUrl ?: R.drawable.img_venue_placeholder) {
                 placeholder(R.drawable.img_venue_placeholder)
                 error(R.drawable.img_venue_placeholder)
             }
-            binding.root.contentDescription = location
-                ?.let { context.getString(R.string.search_card_description, venue.name, it, price, rating) }
-                ?: context.getString(R.string.search_card_description_no_district, venue.name, price, rating)
+            binding.root.contentDescription = cardText.description
             binding.root.setOnClickListener { onClick(venue) }
 
             val selected = venue.id == selectedId

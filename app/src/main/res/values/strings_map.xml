@@ -36,4 +36,5 @@
     <string name="nearby_wider">Tìm rộng hơn</string>
     <string name="nearby_by_district">Tìm theo quận</string>
     <string name="nearby_try_again">Thử lại</string>
+    <string name="map_results_announce">%1$d sân trong vùng bản đồ</string>
 </resources>

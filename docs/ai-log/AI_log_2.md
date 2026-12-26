@@ -91,6 +91,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 88 | 2026-12-26 | [DuBai · Phiên, hạn mức, log và nghiệm thu](#mp88) | 02, 06 |
 | 89 | 2026-12-26 | [DuBai · Sao lưu, khôi phục và chấm nghiệm thu thực tế](#mp89) | 02, 06 |
 | 90 | 2026-12-26 | [Tìm sân · Đối chiếu 35 task spec 020](#mp90) | 02 |
+| 91 | 2026-12-26 | [Bản đồ · Rà soát 37 task spec 021](#mp91) | 02 |
 
 
 
@@ -3486,3 +3487,14 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - T093 và T094 đạt kiểm tra bố cục sáng/tối trên điện thoại và bảng lọc trên AVD Android 14 sw800dp. Xem [12 ảnh](../../specs/020-court-search/ui/README.md).
 - Còn T095 TalkBack, T097 đo 120 lượt 4G, T098 triển khai thật, T101 toàn bộ quickstart và công cụ kiểm tra, T106 thử với 5 người. Giữ nguyên production.
 - Đã gỡ chuyển tiếp ADB của ca thử, tắt AVD riêng, khởi động lại 4 container WikiCook và xác nhận cả 4 healthy.
+
+<a id="mp91"></a>
+
+## Mục 91. Bản đồ · Rà soát 37 task spec 021 · 26/12/2026
+
+- [Checklist 021](../../specs/021-court-map/tasks.md) tăng từ 47 lên 80/84 ô đóng. Trong 37 mục đã rà có 18 mục hoàn thành theo thiết kế hiện hành, 15 yêu cầu được thay thế theo quyết định 18/11 và 4 mục còn mở. DuBai V2.3 dùng luồng tìm sân chung, không tự đáp ứng các yêu cầu bản đồ. Không deploy index geohash.
+- Dùng dữ liệu 020 cho bản đồ và sân gần bạn. Tiếp tục phân trang sau 20 sân, ổn định thứ tự gom cụm và xếp hạng khi bằng khoảng cách, căn vùng theo quận. Thống nhất thẻ giá, điểm và khoảng cách. Thêm nút trợ năng 48 dp cho marker và cụm. Ghi nhớ việc từng xin quyền, xóa vị trí hiển thị khi thu hồi quyền, kiểm tra tọa độ ở hai luồng của chủ sân.
+- [Biên bản kiểm thử](../../specs/021-court-map/validation.md). Đã kiểm tra CPU và RAM trước Gradle, dùng một worker. Hai test tọa độ lỗi ở lượt đầu đã đạt ở bản cuối. JVM 2.029/2.029, lint 0 lỗi và 943 cảnh báo, build debug cùng AndroidTest đạt. Rules 388/388, Deno 16/16, seed và reset trên Emulator đạt. Galaxy A54 và tablet sw800dp đều đạt kiểm tra thẻ, chọn sân, mở chi tiết và quay lại giữ camera.
+- [T078 và ảnh K3, K5, T1](../features/02-court-search/README.md). Đo đủ 6 × 20 lượt qua LTE giả lập với Firestore cục bộ. Tìm theo giờ chưa có cache chỉ đạt 17/20 lượt trong 3 giây, p95 3.157 ms. Sân gần bạn dùng 26 lượt đọc chung so với mục tiêu 15. Chưa kết luận đạt SC-001 trên 4G thật.
+- Còn T030 chờ Duy review seed, T076 TalkBack và Accessibility Scanner, T080 đủ 38 kịch bản và ảnh K17, N2, T084 đưa kết quả vào PR. Chưa commit, push hay thay đổi production.
+- Đã tắt AVD tạm, gỡ chuyển tiếp cổng 18744 và khởi động lại bốn container WikiCook đã tạm dừng. Kiểm tra sau khởi động xác nhận 4/4 healthy.

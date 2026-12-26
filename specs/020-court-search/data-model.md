@@ -151,3 +151,7 @@ Bảng V1–V12 và S1 ở [research R8](research.md#r8-index-cần-tạo), cú 
    - Thêm dòng `districts`, `amenities`: "Mọi người R; admin CUD".
    - Thêm dòng `searchHistory`: "Chủ R/C/U/D; người khác và khách bị chặn".
 6. **Mục 9:** câu 6 ghi "Đã chốt 19/10: dùng `nameKeywords` (spec 020 R6)".
+
+## Tích hợp bản đồ (cho spec 021)
+
+`HomeVenue.position` có thể rỗng nếu `location` thiếu hoặc không hợp lệ. Cơ sở vẫn có thể xuất hiện trong danh sách. `CourtMapState` giữ camera, marker và vị trí hiện tại trong RAM. Chỉ `mapVisible` được lưu để phục hồi chế độ, DataStore chỉ giữ cờ từng hỏi quyền.

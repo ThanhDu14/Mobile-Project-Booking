@@ -52,7 +52,7 @@ object OwnerValidation {
         required(input.name, "name")
         required(input.address, "address")
         required(input.districtId, "districtId")
-        if (input.location == null || input.location.latitude !in -90.0..90.0 || input.location.longitude !in -180.0..180.0) {
+        if (input.location == null || !com.example.booking_app.core.location.VenueArea.contains(input.location.latitude, input.location.longitude)) {
             add(OwnerFieldError("location", "Vị trí không hợp lệ"))
         }
         time(input.openTime, "openTime")

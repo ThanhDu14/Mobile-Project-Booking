@@ -82,6 +82,7 @@ data class CourtSearchUiState(
     val catalogReady: Boolean = false,
     val venues: List<HomeVenue> = emptyList(),
     val shownCount: Int = 20,
+    val searchStartedAt: Long = 0L,
     val loading: Boolean = false,
     val complete: Boolean = true,
     val failed: Boolean = false,
@@ -192,7 +193,7 @@ class CourtSearchViewModel @Inject constructor(
     private var recordWhenLocated = false
     private var focusId = 0
 
-    private val _map = MutableStateFlow(CourtMapState())
+    private val _map = MutableStateFlow(CourtMapState(visible = savedState["mapVisible"] ?: false))
     val map: StateFlow<CourtMapState> = _map.asStateFlow()
     private var searchGeneration = 0
 
@@ -744,7 +745,7 @@ class CourtSearchViewModel @Inject constructor(
         val criteria = state.value.criteria
         val preference = state.value.preference
         _state.update { it.copy(
-            venues = emptyList(), shownCount = 20, loading = true, complete = false,
+            venues = emptyList(), shownCount = 20, loading = true, complete = false, searchStartedAt = started,
             failed = false, capped = false, recommendations = emptyList(), reviewBusy = false,
             relaxations = emptyList(),
         ) }
@@ -775,7 +776,8 @@ class CourtSearchViewModel @Inject constructor(
                     if (!page.complete && page.venues.size >= state.value.shownCount &&
                         (preference == null || requestedRecommendations)) {
                         combine(state, _map) { ui, map ->
-                            map.visible || ui.shownCount > page.venues.size
+                            map.visible || ui.shownCount > page.venues.size ||
+                                (!criteria.hasFilters() && ui.nearbyStatus == NearbyStatus.READY)
                         }.first { it }
                     }
                 }
@@ -794,6 +796,7 @@ class CourtSearchViewModel @Inject constructor(
     /** Bấm một gợi ý nới điều kiện: áp dụng như đổi bộ lọc bằng tay (chip đổi theo, sửa tiếp được). */
     /** Chuyển Danh sách / Bản đồ (FR-001). Hai chế độ dùng chung tiêu chí và kết quả nên không mất bộ lọc. */
     fun showMap(visible: Boolean) {
+        savedState["mapVisible"] = visible
         _map.update {
             if (visible) it.copy(visible = true) else it.copy(visible = false, selectedId = null, cardAnchorId = null)
         }
@@ -892,6 +895,21 @@ class CourtSearchViewModel @Inject constructor(
     }
 
     /** Khi màn hình hiện: đã có quyền thì lấy vị trí luôn; chưa có thì chỉ mời bật vị trí, không tự hỏi (FR-012). */
+    fun refreshLocationPermission() {
+        if (location.hasPermission()) {
+            if (state.value.nearbyStatus == NearbyStatus.NEED_LOCATION) startNearby()
+            return
+        }
+        if (origin == null && map.value.myLocation == null && state.value.nearbyLocation == null) return
+        origin = null
+        _map.update { it.copy(myLocation = null, focus = null) }
+        _state.update { it.copy(nearbyLocation = null, nearbyStatus = NearbyStatus.NEED_LOCATION,
+            venues = it.venues.map { venue -> venue.copy(distanceMeters = null) }) }
+        if (state.value.criteria.sort == CourtSearchSort.NEAREST) {
+            change(state.value.criteria.copy(sort = CourtSearchSort.RATING))
+        }
+    }
+
     fun startNearby() {
         val status = state.value.nearbyStatus
         if (status == NearbyStatus.READY || status == NearbyStatus.LOCATING) return

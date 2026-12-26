@@ -263,4 +263,18 @@ class CourtMapViewModelTest {
         assertEquals(16.0, vm.map.value.focus!!.zoom, 0.0)
         assertTrue(vm.map.value.focus!!.id > map.focus!!.id)
     }
+
+    @Test fun revokedPermissionClearsTheLocationOnResume() = runTest {
+        every { location.hasPermission() } returns true
+        coEvery { location.current() } returns GeoPoint(10.81, 106.62)
+        val vm = viewModel()
+        vm.startNearby()
+        runCurrent()
+        assertEquals(NearbyStatus.READY, vm.state.value.nearbyStatus)
+        every { location.hasPermission() } returns false
+        vm.refreshLocationPermission()
+        assertNull(vm.state.value.nearbyLocation)
+        assertNull(vm.map.value.myLocation)
+        assertEquals(NearbyStatus.NEED_LOCATION, vm.state.value.nearbyStatus)
+    }
 }

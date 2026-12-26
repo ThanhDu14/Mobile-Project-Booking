@@ -214,3 +214,9 @@ scripts/seed/catalog.json, search-demo.json, search-demo.expected.json, seed.mjs
 ## Complexity Tracking
 
 Không có vi phạm constitution cần giải thích.
+
+## Tích hợp bản đồ (cho spec 021)
+
+Theo [quyết định 18/11](../021-court-map/spec.md), danh sách và bản đồ dùng chung kết quả của `FirestoreCourtSearchRepository`. Lọc ACTIVE, quận và khung giờ ở 020. `CourtMap.visible` lọc tiếp vùng trên máy, giữ tối đa 100 điểm. `CourtMap.nearby` lấy tối đa 10 sân trong 5 km. Khi bản đồ cần dữ liệu hoặc dải gần bạn đã có vị trí và không có bộ lọc, thu tiếp các trang thay vì dừng ở 20 sân đầu. Không cần truy vấn geohash riêng.
+
+`CourtSearchViewModel` lưu chế độ hiển thị, `showMap` chuyển chế độ, `searchThisArea` bỏ lọc quận. `CourtSearchFragment` dùng nút nổi và vùng mapHost. Khi tablet hiển thị bản đồ, danh sách chuyển sang một cột, chạm thẻ để chọn rồi mở chi tiết từ thẻ tóm tắt. Khi lỗi tile, quay về danh sách. `LocationPermissionHelper` dùng chung cho sắp xếp, bản đồ và dải gần bạn. Chỉ đọc vị trí theo yêu cầu, không lưu tọa độ. `VenueCardFormatter` dùng chung giá, khoảng cách, điểm và thứ tự đọc.

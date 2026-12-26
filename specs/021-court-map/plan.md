@@ -197,3 +197,7 @@ gradle/libs.versions.toml                              # + geofire-android-commo
 | Thư viện **`geofire-android-common`** (chỉ `GeoFireUtils`) | Tính khoảng geohash phủ một vòng tròn (ô kề, biên, độ dài tiền tố) đúng mẫu tài liệu Firestore; cùng thuật toán với `geofire-common` mà D dùng ở Edge Function ([R2](research.md#r2-truy-vấn-theo-vùng-geohash-giới-hạn-firestore-cắt-100)) | Tự viết khoảng 100 dòng, dễ sai ở biên, phải tự giữ đồng bộ với bản TS. Đọc mọi `venues` rồi lọc trên máy thì không dùng index, lượt đọc tăng theo tổng số cơ sở |
 | Dùng **osmdroid** dù repo đã archive (2024-11-20) | Thư viện bản đồ mà constitution nêu tên khi không có tài khoản thanh toán Google Maps; 030 đã chốt; không cần khóa ([R4](research.md#r4-osmdroid-coremap-và-rủi-ro-thư-viện-đã-archive)) | MapLibre: nặng hơn nhiều, cần style và nguồn tile vector, hai thư viện bản đồ trong một app. Google Maps: cần thanh toán |
 | Package **`core/map`** mới | 030 và 021 cùng cần cấu hình osmdroid, theme tối, theo dõi tile, icon marker; constitution I cấm 021 import `feature/courtdetail/ui` | Chép code sang 021: hai bản lệch nhau (user agent, ghi nguồn OSM) |
+
+## Đối chiếu triển khai 26/12/2026
+
+Áp dụng [quyết định 18/11](spec.md#session-2026-11-18) cho các mục còn mô tả truy vấn geohash riêng trong kế hoạch gốc. [Biên bản đối chiếu](validation.md) phân biệt phần được thay thế, phần đã kiểm thử và phần chờ xác minh. Không thêm GeoFire hoặc index riêng cho luồng chỉ lọc dữ liệu đã có.

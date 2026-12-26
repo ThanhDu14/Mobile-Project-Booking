@@ -6,7 +6,11 @@ if [[ ${1:-} == --inside ]]; then
   [[ $FIRESTORE_EMULATOR_HOST == 127.0.0.1:18744 ]]
   today=$(TZ=Asia/Ho_Chi_Minh date +%Y%m%d)
   suites=(VenueSearchEngineEmulatorTest)
-  if [[ "$SEARCH_HOME" == true ]]; then
+  if [[ "$SEARCH_MAP" == true ]]; then
+    node scripts/seed/seed.mjs --emulator --with-map-demo
+    suites=(VenueCardFormatterTest MapFlowTest)
+    if [[ "$SEARCH_LTE" == true ]]; then suites=(MapPerformanceTest); fi
+  elif [[ "$SEARCH_HOME" == true ]]; then
     [[ $FIREBASE_AUTH_EMULATOR_HOST == 127.0.0.1:18745 ]]
     node scripts/seed/seed.mjs --emulator
     (cd scripts/seed && node --input-type=module <<'NODE'
@@ -27,22 +31,30 @@ NODE
   fi
   expected=$(base64 -w0 scripts/seed/search-demo.expected.json)
   for suite in "${suites[@]}"; do
-    result=$(adb shell am instrument --user 0 -w -r -e searchDemo true -e today "$today" \
+    result=$(adb shell am instrument --user 0 -w -r -e searchDemo true -e mapDemo "$SEARCH_MAP" -e mapLte "$SEARCH_LTE" -e today "$today" \
       -e home "$SEARCH_HOME" -e stress "$SEARCH_STRESS" -e expected "$expected" -e class "com.example.booking_app.feature.search.$suite" \
       com.example.booking_app.assistantstorage.test/com.example.booking_app.feature.notification.NotificationTestRunner)
     printf '%s\n' "$result"
     [[ "$result" == *"OK (1 test)"* && "$result" != *"INSTRUMENTATION_STATUS_CODE: -"* ]]
   done
+  if [[ "$SEARCH_LTE" == true ]]; then adb logcat -d -v raw -s MapBench:D MapReads:D; fi
   exit
 fi
-export SEARCH_STRESS=false SEARCH_HOME=false
+export SEARCH_STRESS=false SEARCH_HOME=false SEARCH_MAP=false SEARCH_LTE=false
+if [[ ${1:-} == --map ]]; then export SEARCH_MAP=true; fi
 if [[ ${1:-} == --home ]]; then export SEARCH_HOME=true; fi
 if [[ ${1:-} == --stress ]]; then export SEARCH_STRESS=true; fi
+if [[ ${1:-} == --lte ]]; then
+  [[ ${ANDROID_SERIAL:-} == emulator-* ]] || exit 1
+  export SEARCH_MAP=true SEARCH_LTE=true
+fi
 adb get-state | grep -qx device
 cfg=$(mktemp "$PWD/.search020.XXXXXX")
 trap 'rm -f "$cfg"' EXIT
-adb reverse --no-rebind tcp:18744 tcp:18744
-trap 'adb reverse --remove tcp:18744; rm -f "$cfg"' EXIT
+if [[ "$SEARCH_LTE" != true ]]; then
+  adb reverse --no-rebind tcp:18744 tcp:18744
+  trap 'adb reverse --remove tcp:18744; rm -f "$cfg"' EXIT
+fi
 services=firestore
 if [[ "$SEARCH_HOME" == true ]]; then
   adb reverse --no-rebind tcp:18745 tcp:18745

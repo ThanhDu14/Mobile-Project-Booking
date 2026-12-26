@@ -6,7 +6,7 @@
 | Vai trò sử dụng | Người chơi |
 | Thành viên phụ trách | A |
 | App tham khảo | Alobo |
-| Trạng thái | 🟨 Đang làm (020, 021, 022 có phần chính; 021 chờ thử trên máy) |
+| Trạng thái | 🟨 Đang làm (020, 021, 022 có phần chính; 021 đã thử trên Galaxy A54, còn nghiệm thu thủ công) |
 | Nhánh Git | `feature/020-021-022-complete` |
 | Spec (Spec Kit) | [020 Tìm kiếm sân](../../../specs/020-court-search/spec.md) · [021 Bản đồ sân](../../../specs/021-court-map/spec.md) · [022 Tìm sân bằng AI](../../../specs/022-ai-court-search/spec.md) |
 
@@ -23,6 +23,33 @@ Tình trạng ngày 2026-11-18 (chi tiết từng task: mục "Đối chiếu v�
 - [x] Gợi ý sân gần vị trí hiện tại (sắp xếp "Gần nhất" có khoảng cách, 020 US3)
 - [x] Chế độ xem bản đồ: marker icon quả cầu lông, chạm vào marker để xem thẻ tóm tắt rồi vào chi tiết sân (021 US1–US4: cụm marker, vuốt thẻ, "Tìm ở khu vực này", "Vị trí của tôi", "Sân gần bạn", máy tính bảng hai cột; đã thử trên máy 2026-11-18)
 - [x] Lưu lịch sử tìm kiếm (020 US4)
+
+## Bản đồ 021 · 26/12/2026
+
+[Đặc tả](../../../specs/021-court-map/spec.md) · [Kế hoạch](../../../specs/021-court-map/plan.md) · [Task](../../../specs/021-court-map/tasks.md) · [Cách kiểm thử](../../../specs/021-court-map/validation.md)
+
+Danh sách, bản đồ và sân gần bạn dùng chung kết quả của 020. Khi cần hiển thị toàn vùng hoặc tìm sân gần nhất, ứng dụng tiếp tục đọc các trang sau 20 sân đầu. Sân ẩn bị loại ở truy vấn, sân thiếu tọa độ vẫn có thể xuất hiện trong danh sách. Khi thu hồi quyền vị trí, màn hình xóa tọa độ và khoảng cách khi quay lại.
+
+Galaxy A54, Android 14, giao diện tối, dữ liệu giả lập tại Quận 10. [Cụm 8 sân ở mức 12](screenshots/021/K3.png) · [Marker đã chọn và thẻ giá](screenshots/021/K5.png). Ảnh minh họa trạng thái hiển thị. Bài kiểm thử chuyển sang mức 17 bằng mã, thao tác chọn sân qua nút trợ năng rồi kiểm tra camera khi quay lại từ chi tiết.
+
+[Tablet hai cột, chế độ sáng](screenshots/021/T1.png)
+
+### SC-001 · 20 lượt mỗi kịch bản
+
+Máy ảo API 34 dùng LTE giả lập (173/58 Mbps, trễ bổ sung 0 ms), Wi-Fi tắt, Firestore Emulator qua 10.0.2.2. Đo từ lúc gọi repository tới lần đầu có sân và tới khi xử lý hết kết quả, gồm tạo overlay, không tải tile. Kịch bản 6 đo bộ chọn sân gần P1. P95 là mẫu thứ 19 khi sắp tăng dần. [Dữ liệu đo](../../../specs/021-court-map/sc001.txt) chỉ gồm số vòng, kịch bản từ 0 đến 5, số đọc tích lũy và thời gian. Đây là số đo cục bộ, chưa phản ánh độ trễ cloud hoặc thời gian vẽ đủ bản đồ trên 4G thật.
+
+| Kịch bản | Đầu p50/p95 (ms) | Cuối p50/p95 (ms) | Đọc min–max |
+|---|---:|---:|---:|
+| 1. Q10 | 100.5/337 | 141/379 | 26–26 |
+| 2. Q10 có giờ | 1522.5/3111 | 1563/3157 | 237–237 |
+| 3. Q10 có cache | 492.5/1019 | 540/1078 | 51–51 |
+| 4. Q3 | 141/197 | 177/262 | 26–26 |
+| 5. Q12 | 56/126 | 56/126 | 5–5 |
+| 6. Gần P1 | 252.5/490 | 285/553 | 26–26 |
+
+**Kịch bản 2 chưa đạt**. Khung ngày mai 19–21 giờ có 17/20 lượt xong trong 3 giây. Kết quả lên theo trang, nhưng cả hai lượt chậm nhất đều vượt 3 giây ngay từ trang đầu. Nên đo lại với trang đầu nhỏ hơn khi kiểm tra khung giờ, giữ nguyên thứ tự và đối chiếu kết quả với danh sách. Tái sử dụng cache sân con và bảng giá giảm từ 237 xuống 51 lượt đọc.
+
+**Kịch bản 6 vượt mục tiêu 15 lượt**. Đếm toàn bộ snapshot của lần tìm chung 020, tính ít nhất 1 cho truy vấn rỗng. Phép chọn gần P1 trên dữ liệu có sẵn không gọi thêm Firestore. Cần đo riêng khi mở màn hình lần đầu và khi chỉ đổi vị trí trên danh sách đã tải. Không cắt 15 sân đầu vì có thể bỏ qua sân gần hơn ở trang sau.
 
 ## Ảnh chụp tham khảo
 

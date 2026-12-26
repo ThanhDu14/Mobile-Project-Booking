@@ -9,10 +9,9 @@ import coil3.load
 import coil3.request.error
 import coil3.request.placeholder
 import com.example.booking_app.R
-import com.example.booking_app.core.location.DistanceFormatter
 import com.example.booking_app.databinding.ItemNearbyVenueBinding
 import com.example.booking_app.feature.search.domain.model.HomeVenue
-import com.example.booking_app.feature.search.ui.HomeFormat
+import com.example.booking_app.feature.search.ui.VenueCardFormatter
 
 /** Dải "Sân gần bạn" (spec 021 FR-016): chạm một sân mở chi tiết sân. */
 class NearbyAdapter(
@@ -27,15 +26,16 @@ class NearbyAdapter(
     inner class Holder(private val binding: ItemNearbyVenueBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(venue: HomeVenue) {
             val context = binding.root.context
-            val distance = venue.distanceMeters?.let(DistanceFormatter::format)
-            val price = HomeFormat.price(context, venue)
+            val cardText = VenueCardFormatter(context, venue, showFree = false)
             binding.name.text = venue.name
-            binding.distance.text = distance?.let { context.getString(R.string.map_card_distance, it, price) } ?: price
+            binding.distance.text = (cardText.distance?.let {
+                context.getString(R.string.map_card_distance, it, cardText.price)
+            } ?: cardText.price) + "\n" + cardText.rating
             binding.photo.load(venue.photoUrl ?: R.drawable.img_venue_placeholder) {
                 placeholder(R.drawable.img_venue_placeholder)
                 error(R.drawable.img_venue_placeholder)
             }
-            binding.root.contentDescription = listOfNotNull(venue.name, distance, price).joinToString(", ")
+            binding.root.contentDescription = cardText.description
             binding.root.setOnClickListener { onClick(venue) }
         }
     }

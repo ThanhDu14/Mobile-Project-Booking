@@ -10,10 +10,9 @@ import coil3.load
 import coil3.request.error
 import coil3.request.placeholder
 import com.example.booking_app.R
-import com.example.booking_app.core.location.DistanceFormatter
 import com.example.booking_app.databinding.ItemMapVenueCardBinding
 import com.example.booking_app.feature.search.domain.model.HomeVenue
-import com.example.booking_app.feature.search.ui.HomeFormat
+import com.example.booking_app.feature.search.ui.VenueCardFormatter
 
 /**
  * Thẻ tóm tắt trên bản đồ (spec 021 FR-007) trong ViewPager2: ảnh, tên, quận và khoảng cách (nếu có vị trí), giá theo
@@ -31,27 +30,19 @@ class MapCardAdapter(
     inner class Holder(private val binding: ItemMapVenueCardBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(venue: HomeVenue, position: Int, count: Int) {
             val context = binding.root.context
+            val cardText = VenueCardFormatter(context, venue, showFree = false)
             binding.name.text = venue.name
-            val distance = venue.distanceMeters?.let(DistanceFormatter::format)
-            val district = venue.districtName
-            val location = if (district != null && distance != null) {
-                context.getString(R.string.map_card_distance, district, distance)
-            } else district ?: distance
-            binding.district.text = location
-            binding.district.isVisible = location != null
-            val price = HomeFormat.price(context, venue)
-            val rating = HomeFormat.rating(context, venue)
-            binding.price.text = price
-            binding.rating.text = rating
+            binding.district.text = cardText.location
+            binding.district.isVisible = cardText.location != null
+            binding.price.text = cardText.price
+            binding.rating.text = cardText.rating
             binding.position.text = context.getString(R.string.map_card_position, position + 1, count)
             binding.position.isVisible = count > 1
             binding.photo.load(venue.photoUrl ?: R.drawable.img_venue_placeholder) {
                 placeholder(R.drawable.img_venue_placeholder)
                 error(R.drawable.img_venue_placeholder)
             }
-            binding.card.contentDescription = location
-                ?.let { context.getString(R.string.search_card_description, venue.name, it, price, rating) }
-                ?: context.getString(R.string.search_card_description_no_district, venue.name, price, rating)
+            binding.card.contentDescription = cardText.description
             binding.card.setOnClickListener { onClick(venue) }
         }
     }

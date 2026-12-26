@@ -131,8 +131,8 @@ Duyệt hồ sơ chạy bằng Edge Function `review-owner-application`: set cus
 | `name` | String | |
 | `nameKeywords` | Array\<String> | Tiền tố chữ thường, bỏ dấu, dùng cho tìm tên theo [quy ước 020](../../../specs/020-court-search/contracts/keyword-normalization.md), tối đa 60 phần tử |
 | `address`, `districtId` | String | |
-| `location` | GeoPoint | |
-| `geohash` | String | Dùng cho truy vấn "gần tôi" (GeoFire utils) |
+| `location` | GeoPoint | Cơ sở ACTIVE cần tọa độ hợp lệ. 021 loại tọa độ thiếu, (0,0) hoặc ngoài vùng hỗ trợ khỏi bản đồ, vẫn cho xem trong danh sách. |
+| `geohash` | String | Chuỗi 10 ký tự do seed và admin-review-application tạo. Có thể cũ sau khi chủ sân đổi vị trí. 021 đọc location, không phụ thuộc geofire-android-common. |
 | `openTime`, `closeTime` | String `HHmm` | Có thể mở rộng thành Map theo thứ |
 | `phone` | String | |
 | `amenityIds` | Array\<String> | Phải đủ tất cả tiện ích đã chọn, lọc trên máy (020 R2) |
@@ -350,7 +350,7 @@ Người phụ trách bổ sung vào `firestore.indexes.json` khi viết `plan.m
 | Collection | Trường | Dùng cho |
 |---|---|---|
 | `venues` | [V1–V12 và pha chưa có giá](../../../specs/020-court-search/research.md#r8-index-cần-tạo) | Lọc ACTIVE theo tên, quận, giá và sắp xếp (020) |
-| `venues` | `geohash` | Gần tôi (02) |
+| `venues` | Dùng chung index của 020 | 021 lọc theo vùng trên máy theo quyết định 18/11, không cần index riêng status + geohash. |
 | `slots` | `venueId`, `date`, `status` | Lọc giờ trống cho khách và thành viên (020) |
 | `slots` | `venueId`, `date`, `startTime` | Lưới khung giờ (04), lịch tổng hợp (11) |
 | `bookings` | `userId`, `status`, `startAt` | Lịch của tôi (06) |

@@ -7,6 +7,12 @@ import org.junit.Test
 import com.example.booking_app.feature.owner.domain.model.OwnerPriceRule
 
 class OwnerValidationTest {
+    @Test fun venueCoordinatesMustBeVisibleOnTheSearchMap() {
+        val input = VenueInput("Sân", "Q1", "d1", GeoPoint(0.0, 0.0), "0600", "2200", "0912345678",
+            emptyList(), listOf("venue/a.jpg"), 2)
+        assertTrue(OwnerValidation.venue(input).any { it.field == "location" })
+    }
+
     @Test fun venueRequiresPhotoAndValidVietnamesePhone() {
         val errors = OwnerValidation.venue(VenueInput("Sân", "Q1", "d1", GeoPoint(10.7, 106.7), "0600", "2200", "0123456789", emptyList(), emptyList(), 2))
         assertTrue(errors.any { it.field == "photoPaths" })
