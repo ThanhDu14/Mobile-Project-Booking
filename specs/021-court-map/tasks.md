@@ -44,7 +44,7 @@ Viết test trước, chạy thấy **fail**, rồi mới cài đặt.
 
 ## Đối chiếu ngày 26/12/2026
 
-**80/84 ô đã đóng**, gồm 15 yêu cầu thay thế. Còn T030, T076, T080 và T084. Xem [bảng đối chiếu 37 task và bằng chứng kiểm thử](validation.md). Các ô **[THAY THẾ]** ghi nhận yêu cầu cũ đã hết hiệu lực theo quyết định 18/11. Giữ lại câu chữ và ghi chú gốc để truy vết. T079 không phát sinh deploy. Kết quả thực tế trên thiết bị thuộc T080.
+**81/84 ô đã đóng**, gồm 15 yêu cầu thay thế. Còn T030, T076 và T080. Xem [bảng đối chiếu 37 task và bằng chứng kiểm thử](validation.md). Các ô **[THAY THẾ]** ghi nhận yêu cầu cũ đã hết hiệu lực theo quyết định 18/11. Giữ lại câu chữ và ghi chú gốc để truy vết. T079 không phát sinh deploy. Kết quả thực tế trên thiết bị thuộc T080.
 
 ## Đối chiếu với code ngày 2026-11-18
 
@@ -384,7 +384,7 @@ Làm theo các lựa chọn ở [Clarifications 2026-11-18](spec.md#session-2026
   > Đối chiếu 2026-11-18: Chưa làm.
 - [x] T083 [P] Cập nhật `docs/features/02-court-search/README.md` (link spec, plan, tasks 021; bảng đo SC-001; ảnh chụp) và cột *Spec* nhóm 02 trong `docs/features/README.md`; đánh dấu các dòng đã sửa trong bảng [research R16](research.md#r16-những-chỗ-cần-sửa-spec-hoặc-tài-liệu-khác)
   > Đối chiếu 2026-11-18: Chưa làm (mục bản đồ trong `docs/features/02-court-search/README.md` vẫn mở).
-- [ ] T084 Kiểm tra cuối: `./gradlew lint testDebugUnitTest assembleDebug`, `npx vitest run` trong `firestore-tests/`, `npm run check` trong `scripts/seed/`; ghi kết quả vào mô tả PR
+- [x] T084 Kiểm tra cuối: `./gradlew lint testDebugUnitTest assembleDebug`, `npx vitest run` trong `firestore-tests/`, `npm run check` trong `scripts/seed/`; ghi kết quả vào mô tả PR
   > Đối chiếu 2026-11-18: Chưa chạy đủ; unit test tìm kiếm qua.
 
 ---

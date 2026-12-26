@@ -51,6 +51,10 @@ Cờ `searchIndexed` mặc định tắt. Trước khi bật cần kiểm tra d�
 - T204 với `--home` dùng thêm Auth Emulator trên cổng 18745 và 10 cơ sở mẫu của dự án (80 sân con, 61 dòng giá). Khách thấy 10 cơ sở, sắp giá tăng dần, xem chi tiết, bấm Đặt sân và nhận lời mời đăng nhập. Test đăng nhập PLAYER qua SDK trên Emulator, bấm Đặt sân và kiểm tra lưới có cột sân. Không tạo giao dịch.
 - T093, T094. 12 [ảnh bố cục](ui/README.md) tại 360 và 600 dp, sáng và tối. Nút áp dụng và yêu thích có vùng chạm ít nhất 48 dp trong test. AVD riêng Android 14, 800×1280 mdpi, xác nhận `sw800dp`. Espresso kiểm tra tài nguyên hai cột, mở bảng lọc và bấm áp dụng. Không đo trải nghiệm bản đồ trên tablet.
 
+### T101 · Bước 14 của quickstart · 27/12/2026
+
+[Kiểm thử xóa tài khoản](../../supabase/functions/delete-account/handler.test.ts) trên Firebase Auth và Firestore Emulator đạt 31/31 ca. Ca mới tạo hai mục searchHistory và một mục aiUsage dưới UID thử, xác nhận xóa qua handler, kiểm tra trạng thái DELETED và cả hai tập con rỗng. Bản ghi trùng ID dưới UID khác vẫn nguyên vẹn. Storage được giả lập. Đây là kiểm thử backend, chưa bao gồm thao tác xóa từ giao diện.
+
 ## Còn mở
 
 | Task | Bằng chứng còn thiếu |
@@ -58,5 +62,5 @@ Cờ `searchIndexed` mặc định tắt. Trước khi bật cần kiểm tra d�
 | T095 | Cần nghe TalkBack thực tế, kiểm tra thứ tự đọc, chip, biểu tượng và toàn bộ vùng chạm. |
 | T097 | Thiếu 6 kịch bản × 20 lượt trên 4G. USB reverse và Emulator không đo được độ trễ này. |
 | T098 | Không triển khai index hoặc ghi 30 cơ sở lên production theo phạm vi đã xác nhận. |
-| T101 | Chưa hoàn tất toàn bộ quickstart §1–§5a, gồm hậu kiểm lịch sử sau xóa tài khoản, lint đầy đủ và ktlint. |
+| T101 | Chưa hoàn tất toàn bộ quickstart §1–§5a, bước 14 đã có kiểm thử backend. Cần thêm nghiệm thu người dùng, lint đầy đủ và ktlint. |
 | T106 | Chưa có biên bản của 5 người dùng độc lập cho SC-002 và SC-007. |

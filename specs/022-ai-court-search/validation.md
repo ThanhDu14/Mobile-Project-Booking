@@ -1,6 +1,6 @@
 # Đối chiếu 38 task Tìm bằng AI · 27/12/2026
 
-Từ 97 lên 127/135 ô đóng. Trong 38 mục đã rà soát, 29 mục hoàn thành theo kiến trúc hiện tại, T012 được thay thế và 8 mục còn mở. Kiểm tra mã trên nhánh PR #98 sau 5330fd0d. DuBai V2.3 và Tìm bằng AI dùng chung đường dẫn Edge Function nhưng tách action, dữ liệu, hạn mức và kiểm thử. Bằng chứng SC-004 trên Wi-Fi của DuBai không thay được phép đo 022.
+Từ 97 lên 128/135 ô đóng. Trong 38 mục đã rà soát, 30 mục hoàn thành theo kiến trúc hiện tại, T012 được thay thế và 7 mục còn mở. Kiểm tra mã trên nhánh PR #98 sau 5330fd0d. DuBai V2.3 và Tìm bằng AI dùng chung đường dẫn Edge Function nhưng tách action, dữ liệu, hạn mức và kiểm thử. Bằng chứng SC-004 trên Wi-Fi của DuBai không thay được phép đo 022.
 
 ## Phạm vi và bằng chứng
 
@@ -53,14 +53,40 @@ Từ 97 lên 127/135 ô đóng. Trong 38 mục đã rà soát, 29 mục hoàn th
 
 - Gradle chạy lại riêng trên mã cuối với CPU rảnh 57%, RAM khả dụng 4.395 MiB lúc bắt đầu. Kết quả 101/101 ca feature.search trong 21 lớp, không bỏ qua ca nào. Bao gồm xác nhận khoảng 05–09, 13–17 và 07–11 đúng ngày, giữ quận, ghi lịch sử sau xác nhận và không tăng lượt. Chạy toàn bộ testDebugUnitTest trên mã cuối khi CPU rảnh 70% và RAM khả dụng 4.877 MiB. Đạt 2043/2043 kiểm thử trong 330 lớp, không có ca bị bỏ qua, thời gian build 1 phút 41 giây.
 
-## 8 mục còn mở
+<a id="t092"></a>
+
+## T092 · Android Emulator API 34 · 27/12/2026
+
+[Chạy lại](quickstart.md) với 10 cơ sở mẫu, Auth và Firestore Emulator, handler 022 trên Deno và model giả. Tám lượt instrumentation đạt trên AVD 480×960 mdpi, sáng. Các tài khoản demo tách biệt, trừ policy và resume cùng UID để kiểm tra khóa qua lần khởi động mới. Không gọi Gemini thật.
+
+| Ca | Bằng chứng |
+|---|---|
+| K21 | Đọc hạn mức qua 10.0.2.2 trước khi ngắt mạng. Bật chế độ máy bay, tắt Wi-Fi, xác nhận không còn mạng mặc định. Có lỗi I/O khi gửi, bảng lọc mở trong 10 giây, thông báo và câu còn nguyên. Kết nối lại, used và attempts đều vẫn 0. |
+| K22 | Dừng tiến trình HTTP local trước khi gửi và xác nhận cổng ngừng phản hồi. Cùng kiểm tra lỗi, thời hạn, bộ lọc và câu nháp như K21. Đọc trực tiếp Firestore sau ca thử, tài khoản không có tài liệu aiUsage. |
+| K23 | Câu trống, chỉ khoảng trắng và hai biến thể dài 201 ký tự đều không gọi PARSE. Bộ đếm 201/200 dùng màu lỗi của giao diện. |
+| K24–K25 | Kích hoạt nút gửi 5 lần trong cùng khung xử lý, chỉ một lần PARSE và một lượt. Thêm chín câu riêng biệt, xác nhận used = attempts = 10, khóa gửi và mở được Dùng bộ lọc. |
+| K26 | Khách mở Trang chủ rồi Tìm sân. Nhập Minh, mở bộ lọc, bấm lời mời đăng nhập, đăng nhập bằng form với Auth Emulator. Host debug áp dụng PopAuth của SessionRouter. Từ khóa còn nguyên và mở được AI, chưa trừ lượt. Không chạy các observer của MainActivity. |
+| K29 | Xoay ngang khi đang soạn, gửi với phản hồi trễ 2,5 giây rồi xoay dọc. Giữ nguyên câu và nhận bộ lọc Quận 10, một lần PARSE, một lượt. |
+
+Lần đầu gặp hộp thoại System UI trên AVD và chưa có đường mạng đến máy chủ ở K21. Dùng AVD mới, khởi tạo lại kết nối di động ảo và kiểm tra HTTP 204 trước khi đo. Đã đưa bước kiểm tra đường mạng vào script. Kết quả cũng bao gồm các luồng hỏi lại, chính sách, lạc đề và kiểm tra khóa sau khi mở lại. [Sáu ảnh T111](../../docs/features/02-court-search/README.md) chụp trên hai AVD cùng kích thước. Dùng ảnh K26 trước khi tải ảnh đại diện sân để tránh đưa số liên hệ vào báo cáo.
+
+Kiểm tra CPU trước các lượt Gradle. Build debug bắt đầu khi CPU rảnh 62%, RAM khả dụng 4.129 MiB. Sửa tham chiếu màu lỗi của test sang AppCompat và build lại AndroidTest khi CPU rảnh 56%, RAM 4.188 MiB. Lượt testDebugUnitTest bắt đầu với CPU rảnh 83%, RAM 5.437 MiB. Đạt 2.043/2.043 ca, gồm 101 ca tìm sân. Không bỏ qua ca nào.
+
+### T108 và K30 · Tablet ở chế độ tối
+
+AVD 800×1280 mdpi, Android 14. Kiểm tra cấu hình sw800dp, night. Chạy lại với script tự thiết lập đường mạng, đạt 8/8 lượt instrumentation. Tổng cộng 16/16 lượt trên hai cấu hình cuối. Khi tắt AVD, trình giả lập ghi cảnh báo ColorBuffer sau khi Firebase CLI đã trả mã 0 và xuất đủ ảnh. Ở K9, bốn chip hỏi lại xuống hai hàng trong cột tìm kiếm. [K18](../../docs/features/02-court-search/screenshots/022-tablet-dark-K18.png) hiện đếm ngược và Dùng bộ lọc bên cạnh bản đồ. Gợi ý ví dụ trong ô bị rút gọn bằng dấu ba chấm trên cột hẹp. Chưa xác nhận TalkBack hoặc toàn bộ kích thước vùng chạm.
+
+### T111 · K27 trên HTTP local
+
+[Probe HTTP](../../scripts/qa/search-ai-local.ts) đạt với số thử có khoảng trắng. Phản hồi model giả chỉ được trả khi đầu vào có [phone] và không còn số gốc. Đổi cách viết số, viết hoa và thêm khoảng trắng vẫn trúng cache, used giữ ở 1. Đọc lại ba tài liệu aiMetrics của chính lượt chạy, theo thứ tự PARSED, CACHED, PARSED. Có piiDetected cho câu đầu. Không có số thử, UID hoặc trường query trong ba tài liệu. Kiểm tra cả stdout và stderr của probe không thấy số thử. Đây là bằng chứng backend local, chưa xác minh log vận hành production.
+
+## 7 mục còn mở
 
 | Task | Điều kiện còn thiếu |
 |---|---|
 | T049 | OwnerValidation yêu cầu giá giờ dương, chia hết cho 2.000. DropInValidation cho phép giá từ 0. Chưa có trần chung được D xác nhận. Giữ ngưỡng phân tích 2.000.000 và lọc isActive. |
-| T092 | Còn kiểm tra ngắt mạng thật, dừng function, tài khoản riêng hết lượt, đăng nhập lại và xoay khi đang gửi. |
 | T103 | Đã kiểm chứng lịch và phạm vi trên local. Cần xác nhận vận hành trên môi trường nhóm, cấu hình Vault và lần chạy thực tế. |
 | T107 | Chưa có nguồn canvas thiết kế SmashNow để cập nhật và xuất bộ ảnh sáng, tối. |
-| T108 | Giao diện tích hợp trực tiếp trong màn 020. Cần kiểm tra riêng phần AI trên tablet, TalkBack, giao diện tối và vùng chạm. |
-| T111 | Chưa có biên bản đủ K1–K30, V1–V5 và sáu ảnh theo quickstart. |
+| T108 | Đã kiểm tra trên tablet ở chế độ tối. Vẫn cần nghe TalkBack, kiểm tra đủ vùng chạm 48 dp và đối chiếu thiết kế. Màn tích hợp 020 dùng hai cột thay cho dialog rộng 560 dp. |
+| T111 | Có đủ sáu ảnh. Chưa kiểm tra đủ K1–K30 và V1–V5 trên Emulator, gồm nhập giọng nói, quyền micro và các ca tìm kiếm ngoài bộ hiện tại. |
 | T112, T113 | Cần đo 20 lượt 4G và 3 lần khởi động nguội, thử với năm người ngoài nhóm. [Biểu mẫu nghiệm thu](../../docs/reports/ai-eval/022-nghiem-thu.md). |

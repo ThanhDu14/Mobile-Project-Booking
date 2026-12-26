@@ -218,6 +218,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             }
         }
         controls.district.setOnClickListener { chooseDistrict() }
+        controls.aiManualFilters.setOnClickListener { showFilters() }
         controls.allFilters.setOnClickListener { showFilters() }
         controls.price.setOnClickListener { choosePrice() }
         controls.window.setOnClickListener { chooseWindow() }
@@ -693,8 +694,14 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
 
     private fun renderUsage(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
         val locked = viewModel.lockSeconds(state.usage)
-        binding.aiToggle.text = state.usage?.let { getString(R.string.search_ai_compact_usage, it.remaining, it.limit) }
-            ?: getString(R.string.search_ai_compact)
+        val exhausted = state.usage?.remaining == 0
+        binding.aiManualFilters.isVisible = !state.guest && (locked > 0 || exhausted)
+        binding.aiToggle.text = when {
+            state.guest -> getString(R.string.search_ai_login)
+            locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
+            state.usage != null -> getString(R.string.search_ai_compact_usage, state.usage.remaining, state.usage.limit)
+            else -> getString(R.string.search_ai_compact)
+        }
         binding.usage.isVisible = !state.guest && (state.usage != null || locked > 0)
         binding.usage.text = when {
             locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
@@ -702,9 +709,9 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             state.usage != null -> getString(R.string.search_ai_usage, state.usage.remaining, state.usage.limit)
             else -> ""
         }
-        val input = state.aiInput.trim()
-        binding.aiSubmit.isEnabled = state.guest || (!state.aiBusy && locked == 0L && state.usage?.remaining != 0 &&
-            input.isNotEmpty() && input.codePointCount(0, input.length) <= 200)
+        val input = state.aiInput
+        binding.aiSubmit.isEnabled = state.guest || (!state.aiBusy && locked == 0L && !exhausted &&
+            input.isNotBlank() && input.codePointCount(0, input.length) <= 200)
         binding.aiSubmit.setText(when {
             state.guest -> R.string.search_ai_login
             state.aiBusy -> R.string.search_ai_loading

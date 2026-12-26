@@ -41,12 +41,15 @@ import org.junit.Test
 @HiltAndroidTest
 @dagger.hilt.android.testing.UninstallModules(com.example.booking_app.feature.search.di.CourtAiModule::class)
 class AiSearchFlowTest {
+    private val mode = InstrumentationRegistry.getArguments().getString("aiScenario", "search")
+    private var networkFailure = false
     private val json = Json { ignoreUnknownKeys = true }
 
     private suspend fun request(body: String): String = withContext(Dispatchers.IO) {
         val user = requireNotNull(FirebaseAuth.getInstance().currentUser)
         val token = com.google.android.gms.tasks.Tasks.await(user.getIdToken(false), 5, java.util.concurrent.TimeUnit.SECONDS)
-        val connection = URL("http://127.0.0.1:18747/functions/v1/ai-search-parse")
+        val server = if (mode == "airplane") "10.0.2.2" else "127.0.0.1"
+        val connection = URL("http://$server:18747/functions/v1/ai-search-parse")
             .openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
             connection.connectTimeout = 3000
@@ -73,8 +76,13 @@ class AiSearchFlowTest {
         override suspend fun parse(query: String): AiParseResponse {
             calls++
             if (query == "offline") throw com.example.booking_app.core.network.AppError.Network
-            return json.decodeFromString<AiParseResponse>(request(org.json.JSONObject()
-                .put("action", "PARSE").put("query", query).toString()))
+            val body = org.json.JSONObject().put("action", "PARSE").put("query", query).toString()
+            return try {
+                json.decodeFromString<AiParseResponse>(request(body))
+            } catch (e: java.io.IOException) {
+                networkFailure = true
+                throw e
+            }
         }
         override suspend fun recommend(preference: ReviewPreference, venueIds: List<String>) = emptyList<ReviewRecommendation>()
         override suspend fun source(venueId: String, source: ReviewSource): String = error("Unexpected source")
@@ -96,8 +104,11 @@ class AiSearchFlowTest {
         auth.useEmulator("127.0.0.1", 18745)
         // The dedicated demo app ID keeps stale test sessions separate from other adminlocal suites.
         auth.signOut()
-        val mode = InstrumentationRegistry.getArguments().getString("aiScenario", "search")
-        val email = if (mode == "search") "player020@example.test" else "policy022@example.test"
+        val email = when (mode) {
+            "search" -> "player020@example.test"
+            "policy", "resume" -> "policy022@example.test"
+            else -> "${mode}022@example.test"
+        }
         FirebaseFirestore.getInstance(app).useEmulator("127.0.0.1", 18744)
         hilt.inject()
         val intent = Intent(context, BookingTestActivity::class.java).putExtra("assistantGraph", true)
@@ -110,7 +121,7 @@ class AiSearchFlowTest {
                     val controller = nav.navController
                     controller.graph = controller.navInflater.inflate(R.navigation.nav_player).apply {
                         addDestination(controller.navInflater.inflate(R.navigation.nav_auth))
-                        setStartDestination(R.id.courtSearchFragment)
+                        setStartDestination(if (mode == "guest") R.id.homeFragment else R.id.courtSearchFragment)
                     }
                 }
                 fun awaitView(condition: (BookingTestActivity) -> Boolean) {
@@ -128,11 +139,32 @@ class AiSearchFlowTest {
                     val search = nav.childFragmentManager.primaryNavigationFragment!!
                     return androidx.lifecycle.ViewModelProvider(search)[com.example.booking_app.feature.search.ui.CourtSearchViewModel::class.java]
                 }
+                val checks = AiSearchDeviceChecks(scenario, api) { calls }
+                if (mode == "guest") {
+                    awaitView { it.findViewById<android.view.View>(R.id.venueList)?.isShown == true }
+                    scenario.onActivity {
+                        val nav = it.supportFragmentManager.primaryNavigationFragment as NavHostFragment
+                        nav.navController.navigate(R.id.courtSearchFragment)
+                    }
+                }
                 awaitView { it.findViewById<android.view.View>(R.id.aiToggle)?.isShown == true }
+                if (mode == "guest") {
+                    checks.guest(session, email)
+                    return@use
+                }
                 val login = auth.signInWithEmailAndPassword(email, "demo-local-020")
                 com.google.android.gms.tasks.Tasks.await(login, 15, java.util.concurrent.TimeUnit.SECONDS)
                 awaitView { !model(it).state.value.guest && model(it).state.value.catalogReady }
                 onView(withId(R.id.aiToggle)).perform(click())
+                when (mode) {
+                    "quota" -> { checks.quota(); return@use }
+                    "rotate" -> { checks.rotate(); return@use }
+                    "airplane", "stopped" -> {
+                        checks.outage(mode == "airplane")
+                        check(networkFailure) { "Expected transport failure" }
+                        return@use
+                    }
+                }
                 fun send(text: String) {
                     onView(withId(R.id.aiInput)).perform(replaceText(text), closeSoftKeyboard())
                     onView(withId(R.id.aiSubmit)).perform(click())
@@ -171,6 +203,7 @@ class AiSearchFlowTest {
                     }
                     awaitView { model(it).lockSeconds(model(it).state.value.usage) in 1L..300L }
                     checkUsage(4)
+                    if (mode == "policy") checks.capture("K18")
                     onView(withId(R.id.usage)).check(matches(isDisplayed()))
                     onView(withId(R.id.aiInput)).perform(replaceText("tìm sân"), closeSoftKeyboard())
                     onView(withId(R.id.aiSubmit)).check(matches(org.hamcrest.Matchers.not(isEnabled())))
@@ -183,6 +216,7 @@ class AiSearchFlowTest {
                 send("tìm sân Quận 10")
                 awaitView { model(it).state.value.clarification?.filter?.districtId == "q10" }
                 checkUsage(1)
+                checks.capture("K9")
                 onView(withText(R.string.search_ai_tomorrow)).perform(click())
                 awaitView {
                     val window = model(it).state.value.criteria.window
@@ -225,6 +259,7 @@ class AiSearchFlowTest {
                 send("hủy sân có mất tiền không?")
                 awaitView { !model(it).state.value.aiBusy }
                 onView(withText(R.string.search_ai_cancellation_body)).inRoot(isDialog()).check(matches(isDisplayed()))
+                checks.capture("K13")
                 onView(withText(R.string.search_ai_terms)).inRoot(isDialog()).perform(click())
                 onView(withText(R.string.auth_legal_terms_title)).check(matches(isDisplayed()))
                 pressBack()

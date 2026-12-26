@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${ANDROID_HOME:?Android SDK required}"
+# --ai uses the same disposable AVD but does not run map timing or access real providers.
+ai=false
+if [[ ${1:-} == --ai ]]; then ai=true; fi
 pkg=com.example.booking_app.adminlocal
 apk=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -11,6 +14,13 @@ grep -Fq 'com.example.booking_app.assistantstorage.test' "$(dirname "$tests")/ou
 export ANDROID_AVD_HOME
 ANDROID_AVD_HOME=$(mktemp -d)
 name=MapTest$$
+width=800
+height=1280
+if [[ "$ai" == true ]]; then
+  name=SearchQa$$
+  if [[ ${AI_TABLET:-false} != true ]]; then width=480; height=960; fi
+  export SEARCH_QA_AVD_NAME="$name"
+fi
 port=${MAP_AVD_PORT:-5582}
 [[ $port =~ ^[0-9]{4}$ ]]
 export ANDROID_SERIAL=emulator-$port
@@ -33,8 +43,8 @@ avd.ini.displayname=$name
 abi.type=x86_64
 hw.cpu.arch=x86_64
 hw.cpu.ncore=2
-hw.lcd.width=800
-hw.lcd.height=1280
+hw.lcd.width=$width
+hw.lcd.height=$height
 hw.lcd.density=160
 hw.ramSize=1024
 disk.dataPartition.size=3G
@@ -42,7 +52,7 @@ image.sysdir.1=system-images/android-34/default/x86_64/
 tag.id=default
 tag.display=Default
 CONFIG
-"$ANDROID_HOME/emulator/emulator" -avd "$name" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -memory 1024 -skin 800x1280 -netspeed lte -netdelay lte >"$dir/boot.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd "$name" -port "$port" -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -memory 1024 -skin "${width}x${height}" -netspeed lte -netdelay lte >"$dir/boot.log" 2>&1 &
 pid=$!
 for _ in {1..120}; do
   kill -0 "$pid" 2>/dev/null || { tail "$dir/boot.log"; exit 1; }
@@ -54,6 +64,47 @@ done
 echo "Ready $name"
 adb install -t "$apk"
 adb install -t "$tests"
+if [[ "$ai" == true ]]; then
+  # A freshly booted API 34 AVD can have a SIM but no default data route.
+  # K21 must reach the host over the virtual radio, not through adb reverse.
+  if ! adb shell ip route get 10.0.2.2 >/dev/null 2>&1; then
+    adb -s "$ANDROID_SERIAL" emu gsm data home
+    adb shell cmd connectivity airplane-mode enable
+    sleep 2
+    adb shell cmd connectivity airplane-mode disable
+    adb shell svc wifi enable
+    adb shell svc data enable
+  fi
+  for _ in {1..30}; do
+    if adb shell ip route get 10.0.2.2 >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  adb shell ip route get 10.0.2.2 >/dev/null
+  adb shell cmd uimode night "${AI_NIGHT:-no}"
+  adb shell settings put system screen_off_timeout 600000
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  sleep 2
+  config=$(adb shell am get-config | sed -n '1p')
+  echo "$config"
+  if [[ ${AI_TABLET:-false} == true ]]; then [[ "$config" == *sw800dp* ]]; fi
+  if [[ ${AI_NIGHT:-no} == yes ]]; then [[ "$config" == *-night-* ]]; fi
+  status=0
+  bash scripts/qa/search-emulator.sh --ai-avd || status=1
+  if [[ -n ${AI_OUTPUT_DIR:-} ]]; then
+    mkdir -p "$AI_OUTPUT_DIR"
+    for label in K2 K9 K13 K18 K25 K26; do
+      if adb shell run-as "$pkg" test -s "cache/ai-$label.png"; then
+        adb exec-out run-as "$pkg" cat "cache/ai-$label.png" >"$AI_OUTPUT_DIR/022-$label.png"
+      else
+        echo "Missing capture $label" >&2
+        status=1
+      fi
+    done
+  fi
+  exit "$status"
+fi
 adb -s "$ANDROID_SERIAL" shell wm size 800x1280
 adb shell am get-config | grep sw800dp
 adb -s "$ANDROID_SERIAL" emu network status

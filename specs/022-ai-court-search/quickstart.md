@@ -21,6 +21,18 @@ firebase emulators:exec --only firestore --project demo-smashnow \
 
 Nếu cổng mặc định đã dùng, truyền `--config` với cổng loopback riêng và đặt FIREBASE_AUTH_EMULATOR_HOST, FIRESTORE_EMULATOR_HOST tương ứng. Probe HTTP dùng handler thật và nhà cung cấp giả. Kết quả [ghi tại đây](validation.md). Không dùng thời gian probe thay cho SC-004.
 
+### T092 · Chạy trên Android Emulator riêng
+
+Dùng hai APK như trên, Android SDK với AOSP API 34 x86_64 và KVM. Chạy từ thư mục gốc khi đủ CPU và RAM. Cần cổng AVD trống cùng các cổng 18744, 18745, 18747, 18442 và 18445.
+
+```bash
+AI_OUTPUT_DIR="$(mktemp -d)"
+echo "$AI_OUTPUT_DIR"
+AI_OUTPUT_DIR="$AI_OUTPUT_DIR" bash scripts/qa/map-avd.sh --ai
+```
+
+Script tạo AVD tạm, kiểm tra tên và serial rồi chạy bộ test với Firebase Emulator, handler local và phản hồi model cố định. Chỉ AVD này mới được dùng để bật chế độ máy bay, xoay màn hình và chụp ảnh. Ca dừng handler chạy cuối. Bỏ AI_OUTPUT_DIR nếu không cần xuất ảnh. Đặt AI_TABLET=true AI_NIGHT=yes để chạy giao diện tối 800×1280 mdpi. K26 đi từ Trang chủ tới Tìm sân theo thiết kế 020. Thẻ AI nằm trong Tìm sân. Host kiểm thử dùng form đăng nhập và quyết định của SessionRouter, tự áp dụng PopAuth do không khởi động MainActivity.
+
 ### T032 · Kiểm tra Edge Function trong môi trường cô lập
 
 Trên Linux có Docker, Supabase CLI, Deno 2, socat, jq và curl, chạy từ thư mục gốc. Dùng JDK 21 cho Firebase Emulator. Chạy lần lượt để tránh trùng cổng.

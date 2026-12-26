@@ -94,6 +94,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 91 | 2026-12-26 | [Bản đồ · Rà soát 37 task spec 021](#mp91) | 02 |
 | 92 | 2026-12-27 | [Tìm bằng AI · Rà soát 38 task spec 022](#mp92) | 02 |
 | 93 | 2026-12-27 | [Tìm bằng AI · Kiểm thử Edge Function và luồng hỏi lại](#mp93) | 02 |
+| 94 | 2026-12-27 | [Rà soát 020–022 · Hạn mức AI, lỗi mạng và đăng nhập](#mp94) | 02 |
 
 
 
@@ -3523,3 +3524,17 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - Kiểm tra CPU, RAM trước Gradle, một worker, tối đa hai lõi. Đã giới hạn và tạm dừng riêng build khi tải máy tăng. Lượt đầu bị ngắt trong khi biên dịch. Chạy lại riêng bằng systemd, build đạt và 101/101 JVM của feature.search xanh. Bản bổ sung chip lạc đề và kịch bản khóa tạo được cả hai APK, đã dừng phần JVM chạy chung khi máy còn dưới 1 GiB RAM. Sau đó chạy riêng bộ feature.search trên mã cuối, CPU rảnh 57%, RAM khả dụng 4.395 MiB lúc bắt đầu. Kết quả 101/101 đạt trong 21 lớp, không bỏ qua test. Chạy toàn bộ testDebugUnitTest trên mã cuối khi CPU rảnh 70% và RAM khả dụng 4.877 MiB. Đạt 2043/2043 kiểm thử trong 330 lớp, không có ca bị bỏ qua, thời gian build 1 phút 41 giây.
 - Hai lần chạy trên điện thoại phát hiện phiên Auth demo còn lưu và Espresso chọn cửa sổ nền ở K13. Đã tách ID Firebase của kiểm thử và chọn đúng hộp thoại. Galaxy A54 Android 14 đạt 3/3 lượt instrumentation với hai tài khoản thử. T070 K9–K12 và T080 K13–K19 đạt với handler thật, Firebase Emulator và mô hình giả. Không trừ lượt khi chọn chip hay trúng cache. Tài khoản thứ hai gửi sáu câu, bộ đếm ghi bốn lượt và bốn lần thử. Có khóa sau ba câu lạc đề liên tiếp, mở lại vẫn khóa và dùng được bộ lọc. Đã gỡ ADB reverse.
 - [Biên bản kiểm thử 022](../../specs/022-ai-court-search/validation.md). 127/135 ô đóng, tăng 30/38, trong đó T012 được thay thế. Tổng theo 8 checklist 020, 021, 022, 023, 040, 041, 060 và 121 là 596/616 ô đóng. Còn T049, T092, T103, T107, T108 và T111–T113. K21 mới giả lỗi mạng, chưa thay thế mất kết nối thật. Chưa triển khai lên môi trường nhóm.
+
+<a id="mp94"></a>
+
+## Mục 94. Rà soát 020–022 · Hạn mức AI, lỗi mạng và đăng nhập · 27/12/2026
+
+- [020 T101](../../specs/020-court-search/validation.md) bổ sung hồi quy bước 14. Firebase Auth và Firestore Emulator đạt 31/31 ca delete-account. Xác nhận xóa searchHistory và aiUsage của đúng UID, giữ nguyên dữ liệu cùng ID của người khác. Còn nghiệm thu trọn quickstart và kiểm tra lint, ktlint.
+- [021 T084](../../specs/021-court-map/validation.md) đóng theo bằng chứng đã ghi trong PR #98, ba job Actions đạt tại 6dfa9bb9 và chạy lại npm run check của seed thành công. Còn T030, T076, T080. Hai chỉ tiêu SC-001 chưa đạt ở lần đo trước vẫn giữ nguyên.
+- 022 hiển thị lời mời đăng nhập cho khách, trạng thái đếm ngược và nút Dùng bộ lọc khi hết lượt hoặc bị khóa. Kiểm tra giới hạn 200 ký tự Unicode trên toàn bộ nội dung trước khi cắt khoảng trắng, đồng bộ với bộ đếm. Bổ sung ca hồi quy 201 ký tự có khoảng trắng đầu.
+- [Cách chạy trên AVD tạm](../../specs/022-ai-court-search/quickstart.md). Dùng Auth, Firestore và handler 022 cục bộ, thay model bằng phản hồi xác định. Không dùng khóa Gemini, không ghi production, giữ nguyên các container. Kiểm tra CPU và RAM trước Gradle, giới hạn một worker, tạm dừng riêng build khi máy quá tải.
+- [022 T092](../../specs/022-ai-court-search/validation.md#t092) đạt K21–K26 và K29. Sau khi khắc phục hộp thoại System UI và đường mạng ảo của AVD, 8/8 lượt instrumentation đạt. Ngắt mạng rồi kết nối lại không trừ lượt, dừng dịch vụ không tạo aiUsage. Kiểm tra nhấn nhanh, đủ 10 lượt, khách đăng nhập lại và xoay khi đang gửi. Có [sáu ảnh T111](../features/02-court-search/README.md). T111 còn thiếu một số kịch bản, T107 chờ canvas theo xác nhận của Hưng.
+- Build debug và AndroidTest đạt sau khi sửa tham chiếu màu lỗi trong test sang AppCompat. Trước testDebugUnitTest CPU rảnh 83%, RAM khả dụng 5.437 MiB. Kết quả 2.043/2.043 ca trong 330 lớp, gồm 101 ca tìm sân, không bỏ qua. Deno check, lint của search-ai-device.ts, Bash và ShellCheck mức warning đạt.
+- Tổng hợp 8 checklist có 598/616 ô đã đóng, gồm cả các yêu cầu thay thế có ghi chú. 18 ô còn mở gồm 020 (5), 021 (3), 022 (7), 023 (1), 121 (2). Các spec 040, 041, 060 đã tích đủ.
+- K27 đạt ở mức HTTP local. [Probe](../../scripts/qa/search-ai-local.ts) kiểm tra đầu vào model được che, đổi định dạng số điện thoại vẫn trúng cache, đọc lại ba tài liệu aiMetrics không có UID, số thử hay trường query. Không thấy số thử trong đầu ra của probe.
+- Tablet API 34, 800×1280 mdpi, chế độ tối đạt thêm 8/8 lượt, tổng 16/16 trên hai cấu hình cuối. Đã lưu ảnh [K18](../features/02-court-search/screenshots/022-tablet-dark-K18.png). Gợi ý trong ô bị rút gọn trên cột hẹp. T108 vẫn cần TalkBack, kiểm tra vùng chạm và đối chiếu thiết kế. AVD đã tắt sau kiểm thử.

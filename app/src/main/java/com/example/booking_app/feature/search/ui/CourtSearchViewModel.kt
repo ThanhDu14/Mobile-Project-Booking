@@ -536,7 +536,7 @@ class CourtSearchViewModel @Inject constructor(
         val current = state.value
         val query = current.aiInput.trim()
         if (current.aiBusy || current.usage?.remaining == 0 || lockSeconds(current.usage) > 0 ||
-            query.isEmpty() || query.codePointCount(0, query.length) > AI_INPUT_MAX) return
+            query.isEmpty() || current.aiInput.codePointCount(0, current.aiInput.length) > AI_INPUT_MAX) return
         val generation = searchGeneration
         // Gửi khi micro còn nghe: dừng trước, nếu không kết quả nhận dạng đến muộn sẽ ghi đè câu đã gửi và xóa
         // câu hỏi chọn ngày AI vừa trả về.

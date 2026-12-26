@@ -43,6 +43,30 @@ const replies = new Map<string, object>([
   ["hủy sân có mất tiền không?", { intent: "faq", faqTopic: "CANCELLATION" }],
   ["chính sách đổi tên tài khoản", { intent: "faq" }],
 ]);
+replies.set("tối mai 7h-9h sân Quận 10 dưới 100k có gửi xe", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  districtId: "q10",
+  startTime: "19:00",
+  endTime: "21:00",
+  priceMax: 100000,
+  amenityIds: ["parking"],
+});
+for (let n = 102; n <= 110; n++) {
+  replies.set(`tối mai Quận 10 dưới ${n}k`, {
+    intent: "search",
+    districtId: "q10",
+    dayKind: "TOMORROW",
+    priceMax: n * 1000,
+  });
+}
+const rotate = "tối mai Quận 10 xoay màn hình";
+replies.set(rotate, {
+  intent: "search",
+  districtId: "q10",
+  dayKind: "TOMORROW",
+});
+
 const deps: AiSearchDeps = {
   db,
   authenticate: requireUser,
@@ -50,7 +74,13 @@ const deps: AiSearchDeps = {
   providers: [{
     name: "gemini",
     generate: (_, input) => {
-      const result = replies.get(JSON.parse(input).query);
+      const query = JSON.parse(input).query;
+      const result = replies.get(query);
+      if (query === rotate) {
+        return new Promise((resolve) =>
+          setTimeout(() => resolve(result), 2500)
+        );
+      }
       if (!result) return Promise.reject(Error("Missing QA model response"));
       return Promise.resolve(result);
     },

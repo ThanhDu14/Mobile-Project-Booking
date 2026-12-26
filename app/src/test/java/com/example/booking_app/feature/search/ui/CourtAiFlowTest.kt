@@ -65,7 +65,7 @@ class CourtAiFlowTest {
         val vm = model()
         runCurrent()
         coVerify(exactly = 1) { api.usage() }
-        for (q in listOf("", "   ", "😀".repeat(201))) { vm.input(q); vm.submitAi() }
+        for (q in listOf("", "   ", "😀".repeat(201), " " + "a".repeat(200))) { vm.input(q); vm.submitAi() }
         coVerify(exactly = 0) { api.parse(any()) }
         vm.price(null, 80000)
         runCurrent()

@@ -56,6 +56,7 @@
     <string name="search_ai_hint">Ví dụ: Tối mai Q10, dưới 100k, sàn ít trơn</string>
     <string name="search_ai_submit">Tìm sân</string>
     <string name="search_ai_loading">Đang phân tích</string>
+    <string name="search_ai_use_filters">Dùng bộ lọc</string>
     <string name="search_ai_login">Đăng nhập để dùng trợ lý AI</string>
     <string name="search_ai_usage">Còn %1$d/%2$d lượt AI</string>
     <string name="search_ai_quota">Bạn đã hết lượt AI hôm nay. Bạn vẫn có thể dùng bộ lọc và xem đánh giá gốc.</string>

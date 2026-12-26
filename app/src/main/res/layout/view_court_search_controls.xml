@@ -170,7 +170,8 @@
             <TextView
                 android:id="@+id/aiToggle"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:accessibilityHeading="true"
                 android:clickable="true"
                 android:focusable="true"
@@ -193,6 +194,7 @@
                 android:hint="@string/search_ai_hint"
                 app:counterEnabled="true"
                 app:counterMaxLength="200"
+                app:counterOverflowTextColor="?attr/colorError"
                 app:endIconMode="clear_text"
                 app:startIconContentDescription="@string/search_voice_start_cd"
                 app:startIconDrawable="@drawable/ic_mic_24">
@@ -253,10 +255,19 @@
                     android:textAppearance="?attr/textAppearanceBodySmall" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/aiSubmit"
+                    android:minHeight="48dp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/search_ai_submit" />
             </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/aiManualFilters"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/search_ai_use_filters"
+                android:visibility="gone" />
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/aiDateNotice"
                 android:layout_width="match_parent"

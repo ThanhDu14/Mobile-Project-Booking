@@ -53,11 +53,20 @@ Máy ảo API 34 dùng LTE giả lập (173/58 Mbps, trễ bổ sung 0 ms), Wi-F
 
 ## Ảnh chụp tham khảo
 
-Lưu ở [`screenshots/`](screenshots/) và đặt tên theo dạng `02_court-search_buocX_mo-ta.png`.
+### Tìm bằng AI 022 · Android 14 · 27/12/2026
 
-| Bước | Ảnh | Mô tả |
-|---|---|---|
-| 1 | | |
+Ảnh từ AVD tạm, tài khoản demo và phản hồi AI cố định. [Cách chạy lại](../../../specs/022-ai-court-search/quickstart.md) và [phạm vi đã kiểm tra](../../../specs/022-ai-court-search/validation.md).
+
+| Kịch bản | Kết quả trên giao diện |
+|---|---|
+| [K2](screenshots/022-K2.png) | Quận 10, mai 19–21 giờ, tối đa 100.000 đ/giờ, có gửi xe. Dữ liệu mẫu không có sân thỏa cả bốn điều kiện. |
+| [K9](screenshots/022-K9.png) | Hỏi giờ chơi và đưa ra bốn lựa chọn. |
+| [K13](screenshots/022-K13.png) | Hộp thoại hủy sân và liên kết tới điều khoản. |
+| [K18](screenshots/022-K18.png) | Khóa 5 phút sau ba câu lạc đề, vẫn có thể mở bộ lọc. |
+| [K25](screenshots/022-K25.png) | Đã dùng 10 lượt, nút Tìm sân bị khóa, có nút Dùng bộ lọc. |
+| [K26](screenshots/022-K26.png) | Khách có thể tìm tên sân và đăng nhập để dùng AI. |
+
+[K18 trên tablet 800 dp ở chế độ tối](screenshots/022-tablet-dark-K18.png) hiển thị phần AI bên trái, bản đồ bên phải. Dữ liệu bản đồ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Ghi chú thiết kế / quyết định
 
