@@ -89,7 +89,6 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 86 | 2026-12-26 | [DuBai T032–T044 tìm sân và đặt sân](#mp86) | 02, 04 |
 | 87 | 2026-12-26 | [DuBai US3 và US4 · Lịch đặt và hoàn tiền](#mp87) | 02, 06 |
 | 88 | 2026-12-26 | [DuBai · Phiên, hạn mức, log và nghiệm thu](#mp88) | 02, 06 |
-
 | 89 | 2026-12-26 | [DuBai · Sao lưu, khôi phục và chấm nghiệm thu thực tế](#mp89) | 02, 06 |
 
 
