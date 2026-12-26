@@ -292,3 +292,20 @@ Provider kiểm tra modelVersion đúng `gemini-3.5-flash-lite`, promptTokenCoun
 ### T077 · Kết quả Android cuối
 
 Kiểm tra CPU trước từng lượt Gradle. Lượt cuối còn 66–69% CPU rảnh, khoảng 6 GB RAM khả dụng. Chạy `./gradlew --offline --no-daemon --max-workers=1 --build-cache testDebugUnitTest assembleDebug lint --continue` giới hạn 2 CPU. Sau khi sửa lỗi biến modes trong fixture và build lại bố cục mới, BUILD SUCCESSFUL trong 7 phút 8 giây. 320 bộ JVM, 2007/2007 ca đạt, không bỏ qua. Lint toàn dự án 0 lỗi, 941 cảnh báo. Tăng một cảnh báo NestedWeights trong fragment_assistant.xml do bố cục dành chỗ cho ô nhập. Chưa đo chi phí đo lại layout. Không tắt cảnh báo.
+
+## 26/12/2026 · T073, T074 và phần tự động T079
+
+**T073 và T074 đạt theo kiểm thử tích hợp cục bộ.** Xem [lệnh chạy và điều kiện kiểm thử](quickstart.md). ADB không có điện thoại ở lượt này. Dùng AVD tạm Android 14 API 34 x86_64 và APK lưu trữ .adminlocal, không bật Firebase. Manifest chính vẫn cho phép sao lưu, trỏ tới backup_rules và data_extraction_rules. Cả chính sách cũ, cloud-backup và device-transfer đều loại riêng no_backup/assistant. Không thay đổi quy tắc của tính năng khác.
+
+| Chạy trên một AVD mới | Kết quả |
+|---|---|
+| AssistantHistoryFlowTest | 9/9. Android Keystore, A→B→A, mất khóa, hỏng dữ liệu, rollback, giới hạn lịch sử, hai repository cùng ghi/xóa, xóa lỗi rồi thử lại, xóa tài khoản không hoạt động và hành động cũ |
+| AssistantHistoryRestartTest | 2/2. Hai tiến trình khác PID, cùng UID thử, conversation mới và dọn khóa |
+| LocalTransport is_device_transfer=false | 3/3. Ghi mẫu, gỡ và cài lại, khôi phục thành công với restoreFinished 0 |
+| LocalTransport is_device_transfer=true | 3/3. Lặp lại với UID thử khác và restoreFinished 0 |
+
+Tổng 17/17 lượt, script kết thúc mã 0. Mỗi lần cài lại trước restore đều không có tệp đối chứng, lịch sử, khóa hoặc phụ bản. Sau restore, tệp đối chứng trong filesDir có đúng UUID, còn history.enc, .new, .bak và alias Keystore vẫn vắng mặt. Repository đọc danh sách rỗng. Đây là kiểm thử chính sách bằng Android Backup Manager trên LocalTransport. Không đăng nhập Google Drive, không di chuyển giữa hai máy vật lý và chưa chạy riêng Android 10–11.
+
+Ca mở hành động cũ dùng repository mã hóa và ViewModel thật với reader kiểm soát được kết quả. Khi tải không phát lại parse hoặc tự kiểm tra điều hướng. Lần bấm đầu bị từ chối và không phát sự kiện, lần sau kiểm tra lại thành công mới mở đúng sân. Không phát sinh tin nhắn mới. Các ca A54 trước đó vẫn là bằng chứng trên máy thật cho bản trước.
+
+**T079 vẫn mở.** Bộ Python chạy bằng `python3 -m unittest discover -s scripts/qa -p 'test_dubai*.py'` đạt 18/18, gồm 4 ca mới chấm ngưỡng và kiểm tra CSV. Đây là kiểm thử công cụ, chưa thu mẫu 4G, biên bản 5 người mới hay TalkBack. Không dùng mẫu giả để nghiệm thu.

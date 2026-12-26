@@ -140,3 +140,25 @@ Bộ này kiểm chứng storage, không thay test icon/chat/navigation/booking/
 Khi cấu hình lại: giữ key/digest trong secret store; tạo operator token riêng tạm thời, dùng ASSISTANT_ADMIN/CHECK_ENABLE (không nhận câu hỏi tùy ý), kiểm tra STATUS rồi unset token. Thay model phải kiểm chứng lại; không tự tăng output/token caps. Function giữ verify_jwt=false vì tự xác thực Firebase JWT ở handler; không bỏ bước requireUser.
 
 Index cache đã READY. Không cần migration SQL, bucket mới, Firebase Cloud Function, vector DB hoặc mở quyền client ledger/runtime. Không dùng Firebase TTL trả phí thay cho task cleanup chưa triển khai. Rules quản trị120 có chênh lệch cần rà riêng, không nằm trong bước bật DuBai.
+
+## Bổ sung T073–T074 · Sao lưu và gỡ ứng dụng trên AVD tạm
+
+Cần Android SDK, KVM và system image Android 34 default x86_64. Kiểm tra CPU và RAM trước khi build. Chạy từ thư mục gốc, đợi Gradle hoàn tất rồi mới khởi động AVD.
+
+```bash
+./gradlew --no-daemon --max-workers=1 -PadminLocalAppId=true -PassistantStorageDeviceTest=true \
+  -PadminTestRunner=com.example.booking_app.feature.assistant.AssistantStorageTestRunner \
+  :app:assembleDebug :app:assembleDebugAndroidTest
+bash scripts/qa/dubai-backup-avd.sh
+```
+
+Script chỉ gỡ gói .adminlocal trên AVD mới do chính script tạo. Không chạy lệnh gỡ thủ công trên điện thoại. Mỗi chế độ tạo một UUID mới, một tệp đối chứng ở filesDir và dữ liệu mã hóa kèm .new, .bak trong noBackupFilesDir. Sau khi gỡ/cài lại phải mất cả tệp đối chứng lẫn khóa. Sau khôi phục phải có đúng tệp đối chứng, không có lịch sử, khóa hoặc phụ bản. LocalTransport dùng [cờ chuyển thiết bị của Android 14](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/android-14.0.0_r1/packages/LocalTransport/src/com/android/localtransport/LocalTransport.java) để kiểm tra hai chính sách trên một AVD. Xem [hướng dẫn kiểm thử backup của Android](https://developer.android.com/identity/data/testingbackup).
+
+## Bổ sung T079 · Chấm biên bản SC-006 và SC-007
+
+Dùng `python3 scripts/qa/dubai_field.py turns.csv participants.csv` với hai tệp CSV UTF-8 lưu ngoài Git. Dòng đầu phải đúng tên và thứ tự cột, đánh số từ 1 liên tiếp. Không lưu tên, UID, nội dung chat, số điện thoại hoặc mã hỗ trợ.
+
+- `turn,network,elapsed_ms,outcome` cho ít nhất 50 lượt trên 4G ổn định. Ghi network là `4G`, đo từ gửi đến hiển thị trả lời hoặc thông báo không xử lý được. outcome là `answer`, `unavailable` hoặc `no_response`. Không loại lượt lỗi. Nếu không có phản hồi, ghi thời gian quan sát và no_response. P95 theo hạng làm tròn lên phải ≤10000 ms, tối đa ≤15000 ms và không có lượt mất phản hồi.
+- `participant,uncoached,guide,choose_time,week,elapsed_s` cho ít nhất 5 người mới chưa được hướng dẫn. Các cột từ uncoached đến week ghi 1 hoặc 0. Đo tổng thời gian mỗi người bằng giây, làm tròn lên. Cần ít nhất 4 người tự tìm hướng dẫn, chuyển từ chat sang chọn giờ và xem lịch tuần này trong 300 giây mỗi người.
+
+Người quan sát xác nhận điều kiện mạng, người tham gia độc lập và kết quả TalkBack riêng. Công cụ chỉ chấm số liệu đã cung cấp, không xác nhận nguồn gốc hoặc tự đóng T079.

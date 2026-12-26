@@ -88,8 +88,9 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 85 | 2026-12-26 | [DuBai T030 trên Galaxy A54](#mp85) | 02 |
 | 86 | 2026-12-26 | [DuBai T032–T044 tìm sân và đặt sân](#mp86) | 02, 04 |
 | 87 | 2026-12-26 | [DuBai US3 và US4 · Lịch đặt và hoàn tiền](#mp87) | 02, 06 |
-
 | 88 | 2026-12-26 | [DuBai · Phiên, hạn mức, log và nghiệm thu](#mp88) | 02, 06 |
+
+| 89 | 2026-12-26 | [DuBai · Sao lưu, khôi phục và chấm nghiệm thu thực tế](#mp89) | 02, 06 |
 
 
 
@@ -3464,3 +3465,12 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - **T079** · Sửa lỗi ô nhập bị cắt ở 360dp khi timeout và chữ 150%. Galaxy A54 Android 14 qua 15/15 lượt trên .adminlocal. Đã lưu 16 ảnh mẫu sáng/tối trên 360dp và cấu hình 600dp. Chờ 5 người mới, TalkBack thật và 50 lượt 4G. T073, T074 vẫn thiếu nghiệm thu sao lưu và khôi phục.
 - **T077** · Kiểm tra CPU trước các lượt Gradle, giới hạn 1 worker và 2 CPU. Sau sửa fixture và giao diện, 2007/2007 JVM, assembleDebug thành công, lint 0 lỗi và 941 cảnh báo toàn dự án, gồm một cảnh báo NestedWeights mới. Firestore 381/381, Deno 241/241 với Auth và Firestore Emulator. Supabase Edge Runtime cục bộ qua HTTP tới provider giả, dùng fixture auth và DB riêng. Xem [biên bản 023](../../specs/023-ai-chatbot/validation.md).
 - **Tiến độ** · 88/91 task, còn T073, T074 và T079.
+
+<a id="mp89"></a>
+## Mục 89. DuBai · Sao lưu và khôi phục · 26/12/2026
+
+- PR #98 tại 48f9c4c7 có đủ ba workflow xanh. Các thay đổi dưới đây mới kiểm thử cục bộ.
+- Kiểm tra CPU và RAM trước Gradle. Dừng lượt build thiếu RAM, tạm dừng 4 container ứng dụng WikiCook thử cục bộ theo yêu cầu giải phóng tài nguyên, sau đó khởi động lại. Build APK lưu trữ và androidTest thành công trong 4 phút 20 giây với 1 worker. Không chạy đồng thời Gradle và AVD.
+- T073, T074 đã chốt. Loại riêng thư mục lịch sử khỏi các chính sách backup. 17/17 lượt trên Android 14 AVD tạm, gồm 9 ca lịch sử, 2 ca qua tiến trình và 6 bước cho hai chế độ LocalTransport. Sau gỡ/cài và khôi phục, chỉ tệp đối chứng trở lại, không có khóa, lịch sử hoặc phụ bản. Hành động cũ cần kiểm tra dữ liệu mới ở mỗi lần bấm. Không thử Google Drive hoặc chuyển giữa hai máy vật lý.
+- T079 bổ sung công cụ chấm CSV không cần PII cho SC-006 và SC-007. 18/18 kiểm thử Python đạt. Chưa có TalkBack, 50 lượt 4G và 5 người thật chưa được hướng dẫn. Xem [biên bản](../../specs/023-ai-chatbot/validation.md) và [hướng dẫn](../../specs/023-ai-chatbot/quickstart.md).
+- Spec 023 đạt 90/91. Không deploy hoặc chỉnh production.

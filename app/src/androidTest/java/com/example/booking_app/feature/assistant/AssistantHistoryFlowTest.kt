@@ -1,6 +1,12 @@
 package com.example.booking_app.feature.assistant
 
 import android.content.Context
+import androidx.lifecycle.viewModelScope
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
+import com.example.booking_app.feature.assistant.ui.AssistantViewModel
+import kotlinx.coroutines.flow.first
+import java.util.concurrent.atomic.AtomicInteger
 import android.os.Process
 import android.util.AtomicFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +93,62 @@ class AssistantHistoryFlowTest {
         assertFalse(fixtureKeys().containsAlias(fixtureAlias(uid)))
         assertEquals("other", repo.load(session.uid!!).single().text)
     }
+    @Test fun restoredActionRequiresFreshValidationAndNeverRunsAutomatically() = runBlocking {
+        withTimeout(15_000) {
+            val uid = session.uid!!
+            val old = gate.newRequest(uid)
+            val action = AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = "fixture-venue")
+            assertTrue(repo.append(old, AssistantMessage(conversationId = old.conversationId,
+                fromUser = false, text = "Saved result", actions = listOf(action))))
+            gate.deactivate(uid)
+            session.sessionState.value = SessionState.SignedIn(uid, AppRole.PLAYER, true)
+            session.isGuest.value = false
+            val checks = AtomicInteger()
+            val parses = AtomicInteger()
+            val reader = object : AssistantReader by NavigationAssistantReader() {
+                override suspend fun validateAction(action: AssistantAction) = checks.incrementAndGet() == 2
+            }
+            val api = object : AssistantApi {
+                override suspend fun parse(request: AssistantRequest): Nothing {
+                    parses.incrementAndGet()
+                    error("Unexpected replay")
+                }
+                override suspend fun usage(requestId: String?) = AssistantUsage(serviceAvailable = false)
+            }
+            val modes = object : AppModeController {
+                override val mode = MutableStateFlow(AppMode.PLAYER)
+                override fun modeFor(state: SessionState) = mode.value
+                override suspend fun switchTo(target: AppMode) = Result.success(target)
+            }
+            val catalog = JsonAssistantGuideCatalog(context.assets.open("assistant/guides.vi.json")
+                .bufferedReader().use { it.readText() })
+            val vm = withContext(Dispatchers.Main) {
+                AssistantViewModel(api, repo, reader, AssistantGuideProvider { catalog }, session, modes, gate)
+            }
+            try {
+                val restored = vm.uiState.first { it.usageKnown && it.messages.isNotEmpty() }
+                val saved = restored.messages.single().actions.single()
+                assertEquals(action, saved)
+                assertEquals(0, checks.get())
+                assertEquals(AssistantPhase.IDLE, restored.phase)
+                withContext(Dispatchers.Main) { vm.open(saved) }
+                vm.uiState.first { it.error != null }
+                assertEquals(1, checks.get())
+                assertNull(withTimeoutOrNull(300) { vm.effects.first() })
+                withContext(Dispatchers.Main) { vm.open(saved) }
+                val effect = vm.effects.first()
+                assertEquals(2, checks.get())
+                assertEquals(action, effect.action)
+                assertTrue(vm.accepts(effect))
+                assertFalse(gate.isCurrent(old))
+                assertEquals(0, parses.get())
+                assertEquals(1, repo.load(uid).size)
+            } finally {
+                vm.viewModelScope.cancel()
+            }
+        }
+    }
+
     @Test fun keystoreCiphertextNonceAndTwoAccounts() = runBlocking { withTimeout(60_000) {
         val a = session.uid!!; append("private fixture one")
         val first = fixtureFile(context, a).readText()
@@ -212,4 +274,38 @@ class AssistantHistoryRestartTest {
             fixtureFile(context, uid).parentFile?.delete()
         }
     } }
+}
+
+/** Only the disposable backup AVD script invokes these phases. */
+@RunWith(AndroidJUnit4::class)
+class AssistantBackupTest {
+    @Test fun verifyBackupPhase() = runBlocking {
+        val context = isolatedFixtureContext()
+        val args = InstrumentationRegistry.getArguments()
+        val phase = args.getString("assistantBackupPhase")
+        org.junit.Assume.assumeTrue(phase != null && context.packageName.endsWith(".adminlocal"))
+        val id = UUID.fromString(args.getString("assistantRunId")).toString()
+        val uid = "assistant-backup-$id"
+        val control = File(context.filesDir, "backup-control-$id")
+        val file = fixtureFile(context, uid)
+        val gate = AssistantHistoryOperationCoordinator()
+        gate.activate(uid)
+        val repo = EncryptedAssistantHistoryRepository(fixtureDisk(context, gate), gate, AssistantFixtureSession(uid))
+        if (phase == "seed") {
+            val c = gate.newRequest(uid)
+            assertTrue(repo.append(c, AssistantMessage(conversationId = c.conversationId,
+                fromUser = true, text = "backup fixture")))
+            assertTrue(file.exists() && fixtureKeys().containsAlias(fixtureAlias(uid)))
+            for (suffix in listOf(".bak", ".new")) file.copyTo(File(file.path + suffix))
+            control.writeText(id)
+        } else {
+            assertTrue(phase == "clean" || phase == "restored")
+            if (phase == "clean") assertFalse(control.exists()) else assertEquals(id, control.readText())
+            assertFalse(file.exists())
+            assertFalse(File(file.path + ".bak").exists())
+            assertFalse(File(file.path + ".new").exists())
+            assertFalse(fixtureKeys().containsAlias(fixtureAlias(uid)))
+            assertTrue(repo.load(uid).isEmpty())
+        }
+    }
 }
