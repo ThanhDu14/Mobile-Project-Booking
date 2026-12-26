@@ -20,6 +20,10 @@ for (const decision of ["APPROVE", "REJECT"]) {
       // Cơ sở mới ẩn với người chơi tới khi chủ sân tạo đủ 3 sân đã khai, thêm bảng giá và tài khoản nhận tiền.
       const venue = records.get("venues/addition") as Record<string, unknown>;
       assertEquals(venue.status, "SETUP");
+      assertEquals(venue.nameKeywords, generateKeywords("New venue"));
+      assertEquals(venue.ratingCount, 0);
+      assertEquals(venue.ratingAvg, 0);
+      assertEquals(venue.minPricePerHour, null);
       assertEquals(venue.courtCount, 0);
       assertEquals(venue.declaredCourtCount, 3);
     }

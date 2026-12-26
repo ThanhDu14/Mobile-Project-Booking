@@ -20,6 +20,9 @@ data class HomeVenue(
     /** Set only when a single active court exactly matches the name and the entire window is free. */
     val matchedCourtId: String? = null,
     val windowTotal: Long? = null,
+    val freeCourts: Int? = null,
+    val address: String = "",
+    val photoPath: String? = null,
 )
 
 /** Một điểm trên bản đồ (độ). Không dùng `GeoPoint` của Firebase để domain và test không phụ thuộc SDK. */

@@ -16,6 +16,8 @@ android {
 
     defaultConfig {
         applicationId = "com.example.booking_app"
+        // Enable once the target project has V1–V12 and legacy venues have been backfilled.
+        buildConfigField("boolean", "SEARCH_INDEXED", (providers.gradleProperty("searchIndexed").orNull == "true").toString())
         minSdk = 29
         targetSdk = 37
         versionCode = 1

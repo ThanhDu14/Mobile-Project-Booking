@@ -25,7 +25,7 @@ Các trường spec 020 dùng và **yêu cầu thêm** với D:
 
 ### 1.2. `venues/{venueId}/priceRules/{id}` (D)
 
-`daysOfWeek` (Array\<Int>), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, chia hết 2.000). Quy ước `daysOfWeek` **cần chốt** (đề xuất ISO 1 = Thứ hai … 7 = Chủ nhật, research R5).
+`daysOfWeek` (Array\<Int>), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, chia hết 2.000). Quy ước `daysOfWeek` dùng ISO 1 = Thứ hai … 7 = Chủ nhật theo `DayConvention.CURRENT`.
 
 ### 1.3. `venues/{venueId}/courts/{courtId}` (D)
 

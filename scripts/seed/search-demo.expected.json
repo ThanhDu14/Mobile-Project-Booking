@@ -1,0 +1,237 @@
+[
+  {
+    "criteria": {
+      "keyword": "hoa binh"
+    },
+    "venueIds": [
+      "demo020-00"
+    ]
+  },
+  {
+    "criteria": {
+      "keyword": "oa bi"
+    },
+    "venueIds": []
+  },
+  {
+    "criteria": {
+      "districtId": "q10"
+    },
+    "venueIds": [
+      "demo020-00",
+      "demo020-03",
+      "demo020-06",
+      "demo020-09",
+      "demo020-12",
+      "demo020-15",
+      "demo020-18",
+      "demo020-21",
+      "demo020-24"
+    ]
+  },
+  {
+    "criteria": {
+      "keyword": "hoa binh",
+      "districtId": "q10"
+    },
+    "venueIds": [
+      "demo020-00"
+    ]
+  },
+  {
+    "criteria": {
+      "priceMin": 50000,
+      "priceMax": 100000
+    },
+    "venueIds": [
+      "demo020-00",
+      "demo020-01",
+      "demo020-02",
+      "demo020-03",
+      "demo020-04",
+      "demo020-05",
+      "demo020-06",
+      "demo020-07",
+      "demo020-08",
+      "demo020-09",
+      "demo020-10",
+      "demo020-11",
+      "demo020-12",
+      "demo020-13"
+    ]
+  },
+  {
+    "criteria": {
+      "districtId": "q10",
+      "date": "+1",
+      "startTime": "1900",
+      "endTime": "2100",
+      "priceMax": 100000,
+      "amenityIds": [
+        "parking"
+      ]
+    },
+    "venueIds": [
+      "demo020-06",
+      "demo020-12"
+    ]
+  },
+  {
+    "criteria": {
+      "date": "+1",
+      "startTime": "1900",
+      "endTime": "2100"
+    },
+    "venueIds": [
+      "demo020-00",
+      "demo020-01",
+      "demo020-04",
+      "demo020-05",
+      "demo020-06",
+      "demo020-07",
+      "demo020-08",
+      "demo020-09",
+      "demo020-10",
+      "demo020-11",
+      "demo020-12",
+      "demo020-13",
+      "demo020-14",
+      "demo020-15",
+      "demo020-16",
+      "demo020-17",
+      "demo020-18",
+      "demo020-19",
+      "demo020-20",
+      "demo020-21",
+      "demo020-22",
+      "demo020-23",
+      "demo020-24",
+      "demo020-26"
+    ]
+  },
+  {
+    "criteria": {
+      "amenityIds": [
+        "parking",
+        "shower"
+      ]
+    },
+    "venueIds": [
+      "demo020-00",
+      "demo020-04",
+      "demo020-08",
+      "demo020-12",
+      "demo020-16",
+      "demo020-20",
+      "demo020-24"
+    ]
+  },
+  {
+    "criteria": {
+      "sort": "PRICE_ASC"
+    },
+    "venueIds": [
+      "demo020-01",
+      "demo020-02",
+      "demo020-03",
+      "demo020-04",
+      "demo020-05",
+      "demo020-06",
+      "demo020-07",
+      "demo020-00",
+      "demo020-08",
+      "demo020-09",
+      "demo020-10",
+      "demo020-11",
+      "demo020-12",
+      "demo020-13",
+      "demo020-14",
+      "demo020-15",
+      "demo020-16",
+      "demo020-17",
+      "demo020-18",
+      "demo020-19",
+      "demo020-20",
+      "demo020-21",
+      "demo020-22",
+      "demo020-23",
+      "demo020-24",
+      "demo020-26",
+      "demo020-25"
+    ]
+  },
+  {
+    "criteria": {
+      "sort": "PRICE_ASC",
+      "date": "+1",
+      "startTime": "1900",
+      "endTime": "2100"
+    },
+    "venueIds": [
+      "demo020-01",
+      "demo020-04",
+      "demo020-05",
+      "demo020-06",
+      "demo020-07",
+      "demo020-08",
+      "demo020-09",
+      "demo020-10",
+      "demo020-11",
+      "demo020-12",
+      "demo020-13",
+      "demo020-14",
+      "demo020-15",
+      "demo020-16",
+      "demo020-17",
+      "demo020-18",
+      "demo020-19",
+      "demo020-20",
+      "demo020-21",
+      "demo020-22",
+      "demo020-23",
+      "demo020-24",
+      "demo020-00",
+      "demo020-26"
+    ]
+  },
+  {
+    "criteria": {
+      "sort": "RATING"
+    },
+    "venueIds": [
+      "demo020-00",
+      "demo020-01",
+      "demo020-02",
+      "demo020-03",
+      "demo020-04",
+      "demo020-05",
+      "demo020-06",
+      "demo020-07",
+      "demo020-08",
+      "demo020-09",
+      "demo020-10",
+      "demo020-11",
+      "demo020-12",
+      "demo020-13",
+      "demo020-14",
+      "demo020-15",
+      "demo020-16",
+      "demo020-17",
+      "demo020-18",
+      "demo020-19",
+      "demo020-20",
+      "demo020-21",
+      "demo020-22",
+      "demo020-23",
+      "demo020-24",
+      "demo020-25",
+      "demo020-26"
+    ]
+  },
+  {
+    "criteria": {
+      "keyword": "khuat sao"
+    },
+    "venueIds": []
+  }
+]

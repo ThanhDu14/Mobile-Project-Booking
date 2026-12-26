@@ -1,6 +1,8 @@
 package com.example.booking_app.feature.search.ui
 
 import android.content.res.ColorStateList
+import com.example.booking_app.feature.review.ui.favorite.FavoriteToggleButton
+import kotlinx.coroutines.Job
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
@@ -22,6 +24,7 @@ import com.google.android.material.color.MaterialColors
  * trên bản đồ được tô nền ([selectedId], spec 021 FR-023).
  */
 class VenueCardAdapter(
+    private val watchFavorite: ((HomeVenue, FavoriteToggleButton) -> Job)? = null,
     private val onClick: (HomeVenue) -> Unit,
 ) : ListAdapter<HomeVenue, VenueCardAdapter.Holder>(Diff) {
 
@@ -41,12 +44,33 @@ class VenueCardAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
 
+    override fun onViewAttachedToWindow(holder: Holder) = holder.watch()
+    override fun onViewDetachedFromWindow(holder: Holder) = holder.stopWatching()
+    override fun onViewRecycled(holder: Holder) = holder.stopWatching()
+
     inner class Holder(private val binding: ItemSearchVenueBinding) : RecyclerView.ViewHolder(binding.root) {
         private val normalBackground = binding.root.cardBackgroundColor
         private val normalStroke = binding.root.strokeWidth
         private val normalStrokeColor = binding.root.strokeColorStateList
 
+        private var bound: HomeVenue? = null
+        private var watching: Job? = null
+
+        fun stopWatching() {
+            watching?.cancel()
+            watching = null
+            binding.favorite.setOnClickListener(null)
+        }
+
+        fun watch() {
+            stopWatching()
+            val item = bound ?: return
+            watching = watchFavorite?.invoke(item, binding.favorite)
+        }
+
         fun bind(venue: HomeVenue) {
+            bound = venue
+            if (itemView.isAttachedToWindow) watch()
             val context = binding.root.context
             binding.name.text = venue.name
             val district = venue.districtName
@@ -56,7 +80,8 @@ class VenueCardAdapter(
             } else district ?: distance
             binding.district.text = location
             binding.district.isVisible = location != null
-            val price = HomeFormat.price(context, venue)
+            val rate = HomeFormat.price(context, venue)
+            val price = venue.freeCourts?.let { rate + "\n" + context.getString(R.string.search_free_courts, it) } ?: rate
             val rating = HomeFormat.rating(context, venue)
             binding.price.text = price
             binding.rating.text = rating

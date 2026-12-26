@@ -22,6 +22,8 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.catch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -98,6 +100,8 @@ private val VOICE_NOTICES = setOf(SearchNotice.VOICE_NO_MATCH, SearchNotice.VOIC
 class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     private val viewModel: CourtSearchViewModel by viewModels()
     private var aiExpanded = false
+    @Inject lateinit var favorites: com.example.booking_app.core.model.FavoriteGateway
+    @Inject lateinit var searchSession: com.example.booking_app.core.session.SessionManager
     @Inject lateinit var avatarSource: AccountAvatarSource
     @Inject lateinit var accountEntryNavigator: AccountEntryNavigator
     @Inject lateinit var authNavigator: AuthNavigator
@@ -151,14 +155,19 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentCourtSearchBinding.bind(view)
-        val manager = LinearLayoutManager(requireContext())
+        val columns = resources.getInteger(R.integer.search_grid_span)
+        val manager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), columns).apply {
+            spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = if (position == 0) spanCount else 1
+            }
+        }
         binding.results.layoutManager = manager
         val controls = ViewCourtSearchControlsBinding.inflate(layoutInflater, binding.results, false)
         controls.loadingSkeleton.root.setPaddingRelative(0, 0, 0, 0) // đã nằm trong lề của danh sách
         binding.header.tabTitle.setText(R.string.nav_tab_search)
         MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
 
-        val venues = VenueCardAdapter(::onVenueCard).also { venueCards = it }
+        val venues = VenueCardAdapter(::watchFavorite, ::onVenueCard).also { venueCards = it }
         venues.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
         binding.results.adapter = ConcatAdapter(ControlsAdapter(controls.root), venues)
         binding.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -735,11 +744,28 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         val maxValue = ((original.priceMax ?: 200_000).coerceIn(0, 200_000) / 10_000 * 10_000).toFloat()
         sheet.priceRange.setValues(minOf(minValue, maxValue), maxOf(minValue, maxValue))
 
+        var previewJob: kotlinx.coroutines.Job? = null
+        fun preview() {
+            previewJob?.cancel()
+            sheet.apply.setText(R.string.search_show_results)
+            val values = sheet.priceRange.values
+            val draft = original.copy(
+                districtId = district, amenityIds = selectedAmenities.toSet(),
+                priceMin = if (priceChanged) values[0].toLong().takeIf { it > 0 } else original.priceMin,
+                priceMax = if (priceChanged) filterCeiling(values[1]) else original.priceMax,
+                window = selectedDay?.let { BookingSearchWindow(it, start, end) },
+            )
+            previewJob = viewLifecycleOwner.lifecycleScope.launch {
+                val count = viewModel.previewCount(draft)
+                if (count != null) sheet.apply.text = getString(R.string.search_preview_count, count)
+            }
+        }
         fun renderDistrict() {
             sheet.district.text = viewModel.state.value.districts.firstOrNull { it.id == district }?.name
                 ?: getString(R.string.search_filter_all_districts)
         }
         fun renderPrice() {
+            preview()
             val low = if (priceChanged) sheet.priceRange.values[0].toLong() else original.priceMin ?: 0L
             val high = if (priceChanged) sheet.priceRange.values[1].toLong().takeIf { it < 200_000 }
                 else original.priceMax
@@ -753,6 +779,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             sheet.windowError.isVisible = false
         }
         fun renderDays() {
+            preview()
             sheet.days.removeAllViews()
             val today = viewModel.today()
             val noDay = Chip(requireContext()).apply {
@@ -794,6 +821,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.search_filter_district_full)
                     .setSingleChoiceItems(names.toTypedArray(), districts.indexOfFirst { it.id == district } + 1) { picker, which ->
                         district = districts.getOrNull(which - 1)?.id
+                        preview()
                         sheet.district.text = districts.getOrNull(which - 1)?.name ?: names.first()
                         picker.dismiss()
                     }.show()
@@ -813,14 +841,15 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                             isChecked = amenity.id in selectedAmenities
                             setOnCheckedChangeListener { _, checked ->
                                 if (checked) selectedAmenities.add(amenity.id) else selectedAmenities.remove(amenity.id)
+                                preview()
                             }
                         })
                     }
                 }
             }
         }
-        sheet.start.setOnClickListener { chooseTime(start, false) { start = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
-        sheet.end.setOnClickListener { chooseTime(end, true) { end = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
+        sheet.start.setOnClickListener { chooseTime(start, false, selectedDay ?: viewModel.today().plusDays(1), start) { start = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
+        sheet.end.setOnClickListener { chooseTime(end, true, selectedDay ?: viewModel.today().plusDays(1), start) { end = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
         sheet.close.setOnClickListener { dialog.dismiss() }
         sheet.clear.setOnClickListener {
             selectedDay = null
@@ -835,10 +864,14 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         sheet.apply.setOnClickListener {
             val values = sheet.priceRange.values
             val min = if (priceChanged) values[0].toLong().takeIf { it > 0 } else original.priceMin
-            val max = if (priceChanged) values[1].toLong().takeIf { it < 200_000 } else original.priceMax
+            val max = if (priceChanged) filterCeiling(values[1]) else original.priceMax
             val window = selectedDay?.let { BookingSearchWindow(it, start, end) }
             if (viewModel.applyFilters(district, min, max, selectedAmenities.toSet(), window)) dialog.dismiss()
-            else sheet.windowError.isVisible = true
+            else {
+                sheet.windowError.setText(if (min != null && max != null && min > max)
+                    R.string.search_price_invalid else R.string.search_invalid_window)
+                sheet.windowError.isVisible = true
+            }
         }
         dialog.setOnShowListener {
             sheet.root.layoutParams = sheet.root.layoutParams.apply {
@@ -846,7 +879,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             }
             BottomSheetBehavior.from(sheet.root.parent as View).state = BottomSheetBehavior.STATE_EXPANDED
         }
-        dialog.setOnDismissListener { catalogJob.cancel() }
+        dialog.setOnDismissListener { previewJob?.cancel(); catalogJob.cancel() }
         dialog.show()
     }
 
@@ -923,8 +956,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 datePicker.maxDate = today.plusDays(BookingWindow.ADVANCE_DAYS.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
             }.show()
         }
-        view.start.setOnClickListener { chooseTime(start, false) { start = it; render() } }
-        view.end.setOnClickListener { chooseTime(end, true) { end = it; render() } }
+        view.start.setOnClickListener { chooseTime(start, false, day, start) { start = it; render() } }
+        view.end.setOnClickListener { chooseTime(end, true, day, start) { end = it; render() } }
         val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.search_filter_window)
             .setView(view.root).setNegativeButton(R.string.common_cancel, null)
             .setPositiveButton(R.string.search_filter_apply, null).create()
@@ -937,8 +970,12 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         dialog.show()
     }
 
-    private fun chooseTime(current: TimeOfDay, end: Boolean, selected: (TimeOfDay) -> Unit) {
-        val times = (0..(if (end) 48 else 47)).map { TimeOfDay(it * 30) }
+    private fun chooseTime(current: TimeOfDay, end: Boolean, day: LocalDate, start: TimeOfDay, selected: (TimeOfDay) -> Unit) {
+        val times = viewModel.timeChoices(day, start.takeIf { end })
+        if (times.isEmpty()) {
+            android.widget.Toast.makeText(requireContext(), R.string.search_invalid_window, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (end) getString(R.string.search_choose_end, current.format()) else getString(R.string.search_choose_start, current.format()))
             .setSingleChoiceItems(times.map(TimeOfDay::format).toTypedArray(), times.indexOf(current)) { dialog, which ->
@@ -1068,6 +1105,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 binding.results.layoutParams = params
             }
         }
+        val grid = binding.results.layoutManager as? androidx.recyclerview.widget.GridLayoutManager
+        grid?.spanCount = if (map.visible) 1 else resources.getInteger(R.integer.search_grid_span)
         val adapter = venueCards ?: return
         val selected = if (map.visible) map.selectedId else null
         adapter.selectedId = selected
@@ -1088,6 +1127,45 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     private fun onVenueCard(venue: HomeVenue) {
         if (twoPane && viewModel.map.value.visible && venue.position != null) viewModel.selectFromList(venue.id)
         else openVenue(venue)
+    }
+
+    private fun watchFavorite(
+        venue: HomeVenue,
+        button: com.example.booking_app.feature.review.ui.favorite.FavoriteToggleButton,
+    ) = viewLifecycleOwner.lifecycleScope.launch {
+        button.isVisible = true
+        button.isEnabled = false
+        button.setBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
+            button, com.google.android.material.R.attr.colorSurface))
+        viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            searchSession.sessionState.collectLatest { state ->
+                val uid = (state as? com.example.booking_app.core.session.SessionState.SignedIn)?.uid
+                button.isFavorite = false
+                button.isEnabled = false
+                button.setOnClickListener(null)
+                if (uid == null) {
+                    button.isEnabled = state is com.example.booking_app.core.session.SessionState.SignedOut
+                    button.setOnClickListener { authNavigator.openLogin(findNavController()) }
+                } else {
+                    favorites.observeIsFavorite(venue.id).catch { button.isEnabled = false }.collect { selected ->
+                        button.isFavorite = selected
+                        button.isEnabled = true
+                        button.contentDescription = "${button.contentDescription} · ${venue.name}"
+                        button.setOnClickListener {
+                            if (searchSession.currentUid() != uid) return@setOnClickListener
+                            val summary = com.example.booking_app.core.model.VenueSummary(
+                                venue.id, venue.name, venue.photoPath, venue.address)
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                if (favorites.setFavorite(summary, !selected).isFailure && isAdded) {
+                                    android.widget.Toast.makeText(requireContext(), R.string.favorite_sync_failed,
+                                        android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun openVenue(venue: HomeVenue) {
@@ -1306,3 +1384,5 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
     }
 }
+
+internal fun filterCeiling(value: Float): Long? = value.toLong().takeIf { it < 200_000 }

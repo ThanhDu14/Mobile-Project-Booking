@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -161,6 +163,7 @@ class CourtSearchViewModel @Inject constructor(
     private val searchHistory: SearchHistoryRepository,
     private val voice: VoiceInput,
 ) : ViewModel() {
+    private val searchVenues = com.example.booking_app.feature.search.domain.usecase.SearchVenues(repository)
     private val _state = MutableStateFlow(
         CourtSearchUiState(criteria = restoredCriteria(), aiInput = savedState["aiInput"] ?: ""),
     )
@@ -251,7 +254,27 @@ class CourtSearchViewModel @Inject constructor(
         recordSearch()
     }
 
+    fun timeChoices(day: LocalDate, start: TimeOfDay?): List<TimeOfDay> {
+        val instant = now()
+        return (0..48).map { TimeOfDay(it * 30) }.filter { time ->
+            if (start != null) BookingSearchWindow(day, start, time).isBookableAt(instant)
+            else time.minutes <= 1380 && BookingSearchWindow(day, time, time.plusMinutes(60)).isBookableAt(instant)
+        }
+    }
+
+    suspend fun previewCount(criteria: CourtSearchCriteria): Int? {
+        delay(400)
+        return try {
+            repository.count(criteria)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun applyFilters(districtId: String?, min: Long?, max: Long?, amenities: Set<String>, window: BookingSearchWindow?): Boolean {
+        if (min != null && max != null && min > max) return false
         if (window != null && !window.isBookableAt(now())) return false
         change(state.value.criteria.copy(districtId = districtId, priceMin = min, priceMax = max,
             amenityIds = amenities, window = window))
@@ -416,7 +439,8 @@ class CourtSearchViewModel @Inject constructor(
     }
 
     fun loadMore() {
-        _state.update { if (it.shownCount >= it.venues.size) it else it.copy(shownCount = it.shownCount + 20) }
+        _state.update { if (it.shownCount > it.venues.size || (it.complete && it.shownCount == it.venues.size)) it
+            else it.copy(shownCount = it.shownCount + 20) }
     }
 
     fun input(value: String) {
@@ -715,6 +739,7 @@ class CourtSearchViewModel @Inject constructor(
         recommendJob?.cancel()
         reviewJob?.cancel()
         relaxJob?.cancel()
+        val started = clock.elapsedRealtime()
         val generation = ++searchGeneration
         val criteria = state.value.criteria
         val preference = state.value.preference
@@ -727,16 +752,31 @@ class CourtSearchViewModel @Inject constructor(
             if (debounce) delay(300)
             var requestedRecommendations = false
             try {
-                repository.search(criteria, origin).collect { page ->
+                var firstPage = true
+                searchVenues(criteria, origin).collect { page ->
                     if (generation != searchGeneration) return@collect
                     _state.update { it.copy(
                         venues = page.venues, loading = page.venues.isEmpty() && !page.complete,
                         complete = page.complete, capped = page.capped,
                     ) }
+                    if (firstPage && (page.complete || page.venues.isNotEmpty())) {
+                        if (com.example.booking_app.BuildConfig.DEBUG) {
+                            android.util.Log.d("SearchTiming", "firstPageMs=" + (clock.elapsedRealtime() - started))
+                        }
+                        firstPage = false
+                    }
                     if (!requestedRecommendations && preference != null && state.value.preference == preference &&
                         page.venues.isNotEmpty() && (page.venues.size >= 30 || page.complete)) {
                         requestedRecommendations = true
                         recommend(preference, page.venues.take(30).map { it.id }, generation)
+                    }
+                    // Suspend the upstream Firestore flow until another page is actually needed.
+                    // The map and recommendations need candidates beyond the visible list.
+                    if (!page.complete && page.venues.size >= state.value.shownCount &&
+                        (preference == null || requestedRecommendations)) {
+                        combine(state, _map) { ui, map ->
+                            map.visible || ui.shownCount > page.venues.size
+                        }.first { it }
                     }
                 }
                 val done = state.value

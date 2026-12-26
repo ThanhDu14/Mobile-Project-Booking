@@ -129,24 +129,24 @@ Duyệt hồ sơ chạy bằng Edge Function `review-owner-application`: set cus
 |---|---|---|
 | `ownerId` | String | |
 | `name` | String | |
-| `nameKeywords` | Array\<String> | Tiền tố chữ thường, bỏ dấu, dùng cho tìm theo tên (A định nghĩa cách sinh) |
+| `nameKeywords` | Array\<String> | Tiền tố chữ thường, bỏ dấu, dùng cho tìm tên theo [quy ước 020](../../../specs/020-court-search/contracts/keyword-normalization.md), tối đa 60 phần tử |
 | `address`, `districtId` | String | |
 | `location` | GeoPoint | |
 | `geohash` | String | Dùng cho truy vấn "gần tôi" (GeoFire utils) |
 | `openTime`, `closeTime` | String `HHmm` | Có thể mở rộng thành Map theo thứ |
 | `phone` | String | |
-| `amenityIds` | Array\<String> | Lọc bằng `array-contains-any` |
+| `amenityIds` | Array\<String> | Phải đủ tất cả tiện ích đã chọn, lọc trên máy (020 R2) |
 | `photoPaths` | Array\<String> | Bucket `venue-photos`, object `{venueId}/...`. URL công khai ghép từ path |
 | `courtCount` | Int | 🔒 Số court `isActive=true`, server duy trì cùng transaction khi thêm/sửa sân; có thể bằng 0 (quyết định 2026-11-21). Số khai báo trong hồ sơ vẫn ở venueDraft. |
-| `minPricePerHour` 🔒 | Long | Tính lại khi đổi bảng giá, phục vụ lọc/sắp xếp theo giá |
-| `ratingAvg` 🔒, `ratingCount` 🔒 | Double, Int | Cập nhật khi có đánh giá mới |
+| `minPricePerHour` 🔒 | Long? | Luôn có trường. Khi chưa có giá dùng `null`. Hàm `sync-venue-price` cập nhật cùng giao dịch sửa bảng giá |
+| `ratingAvg` 🔒, `ratingCount` 🔒 | Double, Int | Khởi tạo 0.0 và 0, cập nhật khi có đánh giá mới |
 | `acceptsRecurring` | Boolean | Cơ sở có nhận đặt cố định theo tuần không (spec 041). Mặc định `true`, chủ sân bật/tắt ở spec 111 |
 | `status` | String | `ACTIVE`, `HIDDEN` (chủ sân ẩn), `LOCKED` 🔒 (admin khóa) |
 | `hiddenReason` 🔒 | String? | `OWNER_DELETED`: chủ sân đã xóa tài khoản, không ai mở lại được (spec 011). **Chờ D xác nhận** |
 
 **Sân con `courts/{courtId}`:** `name`, `surfaceType` (`WOOD`, `PU`, `MAT`), `isActive`, `sortOrder`.
 
-**Bảng giá `priceRules/{id}`:** `daysOfWeek` (Array\<Int> 1–7), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, VND/giờ, chia hết cho 2.000), `label` (`NORMAL`, `PEAK`, `WEEKEND`). Giá mỗi khung 30 phút = `pricePerHour / 2` (phương án 1.A). Bảng giá áp dụng chung cho mọi sân con của cơ sở. Các rule cùng ngày không được chồng giờ; khung nào không có rule thì không đặt được.
+**Bảng giá `priceRules/{id}`:** `daysOfWeek` (Array\<Int> 1–7 theo ISO, thứ hai là 1), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, VND/giờ, chia hết cho 2.000), `label` (`NORMAL`, `PEAK`, `WEEKEND`). Giá mỗi khung 30 phút = `pricePerHour / 2` (phương án 1.A). Bảng giá áp dụng chung cho mọi sân con của cơ sở. Các rule cùng ngày không được chồng giờ; khung nào không có rule thì không đặt được.
 
 **Tài khoản nhận tiền của cơ sở** · `venues/{venueId}.payoutAccount` là map do chủ sân cập nhật, gồm `bankBin` (chuỗi 6 số), `bankShortName`, `accountNumber` (chuỗi 6–19 số, giữ số 0 đầu) và `accountHolderName` (viết hoa, không dấu). Chỉ dùng dữ liệu thử. Không dùng cho thanh toán thật.
 
@@ -322,10 +322,16 @@ D4 thêm journal server-only `dropInSessions/{sessionId}/notificationCommands/{r
 
 Người dùng tự làm một thao tác (tự hủy đơn, tự hủy đăng ký vãng lai, tự vào hàng chờ) thì không nhận thông báo cho thao tác đó; app hiện kết quả ngay trên màn hình.
 
+### 4.14. Tìm sân (020)
+
+- `users/{uid}/searchHistory/{id}` lưu `keyword`, `districtId`, `priceMin`, `priceMax`, `date`, `startTime`, `endTime`, `amenityIds`, `sort`, `searchedAt`, `createdAt`, `updatedAt`. Giữ nguyên ngày tạo khi tìm lại.
+- `districts/{id}` và `amenities/{id}` là danh mục dùng chung. Ẩn bằng `isActive = false` để giữ tham chiếu cũ. Xem [schema 020](../../../specs/020-court-search/data-model.md).
+
 ## 5. ID tất định
 
 | Document | ID | Lý do |
 |---|---|---|
+| `searchHistory` | `sha256(canonicalKey)[0..20)` | Dùng 20 ký tự hex đầu để tìm lại cùng tổ hợp mà không tạo mục trùng |
 | `slots` | `{courtId}_{yyyyMMdd}_{HHmm}` | Hai người đặt cùng slot tranh chấp đúng một document (constitution III) |
 | `bookings` | `requestId` (UUID) | Bấm nhiều lần không tạo đơn trùng |
 | `reviews` | `bookingId` / `{sessionId}_{uid}` | Mỗi đơn chỉ đánh giá một lần |
@@ -343,11 +349,10 @@ Người phụ trách bổ sung vào `firestore.indexes.json` khi viết `plan.m
 
 | Collection | Trường | Dùng cho |
 |---|---|---|
-| `venues` | `status`, `districtId`, `minPricePerHour` | Tìm theo quận, lọc/sắp xếp giá (02) |
-| `venues` | `status`, `ratingAvg desc` | Sắp xếp theo đánh giá (02) |
-| `venues` | `status`, `nameKeywords` (array-contains) | Tìm theo tên (02) |
+| `venues` | [V1–V12 và pha chưa có giá](../../../specs/020-court-search/research.md#r8-index-cần-tạo) | Lọc ACTIVE theo tên, quận, giá và sắp xếp (020) |
 | `venues` | `geohash` | Gần tôi (02) |
-| `slots` | `venueId`, `date` | Lưới khung giờ (04), lịch tổng hợp (11) |
+| `slots` | `venueId`, `date`, `status` | Lọc giờ trống cho khách và thành viên (020) |
+| `slots` | `venueId`, `date`, `startTime` | Lưới khung giờ (04), lịch tổng hợp (11) |
 | `bookings` | `userId`, `status`, `startAt` | Lịch của tôi (06) |
 | `bookings` | `venueId`, `status`, `startAt` | Duyệt đơn, lịch chủ sân (11) |
 | `bookings` | `status`, `approvalDeadline` | Quét đơn quá hạn duyệt (`booking-timeout`) |
@@ -402,8 +407,10 @@ Ký hiệu: R đọc, C tạo, U sửa, D xóa. "Chủ" = người sở hữu do
 | `districts`, `amenities` | R (khách hoặc đã khởi tạo) | như người chơi | R; ghi | — |
 | `accountDeletions` | Không | Không | Không | Chỉ server (`delete-account`, `delete-account-sweeper`) |
 | `ownerApplications` | C, R của mình; U khi `REJECTED` (nộp lại) | R của mình | R, duyệt qua Edge Function | Ghi 🔒 |
-| `venues`, `courts`, `priceRules` | R khi `ACTIVE` | CRUD cơ sở của mình (trừ 🔒) | R, khóa | Ghi 🔒 |
-| `slots` | R; C/U chỉ trong transaction đặt sân với `holdBy == uid` | C/D `BLOCKED` cho sân của mình | R | Dọn slot hết hạn |
+| `venues`, `courts`, `priceRules` | R cả khách khi cơ sở `ACTIVE` | CRUD cơ sở của mình (trừ 🔒) | R, khóa | Ghi 🔒 |
+| `districts`, `amenities` | R cho khách và tài khoản đã khởi tạo | R | R/C/U, cấm xóa | — |
+| `searchHistory` | Chỉ chủ tài khoản CRUD, cấm khách | Chỉ của mình | Chỉ của mình | Dọn khi xóa tài khoản |
+| `slots` | R kể cả khách; C/U chỉ trong transaction đặt sân với `holdBy == uid` | C/D `BLOCKED` cho sân của mình | R | Dọn slot hết hạn |
 | `bookings` | C `HOLD` của mình, R của mình, hủy qua Edge Function | R đơn sân mình, U duyệt/từ chối, check-in qua `checkin-booking` | R | Tính tiền, `EXPIRED`, `COMPLETED`, `NO_SHOW` |
 | `recurringGroups` | R của mình | R nhóm thuộc sân mình | R | Ghi toàn bộ |
 | `venues/*/vouchers`, `systemVouchers` | R voucher đang hiệu lực | CRUD voucher sân mình (qua Edge Function kiểm tra mã trùng) | CRUD `systemVouchers` | Ghi `usedCount`, `redemptions` |
@@ -479,7 +486,7 @@ Mỗi dòng trên cần ít nhất một test Emulator "được phép" và mộ
 | 3 | ~~Chính sách hủy cụ thể~~ Đã chốt 12/10: Mốc 4 giờ cố định; hủy sớm hoàn 100%; hủy trễ mất cọc hoặc phạt 30% tiền trả đủ (hoàn 70%); quá giờ chuyển `NO_SHOW` khóa review (thỏa thuận 5.A) | B |
 | 4 | "Sân yêu thích" và "sân đang theo dõi" có là một không? | C, D |
 | 5 | ~~Có bật gói Blaze không?~~ Đã chốt 05/10: không dùng Blaze; Storage và Functions chuyển sang Supabase | Cả nhóm |
-| 6 | Tìm theo tên bằng `nameKeywords` hay dùng dịch vụ tìm kiếm ngoài? | A |
+| 6 | Đã chốt 19/10 dùng `nameKeywords` (020 R6). | A |
 
 ## Quyết định mở thêm cơ sở — 2026-11-20
 

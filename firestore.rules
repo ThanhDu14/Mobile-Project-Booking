@@ -326,7 +326,13 @@ service cloud.firestore {
       allow read: if isAdmin() || (resource.data.status == 'ACTIVE')
                   || (isApprovedOwner() && resource.data.ownerId == request.auth.uid);
       allow create: if false; // Initial/additional venues are created only by trusted server review.
-      allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['courtCount', 'minPricePerHour', 'declaredCourtCount'])
+      function validVenueKeywords() {
+        return (!('nameKeywords' in resource.data) && !('nameKeywords' in request.resource.data))
+            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'nameKeywords'])
+            || (request.resource.data.nameKeywords is list && request.resource.data.nameKeywords.size() <= 60);
+      }
+      allow update: if validVenueKeywords()
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['courtCount', 'minPricePerHour', 'declaredCourtCount'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
                         || (resource.data.status != 'LOCKED' && request.resource.data.status != 'LOCKED'))
                     && (isAdmin() || (ownsVenue(venueId)

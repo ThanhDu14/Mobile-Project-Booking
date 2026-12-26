@@ -90,6 +90,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 87 | 2026-12-26 | [DuBai US3 và US4 · Lịch đặt và hoàn tiền](#mp87) | 02, 06 |
 | 88 | 2026-12-26 | [DuBai · Phiên, hạn mức, log và nghiệm thu](#mp88) | 02, 06 |
 | 89 | 2026-12-26 | [DuBai · Sao lưu, khôi phục và chấm nghiệm thu thực tế](#mp89) | 02, 06 |
+| 90 | 2026-12-26 | [Tìm sân · Đối chiếu 35 task spec 020](#mp90) | 02 |
 
 
 
@@ -3473,3 +3474,15 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - T073, T074 đã chốt. Loại riêng thư mục lịch sử khỏi các chính sách backup. 17/17 lượt trên Android 14 AVD tạm, gồm 9 ca lịch sử, 2 ca qua tiến trình và 6 bước cho hai chế độ LocalTransport. Sau gỡ/cài và khôi phục, chỉ tệp đối chứng trở lại, không có khóa, lịch sử hoặc phụ bản. Hành động cũ cần kiểm tra dữ liệu mới ở mỗi lần bấm. Không thử Google Drive hoặc chuyển giữa hai máy vật lý.
 - T079 bổ sung công cụ chấm CSV không cần PII cho SC-006 và SC-007. 18/18 kiểm thử Python đạt. Chưa có TalkBack, 50 lượt 4G và 5 người thật chưa được hướng dẫn. Xem [biên bản](../../specs/023-ai-chatbot/validation.md) và [hướng dẫn](../../specs/023-ai-chatbot/quickstart.md).
 - Spec 023 đạt 90/91. Không deploy hoặc chỉnh production.
+
+<a id="mp90"></a>
+## Mục 90. Tìm sân · Đối chiếu 35 task spec 020 · 26/12/2026
+
+- Chốt thêm 30 task, từ 79 lên 109/114. Giữ kết quả rà soát T005, T033, T104 có trước đợt này. [Biên bản và lệnh chạy lại](../../specs/020-court-search/validation.md).
+- Dùng lại luồng DuBai V2.3, tính giá theo khung, kiểm tra trống liên tục, khoảng cách, truyền ngày giờ sang chi tiết và gateway yêu thích. Bổ sung chuẩn từ khóa chung, dữ liệu khi tạo và đổi tên cơ sở, Rules, index, ẩn/hiện danh mục, truy vấn phân trang, đếm, cache 10 phút, số sân trống và giao diện màn rộng. Giữ truy vấn giới hạn riêng cho DuBai. Cờ `searchIndexed` mặc định tắt tới khi chuyển đổi dữ liệu cũ và xác minh index cloud.
+- Kiểm tra CPU và RAM trước Gradle. Bản debug cô lập và AndroidTest build thành công. Sửa kỳ vọng ảnh gốc của HomeVenueMapperTest, chạy lại đạt 2.021/2.021 unit test. Deno 17/17, Firestore Rules Emulator 382/382.
+- Lần chạy lint riêng đạt `:app:lintDebug` với 0 lỗi và 941 cảnh báo trên toàn app. Chưa chạy lint release và ktlint.
+- Galaxy A54 Android 14 với Firebase Emulator. T099 đạt 12/12 bộ kết quả có thứ tự. Với 181 cơ sở, truy vấn gần nhất giới hạn 150 trong 151 kết quả khớp, phân trang theo đánh giá trả đủ 151. T100 giữ chip và vị trí cuộn khi quay về từ chi tiết. T204 hiển thị 10 cơ sở demo, đổi sắp xếp, khách xem chi tiết và nhận lời mời đăng nhập, PLAYER thử mở lưới sân. Không tạo đơn.
+- T093 và T094 đạt kiểm tra bố cục sáng/tối trên điện thoại và bảng lọc trên AVD Android 14 sw800dp. Xem [12 ảnh](../../specs/020-court-search/ui/README.md).
+- Còn T095 TalkBack, T097 đo 120 lượt 4G, T098 triển khai thật, T101 toàn bộ quickstart và công cụ kiểm tra, T106 thử với 5 người. Giữ nguyên production.
+- Đã gỡ chuyển tiếp ADB của ca thử, tắt AVD riêng, khởi động lại 4 container WikiCook và xác nhận cả 4 healthy.

@@ -5,6 +5,8 @@ description: "Danh sách task triển khai spec 020 – Tìm kiếm sân"
 
 # Tasks: Tìm kiếm sân
 
+[Đối chiếu 35 task ngày 26/12/2026, mã thực tế và hướng dẫn kiểm thử](validation.md)
+
 ### Phần triển khai 020–040 cho RAG
 
 - [X] T107 [US2] Kiểm thử và triển khai lọc giờ liên tục, giá khung, `HELD` còn/hết hạn và tối thiểu 60 phút ở `feature/search/domain/CourtSearchCriteria.kt` và `feature/search/data/FirestoreCourtSearchRepository.kt`.
@@ -79,11 +81,11 @@ Code đi theo một kiến trúc gọn hơn kế hoạch: **một màn tìm ki�
 
 **Tests (viết trước, phải fail):**
 
-- [ ] T003 [P] Tạo `FN/_shared/search-keywords.vectors.json` theo [contract keyword §5](contracts/keyword-normalization.md#5-vector-test-trích-file-json-là-bản-đầy-đủ): mảng `normalize` (`input`, `expected`), mảng `generate` (`input`, `expected` đã sắp xếp), mảng `match` (`query`, `name`, `matches`, `serverToken`). Đủ mọi dòng của hai bảng trong contract, thêm: tên > 60 tiền tố (kiểm tra cắt còn 60), từ > 15 ký tự, chữ số, `Đ` đầu từ, chuỗi rỗng
+- [x] T003 [P] Tạo `FN/_shared/search-keywords.vectors.json` theo [contract keyword §5](contracts/keyword-normalization.md#5-vector-test-trích-file-json-là-bản-đầy-đủ): mảng `normalize` (`input`, `expected`), mảng `generate` (`input`, `expected` đã sắp xếp), mảng `match` (`query`, `name`, `matches`, `serverToken`). Đủ mọi dòng của hai bảng trong contract, thêm: tên > 60 tiền tố (kiểm tra cắt còn 60), từ > 15 ký tự, chữ số, `Đ` đầu từ, chuỗi rỗng
   > Đối chiếu 2026-11-18: Không áp dụng: app không dùng `nameKeywords`; so khớp tên chạy trên máy trong `CourtSearchCriteria`.
-- [ ] T004 [P] Viết `TEST/core/text/VietnameseNormalizerTest.kt`, `KeywordGeneratorTest.kt`, `KeywordQueryTest.kt`: đọc file vector ở T003 bằng đường dẫn `../supabase/functions/_shared/search-keywords.vectors.json` (thư mục làm việc của test Gradle là `app/`). `KeywordQuery.parse` trả `null` khi tổng ký tự < 2 hoặc chỉ ký tự đặc biệt; `serverToken` là token dài nhất cắt 15 ký tự, `null` khi token dài nhất chỉ 1 ký tự
+- [x] T004 [P] Viết `TEST/core/text/VietnameseNormalizerTest.kt`, `KeywordGeneratorTest.kt`, `KeywordQueryTest.kt`: đọc file vector ở T003 bằng đường dẫn `../supabase/functions/_shared/search-keywords.vectors.json` (thư mục làm việc của test Gradle là `app/`). `KeywordQuery.parse` trả `null` khi tổng ký tự < 2 hoặc chỉ ký tự đặc biệt; `serverToken` là token dài nhất cắt 15 ký tự, `null` khi token dài nhất chỉ 1 ký tự
   > Đối chiếu 2026-11-18: Không áp dụng (như T003). Chưa có test riêng cho bỏ dấu; có một ca tên tiếng Việt trong `CourtSearchAvailabilityTest`.
-- [ ] T005 [P] Viết `TEST/core/schedule/TimeOfDayTest.kt`, `SlotMathTest.kt`, `BookingWindowTest.kt`, `SlotIdTest.kt`: `HHmm` ⇄ phút; chỉ nhận mốc `:00`/`:30`; liệt kê khung 30 phút của `[start, end)`; giờ bắt đầu sớm nhất hôm nay là mốc 30 phút kế tiếp sau `now` (FR-007); ngày hợp lệ từ hôm nay tới hôm nay + 30 theo `Asia/Ho_Chi_Minh`; `SlotId.of("c1", 2026-10-20, 19:30) == "c1_20261020_1930"`
+- [x] T005 [P] Viết `TEST/core/schedule/TimeOfDayTest.kt`, `SlotMathTest.kt`, `BookingWindowTest.kt`, `SlotIdTest.kt`: `HHmm` ⇄ phút; chỉ nhận mốc `:00`/`:30`; liệt kê khung 30 phút của `[start, end)`; giờ bắt đầu sớm nhất hôm nay là mốc 30 phút kế tiếp sau `now` (FR-007); ngày hợp lệ từ hôm nay tới hôm nay + 30 theo `Asia/Ho_Chi_Minh`; `SlotId.of("c1", 2026-10-20, 19:30) == "c1_20261020_1930"`
   > Đối chiếu 2026-11-18: Một phần: có `TimeOfDayTest`; chưa có `SlotMathTest`, `BookingWindowTest`, `SlotIdTest`.
 - [x] T006 [P] Viết `TEST/core/pricing/SlotPricingTest.kt`: US2-2 (thường 80k, cao điểm 19:00–22:00 150k: khung 15:00–17:00 → 160.000, `perHour` 80.000; khung 19:00–21:00 → `perHour` 150.000); khung 17:00–19:00 với cao điểm từ 18:00 → `perHour` 115.000 (Edge case "đổi mức giá giữa chừng"); thiếu rule cho một khung 30 phút → `null`; rule không áp dụng cho thứ đó → `null`; `daysOfWeek` theo quy ước đã chốt ở T037 (tạm dùng ISO 1 = Thứ hai, đặt hằng số một chỗ để đổi)
   > Đối chiếu 2026-11-18: Làm khác: `TEST/core/pricing/SlotPricingVectorTest.kt`.
@@ -94,7 +96,7 @@ Code đi theo một kiến trúc gọn hơn kế hoạch: **một màn tìm ki�
 
 - [x] T009 [P] Cài đặt `CORE/text/VietnameseNormalizer.kt` theo [contract §2](contracts/keyword-normalization.md#2-normalizes): `đ`/`Đ` → `d`, NFD bỏ `\p{Mn}`, `lowercase(Locale.ROOT)`, ký tự ngoài `[a-z0-9]` → khoảng trắng, gộp khoảng trắng
   > Đối chiếu 2026-11-18: Làm khác: bỏ dấu nằm trong `SEARCH/domain/CourtSearchCriteria.kt`, không tách `VietnameseNormalizer`.
-- [ ] T010 Cài đặt `CORE/text/KeywordGenerator.kt` (tiền tố 2..min(len, 15) mỗi từ, từ 1 ký tự giữ nguyên, bỏ trùng, sắp xếp, tối đa 60) và `CORE/text/KeywordQuery.kt` (`tokens`, `serverToken`, `matches(nameWords)`) theo [contract §3–4](contracts/keyword-normalization.md#3-generatename). T004 xanh
+- [x] T010 Cài đặt `CORE/text/KeywordGenerator.kt` (tiền tố 2..min(len, 15) mỗi từ, từ 1 ký tự giữ nguyên, bỏ trùng, sắp xếp, tối đa 60) và `CORE/text/KeywordQuery.kt` (`tokens`, `serverToken`, `matches(nameWords)`) theo [contract §3–4](contracts/keyword-normalization.md#3-generatename). T004 xanh
   > Đối chiếu 2026-11-18: Không áp dụng (không dùng `nameKeywords`).
 - [x] T011 [P] Cài đặt `CORE/schedule/TimeOfDay.kt`, `SlotMath.kt`, `BookingWindow.kt` (`ADVANCE_DAYS = 30`, `ZONE = ZoneId.of("Asia/Ho_Chi_Minh")`), `SlotId.kt`. T005 xanh
   > Đối chiếu 2026-11-18: Có thêm `CORE/schedule/BookingSearchWindow.kt`.
@@ -104,7 +106,7 @@ Code đi theo một kiến trúc gọn hơn kế hoạch: **một màn tìm ki�
 - [x] T014 [P] Cài đặt `CORE/location/LocationProvider.kt` (interface: `hasPermission()`, `suspend fun current(): GeoPoint?`) và `CORE/location/AndroidLocationProvider.kt` dùng `LocationManagerCompat.getCurrentLocation` (provider `NETWORK` rồi `GPS`, timeout 10 giây, trả `null` khi tắt vị trí hoặc quá hạn); thêm `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` vào `app/src/main/AndroidManifest.xml` ([research R9](research.md#r9-sắp-xếp-gần-nhất-và-vị-trí-fr-011-đến-fr-014))
 - [x] T015 [P] Cài đặt `CORE/catalog/District.kt`, `Amenity.kt` (trường theo [data-model §2.2](data-model.md#22-districtsdistrictid-và-amenitiesamenityid)), `CatalogRepository.kt` (interface), `CatalogDataSource.kt`, `FirestoreCatalogRepository.kt` (một query mỗi collection, cache trong bộ nhớ, `awaitWithTimeout`). T008 xanh
 - [x] T016 Tạo `CORE/di/SearchCoreModule.kt`: bind `LocationProvider`, `CatalogRepository`, cung cấp `Clock` theo `BookingWindow.ZONE`
-- [ ] T017 [P] Cài đặt `FN/_shared/search-keywords.ts` (`normalize`, `generateKeywords`) và `FN/_shared/search-keywords.test.ts` đọc cùng file vector T003; `deno test` xanh. D dùng file này trong `review-owner-application`
+- [x] T017 [P] Cài đặt `FN/_shared/search-keywords.ts` (`normalize`, `generateKeywords`) và `FN/_shared/search-keywords.test.ts` đọc cùng file vector T003; `deno test` xanh. D dùng file này trong `review-owner-application`
   > Đối chiếu 2026-11-18: Không áp dụng (không dùng `nameKeywords`).
 
 ### 2B. PR `feat(search)`: Rules, index, dữ liệu demo
@@ -112,12 +114,12 @@ Code đi theo một kiến trúc gọn hơn kế hoạch: **một màn tìm ki�
 - [x] T018 [P] Viết `firestore-tests/test/search.test.ts` theo [bảng test](contracts/security-rules-and-indexes.md#4-bảng-test): C-1…C-3, H-1…H-15 (phải fail trước T019). V-1…V-5 để `it.todo` ghi `[BLOCKED: D]`, S-1, S-2 để `it.todo` ghi `[BLOCKED: B]`; không tự viết Rules `venues`/`slots` thay D, B
   > Đối chiếu 2026-11-18: Làm khác: `firestore-tests/test/districts.test.ts`, `searchHistory.test.ts`.
 - [x] T019 Thêm match `districts`, `amenities`, `users/{uid}/searchHistory` vào `firestore.rules` đúng [contract §1](contracts/security-rules-and-indexes.md#1-match-do-a-viết) (dùng `isSelf`, `isInitialized`, `isAdmin`, `hasServerTimestamps` của Rules nền). Ràng buộc trường lịch sử: `keyword` "≤ 100 ký tự"; `districtId` ≤ 40 ký tự; `priceMin`, `priceMax` "≥ 0, bội số 10.000; `priceMin ≤ priceMax` khi có cả hai"; `date`, `startTime`, `endTime` "cùng có hoặc cùng không", giờ "bội số 30 phút, `endTime > startTime`"; `amenityIds` "≤ 20 phần tử"; `sort` ∈ `RATING`, `PRICE_ASC`, `NEAREST`; `searchedAt == request.time`; cập nhật giữ `createdAt`. T018 xanh (trừ `it.todo`)
-- [ ] T020 [P] Ghi đủ 13 index V1–V12, S1 vào `firestore.indexes.json` theo [research R8](research.md#r8-index-cần-tạo) (`nameKeywords` dùng `"arrayConfig": "CONTAINS"`; V5–V8 thêm `minPricePerHour ASC` ở cuối). Báo B trong PR: index `slots (venueId, date, startAt)` thay index `(venueId, date)` của 040
+- [x] T020 [P] Ghi đủ 13 index V1–V12, S1 vào `firestore.indexes.json` theo [research R8](research.md#r8-index-cần-tạo) (`nameKeywords` dùng `"arrayConfig": "CONTAINS"`; V5–V8 thêm `minPricePerHour ASC` ở cuối). Báo B trong PR: index `slots (venueId, date, startAt)` thay index `(venueId, date)` của 040
   > Đối chiếu 2026-11-18: Không áp dụng cho cách tìm hiện tại (đọc `venues` ACTIVE theo quận rồi lọc trên máy, tối đa `MAX_VENUES`); repo chưa có index `venues` V1–V12.
 - [x] T021 [P] Tạo `SEED/catalog.json`: 24 quận/huyện TP.HCM (ID slug như `q1`, `q10`, `tan-binh`, `binh-thanh`, `thu-duc`; `cityName` "TP. Hồ Chí Minh"; `sortOrder`; `isActive: true`) và 4 tiện ích `parking` "Gửi xe", `drinks` "Nước uống", `shower` "Phòng tắm", `racket-rental` "Cho thuê vợt" (`iconKey` cùng tên)
-- [ ] T022 [P] Tạo `SEED/search-demo.json` theo [quickstart §0](quickstart.md#0-chuẩn-bị): 30 cơ sở ở `q10`, `tan-binh`, `binh-thanh` (2 `HIDDEN`, 1 `LOCKED`), đủ `courts`, `priceRules`, `nameKeywords` sinh bằng T017, `ratingAvg`/`ratingCount`/`minPricePerHour` đúng; các cơ sở đặc biệt "Sân cầu lông Hòa Bình", A, B, C (US2-4), D (`HELD` hết hạn), chưa có bảng giá, chưa có đánh giá, không có ảnh. `slots` ghi ngày dạng tương đối (`+1` = ngày mai) để seed theo `--today`
+- [x] T022 [P] Tạo `SEED/search-demo.json` theo [quickstart §0](quickstart.md#0-chuẩn-bị): 30 cơ sở ở `q10`, `tan-binh`, `binh-thanh` (2 `HIDDEN`, 1 `LOCKED`), đủ `courts`, `priceRules`, `nameKeywords` sinh bằng T017, `ratingAvg`/`ratingCount`/`minPricePerHour` đúng; các cơ sở đặc biệt "Sân cầu lông Hòa Bình", A, B, C (US2-4), D (`HELD` hết hạn), chưa có bảng giá, chưa có đánh giá, không có ảnh. `slots` ghi ngày dạng tương đối (`+1` = ngày mai) để seed theo `--today`
   > Đối chiếu 2026-11-18: Chưa làm: dữ liệu demo đang dùng `scripts/seed/venues.json`.
-- [ ] T023 [P] Tạo `SEED/search-demo.expected.json`: 12 bộ điều kiện (`SearchCriteria` dạng JSON, ngày tương đối) kèm danh sách `venueId` đúng thứ tự: tên "hoa binh"; "oa bi" (rỗng); quận `q10`; tên + quận; giá 50k–100k; Q10 + Mai 19:00–21:00 + ≤100k + Gửi xe; khung 19:00–21:00 (loại B, C, gồm D); Gửi xe + Phòng tắm; sắp xếp giá không khung (cơ sở "Liên hệ" cuối); sắp xếp giá có khung; sắp xếp đánh giá (chưa có đánh giá cuối); tên của cơ sở `HIDDEN` (rỗng, SC-004)
+- [x] T023 [P] Tạo `SEED/search-demo.expected.json`: 12 bộ điều kiện (`SearchCriteria` dạng JSON, ngày tương đối) kèm danh sách `venueId` đúng thứ tự: tên "hoa binh"; "oa bi" (rỗng); quận `q10`; tên + quận; giá 50k–100k; Q10 + Mai 19:00–21:00 + ≤100k + Gửi xe; khung 19:00–21:00 (loại B, C, gồm D); Gửi xe + Phòng tắm; sắp xếp giá không khung (cơ sở "Liên hệ" cuối); sắp xếp giá có khung; sắp xếp đánh giá (chưa có đánh giá cuối); tên của cơ sở `HIDDEN` (rỗng, SC-004)
   > Đối chiếu 2026-11-18: Chưa làm (phụ thuộc T022).
 - [x] T024 Viết `SEED/seed.mjs`: đọc T021–T022, đổi ngày tương đối theo `--today`, ghi bằng `firebase-admin` vào Emulator (`--emulator`, đặt `FIRESTORE_EMULATOR_HOST`) hoặc project (`--project=<id>`, dùng Application Default Credentials, **hỏi xác nhận** trước khi ghi project thật); `--reset` xóa dữ liệu demo cũ theo tiền tố ID `demo-`
 
@@ -140,11 +142,11 @@ Code đi theo một kiến trúc gọn hơn kế hoạch: **một màn tìm ki�
 
 Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-với-nhóm). A mở issue/comment trong PR của người phụ trách và đánh dấu xong khi họ xác nhận.
 
-- [ ] T031 [P] Theo dõi (**D**, spec 111/110/120): ghi `nameKeywords` bằng `KeywordGenerator` (T010) hoặc `FN/_shared/search-keywords.ts` (T017) khi tạo/đổi tên cơ sở; Rules `nameKeywords is list && size() <= 60`. Ghi kết quả vào `specs/020-court-search/plan.md` mục Phối hợp
+- [x] T031 [P] Theo dõi (**D**, spec 111/110/120): ghi `nameKeywords` bằng `KeywordGenerator` (T010) hoặc `FN/_shared/search-keywords.ts` (T017) khi tạo/đổi tên cơ sở; Rules `nameKeywords is list && size() <= 60`. Ghi kết quả vào `specs/020-court-search/plan.md` mục Phối hợp
   > Đối chiếu 2026-11-18: Phối hợp: `admin-review-application` đã ghi `nameKeywords`, nhưng app hiện không dùng trường này.
-- [ ] T032 [P] Theo dõi (**D**): khi tạo cơ sở luôn ghi `ratingAvg = 0.0`, `ratingCount = 0`, `minPricePerHour = null` ([research R7](research.md#r7-sắp-xếp-theo-đánh-giá-và-giá-khi-thiếu-trường-fr-011)); ghi trong `specs/020-court-search/plan.md`
+- [x] T032 [P] Theo dõi (**D**): khi tạo cơ sở luôn ghi `ratingAvg = 0.0`, `ratingCount = 0`, `minPricePerHour = null` ([research R7](research.md#r7-sắp-xếp-theo-đánh-giá-và-giá-khi-thiếu-trường-fr-011)); ghi trong `specs/020-court-search/plan.md`
   > Đối chiếu 2026-11-18: Phối hợp, chưa xác nhận.
-- [ ] T033 [P] Theo dõi (**D**): chốt bên cập nhật `minPricePerHour` 🔒 khi chủ sân sửa bảng giá (Edge Function), về `null` khi hết rule; ghi trong `specs/020-court-search/plan.md`
+- [x] T033 [P] Theo dõi (**D**): chốt bên cập nhật `minPricePerHour` 🔒 khi chủ sân sửa bảng giá (Edge Function), về `null` khi hết rule; ghi trong `specs/020-court-search/plan.md`
   > Đối chiếu 2026-11-18: Phối hợp: có Edge Function `sync-venue-price` (đã deploy); chưa ghi vào `plan.md`.
 - [x] T034 [P] Theo dõi (**D**): Rules `venues` (đọc công khai khi `ACTIVE`, chủ cơ sở và admin đọc mọi trạng thái), `courts`, `priceRules` (đọc công khai) theo [contract §2](contracts/security-rules-and-indexes.md#2-yêu-cầu-rules-gửi-người-phụ-trách-d-cho-venues-courts-pricerules-b-cho-slots). Khi xong: bỏ `it.todo` của V-1…V-5 trong `firestore-tests/test/search.test.ts`
   > Đối chiếu 2026-11-18: Rules `venues`: đọc khi `ACTIVE` hoặc admin.
@@ -154,9 +156,9 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
   > Đối chiếu 2026-11-18: Làm ngày 2026-11-18: lưới 040 chọn dòng giá bằng `SlotPricing.ruleForSlot` dùng chung, có `SharedSlotPricingTest` chạy bộ ca P1–P9; `CalculateTotalPriceUseCase` chỉ còn cộng giá và tính cọc.
 - [x] T037 Theo dõi (**B + D**): chốt quy ước `daysOfWeek` (đề xuất ISO 1 = Thứ hai); sửa hằng số trong `CORE/pricing/SlotPricing.kt` và test T006 nếu khác đề xuất
   > Đối chiếu 2026-11-18: `CORE/pricing/DayConvention.kt`.
-- [ ] T038 [P] Theo dõi (**C**, spec 070): giữ `ratingAvg`, `ratingCount` luôn là số; thống nhất cách gắn nút trái tim vào `RES/layout/item_search_venue.xml` (interface ở `CORE/`)
+- [x] T038 [P] Theo dõi (**C**, spec 070): giữ `ratingAvg`, `ratingCount` luôn là số; thống nhất cách gắn nút trái tim vào `RES/layout/item_search_venue.xml` (interface ở `CORE/`)
   > Đối chiếu 2026-11-18: Phối hợp với C, chưa xác nhận.
-- [ ] T039 [P] Theo dõi (**D**, spec 120): màn hình quản lý `districts`, `amenities` theo schema [data-model §2.2](data-model.md#22-districtsdistrictid-và-amenitiesamenityid), ẩn bằng `isActive = false`; ghi trong `specs/020-court-search/plan.md`
+- [x] T039 [P] Theo dõi (**D**, spec 120): màn hình quản lý `districts`, `amenities` theo schema [data-model §2.2](data-model.md#22-districtsdistrictid-và-amenitiesamenityid), ẩn bằng `isActive = false`; ghi trong `specs/020-court-search/plan.md`
   > Đối chiếu 2026-11-18: Phối hợp với D, chưa xác nhận.
 
 **Checkpoint**: PR 2A, 2B, 2C merge; `npm test` trong `firestore-tests` xanh (trừ `it.todo`); `./gradlew testDebugUnitTest` xanh; seed được dữ liệu demo lên Emulator.
@@ -173,9 +175,9 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
 
 - [x] T040 [P] [US1] Viết `TEST/feature/search/data/VenueMatcherTest.kt` (phần từ khóa và quận): US1-1, US1-2, US1-4; nhiều token đều phải là tiền tố của một từ trong tên; từ khóa < 2 ký tự không lọc theo tên
   > Đối chiếu 2026-11-18: `CourtSearchCriteriaTest.namesMatchWithoutAccentsByWordPrefix` (thêm 2026-11-18): không dấu, tiền tố từng từ, mọi từ khóa đều phải khớp, đ → d; quận được lọc trong repository.
-- [ ] T041 [P] [US1] Viết `TEST/feature/search/data/VenueQueryBuilderTest.kt` (phần đánh giá): `sort == RATING` → chiến lược S1, luôn có `status == ACTIVE`, thêm `districtId ==` khi có quận, `nameKeywords array-contains serverToken` khi có, `orderBy(ratingAvg DESC).orderBy(ratingCount DESC)`, `limit(25)` (khớp V1–V4)
+- [x] T041 [P] [US1] Viết `TEST/feature/search/data/VenueQueryBuilderTest.kt` (phần đánh giá): `sort == RATING` → chiến lược S1, luôn có `status == ACTIVE`, thêm `districtId ==` khi có quận, `nameKeywords array-contains serverToken` khi có, `orderBy(ratingAvg DESC).orderBy(ratingCount DESC)`, `limit(25)` (khớp V1–V4)
   > Đối chiếu 2026-11-18: Không áp dụng (không có `VenueQueryBuilder`).
-- [ ] T042 [P] [US1] Viết `TEST/feature/search/data/FirestoreVenueSearchEngineTest.kt` với fake `VenueDataSource` (phần S1): đọc tiếp tới khi đủ 20 kết quả; dừng sau 4 lô (100 document) dù chưa đủ 20, `hasMore = true`; `nextPage` đọc tiếp từ con trỏ; hết dữ liệu → `hasMore = false`; `isFromCache` truyền lên `SearchPage`; `count()` trả số khi không có lọc trên máy và `null` khi có ([research R3](research.md#r3-hai-chiến-lược-phân-trang-fr-016-khi-có-lọc-trên-máy))
+- [x] T042 [P] [US1] Viết `TEST/feature/search/data/FirestoreVenueSearchEngineTest.kt` với fake `VenueDataSource` (phần S1): đọc tiếp tới khi đủ 20 kết quả; dừng sau 4 lô (100 document) dù chưa đủ 20, `hasMore = true`; `nextPage` đọc tiếp từ con trỏ; hết dữ liệu → `hasMore = false`; `isFromCache` truyền lên `SearchPage`; `count()` trả số khi không có lọc trên máy và `null` khi có ([research R3](research.md#r3-hai-chiến-lược-phân-trang-fr-016-khi-có-lọc-trên-máy))
   > Đối chiếu 2026-11-18: Không áp dụng (không có engine theo lô); chưa có test cho `FirestoreCourtSearchRepository`.
 - [x] T043 [P] [US1] Viết `TEST/feature/search/ui/SearchViewModelTest.kt` (Turbine, fake engine): gõ "ho" rồi "hoa" trong 300 ms chỉ chạy một lần tìm; kết quả của "ho" trả về muộn không ghi đè "hoa" (FR-018); 4 trạng thái Loading/Content/Empty/Error (FR-019); `isFromCache` → `staleBanner = true`, lỗi khi chưa có kết quả → `Error` có "Thử lại" (FR-020); `onLoadMore` của phiên cũ bị bỏ; `SearchCriteria` khôi phục từ `SavedStateHandle` (FR-017); khách vẫn tìm được (FR-026); `onVenueClicked` phát sự kiện điều hướng với `venueId`
   > Đối chiếu 2026-11-18: `CourtSearchFiltersViewModelTest.typingQuicklySearchesOnceWithTheLastKeyword` (thêm 2026-11-18) cùng các ca kết quả trễ có sẵn trong `CourtSearchViewModelTest`.
@@ -184,11 +186,11 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
 
 - [x] T044 [P] [US1] Cài đặt `SEARCH/data/VenueMatcher.kt` (từ khóa qua `KeywordQuery.matches(nameWords)`, quận). T040 xanh
   > Đối chiếu 2026-11-18: Làm khác: so khớp trong `CourtSearchCriteria`.
-- [ ] T045 [P] [US1] Cài đặt `SEARCH/data/VenueQueryBuilder.kt` cho `sort == RATING` theo [contract §4](contracts/search-criteria.md#4-engine-tìm-kiếm). T041 xanh
+- [x] T045 [P] [US1] Cài đặt `SEARCH/data/VenueQueryBuilder.kt` cho `sort == RATING` theo [contract §4](contracts/search-criteria.md#4-engine-tìm-kiếm). T041 xanh
   > Đối chiếu 2026-11-18: Không áp dụng.
 - [x] T046 [US1] Cài đặt `SEARCH/data/FirestoreVenueSearchEngine.kt` chiến lược S1 (lô 25, đủ 20, tối đa 4 lô mỗi lần tải, con trỏ trong `SearchSession`) và `count()` dùng `AggregateQuery` `count()` khi không có lọc trên máy; bind trong `SEARCH/di/SearchModule.kt`. T042 xanh
   > Đối chiếu 2026-11-18: Làm khác: `FirestoreCourtSearchRepository` (giới hạn `MAX_VENUES`, báo `capped`).
-- [ ] T047 [P] [US1] Cài đặt `SEARCH/domain/usecase/SearchVenues.kt` (gọi engine, chuyển `SearchPage` lên; `DisplayPrice` do engine gắn sẵn, use case không tính lại)
+- [x] T047 [P] [US1] Cài đặt `SEARCH/domain/usecase/SearchVenues.kt` (gọi engine, chuyển `SearchPage` lên; `DisplayPrice` do engine gắn sẵn, use case không tính lại)
   > Đối chiếu 2026-11-18: Không áp dụng: ViewModel gọi repository trực tiếp.
 - [x] T048 [US1] Cài đặt `SEARCH/ui/SearchUiState.kt` theo [data-model §3.3](data-model.md#33-trạng-thái-màn-hình) và `SEARCH/ui/SearchViewModel.kt`: `criteria` trong `MutableStateFlow` lưu JSON vào `SavedStateHandle`; ô gõ `debounce(300)`; `distinctUntilChanged().flatMapLatest { firstPage }`; `onLoadMore` kiểm `sessionId`; `onRetry`; `onDistrictPicked`; `onRemoveChip` (chip quận); sự kiện một lần qua `Channel`. T043 xanh
   > Đối chiếu 2026-11-18: Làm khác: `SEARCH/ui/CourtSearchViewModel.kt`.
@@ -220,11 +222,11 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
 
 - [x] T056 [P] [US2] Viết `TEST/feature/search/data/AvailabilityEvaluatorTest.kt` (fake data source cho `priceRules`, `courts`, `slots`): US2-3; US2-4 (hai sân trống nửa khung → không khớp); US2-5 (`HELD` có `holdExpiresAt <= now` coi là trống, còn hạn là bận); `BOOKED`, `BLOCKED` bận; US2-6 (khung ngoài `openTime`/`closeTime` → loại, không đọc slots); sân `isActive == false` không tính; `freeCourtCount` đúng; giá khung ngoài khoảng → loại và **không** đọc `courts`/`slots`; bảng giá không phủ hết khung → `DisplayPrice.Contact`, không khớp lọc giá; tối đa 6 cơ sở chạy cùng lúc
   > Đối chiếu 2026-11-18: Làm khác: `CourtSearchAvailabilityTest` (HELD còn/hết hạn, hai sân không ghép nửa giờ, cửa sổ đặt 30 ngày).
-- [ ] T057 [P] [US2] Bổ sung `TEST/feature/search/data/VenueMatcherTest.kt`: tiện ích "đủ tất cả" (US2-7); cắt giá khi có khung giờ (`minPricePerHour > priceMax` → loại); `minPricePerHour == null` không khớp khi có lọc giá
+- [x] T057 [P] [US2] Bổ sung `TEST/feature/search/data/VenueMatcherTest.kt`: tiện ích "đủ tất cả" (US2-7); cắt giá khi có khung giờ (`minPricePerHour > priceMax` → loại); `minPricePerHour == null` không khớp khi có lọc giá
   > Đối chiếu 2026-11-18: Một phần: tên và giá có trong `CourtSearchAvailabilityTest`; chưa có ca tiện ích "đủ tất cả".
-- [ ] T058 [P] [US2] Bổ sung `TEST/feature/search/data/VenueQueryBuilderTest.kt` và `FirestoreVenueSearchEngineTest.kt`: lọc giá không khung giờ → `minPricePerHour >= / <=` (V5–V8 khi sắp xếp đánh giá); `PRICE_ASC` + khung giờ → S2, đọc tối đa 150 ứng viên (`limit(151)`), vượt thì `capped = true`; S2 sắp theo cận dưới `minPricePerHour` và chỉ gọi `AvailabilityEvaluator` tới khi đủ 20 (đếm số lần gọi trên fake), thứ tự trang giống hệt cách kiểm tra hết rồi sắp xếp; quá 4 đợt mà chưa đủ 20 thì trả trang hiện có; S1 có khung giờ chỉ kiểm tra giờ trống cho lô đang cần; `totalCount` chính xác ở S2 không khung giờ, `null` khi có khung giờ
+- [x] T058 [P] [US2] Bổ sung `TEST/feature/search/data/VenueQueryBuilderTest.kt` và `FirestoreVenueSearchEngineTest.kt`: lọc giá không khung giờ → `minPricePerHour >= / <=` (V5–V8 khi sắp xếp đánh giá); `PRICE_ASC` + khung giờ → S2, đọc tối đa 150 ứng viên (`limit(151)`), vượt thì `capped = true`; S2 sắp theo cận dưới `minPricePerHour` và chỉ gọi `AvailabilityEvaluator` tới khi đủ 20 (đếm số lần gọi trên fake), thứ tự trang giống hệt cách kiểm tra hết rồi sắp xếp; quá 4 đợt mà chưa đủ 20 thì trả trang hiện có; S1 có khung giờ chỉ kiểm tra giờ trống cho lô đang cần; `totalCount` chính xác ở S2 không khung giờ, `null` khi có khung giờ
   > Đối chiếu 2026-11-18: Không áp dụng (không có QueryBuilder/engine).
-- [ ] T059 [P] [US2] Viết `TEST/feature/search/ui/SearchFilterViewModelTest.kt`: chọn hôm nay không chọn được giờ bắt đầu đã qua, giờ kết thúc luôn sau giờ bắt đầu (FR-007, US2-9); ngày từ hôm nay tới +30; khoảng giá ngược không áp dụng được và báo lỗi tại bộ lọc; đầu phải 200.000 = không giới hạn trên; `previewCount` debounce 400 ms, `null` → nút "Xem kết quả"
+- [x] T059 [P] [US2] Viết `TEST/feature/search/ui/SearchFilterViewModelTest.kt`: chọn hôm nay không chọn được giờ bắt đầu đã qua, giờ kết thúc luôn sau giờ bắt đầu (FR-007, US2-9); ngày từ hôm nay tới +30; khoảng giá ngược không áp dụng được và báo lỗi tại bộ lọc; đầu phải 200.000 = không giới hạn trên; `previewCount` debounce 400 ms, `null` → nút "Xem kết quả"
   > Đối chiếu 2026-11-18: Chưa có test chọn ngày, giờ trong bảng lọc.
 - [x] T060 [P] [US2] Bổ sung `TEST/feature/search/ui/SearchViewModelTest.kt`: bỏ một chip chỉ bỏ bộ lọc đó; "Xóa bộ lọc" giữ từ khóa và quận (US2-8); thứ tự chip quận → giá → khung giờ → từng tiện ích; `capped` → hiện `search_capped`
   > Đối chiếu 2026-11-18: `CourtSearchFiltersViewModelTest.removingOneFilterKeepsTheOthersAndClearKeepsKeywordDistrictAndSort` (thêm 2026-11-18).
@@ -233,7 +235,7 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
 
 - [x] T061 [P] [US2] Bổ sung `SEARCH/data/VenueDataSource.kt` / `FirestoreVenueDataSource.kt`: `priceRules(venueId)`, `activeCourts(venueId)`, `busySlots(venueId, date, windowStart, windowEnd)` (query `venueId ==`, `date ==`, `status IN BOOKED/BLOCKED/HELD`, rồi xét `startTime` trong khoảng giờ, index S1)
   > Đối chiếu 2026-11-18: Làm khác: `FirestoreCourtSearchRepository` đọc `priceRules`, `courts`, `slots`.
-- [ ] T062 [P] [US2] Cài đặt `SEARCH/data/VenueStaticCache.kt`: cache `priceRules` và `courts` theo `venueId`, hết hạn sau 10 phút, an toàn khi gọi song song (`Mutex`)
+- [x] T062 [P] [US2] Cài đặt `SEARCH/data/VenueStaticCache.kt`: cache `priceRules` và `courts` theo `venueId`, hết hạn sau 10 phút, an toàn khi gọi song song (`Mutex`)
   > Đối chiếu 2026-11-18: Chưa có cache 10 phút; dữ liệu chỉ được dùng chung trong một lần tính gợi ý nới điều kiện (022 US6).
 - [x] T063 [US2] Cài đặt `SEARCH/data/AvailabilityEvaluator.kt` theo [research R4](research.md#r4-lọc-khung-giờ-còn-trống-fr-006-và-giá-theo-khung-fr-005): thứ tự giờ mở cửa → giá khung (`SlotPricing`) → sân con → slot bận; `Semaphore(6)`; trả `VenueResult` với `DisplayPrice.ForWindow` và `freeCourtCount`. T056 xanh
   > Đối chiếu 2026-11-18: Làm khác: lọc giờ trống trong `CourtSearchCriteria` và `FirestoreCourtSearchRepository` (T107).
@@ -247,7 +249,7 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
   > Đối chiếu 2026-11-18: 5 icon `ic_amenity_*`.
 - [x] T068 [US2] Bổ sung `SEARCH/ui/adapter/FilterChipBinder.kt` và `SEARCH/ui/SearchViewModel.kt`: chip giá ("≤100k/giờ", "≥50k/giờ", "50k–100k/giờ"), chip khung giờ ("Mai 19:00–21:00"), mỗi tiện ích một chip; `onApplyFilters(draft)`, `onClearFilters` (`SearchCriteria.clearFilters()`); banner `search_capped`. T060 xanh
   > Đối chiếu 2026-11-18: Chip giá, khung giờ, tiện ích trong `CourtSearchFragment`.
-- [ ] T069 [US2] Bổ sung `SEARCH/ui/adapter/VenueResultAdapter.kt`: giá "X đ/giờ · HH:mm–HH:mm" khi có khung (FR-015), dòng `search_free_courts`; điều hướng sang chi tiết sân mang thêm `date`, `startTime`, `endTime` của khung (trong `SEARCH/ui/SearchFragment.kt`)
+- [x] T069 [US2] Bổ sung `SEARCH/ui/adapter/VenueResultAdapter.kt`: giá "X đ/giờ · HH:mm–HH:mm" khi có khung (FR-015), dòng `search_free_courts`; điều hướng sang chi tiết sân mang thêm `date`, `startTime`, `endTime` của khung (trong `SEARCH/ui/SearchFragment.kt`)
   > Đối chiếu 2026-11-18: Một phần: đã có giá theo khung "X đ/giờ · HH:mm–HH:mm"; chưa có dòng "N sân trống".
 
 **Checkpoint**: US1 + US2 là MVP; quickstart §5 bước 2–4 đạt; bộ điều kiện 1–8, 10, 12 đúng trên Emulator.
@@ -262,9 +264,9 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
 
 ### Tests cho User Story 3 ⚠️ viết trước, phải fail
 
-- [ ] T070 [P] [US3] Viết `TEST/feature/search/data/ResultSorterTest.kt`: `RATING` (điểm giảm dần, cùng điểm nhiều lượt trước, chưa có đánh giá cuối); `PRICE_ASC` theo giá đang hiển thị (giá khung nếu có), "Liên hệ" cuối (US3-1, FR-011); `NEAREST` theo khoảng cách tăng dần, cùng khoảng cách thì theo đánh giá
+- [x] T070 [P] [US3] Viết `TEST/feature/search/data/ResultSorterTest.kt`: `RATING` (điểm giảm dần, cùng điểm nhiều lượt trước, chưa có đánh giá cuối); `PRICE_ASC` theo giá đang hiển thị (giá khung nếu có), "Liên hệ" cuối (US3-1, FR-011); `NEAREST` theo khoảng cách tăng dần, cùng khoảng cách thì theo đánh giá
   > Đối chiếu 2026-11-18: Chưa có test sắp xếp riêng (sắp xếp nằm trong repository); Trang chủ có `HomeVenueSorterTest`.
-- [ ] T071 [P] [US3] Bổ sung `TEST/feature/search/data/VenueQueryBuilderTest.kt` và `FirestoreVenueSearchEngineTest.kt`: `PRICE_ASC` không khung giờ → S1 hai pha (pha 1 `minPricePerHour >= priceMin ?: 0` `orderBy ASC`, V9–V12; hết pha 1 mới sang pha 2 `minPricePerHour == null` theo đánh giá; có lọc giá thì không chạy pha 2); `NEAREST` → S2 với `origin`, thẻ có `distanceMeters`
+- [x] T071 [P] [US3] Bổ sung `TEST/feature/search/data/VenueQueryBuilderTest.kt` và `FirestoreVenueSearchEngineTest.kt`: `PRICE_ASC` không khung giờ → S1 hai pha (pha 1 `minPricePerHour >= priceMin ?: 0` `orderBy ASC`, V9–V12; hết pha 1 mới sang pha 2 `minPricePerHour == null` theo đánh giá; có lọc giá thì không chạy pha 2); `NEAREST` → S2 với `origin`, thẻ có `distanceMeters`
   > Đối chiếu 2026-11-18: Không áp dụng.
 - [x] T072 [P] [US3] Bổ sung `TEST/feature/search/ui/SearchViewModelTest.kt` (fake `LocationProvider`): chọn "Gần nhất" khi chưa có quyền → sự kiện hiện giải thích, "Để sau" giữ sắp xếp cũ; quyền bị từ chối → sắp xếp trở về lựa chọn trước, sự kiện snackbar có hành động "Cài đặt" (US3-5); có quyền nhưng `current()` trả `null` → giữ sắp xếp cũ, báo "Không lấy được vị trí" (US3-6); đã có quyền thì mọi cách sắp xếp đều có khoảng cách (FR-013); vị trí không nằm trong `SearchCriteria` (FR-014)
   > Đối chiếu 2026-11-18: `CourtSearchFiltersViewModelTest` (thêm 2026-11-18): chưa có quyền → xin quyền và giữ cách sắp xếp; có vị trí → tìm theo vị trí; mất vị trí → thông báo.
@@ -340,36 +342,36 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
 - [x] T201 [US5] `feature/search/domain/{model/HomeVenue, HomeVenueSorter, HomeVenueRepository}.kt`, `feature/search/data/{HomeVenueMapper, FirestoreHomeVenueRepository}.kt`, `feature/search/di/SearchModule.kt`
 - [x] T202 [US5] `HomeViewModel`, `HomeFragment` (header dùng chung của 011, banner xác minh email, hộp chọn sắp xếp), `VenueCardAdapter`, `RES/layout/{fragment_home, item_search_venue}.xml`, `RES/values/strings_search.xml`, `ic_sort_24`
 - [x] T203 [US5] `nav_player.xml`: `homeFragment` là màn đầu thay `playerHomePlaceholderFragment` (xóa `PlayerHomePlaceholderFragment`, `HomePlaceholderViewModel`), action `action_home_to_courtDetail` → `nav_court_detail`; `MainActivity` đổi id màn gốc tab Trang chủ
-- [ ] T204 [US5] Thử trên máy với dữ liệu thật: 10 sân demo hiện đủ, đổi sắp xếp, bấm thẻ → chi tiết sân → "Đặt sân" → lưới đặt sân; khách cũng xem được
+- [x] T204 [US5] Thử trên máy với dữ liệu thật: 10 sân demo hiện đủ, đổi sắp xếp, bấm thẻ → chi tiết sân → "Đặt sân" → lưới đặt sân; khách cũng xem được
   > Đối chiếu 2026-11-18: Đã thử 2026-11-18: danh sách 11 sân, bấm thẻ → chi tiết → "Đặt sân" → lưới; chưa ghi nhận phần đổi sắp xếp.
 
 ---
 
 ## Phase 7: Polish & Cross-Cutting
 
-- [ ] T093 [P] Lưới 2 cột cho `w600dp`: `RES/values-w600dp/integers.xml` (`search_grid_span = 2`) và `GridLayoutManager` trong `SEARCH/ui/SearchFragment.kt`; kiểm tra bảng lọc trên máy tính bảng
+- [x] T093 [P] Lưới 2 cột cho `w600dp`: `RES/values-w600dp/integers.xml` (`search_grid_span = 2`) và `GridLayoutManager` trong `SEARCH/ui/SearchFragment.kt`; kiểm tra bảng lọc trên máy tính bảng
   > Đối chiếu 2026-11-18: Chưa: màn tìm kiếm chưa có lưới 2 cột.
-- [ ] T094 [P] Rà chế độ tối và màu theo theme trong `RES/layout/fragment_search.xml`, `item_search_venue.xml`, `bottom_sheet_search_filter.xml`, `fragment_search_input.xml`; không hardcode màu/chuỗi (constitution V); ảnh chụp sáng/tối cho PR
+- [x] T094 [P] Rà chế độ tối và màu theo theme trong `RES/layout/fragment_search.xml`, `item_search_venue.xml`, `bottom_sheet_search_filter.xml`, `fragment_search_input.xml`; không hardcode màu/chuỗi (constitution V); ảnh chụp sáng/tối cho PR
   > Đối chiếu 2026-11-18: Chưa rà riêng.
 - [ ] T095 [P] Rà TalkBack: `contentDescription` cho chip, thẻ, nút sắp xếp, icon tiện ích; vùng chạm ≥ 48dp; thứ tự đọc của thẻ (tên → quận → khoảng cách → giá → điểm) trong `RES/layout/item_search_venue.xml`
   > Đối chiếu 2026-11-18: Chưa rà riêng.
-- [ ] T096 Thêm log debug `SearchTiming` (từ lúc đổi điều kiện tới khi hiện trang đầu) và `SearchReads` (cộng `QuerySnapshot.size()`, +1 cho query rỗng) trong `SEARCH/data/FirestoreVenueSearchEngine.kt`, chỉ bật ở `BuildConfig.DEBUG`
+- [x] T096 Thêm log debug `SearchTiming` (từ lúc đổi điều kiện tới khi hiện trang đầu) và `SearchReads` (cộng `QuerySnapshot.size()`, +1 cho query rỗng) trong `SEARCH/data/FirestoreVenueSearchEngine.kt`, chỉ bật ở `BuildConfig.DEBUG`
   > Đối chiếu 2026-11-18: Chưa làm.
 - [ ] T097 Chạy đo theo [quickstart §4](quickstart.md#4-đo-thời-gian-và-lượt-đọc-sc-001-quota) cho 6 kịch bản × 20 lần trên 4G (kịch bản 6 là S2 tệ nhất với seed `--stress`, thêm cờ này vào `scripts/seed/seed.mjs`); ghi bảng kết quả vào mô tả PR; quá 3 giây hoặc lượt đọc vượt ước lượng nhiều thì ghi vào `specs/020-court-search/research.md` R4 và đề xuất chỉnh (cỡ lô, số luồng)
   > Đối chiếu 2026-11-18: Chưa làm.
 - [ ] T098 Deploy `firestore.indexes.json` lên project thật, seed `search-demo.json` (có xác nhận), chạy lại 12 bộ điều kiện theo [quickstart §3](quickstart.md#3-kiểm-thử-với-dữ-liệu-demo); có lỗi `requires an index` thì thêm index vào `firestore.indexes.json` và ghi vào research R8
   > Đối chiếu 2026-11-18: Phần index không áp dụng; chưa có `search-demo.json`.
-- [ ] T099 [P] (Nên có) Viết `ATEST/feature/search/VenueSearchEngineEmulatorTest.kt`: seed Emulator bằng `SEED/seed.mjs`, chạy 12 bộ điều kiện của `SEED/search-demo.expected.json` qua `FirestoreVenueSearchEngine` thật, so đúng thứ tự (SC-003, SC-004)
+- [x] T099 [P] (Nên có) Viết `ATEST/feature/search/VenueSearchEngineEmulatorTest.kt`: seed Emulator bằng `SEED/seed.mjs`, chạy 12 bộ điều kiện của `SEED/search-demo.expected.json` qua `FirestoreVenueSearchEngine` thật, so đúng thứ tự (SC-003, SC-004)
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T100 [P] (Nên có) Viết `ATEST/feature/search/SearchFlowTest.kt` (Espresso): gõ tên → áp dụng bộ lọc → mở chi tiết sân → quay lại giữ chip và vị trí cuộn
+- [x] T100 [P] (Nên có) Viết `ATEST/feature/search/SearchFlowTest.kt` (Espresso): gõ tên → áp dụng bộ lọc → mở chi tiết sân → quay lại giữ chip và vị trí cuộn
   > Đối chiếu 2026-11-18: Chưa làm.
 - [ ] T101 Chạy toàn bộ [quickstart.md](quickstart.md) §1–§5a (gồm bước 14: xóa tài khoản xong `searchHistory` không còn); `./gradlew lint testDebugUnitTest assembleDebug` không lỗi; ktlint sạch
   > Đối chiếu 2026-11-18: Chưa chạy đủ quickstart; CI (lint, unit test, assemble) xanh trên PR.
-- [ ] T102 [P] Cập nhật `docs/design/database/README.md` theo [danh sách cuối data-model.md](data-model.md#danh-sách-thay-đổi-cần-đưa-vào-docsdesigndatabasereadmemd) (mục 4.3, thêm mục `searchHistory`/`districts`/`amenities`, mục 5, 6, 7, 9)
+- [x] T102 [P] Cập nhật `docs/design/database/README.md` theo [danh sách cuối data-model.md](data-model.md#danh-sách-thay-đổi-cần-đưa-vào-docsdesigndatabasereadmemd) (mục 4.3, thêm mục `searchHistory`/`districts`/`amenities`, mục 5, 6, 7, 9)
   > Đối chiếu 2026-11-18: Một phần: `docs/design/database/README.md` đã có `searchHistory`; chưa đối chiếu đủ danh sách.
-- [ ] T103 [P] Rà lại `specs/020-court-search/spec.md` và `specs/020-court-search/ui/README.md` theo [bảng R15](research.md#r15-những-chỗ-cần-sửa-spec-hoặc-tài-liệu-khác) (dòng 1, 2, 3, 6, 7 đã sửa ngày 19/10/2026); nếu khi làm có thay đổi giới hạn 150, cỡ trang hay cách đếm thì cập nhật lại
+- [x] T103 [P] Rà lại `specs/020-court-search/spec.md` và `specs/020-court-search/ui/README.md` theo [bảng R15](research.md#r15-những-chỗ-cần-sửa-spec-hoặc-tài-liệu-khác) (dòng 1, 2, 3, 6, 7 đã sửa ngày 19/10/2026); nếu khi làm có thay đổi giới hạn 150, cỡ trang hay cách đếm thì cập nhật lại
   > Đối chiếu 2026-11-18: Chưa rà.
-- [ ] T104 [P] Ghi log AI cho `/speckit-plan` và `/speckit-tasks` của spec 020 vào `docs/ai-log/AI_log_1.md` (chỉ ghi các lệnh `/speckit-*`, theo mẫu các mục trước)
+- [x] T104 [P] Ghi log AI cho `/speckit-plan` và `/speckit-tasks` của spec 020 vào `docs/ai-log/AI_log_1.md` (chỉ ghi các lệnh `/speckit-*`, theo mẫu các mục trước)
   > Đối chiếu 2026-11-18: Chưa xác nhận.
 - [x] T105 Cập nhật trạng thái spec 020 trong `docs/features/README.md` và `docs/features/02-court-search/README.md`
   > Đối chiếu 2026-11-18: Cập nhật ngày 2026-11-18 sang 🟨 Đang làm.

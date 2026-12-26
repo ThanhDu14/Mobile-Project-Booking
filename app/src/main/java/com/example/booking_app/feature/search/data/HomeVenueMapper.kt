@@ -17,6 +17,8 @@ object HomeVenueMapper {
             name = data["name"] as? String ?: "",
             districtName = districts.firstOrNull { it.id == districtId }?.name,
             photoUrl = resolver.venuePhoto(firstPhoto),
+            photoPath = firstPhoto,
+            address = data["address"] as? String ?: "",
             minPricePerHour = (data["minPricePerHour"] as? Number)?.toLong()?.takeIf { it > 0 },
             ratingAvg = (data["ratingAvg"] as? Number)?.toDouble() ?: 0.0,
             ratingCount = (data["ratingCount"] as? Number)?.toInt() ?: 0,

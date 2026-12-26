@@ -110,6 +110,13 @@ Người chơi, kể cả khách chưa đăng nhập, tìm cơ sở sân theo t�
 
 ## Phối hợp với nhóm
 
+Đối chiếu ngày 26/12/2026 theo mã hiện tại, xem [biên bản kiểm thử](validation.md).
+
+- T031, T032. `admin-review-application` sinh từ khóa khi duyệt cơ sở và ghi điểm 0.0, số lượt 0, giá null. `FirestoreOwnerVenueDataSource` cập nhật từ khóa khi đổi tên. Rules giới hạn 60 phần tử. `sync-venue-price` cập nhật giá tối thiểu. Chưa chuyển đổi dữ liệu cũ.
+- T038. Spec 070 cập nhật điểm và số lượt dạng số. Thẻ tìm kiếm dùng `core.model.FavoriteGateway` chung với 030. Khách được mời đăng nhập.
+- T039. Màn quản trị danh mục 120 dùng cờ `isActive` cho quận và tiện ích, ẩn hoặc hiện lại mà giữ nguyên ID.
+- T020. Thực tế dùng ngày ISO với thứ hai là 1. Truy vấn giờ trống dùng `slots(venueId,date,status)` theo R8. Giữ `slots(venueId,date,startTime)` của lịch. Tên `startAt` trong kế hoạch ban đầu không khớp schema.
+
 | Với | Việc | Hạn |
 |---|---|---|
 | **D** (spec 111, 110/120) | 1. Ghi `nameKeywords` bằng `KeywordGenerator` (app) hoặc `_shared/search-keywords.ts` (Edge Function `review-owner-application`) mỗi khi tạo/đổi tên cơ sở ([contract](contracts/keyword-normalization.md)).<br>2. Khi tạo cơ sở luôn ghi `ratingAvg = 0.0`, `ratingCount = 0`, `minPricePerHour = null` ([R7](research.md#r7-sắp-xếp-theo-đánh-giá-và-giá-khi-thiếu-trường-fr-011)).<br>3. **Chốt bên cập nhật `minPricePerHour` 🔒** khi chủ sân sửa bảng giá (Edge Function, vì Spark không có trigger), kể cả khi xóa hết rule thì về `null`.<br>4. Rules `venues` (đọc công khai khi `ACTIVE`), `courts`, `priceRules` (đọc công khai) theo [contract §2](contracts/security-rules-and-indexes.md#2-yêu-cầu-rules-gửi-người-phụ-trách-d-cho-venues-courts-pricerules-b-cho-slots).<br>5. Spec 120: màn hình quản lý `districts`, `amenities` theo schema ở [data-model §2.2](data-model.md#22-districtsdistrictid-và-amenitiesamenityid); ẩn bằng `isActive = false`, không xóa cứng. | Trước khi D code 111 |
@@ -119,6 +126,8 @@ Người chơi, kể cả khách chưa đăng nhập, tìm cơ sở sân theo t�
 | **A** (spec 021, 022, 030 cũng của mình) | 1. 021 dùng `SearchCriteria`, `VenueSearchEngine`, `core/location`; geohash do 021 quyết định.<br>2. 022 gọi `SearchViewModel.applyExternal(criteria, AI)` ([contract](contracts/search-criteria.md#3-cửa-vào-cho-spec-022-và-021)).<br>3. 030 nhận `venueId` và tùy chọn `date`, `startTime`, `endTime` qua Safe Args. | Khi plan 021, 022, 030 |
 | **Cả nhóm** | 1. Review PR `chore(core)` phần 2 của A: `core/text`, `core/pricing`, `core/schedule`, `core/location`, `core/catalog`.<br>2. Dùng `CatalogRepository` để lấy tên quận/tiện ích, không tự query `districts`, `amenities`. | Trước khi code |
 | A (mình) | 1. Cập nhật đặc tả CSDL theo [danh sách cuối data-model.md](data-model.md#danh-sách-thay-đổi-cần-đưa-vào-docsdesigndatabasereadmemd).<br>2. Sửa spec theo [R15](research.md#r15-những-chỗ-cần-sửa-spec-hoặc-tài-liệu-khác).<br>3. Viết `scripts/seed/catalog.json`, `search-demo.json`, `search-demo.expected.json` và script seed. | Trước họp tuần 3 |
+
+Đối chiếu T033 với [111 T008](../111-owner-venue-setup/tasks.md) và [sync-venue-price](../../supabase/functions/sync-venue-price/mutations.ts#L142-L155). Khi chủ sân sửa bảng giá, Edge Function ghi `minPricePerHour` trong cùng lần commit với thay đổi bảng giá. Khi hết dòng giá, hàm ghi `null`.
 
 ## Project Structure
 

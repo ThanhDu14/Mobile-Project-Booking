@@ -16,7 +16,10 @@ import com.example.booking_app.feature.search.domain.CourtSearchPage
 import com.example.booking_app.feature.search.domain.CourtSearchRepository
 import com.example.booking_app.feature.search.domain.CourtSearchSort
 import com.example.booking_app.feature.search.domain.OccupiedSlot
-import com.example.booking_app.feature.search.domain.VenueOrder
+import com.example.booking_app.BuildConfig
+import com.google.firebase.firestore.AggregateSource
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.QuerySnapshot
 import com.example.booking_app.feature.search.domain.hasContinuousCourt
 import com.example.booking_app.feature.search.domain.matchesVenueName
 import com.example.booking_app.feature.search.domain.normalizedSearchText
@@ -44,101 +47,131 @@ class FirestoreCourtSearchRepository @Inject constructor(
     private val clock: AppClock,
 ) : CourtSearchRepository {
 
+    private val cache = VenueStaticCache<VenueStatic>(clock::elapsedRealtime)
+
+    // Old venues can lack indexed fields. Opt in only after the index and backfill rollout.
+    private val indexed get() = BuildConfig.SEARCH_INDEXED
+
+    override suspend fun count(criteria: CourtSearchCriteria): Int? {
+        val plan = VenueQueryBuilder(criteria)
+        if (!indexed || !plan.countable || plan.localSort) return null
+        val venues = firestore.collection("venues")
+        suspend fun countPhase(unpriced: Boolean) = plan.query(venues, unpriced).count()
+            .get(AggregateSource.SERVER).awaitWithTimeout().count.toInt()
+        return countPhase(false) + if (plan.includeUnpriced) countPhase(true) else 0
+    }
+
     override fun search(criteria: CourtSearchCriteria, origin: GeoPoint?) = flow {
-        val venues = firestore.collection("venues").whereEqualTo("status", "ACTIVE")
-        val query = criteria.districtId?.let { venues.whereEqualTo("districtId", it) } ?: venues
-        // Danh sách mặc định phải duyệt hết các cơ sở hoạt động, kể cả khi vượt giới hạn tìm kiếm có lọc.
-        val browseAll = !criteria.boundedCandidates && !criteria.hasFilters() && criteria.sort != CourtSearchSort.NEAREST
-        val snapshots = if (browseAll) {
-            val all = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
-            var page = query.orderBy(FieldPath.documentId()).limit(BROWSE_PAGE_SIZE)
-                .get(Source.SERVER).awaitWithTimeout().documents
-            while (page.isNotEmpty()) {
-                all.addAll(page)
-                if (page.size < BROWSE_PAGE_SIZE) break
-                page = query.orderBy(FieldPath.documentId()).startAfter(page.last()).limit(BROWSE_PAGE_SIZE)
-                    .get(Source.SERVER).awaitWithTimeout().documents
-            }
-            all
-        } else query.limit(MAX_VENUES + 1L).get(Source.SERVER).awaitWithTimeout().documents
+        val reads = SearchReads()
+        val venues = firestore.collection("venues")
+        val plan = VenueQueryBuilder(criteria)
         val districts = catalog.districts()
-        val candidates = (if (browseAll) snapshots else snapshots.take(MAX_VENUES)).mapNotNull { document ->
-            val data = document.data ?: return@mapNotNull null
-            val venue = HomeVenueMapper.map(document.id, data, districts, photoResolver)
-            if (!matchesVenueName(criteria.keyword, venue.name)) return@mapNotNull null
-            val amenities = (data["amenityIds"] as? List<*>)?.filterIsInstance<String>().orEmpty()
-            if (!amenities.containsAll(criteria.amenityIds)) return@mapNotNull null
-            val location = (data["location"] as? GeoPoint)?.takeIf { VenueArea.contains(it.latitude, it.longitude) }
-            val distance = if (origin != null && location != null) GeoDistance.meters(origin, location) else null
-            Candidate(venue.copy(distanceMeters = distance), data["openTime"] as? String, data["closeTime"] as? String)
-        }
-        val capped = !browseAll && snapshots.size > MAX_VENUES
-        val comparator = if (criteria.totalBudget && criteria.sort == CourtSearchSort.PRICE_ASC)
-            compareBy<HomeVenue> { it.windowTotal ?: Long.MAX_VALUE }.then(VenueOrder.byRating)
-        else comparator(criteria.sort)
+        val order = ResultSorter.order(criteria.sort, criteria.totalBudget)
         val window = criteria.window
-        if (window == null) {
-            emit(CourtSearchPage(candidates.map { it.venue }.filter { criteria.acceptsPrice(it.minPricePerHour) }
-                .sortedWith(comparator), complete = true, capped = capped))
+        if (window != null && !window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE))) {
+            emit(CourtSearchPage(emptyList(), complete = true, capped = false))
             return@flow
         }
-        if (!window.isBookableAt(Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE))) {
-            emit(CourtSearchPage(emptyList(), complete = true, capped = capped))
+        fun candidate(document: DocumentSnapshot): Candidate? {
+            val data = document.data ?: return null
+            val venue = HomeVenueMapper.map(document.id, data, districts, photoResolver)
+            val amenities = (data["amenityIds"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+            if (!criteria.matchesVenue(venue, amenities)) return null
+            val location = (data["location"] as? GeoPoint)?.takeIf { VenueArea.contains(it.latitude, it.longitude) }
+            val distance = if (origin != null && location != null) GeoDistance.meters(origin, location) else null
+            return Candidate(venue.copy(distanceMeters = distance), data["openTime"] as? String, data["closeTime"] as? String)
+        }
+        suspend fun evaluate(batch: List<Candidate>): List<HomeVenue> {
+            if (window == null) return batch.map { it.venue }
+            return batch.chunked(AVAILABILITY_BATCH_SIZE).flatMap { chunk ->
+                coroutineScope {
+                    chunk.map { async { matchWindow(it, window, criteria, reads) } }.awaitAll().filterNotNull()
+                }
+            }
+        }
+        val matches = mutableListOf<HomeVenue>()
+        if (indexed && !plan.localSort && !criteria.boundedCandidates) {
+            val pages = VenuePages<DocumentSnapshot, HomeVenue>(plan.includeUnpriced, { cursor, unpriced ->
+                val query = plan.query(venues, unpriced).limit(plan.limit)
+                val page = (cursor?.let { query.startAfter(it) } ?: query).get(Source.SERVER)
+                    .awaitWithTimeout().also(reads::add)
+                page.documents to page.metadata.isFromCache
+            }, { evaluate(it.mapNotNull(::candidate)) })
+            while (pages.hasMore) {
+                matches += pages.nextPage()
+                emit(CourtSearchPage(matches.toList(), !pages.hasMore, false, pages.fromCache))
+            }
             return@flow
         }
 
-        val matches = mutableListOf<HomeVenue>()
-        val sortByWindowPrice = criteria.sort == CourtSearchSort.PRICE_ASC
-        val ordered = candidates.sortedWith(compareBy(comparator) { it.venue })
+        val active = venues.whereEqualTo("status", "ACTIVE")
+        val legacy = criteria.districtId?.let { active.whereEqualTo("districtId", it) } ?: active
+        val browseAll = !indexed && !criteria.boundedCandidates && !criteria.hasFilters() && !plan.localSort
+        val snapshots = if (browseAll) {
+            val all = mutableListOf<DocumentSnapshot>()
+            val query = legacy.orderBy(FieldPath.documentId()).limit(BROWSE_PAGE_SIZE)
+            do {
+                val page = (all.lastOrNull()?.let { query.startAfter(it) } ?: query)
+                    .get(Source.SERVER).awaitWithTimeout().also(reads::add).documents
+                all.addAll(page)
+            } while (page.size == BROWSE_PAGE_SIZE.toInt())
+            all
+        } else {
+            val query = if (indexed && !criteria.boundedCandidates) plan.query(venues) else legacy
+            query.limit(MAX_VENUES + 1L).get(Source.SERVER).awaitWithTimeout().also(reads::add).documents
+        }
+        val capped = !browseAll && snapshots.size > MAX_VENUES
+        val candidates = (if (browseAll) snapshots else snapshots.take(MAX_VENUES)).mapNotNull(::candidate)
+        if (window == null) {
+            val results = candidates.map { it.venue }.sortedWith(order)
+            emit(CourtSearchPage(results, true, capped, totalCount = results.size.takeUnless { capped }))
+            return@flow
+        }
+        if (criteria.sort == CourtSearchSort.PRICE_ASC && !criteria.totalBudget) {
+            val pages = WindowPricePages(candidates, { it.venue.minPricePerHour ?: 0L }, order, ::evaluate)
+            do {
+                matches += pages.nextPage()
+                emit(CourtSearchPage(matches.toList(), !pages.hasMore, capped))
+            } while (pages.hasMore)
+            return@flow
+        }
+        val ordered = candidates.sortedWith(compareBy(order) { it.venue })
         for (batch in ordered.chunked(AVAILABILITY_BATCH_SIZE)) {
-            val found = coroutineScope {
-                batch.map { candidate -> async { matchWindow(candidate, window, criteria) } }.awaitAll().filterNotNull()
-            }
+            val found = evaluate(batch)
             matches += found
-            if (!sortByWindowPrice && found.isNotEmpty()) {
+            if (!criteria.totalBudget && found.isNotEmpty()) {
                 emit(CourtSearchPage(matches.toList(), complete = false, capped = capped))
             }
         }
-        emit(CourtSearchPage(matches.sortedWith(comparator), complete = true, capped = capped))
+        emit(CourtSearchPage(matches.sortedWith(order), complete = true, capped = capped))
     }
 
     private suspend fun matchWindow(
         candidate: Candidate,
         window: BookingSearchWindow,
         criteria: CourtSearchCriteria,
-    ): HomeVenue? = coroutineScope {
-        val opens = TimeOfDay.parse(candidate.opens) ?: return@coroutineScope null
-        val closes = TimeOfDay.parseEnd(candidate.closes) ?: return@coroutineScope null
-        if (window.start < opens || window.end > closes) return@coroutineScope null
-        val venue = firestore.collection("venues").document(candidate.venue.id)
-        val rules = async { venue.collection("priceRules").get(Source.SERVER).awaitWithTimeout() }
-        val courts = async { venue.collection("courts").whereEqualTo("isActive", true).get(Source.SERVER).awaitWithTimeout() }
-        val slots = async {
-            firestore.collection("slots").whereEqualTo("venueId", venue.id).whereEqualTo("date", window.dateKey())
-                .whereIn("status", listOf("BOOKED", "BLOCKED", "HELD")).get(Source.SERVER).awaitWithTimeout()
-        }
-        val prices = rules.await().documents.mapNotNull { doc -> PriceRuleMapper.fromFirestore(doc.id, doc.data.orEmpty()) }
-        val total = SlotPricing.priceForWindow(prices, window.date, window.start, window.end) ?: return@coroutineScope null
+        reads: SearchReads,
+    ): HomeVenue? {
+        val opens = TimeOfDay.parse(candidate.opens) ?: return null
+        val closes = TimeOfDay.parseEnd(candidate.closes) ?: return null
+        if (window.start < opens || window.end > closes) return null
+        val id = candidate.venue.id
+        val static = if (criteria.boundedCandidates || criteria.requestedCourt != null) loadStatic(id, reads)
+            else cache.get(id) { loadStatic(id, reads) }
+        val total = SlotPricing.priceForWindow(static.rules, window.date, window.start, window.end) ?: return null
         val perHour = SlotPricing.perHour(total, window.start, window.end)
-        if (!criteria.acceptsWindowPrice(perHour, total)) return@coroutineScope null
-        val active = courts.await().documents
+        if (!criteria.acceptsWindowPrice(perHour, total)) return null
         val label = criteria.requestedCourt
-        val courtIds = if (label == null) active.mapTo(mutableSetOf()) { it.id } else {
+        val ids = if (label == null) static.courtIds else {
             val target = normalizedSearchText(label)
-            val court = active.singleOrNull {
-                normalizedSearchText(it.getString("name").orEmpty()) == target
-            } ?: return@coroutineScope null
-            setOf(court.id)
+            setOf(static.names.filterValues { normalizedSearchText(it) == target }.keys.singleOrNull() ?: return null)
         }
-        val occupied = slots.await().documents.mapNotNull { doc ->
-            val courtId = doc.getString("courtId") ?: return@mapNotNull null
-            val start = TimeOfDay.parse(doc.getString("startTime")) ?: return@mapNotNull null
-            val status = doc.getString("status") ?: return@mapNotNull null
-            OccupiedSlot(courtId, start, status, (doc.get("holdExpiresAt") as? Timestamp)?.toDate()?.time)
-        }
-        if (!hasContinuousCourt(courtIds, window, occupied, clock.now())) return@coroutineScope null
-        candidate.venue.copy(windowPricePerHour = perHour, windowTotal = total, window = window,
-            matchedCourtId = if (label != null) courtIds.singleOrNull() else null)
+        val occupied = loadBusy(id, window.dateKey(), reads)
+        val now = clock.now()
+        val free = ids.count { hasContinuousCourt(setOf(it), window, occupied, now) }
+        if (free == 0) return null
+        return candidate.venue.copy(windowPricePerHour = perHour, windowTotal = total, window = window,
+            freeCourts = free, matchedCourtId = if (label != null) ids.single() else null)
     }
 
     override suspend fun variantPrices(variants: List<CourtSearchCriteria>): List<List<Long?>> = coroutineScope {
@@ -199,33 +232,30 @@ class FirestoreCourtSearchRepository @Inject constructor(
         }
     }
 
-    private suspend fun loadStatic(venueId: String): VenueStatic = coroutineScope {
+    private suspend fun loadStatic(venueId: String, reads: SearchReads? = null): VenueStatic = coroutineScope {
         val venue = firestore.collection("venues").document(venueId)
         val rules = async { venue.collection("priceRules").get(Source.SERVER).awaitWithTimeout() }
         val courts = async { venue.collection("courts").whereEqualTo("isActive", true).get(Source.SERVER).awaitWithTimeout() }
         VenueStatic(
-            rules.await().documents.mapNotNull { doc -> PriceRuleMapper.fromFirestore(doc.id, doc.data.orEmpty()) },
-            courts.await().documents.mapTo(mutableSetOf()) { it.id },
+            rules.await().also { reads?.add(it) }.documents.mapNotNull { doc -> PriceRuleMapper.fromFirestore(doc.id, doc.data.orEmpty()) },
+            courts.await().also { reads?.add(it) }.documents.associate { it.id to it.getString("name").orEmpty() },
         )
     }
 
-    private suspend fun loadBusy(venueId: String, dateKey: String): List<OccupiedSlot> =
+    private suspend fun loadBusy(venueId: String, dateKey: String, reads: SearchReads? = null): List<OccupiedSlot> =
         firestore.collection("slots").whereEqualTo("venueId", venueId).whereEqualTo("date", dateKey)
             .whereIn("status", listOf("BOOKED", "BLOCKED", "HELD")).get(Source.SERVER).awaitWithTimeout()
-            .documents.mapNotNull { doc ->
+            .also { reads?.add(it) }.documents.mapNotNull { doc ->
                 val courtId = doc.getString("courtId") ?: return@mapNotNull null
                 val start = TimeOfDay.parse(doc.getString("startTime")) ?: return@mapNotNull null
                 val status = doc.getString("status") ?: return@mapNotNull null
                 OccupiedSlot(courtId, start, status, (doc.get("holdExpiresAt") as? Timestamp)?.toDate()?.time)
             }
 
-    private fun comparator(sort: CourtSearchSort): Comparator<HomeVenue> {
-        val rating = VenueOrder.byRating
-        return when (sort) {
-            CourtSearchSort.RATING -> rating
-            CourtSearchSort.PRICE_ASC -> compareBy<HomeVenue> { it.windowPricePerHour ?: it.minPricePerHour ?: Long.MAX_VALUE }
-                .then(rating)
-            CourtSearchSort.NEAREST -> compareBy<HomeVenue> { it.distanceMeters ?: Double.POSITIVE_INFINITY }.then(rating)
+    private class SearchReads {
+        private val total = java.util.concurrent.atomic.AtomicInteger()
+        fun add(snapshot: QuerySnapshot) {
+            if (BuildConfig.DEBUG) android.util.Log.d("SearchReads", "reads=" + total.addAndGet(snapshot.size().coerceAtLeast(1)))
         }
     }
 
@@ -234,7 +264,9 @@ class FirestoreCourtSearchRepository @Inject constructor(
     /** Sân ứng viên khi đếm biến thể: giữ tiện ích để lọc lại theo từng biến thể. */
     private data class Probe(val venue: HomeVenue, val amenities: List<String>, val opens: String?, val closes: String?)
 
-    private class VenueStatic(val rules: List<PriceRule>, val courtIds: Set<String>)
+    private class VenueStatic(val rules: List<PriceRule>, val names: Map<String, String>) {
+        val courtIds get() = names.keys
+    }
 
     private companion object {
         const val MAX_VENUES = 150

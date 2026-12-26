@@ -20,6 +20,9 @@ const VIRTUAL_PREFIX = "demo-virtual-";
 const { values: args } = parseArgs({
   options: {
     emulator: { type: "boolean", default: false },
+    today: { type: "string" },
+    stress: { type: "boolean" },
+    "search-demo": { type: "boolean" },
     project: { type: "string" },
     reset: { type: "boolean", default: false },
     "virtual-only": { type: "boolean", default: false },
@@ -171,6 +174,12 @@ function buildVenue(v) {
     status: "ACTIVE",
   };
   return { id: v.id, venue, courts, priceRules };
+}
+
+if (args["search-demo"] || args.stress || args.today) {
+  const { seedSearch } = await import("./search-demo.mjs");
+  await seedSearch(args, generateKeywords);
+  process.exit(0);
 }
 
 const virtualOnly = args["virtual-only"];
