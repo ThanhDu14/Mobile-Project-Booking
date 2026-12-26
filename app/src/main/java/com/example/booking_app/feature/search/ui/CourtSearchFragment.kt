@@ -118,6 +118,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("aiExpanded", aiExpanded)
         outState.putString("locationReason", locationReason.name)
         super.onSaveInstanceState(outState)
     }
@@ -167,6 +168,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        aiExpanded = savedInstanceState?.getBoolean("aiExpanded") ?: aiExpanded
         val binding = FragmentCourtSearchBinding.bind(view)
         val columns = resources.getInteger(R.integer.search_grid_span)
         val manager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), columns).apply {
@@ -191,6 +193,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
 
         val initial = viewModel.state.value
         controls.keyword.setText(initial.criteria.keyword)
+        controls.aiField.setLengthCounter { text -> text?.let { Character.codePointCount(it, 0, it.length) } ?: 0 }
         controls.aiInput.setText(initial.aiInput)
         controls.keyword.doAfterTextChanged { viewModel.keyword(it.toString()) }
         controls.aiInput.doAfterTextChanged { viewModel.input(it.toString()) }
@@ -292,7 +295,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 }
                 launch { viewModel.voiceLevel.collect { renderVoiceLevel(controls, it) } }
                 launch {
-                    viewModel.refreshUsage()
+                    viewModel.refreshUsageOnResume()
                     var day = viewModel.today()
                     var wasLocked = viewModel.lockSeconds(viewModel.state.value.usage) > 0
                     while (true) {
@@ -336,13 +339,41 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         binding.notice.isVisible = state.notice != null && !inAiPanel
         state.notice?.takeIf { !inAiPanel }?.let { binding.notice.setText(noticeText(it)) }
         binding.clarify.isVisible = state.clarification != null
-        binding.clarifyChoices.isVisible = state.clarification != null
+        val offTopic = state.notice == SearchNotice.OFF_TOPIC
+        binding.clarifyChoices.isVisible = state.clarification != null || offTopic
 
-        if (previous?.clarification != state.clarification) {
+        if (previous?.clarification != state.clarification ||
+            (previous?.notice == SearchNotice.OFF_TOPIC) != offTopic) {
             binding.clarifyChoices.removeAllViews()
+            if (offTopic) {
+                for (id in listOf(R.string.search_ai_example_court, R.string.search_ai_example_policy)) {
+                    val example = getString(id)
+                    binding.clarifyChoices.addChoice(example) { viewModel.input(example) }
+                }
+            }
             state.clarification?.let { pending ->
-                viewModel.clarificationDates(pending).forEach { date ->
-                    binding.clarifyChoices.addChoice(dateLabel(date)) { viewModel.clarify(date) }
+                val periods = viewModel.availablePeriods(pending)
+                val dates = viewModel.clarificationDates(pending)
+                if (periods.isNotEmpty()) {
+                    periods.forEach { part ->
+                        val label = when (part) {
+                            "MORNING" -> R.string.search_ai_morning
+                            "AFTERNOON" -> R.string.search_ai_afternoon
+                            else -> R.string.search_ai_evening
+                        }
+                        binding.clarifyChoices.addChoice(getString(label)) { viewModel.clarify(dates.first(), part) }
+                    }
+                } else if ("SCHEMA_INVALID" !in pending.dropped) {
+                    dates.forEach { date ->
+                        val label = when {
+                            pending.filter?.dateChoices.orEmpty().isNotEmpty() -> dayWithWeekday(date)
+                            pending.filter?.start != null || pending.filter?.partOfDay != null -> dayWithWeekday(date)
+                            date == viewModel.today() -> getString(R.string.search_ai_tonight)
+                            date == viewModel.today().plusDays(1) -> getString(R.string.search_ai_tomorrow)
+                            else -> getString(R.string.search_ai_weekend)
+                        }
+                        binding.clarifyChoices.addChoice(label) { viewModel.clarify(date) }
+                    }
                 }
                 binding.clarifyChoices.addChoice(getString(R.string.search_ai_manual), viewModel::useManualClarification)
             }
@@ -667,6 +698,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         binding.usage.isVisible = !state.guest && (state.usage != null || locked > 0)
         binding.usage.text = when {
             locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
+            state.usage?.remaining == 0 -> getString(R.string.search_ai_quota)
             state.usage != null -> getString(R.string.search_ai_usage, state.usage.remaining, state.usage.limit)
             else -> ""
         }
@@ -949,9 +981,9 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         dialog.show()
     }
 
-    private fun chooseWindow(suggestedDate: LocalDate? = null) {
+    private fun chooseWindow(suggestedDate: LocalDate? = null, suggestion: BookingSearchWindow? = null) {
         val view = DialogCourtSearchWindowBinding.inflate(layoutInflater)
-        val current = viewModel.state.value.criteria.window
+        val current = suggestion ?: viewModel.state.value.criteria.window
         val today = viewModel.today()
         var day = suggestedDate?.takeIf { BookingWindow.isDateAllowed(it, today) } ?: current?.date ?: today.plusDays(1)
         var start = current?.start ?: TimeOfDay(18 * 60)
@@ -1018,7 +1050,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
 
     private fun handleEffect(effect: CourtSearchEffect) {
         when (effect) {
-            is CourtSearchEffect.ChooseWindow -> chooseWindow(effect.date)
+            CourtSearchEffect.ManualFilters -> showFilters()
+            is CourtSearchEffect.ChooseWindow -> chooseWindow(effect.date, effect.suggestion)
             is CourtSearchEffect.DropIn -> findNavController().navigate(effect.link)
             is CourtSearchEffect.Policy -> showPolicy(effect.topic)
             is CourtSearchEffect.Sources -> showSources(effect)
@@ -1087,19 +1120,28 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     private fun showPolicy(topic: String?) {
-        val policies = listOf(
+        val policies = aiPolicies()
+        val policy = policies.firstOrNull { it.first == topic }?.second
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+        if (policy == null) dialog.setTitle(R.string.search_ai_policy)
+            .setItems(policies.map { getString(it.second.first) }.toTypedArray()) { _, which -> showPolicy(policies[which].first) }
+        else {
+            dialog.setTitle(policy.first).setMessage(policy.second).setPositiveButton(android.R.string.ok, null)
+            val terms = Uri.parse("smashnow://legal/TERMS")
+            val nav = findNavController()
+            if (nav.graph.hasDeepLink(terms)) {
+                dialog.setNeutralButton(R.string.search_ai_terms) { _, _ -> nav.navigate(terms) }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun aiPolicies() = listOf(
             "CANCELLATION" to (R.string.search_ai_policy_cancellation to R.string.search_ai_cancellation_body),
             "DEPOSIT" to (R.string.search_ai_policy_deposit to R.string.search_ai_deposit_body),
             "VOUCHER" to (R.string.search_ai_policy_voucher to R.string.search_ai_voucher_body),
             "PAYMENT" to (R.string.search_ai_policy_payment to R.string.search_ai_payment_body),
         )
-        val policy = policies.firstOrNull { it.first == topic }?.second
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-        if (policy == null) dialog.setTitle(R.string.search_ai_policy)
-            .setItems(policies.map { getString(it.second.first) }.toTypedArray()) { _, which -> showPolicy(policies[which].first) }
-        else dialog.setTitle(policy.first).setMessage(policy.second).setPositiveButton(android.R.string.ok, null)
-        dialog.show()
-    }
 
     /**
      * Máy tính bảng (spec 021 FR-023): danh sách luôn hiện, chiếm 40% khi có bản đồ và cả màn khi bản đồ lỗi; thẻ của

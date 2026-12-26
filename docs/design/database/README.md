@@ -32,6 +32,7 @@ Người phụ trách viết bảng trường chi tiết, index, Rules và test 
 | `users/{uid}` | Hồ sơ người dùng, vai trò | **A** | 01, mọi nhóm đọc |
 | `users/{uid}/searchHistory/{id}` | Lịch sử tìm kiếm | **A** | 02 |
 | `users/{uid}/aiUsage/{yyyyMMdd}` | Số lượt dùng AI Assistant trong ngày, số câu lạc đề liên tiếp 🔒 | **A** | 02 (AI) |
+| `aiMetrics/{id}` | Số liệu vận hành tìm sân, không chứa câu gốc hoặc UID | **A** | 02 (AI) |
 | `aiSearchCache/{hash}` | Kết quả phân tích của câu đã chuẩn hóa, hết hạn trong ngày 🔒 | **A** | 02 (AI) |
 | `districts/{id}`, `amenities/{id}` | Danh mục khu vực, tiện ích. Bảng trường `districts`: [data-model 011 §3](../../../specs/011-account-profile/data-model.md#3-firestore-districtsid-a) (`name`, `cityName`, `sortOrder`, `isActive`, `createdAt`, `updatedAt`) | **A** | 02, 03, 11 đọc; 12 ghi |
 | `accountDeletions/{uid}` | Tiến trình xóa tài khoản (`state`, `steps`, `notify`…), không chứa thông tin cá nhân 🔒 | **A** | Chỉ server (spec 011) |
@@ -114,8 +115,9 @@ Các bảng dưới đây là bản khởi đầu. Người phụ trách hoàn t
 Xóa tài khoản (spec 011): Edge Function `delete-account` chạy 2 giai đoạn. (1) **Chốt** trong một transaction: hủy đơn và lượt vãng lai sắp tới (hoàn tiền theo chính sách), rời hàng chờ; với chủ sân thì ẩn cơ sở, hủy đơn và buổi của khách và hoàn 100%; ghi `deletionRequestedAt`, tạo `accountDeletions/{uid}`. Lỗi thì không có gì đổi. (2) **Dọn dẹp** idempotent 10 bước: tắt Auth, báo khách, ẩn danh đánh giá, cộng đồng, đơn đã qua, xóa hồ sơ chủ sân, subcollection, ảnh, `users/{uid}` và cuối cùng là người dùng Auth; chưa xong thì `delete-account-sweeper` làm tiếp. Chi tiết: [contract `delete-account`](../../../specs/011-account-profile/contracts/edge-functions-account.md).
 
 **AI Assistant (spec 022):**
-- `users/{uid}/aiUsage/{yyyyMMdd}` 🔒: `count` (Int, số lượt trong ngày), `offTopicStreak` (Int), `lockedUntil` (Timestamp?, tạm khóa sau 3 câu lạc đề liên tiếp). Chỉ Edge Function ghi; chủ tài khoản được đọc để hiển thị số lượt còn lại.
-- `aiSearchCache/{hash}` 🔒: `hash` = SHA-256 của câu đã chuẩn hóa + ngày; `result` (Map, JSON đã kiểm tra), `expiresAt` (Timestamp, hết ngày). Không lưu câu gốc hay thông tin người dùng. Client không đọc/ghi.
+- `users/{uid}/aiUsage/{yyyyMMdd}` 🔒 theo ngày Việt Nam. `count` đếm lượt xử lý, `attempts` đếm lần gọi nhà cung cấp, `recommendCount` đếm lượt truy xuất. Còn 10 trừ số lớn hơn giữa count và attempts. `offTopicStreak` đạt 3 thì `lockedUntil` khóa 5 phút, kể cả khi chuyển ngày. `expiresAt` là 00:00 ngày D+8.
+- `aiMetrics/{id}` 🔒 lưu 90 ngày. `day`, `action`, `outcome`, `promptVersion`, `latencyMs`, `createdAt`, `expiresAt`. Tùy kết quả có `intent`, `provider`, `fallbackUsed`, `llmLatencyMs`, `schemaValid`, `piiDetected` (boolean), `dropped` (mã lỗi). Không lưu văn bản người dùng.
+- `aiSearchCache/{hash}` 🔒 dùng SHA-256 của phiên bản prompt, ngày và câu đã che thông tin, chuẩn hóa NFC, chữ thường và khoảng trắng. `promptVersion`, `result`, `expiresAt` lúc 00:00 hôm sau. Không dùng lại cache hết hạn.
 
 ### 4.2. `ownerApplications/{id}` — D
 
@@ -403,7 +405,7 @@ Ký hiệu: R đọc, C tạo, U sửa, D xóa. "Chủ" = người sở hữu do
 | Collection | Người chơi | Owner sân | Admin | Server (Edge Functions) |
 |---|---|---|---|---|
 | `users` | R **của mình**, U của mình trừ 🔒; không C/D | như người chơi | R; khóa/mở khóa qua Edge Function `set-account-status` | Tạo document (`on-signup`), ghi 🔒 |
-| `aiUsage`, `aiSearchCache` | R `aiUsage` của mình; không ghi | như người chơi | R | Ghi toàn bộ |
+| `aiUsage`, `aiSearchCache`, `aiMetrics` | Không | Không | Không | Edge Function đọc/ghi, app lấy lượt qua USAGE |
 | `districts`, `amenities` | R (khách hoặc đã khởi tạo) | như người chơi | R; ghi | — |
 | `accountDeletions` | Không | Không | Không | Chỉ server (`delete-account`, `delete-account-sweeper`) |
 | `ownerApplications` | C, R của mình; U khi `REJECTED` (nộp lại) | R của mình | R, duyệt qua Edge Function | Ghi 🔒 |
@@ -452,6 +454,7 @@ Mỗi dòng trên cần ít nhất một test Emulator "được phép" và mộ
 | `delete-account` | `preview` (chỉ đọc, tác động của việc xóa) và `confirm` (chốt trong một transaction, rồi dọn dẹp idempotent) — xem mục 4.1 | A |
 | `delete-account-sweeper` (pg_cron mỗi 5 phút) | Làm tiếp các `accountDeletions` chưa xong, lượt quét cuối sau 65 phút; header `x-cron-secret` | A |
 | `sync-account-email` | Chép email đã xác minh trong token vào `users.email` sau khi đổi email | A |
+| `ai-cache-cleanup` (022, cấu hình trong repo) | Dự kiến 00:30 giờ Việt Nam qua pg_cron, xóa bản ghi hết hạn theo lô 300. [Hướng dẫn và điều kiện triển khai](../../../specs/022-ai-court-search/validation.md) | A |
 | `ai-search-parse` | AI Assistant: kiểm tra lượt dùng và cache, gọi LLM, kiểm tra JSON theo schema, trả bộ lọc (xem [AI-feature.md](../../proposal/AI-feature.md)) | A |
 | `booking-payment-confirm`, `booking-payment-transfer` | Chốt đơn tại sân/miễn phí hoặc giữ chỗ 15 phút và tạo mã chuyển khoản | B |
 | `sepay-webhook`, `booking-payment-simulate` | Đối soát theo mã và số tiền, chống lặp. Mô phỏng chỉ trong môi trường thử | B |
@@ -523,3 +526,7 @@ F1 bổ sung family `group` vào `notificationFanouts`, với groupId, audience,
 P2 thêm `publishedAt` server-only cho voucher sân mới. Null đăng ký vào lịch phát, Timestamp chốt lần phát duy nhất cùng outbox family `promotion`. Voucher legacy thiếu field giữ nguyên. Worker đọc favorite, quyền tài khoản và các bộ đếm Feature 050 `usedCount` và `userUsage/{uid}.count`, tính cả lượt RESERVED/USED.
 
 B1 ghi inbox/job cùng PENDING, slot và redemption trong checkout Feature 050. Giữ ID inbox `booking_new_{requestKey}` và một thông báo cho cả nhóm định kỳ theo bookingId của buổi sớm nhất.
+
+### Cấu hình riêng cho 022
+
+Đặt GEMINI_API_KEY, GEMINI_API_KEY_2 và GROQ_API_KEY theo nhà cung cấp được bật. CRON_SECRET của Edge Function phải trùng Vault cron_secret. Vault project_url trỏ tới Supabase. Không đưa giá trị secret vào mã nguồn hoặc ứng dụng.

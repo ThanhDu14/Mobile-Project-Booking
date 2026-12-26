@@ -37,7 +37,7 @@
     <string name="search_choose_day">Ngày chơi · %1$s</string>
     <string name="search_choose_start">Bắt đầu · %1$s</string>
     <string name="search_choose_end">Kết thúc · %1$s</string>
-    <string name="search_invalid_window">Chọn giờ bắt đầu trong tương lai và khung chơi ít nhất 60 phút.</string>
+    <string name="search_invalid_window">Chọn giờ bắt đầu trong tương lai và khung chơi từ 1 đến 4 giờ.</string>
     <string name="search_result_title">Kết quả phù hợp</string>
     <string name="search_all_title">Tất cả sân</string>
     <string name="search_all_count">Tất cả sân · %d</string>
@@ -62,6 +62,8 @@
     <string name="search_ai_locked">Trợ lý tạm khóa. Bạn vẫn có thể dùng bộ lọc thủ công.</string>
     <string name="search_ai_lock_remaining">Thử lại sau %1$d:%2$02d</string>
     <string name="search_ai_unavailable">Trợ lý đang bận. Bạn vẫn có thể dùng bộ lọc thủ công hoặc xem đánh giá gốc.</string>
+    <string name="search_ai_example_court">Tìm sân Quận 10 tối mai</string>
+    <string name="search_ai_example_policy">Hủy sân có mất tiền không?</string>
     <string name="search_ai_off_topic">Trợ lý hỗ trợ tìm sân cầu lông. Thử nhập “tối mai sân Quận 10 dưới 100k”.</string>
     <string name="search_ai_invalid_date">Ngày đã qua hoặc không hợp lệ.\nVui lòng chọn lại ngày.</string>
     <string name="search_ai_filters_kept">Bộ lọc vẫn đang áp dụng.</string>
@@ -99,7 +101,7 @@
     <string name="search_relax_amenity">Bỏ “%1$s” · %2$d sân</string>
     <string name="search_relax_tomorrow">%1$s %2$s–%3$s · %4$d sân</string>
     <string name="search_relax_all_districts">Mọi quận · %1$d sân</string>
-    <string name="search_window_hint">Chọn ngày và khung giờ chơi, tối thiểu 60 phút.</string>
+    <string name="search_window_hint">Chọn ngày và khung giờ chơi từ 1 đến 4 giờ.</string>
     <string name="search_window_day">Ngày chơi</string>
     <string name="search_window_start">Bắt đầu</string>
     <string name="search_window_end">Kết thúc</string>
@@ -108,15 +110,16 @@
     <string name="search_ai_manual">Tự chọn</string>
     <string name="search_ai_history">Câu hỏi gần đây</string>
     <string name="search_ai_history_remove">Xóa “%1$s” khỏi lịch sử</string>
+    <string name="search_ai_terms">Xem điều khoản sử dụng</string>
     <string name="search_ai_policy">Chính sách đặt sân</string>
     <string name="search_ai_policy_cancellation">Hủy sân</string>
     <string name="search_ai_policy_deposit">Đặt cọc</string>
     <string name="search_ai_policy_voucher">Voucher</string>
     <string name="search_ai_policy_payment">Thanh toán</string>
-    <string name="search_ai_cancellation_body" formatted="false">Hủy trước giờ chơi ít nhất 4 giờ được hoàn toàn bộ số tiền đã thanh toán. Hủy muộn có thể mất cọc hoặc chịu phí 30% nếu đã thanh toán bằng ví giả lập.</string>
-    <string name="search_ai_deposit_body" formatted="false">Tiền cọc giả lập bằng 30% tổng đơn sau giảm giá, làm tròn đến nghìn đồng theo chính sách đặt sân.</string>
+    <string name="search_ai_cancellation_body" formatted="false">Đơn chờ duyệt hoặc hủy trước giờ chơi ít nhất 4 giờ được hoàn toàn bộ số tiền đã trả. Với đơn đã duyệt, hủy muộn sẽ mất tiền cọc hoặc chịu phí 30% nếu đã trả đủ. Xem số tiền cụ thể trước khi xác nhận hủy.</string>
+    <string name="search_ai_deposit_body" formatted="false">Tiền cọc bằng 30% tổng đơn sau giảm giá, làm tròn đến nghìn đồng. Nếu làm tròn thành 0 đồng, bạn cần trả đủ. Số tiền còn lại được thanh toán tại sân.</string>
     <string name="search_ai_voucher_body">Mã ưu đãi cần còn hiệu lực và đáp ứng điều kiện của đơn. App kiểm tra lại mã khi xác nhận thanh toán.</string>
-    <string name="search_ai_payment_body">Thanh toán qua ví trong ứng dụng là giả lập. Ứng dụng không thu tiền thật qua ví.</string>
+    <string name="search_ai_payment_body">Tùy lựa chọn khi đặt sân, bạn có thể thanh toán tại sân, chuyển khoản đặt cọc hoặc chuyển khoản trả đủ. Kiểm tra trạng thái đơn trước khi chuyển khoản lại.</string>
     <string name="search_rag_title">Phù hợp theo đánh giá</string>
     <string name="search_rag_chip">Theo đánh giá · %1$s</string>
     <string name="search_rag_source">Xem đánh giá gốc</string>
@@ -143,4 +146,10 @@
     <string name="search_rag_service">Phục vụ tốt</string>
     <string name="search_free_courts">Còn %d sân trống</string>
     <string name="search_preview_count">Xem %d sân</string>
+    <string name="search_ai_morning">Sáng</string>
+    <string name="search_ai_afternoon">Chiều</string>
+    <string name="search_ai_evening">Tối</string>
+    <string name="search_ai_tonight">Tối nay</string>
+    <string name="search_ai_tomorrow">Tối mai</string>
+    <string name="search_ai_weekend">Cuối tuần</string>
 </resources>

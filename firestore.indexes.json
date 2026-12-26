@@ -1220,6 +1220,13 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "aiUsage",
+      "fieldPath": "expiresAt",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
       "collectionGroup": "favorites",
       "fieldPath": "venueId",
       "indexes": [

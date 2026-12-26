@@ -14,6 +14,7 @@ import com.example.booking_app.core.network.FunctionHttpException
 import com.example.booking_app.core.network.parseFunctionErrorCode
 import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
+import com.example.booking_app.core.schedule.SlotMath
 import com.example.booking_app.core.schedule.TimeOfDay
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.session.SessionState
@@ -141,9 +142,10 @@ data class CourtMapState(
 )
 
 sealed interface CourtSearchEffect {
+    data object ManualFilters : CourtSearchEffect
     data class Policy(val topic: String?) : CourtSearchEffect
     data class DropIn(val link: Uri) : CourtSearchEffect
-    data class ChooseWindow(val date: LocalDate?) : CourtSearchEffect
+    data class ChooseWindow(val date: LocalDate?, val suggestion: BookingSearchWindow? = null) : CourtSearchEffect
     /** Xin quyền vị trí; [reason] quyết định làm gì khi có kết quả ([CourtSearchViewModel.locationResult]). */
     data class RequestLocation(val reason: LocationReason = LocationReason.SORT) : CourtSearchEffect
     /** Đánh giá gốc đã qua SOURCE (kiểm tra phiên bản), hiển thị trong bottom sheet. */
@@ -166,7 +168,8 @@ class CourtSearchViewModel @Inject constructor(
 ) : ViewModel() {
     private val searchVenues = com.example.booking_app.feature.search.domain.usecase.SearchVenues(repository)
     private val _state = MutableStateFlow(
-        CourtSearchUiState(criteria = restoredCriteria(), aiInput = savedState["aiInput"] ?: ""),
+        CourtSearchUiState(criteria = restoredCriteria(), aiInput = savedState.get<String>("aiInput")
+            ?.takeIf { session.currentUid() != null && session.currentUid() == savedState.get<String>("aiDraftUid") }.orEmpty()),
     )
     val state = _state.asStateFlow()
     private val _effects = Channel<CourtSearchEffect>(Channel.BUFFERED)
@@ -177,6 +180,8 @@ class CourtSearchViewModel @Inject constructor(
     private var parseJob: Job? = null
     private var reviewJob: Job? = null
     private var usageJob: Job? = null
+    private var usageUid: String? = null
+    private var usageDay: LocalDate? = null
     private var historyJob: Job? = null
     private var voiceJob: Job? = null
     private var relaxJob: Job? = null
@@ -213,7 +218,11 @@ class CourtSearchViewModel @Inject constructor(
                     aiInput = if (uid == null) "" else it.aiInput, notice = null,
                     aiHistory = uid?.let(history::read).orEmpty(),
                 ) }
-                if (uid == null) savedState["aiInput"] = ""
+                if (uid == null || savedState.get<String>("aiDraftUid") != uid) {
+                    savedState["aiInput"] = ""
+                    _state.update { it.copy(aiInput = "") }
+                }
+                savedState["aiDraftUid"] = uid
                 observeHistory(uid)
                 refreshUsage()
             }
@@ -446,6 +455,7 @@ class CourtSearchViewModel @Inject constructor(
 
     fun input(value: String) {
         if (session.currentUid() == null || value == state.value.aiInput) return
+        savedState["aiDraftUid"] = session.currentUid()
         savedState["aiInput"] = value
         _state.update {
             it.copy(
@@ -534,12 +544,12 @@ class CourtSearchViewModel @Inject constructor(
         _state.update { it.copy(aiBusy = true, clarification = null, notice = null, filtersKept = false) }
         parseJob = viewModelScope.launch {
             try {
-                val response = ai.parse(query)
+                val response = ai.parse(AiQueryHistory.mask(query))
                 if (session.currentUid() != uid) return@launch
                 usageJob?.cancel()
                 if (response.result.intent != "off_topic") history.add(uid, query)
                 _state.update { it.copy(usage = response.usage, aiHistory = history.read(uid)) }
-                if (generation != searchGeneration) return@launch
+                if (generation != searchGeneration || state.value.aiInput.trim() != query) return@launch
                 when (response.result.intent) {
                     "faq" -> _effects.send(CourtSearchEffect.Policy(response.result.faqTopic))
                     "off_topic" -> _state.update { it.copy(notice = SearchNotice.OFF_TOPIC) }
@@ -559,7 +569,16 @@ class CourtSearchViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 if (session.currentUid() == uid) {
-                    if (generation == searchGeneration) _state.update { it.copy(notice = aiNotice(error)) }
+                    if (error == AppError.Locked || error == AppError.NotSignedIn || error == AppError.AccountDeleted) return@launch
+                    val notice = aiNotice(error)
+                    if (notice == SearchNotice.QUOTA) _state.update {
+                        val usage = it.usage ?: AiSearchUsage(0, 0, 10)
+                        it.copy(usage = usage.copy(attempts = usage.limit))
+                    }
+                    if (generation == searchGeneration && state.value.aiInput.trim() == query) {
+                        _state.update { it.copy(notice = notice) }
+                        if (notice == SearchNotice.AI_ERROR) _effects.send(CourtSearchEffect.ManualFilters)
+                    }
                     refreshUsage()
                 }
             } finally {
@@ -575,23 +594,32 @@ class CourtSearchViewModel @Inject constructor(
         BookingSearchWindow.parseDate(filter?.date)?.let { return listOf(it) }
         val today = today()
         val saturday = today.plusDays(((6 - today.dayOfWeek.value + 7) % 7).toLong())
-        return (listOf(today, today.plusDays(1), saturday)).distinct().filter { it != today || eveningWindow(it) != null }
+        return (listOf(today, today.plusDays(1), saturday)).distinct().filter { it != today || periodWindow(it, filter?.partOfDay ?: "EVENING") != null }
     }
 
-    fun clarify(date: LocalDate) {
+    fun availablePeriods(result: AiCourtParse): List<String> {
+        val filter = result.filter ?: return emptyList()
+        val date = BookingSearchWindow.parseDate(filter.date) ?: return emptyList()
+        if (filter.start != null || filter.dateChoices.isNotEmpty()) return emptyList()
+        return listOf("MORNING", "AFTERNOON", "EVENING").filter { periodWindow(date, it) != null }
+    }
+
+    fun clarify(date: LocalDate, period: String? = null) {
         val result = state.value.clarification ?: return
         _state.update { it.copy(notice = null) }
         val filter = result.filter ?: AiCourtFilter()
         val dateKey = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-        val requested = BookingSearchWindow.parse(dateKey, filter.start, filter.end)?.takeIf { it.isBookableAt(now()) }
-        val window = requested ?: eveningWindow(date)
+        val requested = BookingSearchWindow.parse(dateKey, filter.start, filter.end)?.takeIf {
+            it.isBookableAt(now()) || it.end.minutes - it.start.minutes > SlotMath.MAX_SINGLE_MINUTES
+        }
+        val window = requested ?: periodWindow(date, period ?: filter.partOfDay ?: "EVENING")
         if (window == null && filter.type != "DROP_IN") {
             useManualClarification()
             return
         }
         applyAi(result.copy(filter = filter.copy(
             date = dateKey, dateChoices = emptyList(), start = window?.start?.toHhmm(), end = window?.end?.toHhmm(),
-            partOfDay = filter.partOfDay ?: "EVENING",
+            partOfDay = period ?: filter.partOfDay ?: "EVENING",
         )))
     }
 
@@ -603,7 +631,7 @@ class CourtSearchViewModel @Inject constructor(
             return
         }
         applyAi(result.copy(filter = result.filter?.copy(date = null, start = null, end = null)))
-        _effects.trySend(CourtSearchEffect.ChooseWindow(BookingSearchWindow.parseDate(result.filter?.date)))
+        _effects.trySend(CourtSearchEffect.ManualFilters)
     }
 
     fun explain(venueId: String) {
@@ -637,9 +665,17 @@ class CourtSearchViewModel @Inject constructor(
         }
     }
 
+    fun refreshUsageOnResume() {
+        val uid = session.currentUid() ?: return
+        if (usageUid == uid && usageDay == today() && usageJob?.isActive == true) return
+        refreshUsage()
+    }
+
     fun refreshUsage() {
         usageJob?.cancel()
         val uid = session.currentUid() ?: return
+        usageUid = uid
+        usageDay = today()
         usageJob = viewModelScope.launch {
             try {
                 val usage = ai.usage()
@@ -699,7 +735,14 @@ class CourtSearchViewModel @Inject constructor(
             !current.catalogReady || current.amenities.any { it.id == id }
         }.toSet()
         val requestedWindow = BookingSearchWindow.parse(filter.date, filter.start, filter.end)
-        val window = requestedWindow?.takeIf { it.isBookableAt(now()) }
+        val time = now()
+        val window = requestedWindow?.takeIf { it.isBookableAt(time) }
+        // A whole morning or afternoon from 022 can exceed the maximum for one booking.
+        // Offer a valid sub-window for confirmation, including when the user specified both ends.
+        val suggestion = requestedWindow?.takeIf {
+            it.end.minutes - it.start.minutes > SlotMath.MAX_SINGLE_MINUTES
+        }?.let { it.copy(end = it.start.plusMinutes(SlotMath.MAX_SINGLE_MINUTES)) }
+            ?.takeIf { it.isBookableAt(time) }
         val dropped = result.dropped.isNotEmpty() || district != filter.districtId ||
             amenities.size != filter.amenityIds.size || (requestedWindow != null && window == null)
         val criteria = CourtSearchCriteria(
@@ -713,11 +756,15 @@ class CourtSearchViewModel @Inject constructor(
         )
         change(criteria, ReviewPreference.entries.firstOrNull { it.name == result.preference })
         if (dropped) _state.update { it.copy(notice = if ("INVALID_DATE" in result.dropped) SearchNotice.INVALID_DATE else SearchNotice.DROPPED_FILTERS) }
+        if (suggestion != null) {
+            _state.update { it.copy(notice = SearchNotice.INVALID_WINDOW) }
+            _effects.trySend(CourtSearchEffect.ChooseWindow(suggestion.date, suggestion))
+        }
         // AI-filled filters are saved like a manual search (spec 020 US4), not the question itself.
         if (requestedSort == CourtSearchSort.NEAREST && origin == null) {
             recordWhenLocated = true
             sort(requestedSort)
-        } else recordSearch()
+        } else if (suggestion == null) recordSearch()
     }
 
     private fun change(
@@ -1000,12 +1047,19 @@ class CourtSearchViewModel @Inject constructor(
 
     private fun now() = Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE)
 
-    private fun eveningWindow(date: LocalDate): BookingSearchWindow? {
+    private fun periodWindow(date: LocalDate, period: String): BookingSearchWindow? {
+        val (from, until) = when (period) {
+            "MORNING" -> 5 to 11
+            "NOON" -> 11 to 13
+            "AFTERNOON" -> 13 to 18
+            else -> 18 to 22
+        }
         val time = now()
         val start = if (date == time.toLocalDate()) {
-            maxOf(18 * 60, (time.hour * 60 + time.minute) / 30 * 30 + 30)
-        } else 18 * 60
-        return BookingSearchWindow(date, TimeOfDay(start), TimeOfDay(22 * 60)).takeIf { it.isBookableAt(time) }
+            maxOf(from * 60, (time.hour * 60 + time.minute) / 30 * 30 + 30)
+        } else from * 60
+        if (start >= until * 60) return null
+        return BookingSearchWindow(date, TimeOfDay(start), TimeOfDay(minOf(until * 60, start + SlotMath.MAX_SINGLE_MINUTES))).takeIf { it.isBookableAt(time) }
     }
 
     private fun dropInLink(filter: AiCourtFilter): Uri {

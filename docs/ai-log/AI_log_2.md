@@ -92,6 +92,9 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 89 | 2026-12-26 | [DuBai · Sao lưu, khôi phục và chấm nghiệm thu thực tế](#mp89) | 02, 06 |
 | 90 | 2026-12-26 | [Tìm sân · Đối chiếu 35 task spec 020](#mp90) | 02 |
 | 91 | 2026-12-26 | [Bản đồ · Rà soát 37 task spec 021](#mp91) | 02 |
+| 92 | 2026-12-27 | [Tìm bằng AI · Rà soát 38 task spec 022](#mp92) | 02 |
+| 93 | 2026-12-27 | [Tìm bằng AI · Kiểm thử Edge Function và luồng hỏi lại](#mp93) | 02 |
+
 
 
 
@@ -3498,3 +3501,25 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - [T078 và ảnh K3, K5, T1](../features/02-court-search/README.md). Đo đủ 6 × 20 lượt qua LTE giả lập với Firestore cục bộ. Tìm theo giờ chưa có cache chỉ đạt 17/20 lượt trong 3 giây, p95 3.157 ms. Sân gần bạn dùng 26 lượt đọc chung so với mục tiêu 15. Chưa kết luận đạt SC-001 trên 4G thật.
 - Còn T030 chờ Duy review seed, T076 TalkBack và Accessibility Scanner, T080 đủ 38 kịch bản và ảnh K17, N2, T084 đưa kết quả vào PR. Chưa commit, push hay thay đổi production.
 - Đã tắt AVD tạm, gỡ chuyển tiếp cổng 18744 và khởi động lại bốn container WikiCook đã tạm dừng. Kiểm tra sau khởi động xác nhận 4/4 healthy.
+
+<a id="mp92"></a>
+
+## Mục 92. Tìm bằng AI · Rà soát 38 task spec 022 · 27/12/2026
+
+- Đối chiếu [checklist 022](../../specs/022-ai-court-search/tasks.md) với nhánh PR #98 sau 5330fd0d. Từ 97 lên 124/135 ô đóng. Có 26 mục hoàn tất theo kiến trúc hiện tại và một mục thay thế (T012). Không mở quyền đọc trực tiếp hạn mức, cache và metrics cho app. 022 lấy lượt qua USAGE, độc lập hạn mức DuBai V2.3.
+- Sửa che liên hệ (32 vector Android và Deno), 200 code point, câu không dấu “bt sang cn”, mã ý định lạ, trường dư và giá sai. Bản cục bộ dùng court-search-rag-5. Lọc và báo lỗi ngay tại màn 020, mở bảng lọc thủ công khi mất mạng hoặc quá giờ, giữ câu đang gõ, loại kết quả muộn và tách bản nháp theo tài khoản. Bổ sung chọn buổi, trạng thái hết lượt, chính sách hủy, chuyển khoản và quyền riêng tư.
+- Đã kiểm tra CPU và RAM trước từng lệnh Gradle. Một worker, hai lõi, không dừng container có sẵn. Lượt đầu 2.039 JVM đạt. Lần build thêm test bị ngắt sau khi tạo APK, chạy riêng bộ JVM đạt 2.042/2.042 (100 test tìm sân). Galaxy A54 chạy AiSearchFlowTest qua USB đạt 1/1 luồng với 10 lần gọi API giả qua Hilt, Firebase Auth và Firestore Emulator. Thiết bị đã ngắt kết nối khi kiểm tra lại sau đó. Không dùng Gemini thật.
+- Rules đạt 12/12 ca liên quan 022 và 023. Probe HTTP local và exporter CSV/Markdown đạt. Supabase tạm xác nhận job ai-cache-cleanup active lúc 17:30 UTC. Kiểm thử dọn 301 cache, hạn sử dụng, chống xóa nhầm và chạy lặp trên Firestore Emulator đạt. Ba lỗi Storage do thiếu Supabase local đã chạy lại trong nhóm 5/5 đạt trên môi trường riêng, đã dừng sau khi thử. Không thay đổi production.
+- Deno đạt 944/944 ca qua các đợt chạy, đối chiếu 115 tệp không đếm lặp. Lần đầu bị ngắt tại register-drop-in/index.test.ts, đợt chạy bù đạt 289/289. deno check đạt. 8 tệp trong functions vừa thay đổi đạt lint và fmt. Toàn ai-search-parse và _shared còn 206 lỗi lint và 78 tệp chưa đúng định dạng.
+- [Biên bản và giới hạn](../../specs/022-ai-court-search/validation.md). Còn T032 kiểm tra toàn thư mục, T049 trần giá, T070/T080/T092 kịch bản trên app, T103 vận hành cron, T107/T108 thiết kế và trợ năng, T111 kiểm thử đủ kịch bản, T112 đo 4G, T113 thử với 5 người ngoài nhóm. Đã chuẩn bị [biểu mẫu](../reports/ai-eval/022-nghiem-thu.md). Không dùng số liệu DuBai 023 để thay cho nghiệm thu 022.
+
+<a id="mp93"></a>
+
+## Mục 93. Tìm bằng AI · Kiểm thử Edge Function và luồng hỏi lại · 27/12/2026
+
+- T032 đạt. Sửa lỗi lint, dùng chung các phiên bản assert và jose đã khóa, bỏ hàm rollback không dùng, giữ nguyên cơ chế xác thực và đường rollback đang hoạt động. Định dạng lại hai thư mục theo yêu cầu T032 nên diff bao gồm nhiều tệp dùng chung. Deno check đạt, lint 119 tệp và fmt 121 tệp đạt. SC-005 offline 4/4. Bộ backend chạy một lượt 944/944 trong 5 phút 29 giây trên 115 tệp, gồm Storage local. Firebase trả mã 0. Tiến trình bao ngoài bị ngắt khi dọn Supabase nên đã dừng riêng project thử và xác minh lại.
+- Thêm [script thử qua Supabase CLI](../../scripts/qa/search-ai-edge.sh) và lệnh trong [quickstart 022](../../specs/022-ai-court-search/quickstart.md). 5/5 ca curl đạt với token Auth Emulator, Firestore Emulator, Edge Runtime và mô hình giả lập. Cache hit không trừ thêm lượt. Đã dừng project tạm. Không gọi Gemini thật, không thay đổi production hoặc dừng container có sẵn.
+- Khắc phục trường hợp cả buổi sáng hoặc chiều dài hơn giới hạn đặt sân của 040. App gợi ý tối đa 4 giờ trên đúng ngày để người chơi chọn lại, không trừ lượt AI lần hai. Thêm liên kết điều khoản từ hộp thoại chính sách và kiểm thử Android qua handler cục bộ.
+- Kiểm tra CPU, RAM trước Gradle, một worker, tối đa hai lõi. Đã giới hạn và tạm dừng riêng build khi tải máy tăng. Lượt đầu bị ngắt trong khi biên dịch. Chạy lại riêng bằng systemd, build đạt và 101/101 JVM của feature.search xanh. Bản bổ sung chip lạc đề và kịch bản khóa tạo được cả hai APK, đã dừng phần JVM chạy chung khi máy còn dưới 1 GiB RAM. Sau đó chạy riêng bộ feature.search trên mã cuối, CPU rảnh 57%, RAM khả dụng 4.395 MiB lúc bắt đầu. Kết quả 101/101 đạt trong 21 lớp, không bỏ qua test. Chạy toàn bộ testDebugUnitTest trên mã cuối khi CPU rảnh 70% và RAM khả dụng 4.877 MiB. Đạt 2043/2043 kiểm thử trong 330 lớp, không có ca bị bỏ qua, thời gian build 1 phút 41 giây.
+- Hai lần chạy trên điện thoại phát hiện phiên Auth demo còn lưu và Espresso chọn cửa sổ nền ở K13. Đã tách ID Firebase của kiểm thử và chọn đúng hộp thoại. Galaxy A54 Android 14 đạt 3/3 lượt instrumentation với hai tài khoản thử. T070 K9–K12 và T080 K13–K19 đạt với handler thật, Firebase Emulator và mô hình giả. Không trừ lượt khi chọn chip hay trúng cache. Tài khoản thứ hai gửi sáu câu, bộ đếm ghi bốn lượt và bốn lần thử. Có khóa sau ba câu lạc đề liên tiếp, mở lại vẫn khóa và dùng được bộ lọc. Đã gỡ ADB reverse.
+- [Biên bản kiểm thử 022](../../specs/022-ai-court-search/validation.md). 127/135 ô đóng, tăng 30/38, trong đó T012 được thay thế. Tổng theo 8 checklist 020, 021, 022, 023, 040, 041, 060 và 121 là 596/616 ô đóng. Còn T049, T092, T103, T107, T108 và T111–T113. K21 mới giả lỗi mạng, chưa thay thế mất kết nối thật. Chưa triển khai lên môi trường nhóm.

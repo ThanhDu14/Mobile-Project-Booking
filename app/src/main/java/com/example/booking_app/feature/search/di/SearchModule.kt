@@ -30,9 +30,6 @@ abstract class SearchModule {
     abstract fun bindCourtSearchRepository(impl: FirestoreCourtSearchRepository): CourtSearchRepository
 
     @Binds
-    abstract fun bindCourtAiApi(impl: SupabaseCourtAiApi): CourtAiApi
-
-    @Binds
     abstract fun bindAiQueryHistory(impl: PrefsAiQueryHistory): AiQueryHistory
 
     @Binds
@@ -45,4 +42,11 @@ abstract class SearchModule {
     @Binds
     @IntoSet
     abstract fun bindAiQueryHistorySignOutHook(impl: PrefsAiQueryHistory): SignOutHook
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class CourtAiModule {
+    @Binds
+    abstract fun bindCourtAiApi(impl: SupabaseCourtAiApi): CourtAiApi
 }

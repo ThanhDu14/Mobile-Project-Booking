@@ -20,9 +20,25 @@ const auth = getAuth(initializeApp({ projectId: 'demo-smashnow' }));
 const uid = 'demo020-player';
 await auth.createUser({ uid, email: 'player020@example.test', password: 'demo-local-020', emailVerified: true });
 await auth.setCustomUserClaims(uid, { appRole: 'PLAYER' });
+if (process.env.SEARCH_AI === 'true') {
+  const other = await auth.createUser({ uid: 'demo022-policy', email: 'policy022@example.test', password: 'demo-local-020', emailVerified: true });
+  await auth.setCustomUserClaims(other.uid, { appRole: 'PLAYER' });
+}
 NODE
     )
     suites=(SearchFlowTest)
+    if [[ "$SEARCH_AI" == true ]]; then
+      suites=(AiSearchFlowTest:search AiSearchFlowTest:policy AiSearchFlowTest:resume)
+      FIREBASE_PROJECT_ID=demo-smashnow deno run --no-lock --allow-env --allow-net=127.0.0.1 --allow-read scripts/qa/search-ai-device.ts &
+      server=$!
+      trap 'kill "$server" 2>/dev/null || true' EXIT
+      for _ in {1..40}; do
+        kill -0 "$server"
+        if curl --noproxy '*' -fs --max-time 2 -d '{"warmup":true}' http://127.0.0.1:18747; then break; fi
+        sleep .25
+      done
+      curl --noproxy '*' -fsS --max-time 2 -d '{"warmup":true}' http://127.0.0.1:18747
+    fi
   elif [[ "$SEARCH_STRESS" == true ]]; then
     node scripts/seed/seed.mjs --emulator --search-demo --today="$today" --stress
   else
@@ -31,8 +47,9 @@ NODE
   fi
   expected=$(base64 -w0 scripts/seed/search-demo.expected.json)
   for suite in "${suites[@]}"; do
+    echo "Running $suite"
     result=$(adb shell am instrument --user 0 -w -r -e searchDemo true -e mapDemo "$SEARCH_MAP" -e mapLte "$SEARCH_LTE" -e today "$today" \
-      -e home "$SEARCH_HOME" -e stress "$SEARCH_STRESS" -e expected "$expected" -e class "com.example.booking_app.feature.search.$suite" \
+      -e aiScenario "${suite#*:}" -e aiDemo "$SEARCH_AI" -e home "$SEARCH_HOME" -e stress "$SEARCH_STRESS" -e expected "$expected" -e class "com.example.booking_app.feature.search.${suite%%:*}" \
       com.example.booking_app.assistantstorage.test/com.example.booking_app.feature.notification.NotificationTestRunner)
     printf '%s\n' "$result"
     [[ "$result" == *"OK (1 test)"* && "$result" != *"INSTRUMENTATION_STATUS_CODE: -"* ]]
@@ -40,8 +57,9 @@ NODE
   if [[ "$SEARCH_LTE" == true ]]; then adb logcat -d -v raw -s MapBench:D MapReads:D; fi
   exit
 fi
-export SEARCH_STRESS=false SEARCH_HOME=false SEARCH_MAP=false SEARCH_LTE=false
+export SEARCH_AI=false SEARCH_STRESS=false SEARCH_HOME=false SEARCH_MAP=false SEARCH_LTE=false
 if [[ ${1:-} == --map ]]; then export SEARCH_MAP=true; fi
+if [[ ${1:-} == --ai ]]; then export SEARCH_HOME=true SEARCH_AI=true; fi
 if [[ ${1:-} == --home ]]; then export SEARCH_HOME=true; fi
 if [[ ${1:-} == --stress ]]; then export SEARCH_STRESS=true; fi
 if [[ ${1:-} == --lte ]]; then
@@ -59,6 +77,10 @@ services=firestore
 if [[ "$SEARCH_HOME" == true ]]; then
   adb reverse --no-rebind tcp:18745 tcp:18745
   trap 'adb reverse --remove tcp:18745; adb reverse --remove tcp:18744; rm -f "$cfg"' EXIT
+  if [[ "$SEARCH_AI" == true ]]; then
+    adb reverse --no-rebind tcp:18747 tcp:18747
+    trap 'adb reverse --remove tcp:18747; adb reverse --remove tcp:18745; adb reverse --remove tcp:18744; rm -f "$cfg"' EXIT
+  fi
   services=auth,firestore
 fi
 python3 - "$cfg" <<'PY'
