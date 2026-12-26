@@ -3,7 +3,12 @@
 //
 // Function thường: `const user = await requireUser(req)`, cần vai trò thì thêm `requireRole(user, "ADMIN")`.
 // Lỗi ném `HttpError`; bắt bằng `toErrorResponse(e)` để trả đúng dạng `{ error: { code, message } }`.
-import { createRemoteJWKSet, decodeJwt, type JWTPayload, jwtVerify } from "npm:jose@6.2.12";
+import {
+  createRemoteJWKSet,
+  decodeJwt,
+  type JWTPayload,
+  jwtVerify,
+} from "./jose.ts";
 import * as firestore from "./firestore.ts";
 
 export type AppRole = "PLAYER" | "OWNER" | "ADMIN";
@@ -58,13 +63,16 @@ export function errorResponse(
 
 /** `HttpError` thành response tương ứng; lỗi khác thành `500 INTERNAL` và ghi log. */
 export function toErrorResponse(e: unknown): Response {
-  if (e instanceof HttpError) return errorResponse(e.status, e.code, e.message, e.extra);
+  if (e instanceof HttpError) {
+    return errorResponse(e.status, e.code, e.message, e.extra);
+  }
   console.error("[toErrorResponse]", e);
   const detail = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   return errorResponse(500, "INTERNAL", `Lỗi máy chủ: ${detail}`);
 }
 
-const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const JWKS_URL =
+  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
 type KeyResolver = Parameters<typeof jwtVerify>[1];
 
@@ -84,7 +92,11 @@ function keyResolver(): KeyResolver {
 }
 
 function unauthenticated(): HttpError {
-  return new HttpError(401, "UNAUTHENTICATED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn");
+  return new HttpError(
+    401,
+    "UNAUTHENTICATED",
+    "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+  );
 }
 
 function bearerToken(req: Request): string {
@@ -98,7 +110,9 @@ async function verifiedPayload(token: string): Promise<JWTPayload> {
   const projectId = firestore.projectId();
   if (Deno.env.get("FIREBASE_AUTH_EMULATOR_HOST")) {
     // Token của Auth Emulator không có chữ ký. Chỉ bật khi test.
-    console.warn("[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token");
+    console.warn(
+      "[auth] FIREBASE_AUTH_EMULATOR_HOST đang bật: bỏ qua kiểm tra chữ ký token",
+    );
     try {
       const payload = decodeJwt(token);
       if (payload.aud !== projectId) throw unauthenticated();
@@ -120,10 +134,14 @@ async function verifiedPayload(token: string): Promise<JWTPayload> {
 }
 
 function toAppRole(value: unknown): AppRole | null {
-  return value === "PLAYER" || value === "OWNER" || value === "ADMIN" ? value : null;
+  return value === "PLAYER" || value === "OWNER" || value === "ADMIN"
+    ? value
+    : null;
 }
 
-const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
+const str = (
+  v: unknown,
+): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
 /** Xác minh token, không yêu cầu `appRole`. Chỉ `on-signup` dùng trực tiếp. */
 export async function verifyIdToken(req: Request): Promise<VerifiedToken> {
@@ -152,9 +170,17 @@ export async function verifyIdToken(req: Request): Promise<VerifiedToken> {
 export async function requireUser(
   req: Request,
   opts: RequireUserOptions = {},
-): Promise<VerifiedToken & { appRole: AppRole; profile: Record<string, unknown> | null }> {
+): Promise<
+  VerifiedToken & { appRole: AppRole; profile: Record<string, unknown> | null }
+> {
   const token = await verifyIdToken(req);
-  if (!token.appRole) throw new HttpError(403, "NOT_INITIALIZED", "Tài khoản chưa hoàn tất đăng ký");
+  if (!token.appRole) {
+    throw new HttpError(
+      403,
+      "NOT_INITIALIZED",
+      "Tài khoản chưa hoàn tất đăng ký",
+    );
+  }
   const user = await firestore.get(`users/${token.uid}`);
   if (user?.accountStatus === "LOCKED") {
     throw new HttpError(403, "ACCOUNT_LOCKED", "Tài khoản của bạn đã bị khóa");
@@ -164,7 +190,9 @@ export async function requireUser(
     const deleting = user
       ? user.deletionRequestedAt != null
       : (await firestore.get(`accountDeletions/${token.uid}`)) != null;
-    if (deleting) throw new HttpError(403, "ACCOUNT_DELETING", "Tài khoản đã được xóa");
+    if (deleting) {
+      throw new HttpError(403, "ACCOUNT_DELETING", "Tài khoản đã được xóa");
+    }
   }
   return { ...token, appRole: token.appRole, profile: user };
 }
@@ -172,6 +200,10 @@ export async function requireUser(
 /** Ném `403 FORBIDDEN` khi vai trò không nằm trong `roles`. */
 export function requireRole(user: VerifiedToken, ...roles: AppRole[]): void {
   if (!user.appRole || !roles.includes(user.appRole)) {
-    throw new HttpError(403, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này");
+    throw new HttpError(
+      403,
+      "FORBIDDEN",
+      "Bạn không có quyền thực hiện thao tác này",
+    );
   }
 }

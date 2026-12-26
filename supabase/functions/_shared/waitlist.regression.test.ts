@@ -1,10 +1,10 @@
-import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { assert, assertEquals } from "./asserts.ts";
 import {
   decodeFields,
-  updateWrite,
   type FirestoreTransaction,
   type QueryFilter,
   type QueryOptions,
+  updateWrite,
   type Write,
 } from "./firestore.ts";
 import { closeWaitlistInTx, promoteFromWaitlist } from "./waitlist.ts";
@@ -34,8 +34,10 @@ class Store {
           filters.every((f) =>
             f.op === "IN"
               ? (f.value as unknown[]).includes(data[f.field])
-              : f.op === "LESS_THAN" ? (data[f.field] as Date) < (f.value as Date)
-              : f.op === "LESS_THAN_OR_EQUAL" ? (data[f.field] as Date) <= (f.value as Date)
+              : f.op === "LESS_THAN"
+              ? (data[f.field] as Date) < (f.value as Date)
+              : f.op === "LESS_THAN_OR_EQUAL"
+              ? (data[f.field] as Date) <= (f.value as Date)
               : data[f.field] === f.value
           );
       }).map(([path, data]) => ({
@@ -75,7 +77,9 @@ class Store {
   };
 }
 function fixture() {
-  if (!Deno.env.get("FIREBASE_PROJECT_ID")) Deno.env.set("FIREBASE_PROJECT_ID", "demo-waitlist-unit");
+  if (!Deno.env.get("FIREBASE_PROJECT_ID")) {
+    Deno.env.set("FIREBASE_PROJECT_ID", "demo-waitlist-unit");
+  }
   const store = new Store();
   const session = {
     id: "s",
@@ -122,7 +126,12 @@ Deno.test("waitlist promotion skips oversized party, preserves price, creates ti
   });
   const result = await store.runTransaction(async (tx) => {
     const result = await promoteFromWaitlist(tx, session, now);
-    tx.write(updateWrite("dropInSessions/s", { ...result.sessionPatch, updatedAt: now }));
+    tx.write(
+      updateWrite("dropInSessions/s", {
+        ...result.sessionPatch,
+        updatedAt: now,
+      }),
+    );
     return result;
   });
   assertEquals(result.promoted, [{ uid: "b", autoLeftSessionIds: ["other"] }]);
@@ -147,7 +156,9 @@ Deno.test("waitlist promotion skips oversized party, preserves price, creates ti
     "AUTO_LEFT_OVERLAP",
   );
   assertEquals(store.docs.get("dropInSessions/other")!.waitlistCount, 0);
-  const jobs = [...store.docs.entries()].filter(([path]) => path.startsWith("notificationDeliveries/"));
+  const jobs = [...store.docs.entries()].filter(([path]) =>
+    path.startsWith("notificationDeliveries/")
+  );
   assertEquals(jobs.length, 1);
   assertEquals(jobs[0][1].recipientUid, "b");
   const snapshot = structuredClone(store.docs);
@@ -201,7 +212,12 @@ Deno.test("dropin-close authenticates, closes at T-30, completes ended sessions 
     endAt: new Date(1),
     status: "FULL",
   });
-  const deps = { firestore: store, cronSecret: "test", now: () => now, notify: async () => {} };
+  const deps = {
+    firestore: store,
+    cronSecret: "test",
+    now: () => now,
+    notify: async () => {},
+  };
   const request = (secret: string) =>
     new Request("https://localhost/dropin-close", {
       method: "POST",
@@ -238,24 +254,39 @@ Deno.test("dropin-close retries a failed close before marking an ended session c
   const deps = {
     firestore: {
       query: store.query,
-      runTransaction: ((callback: Parameters<typeof store.runTransaction>[0]) => {
-        if (failClose) {
-          failClose = false;
-          return Promise.reject(new Error("Transient close failure"));
-        }
-        return store.runTransaction(callback);
-      }) as typeof store.runTransaction,
+      runTransaction:
+        ((callback: Parameters<typeof store.runTransaction>[0]) => {
+          if (failClose) {
+            failClose = false;
+            return Promise.reject(new Error("Transient close failure"));
+          }
+          return store.runTransaction(callback);
+        }) as typeof store.runTransaction,
     },
-    cronSecret: "test", now: () => new Date(endAt.getTime() + 1), notify: async () => {},
+    cronSecret: "test",
+    now: () => new Date(endAt.getTime() + 1),
+    notify: async () => {},
   };
-  const request = () => new Request("https://localhost/dropin-close", { method: "POST", headers: { "x-cron-secret": "test" } });
+  const request = () =>
+    new Request("https://localhost/dropin-close", {
+      method: "POST",
+      headers: { "x-cron-secret": "test" },
+    });
   assertEquals(await (await handleDropinClose(request(), deps)).json(), {
-    closedSessions: 0, closedEntries: 0, completedSessions: 0, failed: 1,
+    closedSessions: 0,
+    closedEntries: 0,
+    completedSessions: 0,
+    failed: 1,
   });
   assertEquals(store.docs.get("dropInSessions/s")!.status, "OPEN");
-  assertEquals(store.docs.get("dropInSessions/s/registrations/a")!.status, "WAITLISTED");
+  assertEquals(
+    store.docs.get("dropInSessions/s/registrations/a")!.status,
+    "WAITLISTED",
+  );
   assertEquals(await (await handleDropinClose(request(), deps)).json(), {
-    closedSessions: 1, closedEntries: 2, completedSessions: 1,
+    closedSessions: 1,
+    closedEntries: 2,
+    completedSessions: 1,
   });
   assertEquals(store.docs.get("dropInSessions/s")!.status, "COMPLETED");
 });

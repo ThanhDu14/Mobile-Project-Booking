@@ -33,9 +33,9 @@ export function fixtureDb(optimistic = false) {
   });
   fake.seed("assistantRuntime/config", runtimeDoc);
   const db = {
-    get: async (path: string) => fake.read(path),
-    query: async (...args: Parameters<typeof firestore.query>) =>
-      fake.query(...args),
+    get: (path: string) => Promise.resolve(fake.read(path)),
+    query: (...args: Parameters<typeof firestore.query>) =>
+      Promise.resolve(fake.query(...args)),
     runTransaction: fake.runTransaction,
   };
   return { fake, db };

@@ -1,6 +1,6 @@
 // Fixture dùng chung cho test Deno của spec 081 (hàng chờ buổi vãng lai), chạy trên Firebase Emulator.
 // Không dùng trong function. Không xóa dữ liệu Emulator: mọi ID do người gọi đặt (nên có tiền tố ngẫu nhiên).
-import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { assert, assertEquals } from "./asserts.ts";
 import { commit, createWrite, get, query } from "./firestore.ts";
 
 const MIN = 60_000;
@@ -54,29 +54,57 @@ export interface SeededSession {
  * Ghi buổi, các đăng ký `REGISTERED` và các lượt `WAITLISTED` lên Emulator, với đúng `waitlistTicket`,
  * `waitlistTickets`, `waitlistCount`, `waitlistNextTicket`. Buổi `FULL` khi `registeredCount >= capacity`.
  */
-export async function seedFullSession(opts: SeedFullSessionOptions): Promise<SeededSession> {
+export async function seedFullSession(
+  opts: SeedFullSessionOptions,
+): Promise<SeededSession> {
   const now = opts.now ?? new Date();
   const price = opts.pricePerPerson ?? 60000;
   const startAt = new Date(now.getTime() + opts.startInMinutes * MIN);
-  const endAt = new Date(startAt.getTime() + (opts.durationMinutes ?? 120) * MIN);
+  const endAt = new Date(
+    startAt.getTime() + (opts.durationMinutes ?? 120) * MIN,
+  );
   const ownerId = opts.ownerId ?? `${opts.id}-owner`;
   const venueId = opts.venueId ?? `${opts.id}-venue`;
   const registeredUids = opts.registered.map((_, i) => `${opts.id}-r${i + 1}`);
-  const waitSeeds = opts.waitlist.map((w) => typeof w === "number" ? { partySize: w } : w);
-  const waitlistUids = waitSeeds.map((w, i) => ("uid" in w && w.uid) || `${opts.id}-w${i + 1}`);
+  const waitSeeds = opts.waitlist.map((w) =>
+    typeof w === "number" ? { partySize: w } : w
+  );
+  const waitlistUids = waitSeeds.map((w, i) =>
+    ("uid" in w && w.uid) || `${opts.id}-w${i + 1}`
+  );
   const waitlistTickets = waitSeeds.map((_, i) => i + 1);
   const held = opts.registered.reduce((s, n) => s + n, 0);
 
   const writes = [];
   if (!opts.ownerId) {
-    writes.push(createWrite(`users/${ownerId}`, { role: "OWNER", accountStatus: "ACTIVE", ownerStatus: "APPROVED" }));
+    writes.push(
+      createWrite(`users/${ownerId}`, {
+        role: "OWNER",
+        accountStatus: "ACTIVE",
+        ownerStatus: "APPROVED",
+      }),
+    );
   }
   if (!opts.venueId) {
-    writes.push(createWrite(`venues/${venueId}`, { name: "Sân thử 081", ownerId, status: "ACTIVE", districtId: "q1" }));
+    writes.push(
+      createWrite(`venues/${venueId}`, {
+        name: "Sân thử 081",
+        ownerId,
+        status: "ACTIVE",
+        districtId: "q1",
+      }),
+    );
   }
   for (const uid of [...registeredUids, ...waitlistUids]) {
     // Người chơi dùng chung giữa nhiều buổi (uid chỉ định) có thể đã có hồ sơ.
-    if (!(await get(`users/${uid}`))) writes.push(createWrite(`users/${uid}`, { role: "PLAYER", accountStatus: "ACTIVE" }));
+    if (!(await get(`users/${uid}`))) {
+      writes.push(
+        createWrite(`users/${uid}`, {
+          role: "PLAYER",
+          accountStatus: "ACTIVE",
+        }),
+      );
+    }
   }
   writes.push(createWrite(`dropInSessions/${opts.id}`, {
     venueId,
@@ -144,7 +172,16 @@ export async function seedFullSession(opts: SeedFullSessionOptions): Promise<See
     }));
   });
   await commit(writes);
-  return { sessionId: opts.id, venueId, ownerId, startAt, endAt, registeredUids, waitlistUids, waitlistTickets };
+  return {
+    sessionId: opts.id,
+    venueId,
+    ownerId,
+    startAt,
+    endAt,
+    registeredUids,
+    waitlistUids,
+    waitlistTickets,
+  };
 }
 
 /**
@@ -153,24 +190,53 @@ export async function seedFullSession(opts: SeedFullSessionOptions): Promise<See
  * - `waitlistCount == waitlistTickets.length`;
  * - `registeredCount == Σ partySize` của các lượt `REGISTERED`/`CHECKED_IN` và `registeredCount ≤ capacity`.
  */
-export async function assertWaitlistInvariant(sessionId: string): Promise<void> {
+export async function assertWaitlistInvariant(
+  sessionId: string,
+): Promise<void> {
   const session = (await get(`dropInSessions/${sessionId}`))!;
   assert(session, `thiếu buổi ${sessionId}`);
-  const regs = await query("registrations", [], { parent: `dropInSessions/${sessionId}` });
+  const regs = await query("registrations", [], {
+    parent: `dropInSessions/${sessionId}`,
+  });
   const waiting = regs
     .filter((d) => d.data.status === "WAITLISTED")
     .map((d) => Number(d.data.waitlistTicket))
     .sort((a, b) => a - b);
   const tickets = (session.waitlistTickets ?? []) as number[];
-  assertEquals(tickets, waiting, `${sessionId}: waitlistTickets khớp các lượt WAITLISTED`);
-  assertEquals(tickets, [...tickets].sort((a, b) => a - b), `${sessionId}: waitlistTickets tăng dần`);
-  assertEquals(new Set(tickets).size, tickets.length, `${sessionId}: waitlistTickets không trùng`);
-  assertEquals(session.waitlistCount, tickets.length, `${sessionId}: waitlistCount`);
+  assertEquals(
+    tickets,
+    waiting,
+    `${sessionId}: waitlistTickets khớp các lượt WAITLISTED`,
+  );
+  assertEquals(
+    tickets,
+    [...tickets].sort((a, b) => a - b),
+    `${sessionId}: waitlistTickets tăng dần`,
+  );
+  assertEquals(
+    new Set(tickets).size,
+    tickets.length,
+    `${sessionId}: waitlistTickets không trùng`,
+  );
+  assertEquals(
+    session.waitlistCount,
+    tickets.length,
+    `${sessionId}: waitlistCount`,
+  );
   const held = regs
-    .filter((d) => d.data.status === "REGISTERED" || d.data.status === "CHECKED_IN")
+    .filter((d) =>
+      d.data.status === "REGISTERED" || d.data.status === "CHECKED_IN"
+    )
     .reduce((s, d) => s + Number(d.data.partySize ?? 1), 0);
-  assertEquals(session.registeredCount, held, `${sessionId}: registeredCount khớp tổng partySize`);
-  assert(Number(session.registeredCount) <= Number(session.capacity), `${sessionId}: registeredCount ≤ capacity`);
+  assertEquals(
+    session.registeredCount,
+    held,
+    `${sessionId}: registeredCount khớp tổng partySize`,
+  );
+  assert(
+    Number(session.registeredCount) <= Number(session.capacity),
+    `${sessionId}: registeredCount ≤ capacity`,
+  );
 }
 
 export { HOUR, MIN };

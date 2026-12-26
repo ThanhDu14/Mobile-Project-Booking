@@ -2,7 +2,11 @@
 // đọc slot đang giữ + bảng giá + cơ sở, kiểm voucher, tính lại tiền, dựng hóa đơn. Mọi hàm chạy trong transaction
 // của function gọi, không tự commit.
 import { HttpError } from "./auth.ts";
-import { type FirestoreTransaction, updateWrite, type Write } from "./firestore.ts";
+import {
+  type FirestoreTransaction,
+  updateWrite,
+  type Write,
+} from "./firestore.ts";
 import { type PaymentBreakdown, paymentBreakdown } from "./payment-calc.ts";
 import {
   checkVoucher,
@@ -16,12 +20,20 @@ import {
   type VoucherRef,
   type VoucherScope,
 } from "./payment-voucher.ts";
-import { type ParsedSlot, parseSlotId, type PriceRule, slotPrice, toPriceRule } from "./slot-pricing.ts";
+import {
+  type ParsedSlot,
+  parseSlotId,
+  type PriceRule,
+  slotPrice,
+  toPriceRule,
+} from "./slot-pricing.ts";
 
 export type Doc = Record<string, unknown>;
 
-export const holdExpired = () => new HttpError(409, "HOLD_EXPIRED", "Đã hết thời gian giữ chỗ");
-export const forbidden = () => new HttpError(403, "FORBIDDEN", "Đơn này không thuộc về bạn");
+export const holdExpired = () =>
+  new HttpError(409, "HOLD_EXPIRED", "Đã hết thời gian giữ chỗ");
+export const forbidden = () =>
+  new HttpError(403, "FORBIDDEN", "Đơn này không thuộc về bạn");
 
 /** Hóa đơn trả cho app (data-model §2 `PaymentReceipt`). */
 export interface Receipt {
@@ -100,9 +112,10 @@ export async function loadOrder(
     if (!ok) throw holdExpired();
   });
 
-  const rules = (await tx.query("priceRules", [], { parent: `venues/${venueId}` }))
-    .map((d) => toPriceRule(d.data))
-    .filter((r): r is PriceRule => r != null);
+  const rules =
+    (await tx.query("priceRules", [], { parent: `venues/${venueId}` }))
+      .map((d) => toPriceRule(d.data))
+      .filter((r): r is PriceRule => r != null);
   const courtIds = [...new Set(parsed.map((p) => p.courtId))];
   const courts = await Promise.all(
     courtIds.map((c) => tx.get(`venues/${venueId}/courts/${c}`)),
@@ -178,7 +191,9 @@ export async function evaluateVoucher(
   const redemption = voucher ? await loadRedemption(tx, voucher, key) : null;
   if (voucher && redemption?.userId === uid) {
     // Lượt đã giữ cho đơn này: chốt ngay (`USED`) hoặc giữ nguyên khi vẫn đang chờ chuyển khoản.
-    if (status === "USED") writes.push(...commitWrites(voucher, key, redemption));
+    if (status === "USED") {
+      writes.push(...commitWrites(voucher, key, redemption));
+    }
     return { voucher, writes };
   }
   const usage = voucher ? await loadUserUsageCount(tx, voucher, uid) : 0;
@@ -211,7 +226,10 @@ export function priceBreakdown(
   return breakdown;
 }
 
-export function heldVoucher(doc: Doc | null, venueId: string): VoucherRef | null {
+export function heldVoucher(
+  doc: Doc | null,
+  venueId: string,
+): VoucherRef | null {
   const code = asString(doc?.voucherCode);
   const scope = doc?.voucherScope === "VENUE" || doc?.voucherScope === "SYSTEM"
     ? doc.voucherScope as VoucherScope
@@ -271,7 +289,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 function vnParts(d: Date) {
   const t = new Date(d.getTime() + VN_OFFSET_MS);
   return {
-    date: `${pad(t.getUTCDate())}/${pad(t.getUTCMonth() + 1)}/${t.getUTCFullYear()}`,
+    date: `${pad(t.getUTCDate())}/${
+      pad(t.getUTCMonth() + 1)
+    }/${t.getUTCFullYear()}`,
     time: `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`,
   };
 }
@@ -284,8 +304,12 @@ export function receiptLines(items: Doc[]): string[] {
       start: asDate(i.startAt),
       end: asDate(i.endAt),
     }))
-    .filter((i): i is { name: string; start: Date; end: Date } => i.start != null && i.end != null)
-    .sort((a, b) => a.name.localeCompare(b.name) || a.start.getTime() - b.start.getTime());
+    .filter((i): i is { name: string; start: Date; end: Date } =>
+      i.start != null && i.end != null
+    )
+    .sort((a, b) =>
+      a.name.localeCompare(b.name) || a.start.getTime() - b.start.getTime()
+    );
   const groups: { name: string; start: Date; end: Date }[] = [];
   for (const i of sorted) {
     const last = groups[groups.length - 1];
@@ -296,7 +320,11 @@ export function receiptLines(items: Doc[]): string[] {
   }
   return groups
     .sort((a, b) => a.start.getTime() - b.start.getTime())
-    .map((g) => `${g.name} · ${vnParts(g.start).date} ${vnParts(g.start).time}–${vnParts(g.end).time}`);
+    .map((g) =>
+      `${g.name} · ${vnParts(g.start).date} ${vnParts(g.start).time}–${
+        vnParts(g.end).time
+      }`
+    );
 }
 
 export function receiptOf(

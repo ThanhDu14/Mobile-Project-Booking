@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assertEquals } from "./asserts.ts";
 import { generateKeywords, normalize } from "./search-keywords.ts";
 import vectors from "./search-keywords.vectors.json" with { type: "json" };
 
@@ -12,7 +12,10 @@ Deno.test("020 shared normalization and sorted venue prefixes", () => {
 });
 
 Deno.test("020 demo uses the same keywords as the approval function", async () => {
-  const file = new URL("../../../scripts/seed/search-demo.json", import.meta.url);
+  const file = new URL(
+    "../../../scripts/seed/search-demo.json",
+    import.meta.url,
+  );
   const { venues } = JSON.parse(await Deno.readTextFile(file));
   assertEquals(venues.length, 30);
   for (const venue of venues) {

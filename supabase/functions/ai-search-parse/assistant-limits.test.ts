@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "../_shared/asserts.ts";
 import { AssistantLedger } from "../_shared/assistant-budget.ts";
 import { AssistantError } from "../_shared/assistant-models.ts";
 import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";

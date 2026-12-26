@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.19";
+import { assertEquals, assertThrows } from "./asserts.ts";
 import { decodeFields } from "./firestore.ts";
 import { refundCreateWrite, refundIdFor } from "./refunds.ts";
 
@@ -8,9 +8,15 @@ const pathOf = (name: string) => name.split("/documents/")[1];
 
 Deno.test("refunds: ID theo đơn là refund_{bookingId}, theo giao dịch SePay là refund_sepay_{id}", () => {
   assertEquals(refundIdFor({ bookingId: "b1" }), "refund_b1");
-  assertEquals(refundIdFor({ sepayTransactionId: 92704 }), "refund_sepay_92704");
+  assertEquals(
+    refundIdFor({ sepayTransactionId: 92704 }),
+    "refund_sepay_92704",
+  );
   // Có cả hai thì theo giao dịch SePay: một đơn có thể có nhiều khoản tiền về muộn/sai số.
-  assertEquals(refundIdFor({ bookingId: "b1", sepayTransactionId: 92704 }), "refund_sepay_92704");
+  assertEquals(
+    refundIdFor({ bookingId: "b1", sepayTransactionId: 92704 }),
+    "refund_sepay_92704",
+  );
   assertThrows(() => refundIdFor({}));
 });
 
@@ -40,7 +46,10 @@ Deno.test("refunds: refundCreateWrite tạo refund PENDING với đủ trường
     remindedAt: null,
     reportedAt: null,
   });
-  assertEquals(w.updateTransforms, [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }]);
+  assertEquals(w.updateTransforms, [{
+    fieldPath: "createdAt",
+    setToServerValue: "REQUEST_TIME",
+  }]);
 });
 
 Deno.test("refunds: khoản tiền về muộn của nhóm định kỳ giữ recurringGroupId và sepayTransactionId", () => {
@@ -62,7 +71,15 @@ Deno.test("refunds: khoản tiền về muộn của nhóm định kỳ giữ re
 });
 
 Deno.test("refunds: từ chối dữ liệu sai (lý do lạ, tiền âm/không nguyên, thiếu venue/user, không có đơn lẫn nhóm)", () => {
-  const base = { id: "refund_b1", bookingId: "b1", venueId: "v1", userId: "u1", amount: 1000, penaltyAmount: 0, reason: "CANCELLED" as const };
+  const base = {
+    id: "refund_b1",
+    bookingId: "b1",
+    venueId: "v1",
+    userId: "u1",
+    amount: 1000,
+    penaltyAmount: 0,
+    reason: "CANCELLED" as const,
+  };
   // deno-lint-ignore no-explicit-any
   assertThrows(() => refundCreateWrite({ ...base, reason: "WALLET" as any }));
   assertThrows(() => refundCreateWrite({ ...base, amount: -1 }));

@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { scope } from "../_shared/assistant-scope.ts";
 const fixture = JSON.parse(
   await Deno.readTextFile(

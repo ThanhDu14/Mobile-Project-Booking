@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { retrieveAppKnowledge } from "../_shared/assistant-knowledge.ts";
 Deno.test("DuBai retrieval: app guide sources ranked, irrelevant questions cost no model call", () => {
   assertEquals(
@@ -74,14 +74,20 @@ Deno.test("public guide benchmark selects correct topic and navigation for at le
 });
 
 Deno.test("V2.1: weekly bookings, reviews, rebooking and payment QR have distinct evidence", () => {
-  for (const [question, topic] of [
-    ["Làm thế nào để đặt sân cố định theo tuần?", "RECURRING"],
-    ["Sao tôi không đánh giá được sân?", "REVIEW"],
-    ["Cách đặt lại sân đã chơi", "REBOOK"],
-    ["Quét mã QR chuyển khoản ở đâu?", "PAYMENT"],
-    ["Mã QR nhận sân ở đâu?", "QR"],
-  ]) {
-    assertEquals(retrieveAppKnowledge(question).chunks[0]?.topic, topic, question);
+  for (
+    const [question, topic] of [
+      ["Làm thế nào để đặt sân cố định theo tuần?", "RECURRING"],
+      ["Sao tôi không đánh giá được sân?", "REVIEW"],
+      ["Cách đặt lại sân đã chơi", "REBOOK"],
+      ["Quét mã QR chuyển khoản ở đâu?", "PAYMENT"],
+      ["Mã QR nhận sân ở đâu?", "QR"],
+    ]
+  ) {
+    assertEquals(
+      retrieveAppKnowledge(question).chunks[0]?.topic,
+      topic,
+      question,
+    );
   }
 });
 
@@ -127,9 +133,13 @@ Deno.test("DuBai matches a separate paraphrase for each public guide", () => {
 });
 
 Deno.test("023 clear guide question omits low-overlap noise but preserves separate topic cues", () => {
-  const map = retrieveAppKnowledge("Muốn xem vị trí các sân trên bản đồ thì làm thế nào?");
+  const map = retrieveAppKnowledge(
+    "Muốn xem vị trí các sân trên bản đồ thì làm thế nào?",
+  );
   assertEquals(map.chunks.map((c) => c.topic), ["MAP"]);
-  const mixed = retrieveAppKnowledge("Mở bản đồ và nhắn tin cho chủ sân thế nào?");
+  const mixed = retrieveAppKnowledge(
+    "Mở bản đồ và nhắn tin cho chủ sân thế nào?",
+  );
   assert(mixed.chunks.some((c) => c.topic === "MAP"));
   assert(mixed.chunks.some((c) => c.topic === "CHAT"));
 });

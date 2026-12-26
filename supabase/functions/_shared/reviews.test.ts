@@ -1,7 +1,14 @@
 // T018 (spec 070): tính tổng điểm của cơ sở theo bảng "Ảnh hưởng tới tổng điểm" trong data-model.md.
 // Hàm thuần, không cần Emulator: `deno test supabase/functions/_shared/reviews.test.ts`.
-import { assertEquals } from "jsr:@std/assert@1.0.19";
-import { applyDelta, computeOverall, EMPTY_VENUE_RATING, parseRatings, starBucket, type VenueRating } from "./reviews.ts";
+import { assertEquals } from "./asserts.ts";
+import {
+  applyDelta,
+  computeOverall,
+  EMPTY_VENUE_RATING,
+  parseRatings,
+  starBucket,
+  type VenueRating,
+} from "./reviews.ts";
 
 const r543 = { court: 5, cleanliness: 4, service: 3 }; // overall 4.0
 const r554 = { court: 5, cleanliness: 5, service: 4 }; // overall 4.7
@@ -51,10 +58,19 @@ Deno.test("create (VISIBLE): ratingCount +1, ratingSums + điểm mới", () => 
 });
 
 Deno.test("update (VISIBLE): count giữ nguyên, − điểm cũ + điểm mới", () => {
-  const start = applyDelta(applyDelta(EMPTY_VENUE_RATING, null, visible(r543)), null, visible(r111));
+  const start = applyDelta(
+    applyDelta(EMPTY_VENUE_RATING, null, visible(r543)),
+    null,
+    visible(r111),
+  );
   const v = applyDelta(start, visible(r111), visible(r554));
   assertEquals(v.ratingCount, 2);
-  assertEquals(v.ratingSums, { court: 10, cleanliness: 9, service: 7, overall10: 87 });
+  assertEquals(v.ratingSums, {
+    court: 10,
+    cleanliness: 9,
+    service: 7,
+    overall10: 87,
+  });
 });
 
 Deno.test("delete (VISIBLE): count −1, − điểm cũ; còn 0 đánh giá thì ratingAvg = 0", () => {
@@ -69,7 +85,11 @@ Deno.test("delete (HIDDEN) và sửa đánh giá HIDDEN: tổng điểm không �
 });
 
 Deno.test("ẩn (VISIBLE → HIDDEN) −1; hiện lại (HIDDEN → VISIBLE) +1", () => {
-  const two = applyDelta(applyDelta(EMPTY_VENUE_RATING, null, visible(r543)), null, visible(r554));
+  const two = applyDelta(
+    applyDelta(EMPTY_VENUE_RATING, null, visible(r543)),
+    null,
+    visible(r554),
+  );
   const hiddenOne = applyDelta(two, visible(r554), hidden(r554));
   assertEquals(hiddenOne, applyDelta(EMPTY_VENUE_RATING, null, visible(r543)));
   assertEquals(applyDelta(hiddenOne, hidden(r554), visible(r554)), two);

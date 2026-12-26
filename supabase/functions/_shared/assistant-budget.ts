@@ -158,7 +158,7 @@ export class AssistantLedger {
     const now = this.now();
     const day = vietnamDay(now);
     const p = paths(uid, r.requestId, day);
-    return this.db.runTransaction(async (tx) => {
+    return await this.db.runTransaction(async (tx) => {
       const old = await tx.get(p.req);
       if (old) {
         if (old.payloadDigest !== payloadDigest) {
@@ -202,7 +202,7 @@ export class AssistantLedger {
   async reserve(uid: string, id: string): Promise<Doc> {
     const now = this.now();
     const rp = `users/${uid}/assistantRequests/${id}`;
-    return this.db.runTransaction(async (tx) => {
+    return await this.db.runTransaction(async (tx) => {
       const req = await tx.get(rp);
       if (!req || req.state !== "RECEIVED") {
         throw new AssistantError("REQUEST_CONFLICT", 409);
@@ -322,7 +322,7 @@ export class AssistantLedger {
     });
   }
   async dispatch(uid: string, id: string, fence: number): Promise<Config> {
-    return this.db.runTransaction(async (tx) => {
+    return await this.db.runTransaction(async (tx) => {
       const req = await tx.get(`users/${uid}/assistantRequests/${id}`);
       if (
         !req || req.state !== "COUNTED" || req.fence !== fence ||
@@ -357,7 +357,7 @@ export class AssistantLedger {
     parsed: Parsed,
     semanticCacheKey?: string,
   ): Promise<Doc> {
-    return this.finish(uid, id, parsed, 0, undefined, semanticCacheKey);
+    return await this.finish(uid, id, parsed, 0, undefined, semanticCacheKey);
   }
   async settle(
     uid: string,
@@ -366,7 +366,14 @@ export class AssistantLedger {
     used: number | null,
     semanticCacheKey?: string,
   ): Promise<Doc> {
-    return this.finish(uid, id, parsed, used, undefined, semanticCacheKey);
+    return await this.finish(
+      uid,
+      id,
+      parsed,
+      used,
+      undefined,
+      semanticCacheKey,
+    );
   }
   async fail(
     uid: string,
@@ -374,7 +381,7 @@ export class AssistantLedger {
     code: string,
     used: number | null = null,
   ): Promise<Doc> {
-    return this.finish(uid, id, null, used, code);
+    return await this.finish(uid, id, null, used, code);
   }
   private async finish(
     uid: string,
@@ -385,7 +392,7 @@ export class AssistantLedger {
     semanticCacheKey?: string,
   ): Promise<Doc> {
     const now = this.now();
-    return this.db.runTransaction(async (tx) => {
+    return await this.db.runTransaction(async (tx) => {
       const req = await tx.get(`users/${uid}/assistantRequests/${id}`);
       if (!req) throw new AssistantError("REQUEST_CONFLICT", 409);
       if (terminal.has(String(req.state))) return req.response as Doc;

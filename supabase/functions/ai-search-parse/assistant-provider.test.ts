@@ -1,29 +1,30 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "../_shared/asserts.ts";
 import { AssistantProvider, buildPayload } from "./assistant-provider.ts";
 import { effectiveConfig } from "../_shared/assistant-config.ts";
 import { fixtureEnv, runtimeDoc } from "./assistant-test-fixtures.ts";
 Deno.test("assistant provider: one exact count and generation with fixed schema and output cap", async () => {
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   const calls: { url: string; body: unknown }[] = [];
-  const fake: typeof fetch = async (url, options) => {
-    calls.push({ url: String(url), body: JSON.parse(String(options?.body)) });
-    return new Response(
-      JSON.stringify(
-        String(url).endsWith(":countTokens") ? { totalTokens: 100 } : {
-          modelVersion: "fixture-model-v1",
-          usageMetadata: {
-            promptTokenCount: 100,
-            candidatesTokenCount: 20,
-            totalTokenCount: 120,
+  const fake: typeof fetch = (url, options) =>
+    Promise.try(() => {
+      calls.push({ url: String(url), body: JSON.parse(String(options?.body)) });
+      return new Response(
+        JSON.stringify(
+          String(url).endsWith(":countTokens") ? { totalTokens: 100 } : {
+            modelVersion: "fixture-model-v1",
+            usageMetadata: {
+              promptTokenCount: 100,
+              candidatesTokenCount: 20,
+              totalTokenCount: 120,
+            },
+            candidates: [{
+              finishReason: "STOP",
+              content: { parts: [{ text: '{"intent":"SEARCH","patch":{}}' }] },
+            }],
           },
-          candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: '{"intent":"SEARCH","patch":{}}' }] },
-          }],
-        },
-      ),
-    );
-  };
+        ),
+      );
+    });
   const p = new AssistantProvider(cfg, "fixture-key", fake);
   const payload = buildPayload(
     "tim san q10",
@@ -53,16 +54,17 @@ Deno.test("assistant provider: one exact count and generation with fixed schema 
 Deno.test("assistant provider: mismatched model or token usage fails closed without retry", async () => {
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   let calls = 0;
-  const fake: typeof fetch = async () => {
-    calls++;
-    return new Response(
-      JSON.stringify({
-        modelVersion: "unapproved",
-        usageMetadata: { promptTokenCount: 100, totalTokenCount: 9999 },
-        candidates: [],
-      }),
-    );
-  };
+  const fake: typeof fetch = () =>
+    Promise.try(() => {
+      calls++;
+      return new Response(
+        JSON.stringify({
+          modelVersion: "unapproved",
+          usageMetadata: { promptTokenCount: 100, totalTokenCount: 9999 },
+          candidates: [],
+        }),
+      );
+    });
   const p = new AssistantProvider(cfg, "fixture-key", fake);
   await assertRejects(() =>
     p.generate(buildPayload("tim san", {}, cfg, [], [], [], new Date()), 100)
@@ -71,15 +73,17 @@ Deno.test("assistant provider: mismatched model or token usage fails closed with
 });
 Deno.test("assistant provider: truncated output retains trustworthy usage for billing", async () => {
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
-  const fake: typeof fetch = async () =>
-    new Response(JSON.stringify({
-      modelVersion: cfg.modelVersion,
-      usageMetadata: { promptTokenCount: 100, totalTokenCount: 484 },
-      candidates: [{
-        finishReason: "MAX_TOKENS",
-        content: { parts: [{ text: '{"intent":' }] },
-      }],
-    }));
+  const fake: typeof fetch = () =>
+    Promise.resolve(
+      new Response(JSON.stringify({
+        modelVersion: cfg.modelVersion,
+        usageMetadata: { promptTokenCount: 100, totalTokenCount: 484 },
+        candidates: [{
+          finishReason: "MAX_TOKENS",
+          content: { parts: [{ text: '{"intent":' }] },
+        }],
+      })),
+    );
   const p = new AssistantProvider(cfg, "fixture-key", fake);
   const result = await p.generate(
     buildPayload("tim san", {}, cfg, [], [], [], new Date()),
@@ -117,12 +121,12 @@ import failures from "../../../scripts/testdata/assistant/v2-failures.json" with
 Deno.test("v2 classifies sanitized errors at both provider stages without retaining raw details", async () => {
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   for (const stage of ["COUNT", "GENERATE"]) {
-    async function check(
+    const check = async (
       fetcher: typeof fetch,
       diagnostic: string,
       deadline = Infinity,
       key = "dummy",
-    ) {
+    ) => {
       const provider = new AssistantProvider(cfg, key, fetcher, deadline);
       const e = await assertRejects(async () =>
         stage === "COUNT"
@@ -132,12 +136,12 @@ Deno.test("v2 classifies sanitized errors at both provider stages without retain
       assertEquals(Reflect.get(e as Error, "diagnostic"), diagnostic);
       assertEquals(Reflect.get(e as Error, "stage"), stage);
       assertEquals(JSON.stringify(e).includes("raw-private"), false);
-    }
+    };
     for (const [status, reason, expected] of failures.http) {
-      const send = (details: unknown[]) => async () =>
-        Response.json({
+      const send = (details: unknown[]) => () =>
+        Promise.resolve(Response.json({
           error: { message: "raw-private", details },
-        }, { status: Number(status) });
+        }, { status: Number(status) }));
       const signal = {
         reason,
         ...(reason === "INVALID_ARGUMENT"
@@ -149,28 +153,41 @@ Deno.test("v2 classifies sanitized errors at both provider stages without retain
       await check(send([signal, { reason: "CONFLICT" }]), "UNKNOWN");
     }
     for (const body of [...failures.invalid, "x".repeat(65537)]) {
-      await check(async () => new Response(body), "INVALID_RESULT");
+      await check(() => Promise.resolve(new Response(body)), "INVALID_RESULT");
     }
-    await check(async () => {
-      throw new TypeError("raw-private");
-    }, failures.noResponse[1]);
-    await check(async () => {
-      throw new Error("raw-private");
-    }, failures.noResponse[2]);
-    await check(async () => new Response(), failures.noResponse[0], 0);
-    await check(async () => new Response(), "CONFIG_MISSING", Infinity, " ");
     await check(
-      async () =>
-        Response.json({ error: { status: "INVALID_ARGUMENT" } }, {
-          status: 400,
-        }),
+      () => Promise.reject(new TypeError("raw-private")),
+      failures.noResponse[1],
+    );
+    await check(
+      () => Promise.reject(new Error("raw-private")),
+      failures.noResponse[2],
+    );
+    await check(
+      () => Promise.resolve(new Response()),
+      failures.noResponse[0],
+      0,
+    );
+    await check(
+      () => Promise.resolve(new Response()),
+      "CONFIG_MISSING",
+      Infinity,
+      " ",
+    );
+    await check(
+      () =>
+        Promise.resolve(
+          Response.json({ error: { status: "INVALID_ARGUMENT" } }, {
+            status: 400,
+          }),
+        ),
       "UNKNOWN",
     );
     await check(
-      async () =>
-        Response.json({
+      () =>
+        Promise.resolve(Response.json({
           error: { code: 429, details: [{ reason: "API_KEY_INVALID" }] },
-        }, { status: 403 }),
+        }, { status: 403 })),
       "UNKNOWN",
     );
   }
@@ -198,14 +215,15 @@ Deno.test("023 cold connection coalesces HEAD without a model path, body, cookie
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   const calls: string[] = [];
   let head: RequestInit | undefined;
-  const transport: typeof fetch = async (url, init) => {
-    calls.push(String(url));
-    if (init?.method === "HEAD") {
-      head = init;
-      return new Response(null, { status: 404 });
-    }
-    return Response.json({ totalTokens: 117 });
-  };
+  const transport: typeof fetch = (url, init) =>
+    Promise.try(() => {
+      calls.push(String(url));
+      if (init?.method === "HEAD") {
+        head = init;
+        return new Response(null, { status: 404 });
+      }
+      return Response.json({ totalTokens: 117 });
+    });
   const first = new AssistantProvider(cfg, "first", transport);
   const second = new AssistantProvider(cfg, "second", transport);
   await Promise.all([first.prepareConnection(), second.prepareConnection()]);
@@ -223,10 +241,11 @@ Deno.test("023 cold connection coalesces HEAD without a model path, body, cookie
 Deno.test("023 skips preparation for missing credentials, disabled model or short budget and never retries COUNT", async () => {
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   const calls: string[] = [];
-  const transport: typeof fetch = async (_, init) => {
-    calls.push(init!.method!);
-    throw new TypeError("offline");
-  };
+  const transport: typeof fetch = (_, init) =>
+    Promise.try(() => {
+      calls.push(init!.method!);
+      throw new TypeError("offline");
+    });
   await new AssistantProvider(cfg, "", transport).prepareConnection();
   await new AssistantProvider({ ...cfg, enabled: false }, "key", transport)
     .prepareConnection();
@@ -248,10 +267,13 @@ Deno.test("023 bounded generation uses spare time only inside the handler budget
   assertEquals(generationBudgetMs(Infinity), 5000);
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   let sends = 0;
-  const transport: typeof fetch = async () => {
-    sends++;
-    return Response.json({ error: { status: "UNAVAILABLE" } }, { status: 503 });
-  };
+  const transport: typeof fetch = () =>
+    Promise.try(() => {
+      sends++;
+      return Response.json({ error: { status: "UNAVAILABLE" } }, {
+        status: 503,
+      });
+    });
   const late = new AssistantProvider(
     cfg,
     "dummy",
@@ -365,22 +387,29 @@ Deno.test("V2.3 abandons stalled 503 diagnostics while retaining HTTP status and
   const cfg = await effectiveConfig(fixtureEnv, runtimeDoc);
   let calls = 0;
   let cancelled = false;
-  const transport: typeof fetch = async () => {
-    calls++;
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new TextEncoder().encode('{"error":'));
-      },
-      cancel() {
-        cancelled = true;
-      },
+  const transport: typeof fetch = () =>
+    Promise.try(() => {
+      calls++;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"error":'));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      return new Response(body, {
+        status: 503,
+        headers: { "retry-after": "25" },
+      });
     });
-    return new Response(body, { status: 503, headers: { "retry-after": "25" } });
-  };
   const provider = new AssistantProvider(cfg, "test", transport);
   const failure = await assertRejects(() => provider.generate({}, 50));
   assertEquals((failure as { httpStatus?: number }).httpStatus, 503);
-  assertEquals((failure as { retryAfterSeconds?: number }).retryAfterSeconds, 25);
+  assertEquals(
+    (failure as { retryAfterSeconds?: number }).retryAfterSeconds,
+    25,
+  );
   assertEquals(cancelled, true);
   assertEquals(calls, 1);
 });

@@ -33,7 +33,11 @@ export type Doc = Record<string, unknown>;
  */
 export interface DeletionTx {
   get(path: string): Promise<Doc | null>;
-  query(collectionId: string, filters: QueryFilter[], opts?: QueryOptions): Promise<QueryDocument[]>;
+  query(
+    collectionId: string,
+    filters: QueryFilter[],
+    opts?: QueryOptions,
+  ): Promise<QueryDocument[]>;
   write(...writes: Write[]): void;
   increment(path: string, field: string, amount: number): void;
 }
@@ -63,13 +67,30 @@ export interface DeletionHelpers {
     cancelledBy: "SYSTEM",
     opts?: { forceFullRefund?: boolean },
   ) => Promise<{ refundAmount: number }>;
-  computeRefund?: (reg: Doc, session: Doc, now: Date) => { refundAmount: number };
-  leaveWaitlistInTx?: (tx: DeletionTx, sessionId: string, uid: string, reason: "LEFT", by: "SYSTEM") => Promise<void>;
+  computeRefund?: (
+    reg: Doc,
+    session: Doc,
+    now: Date,
+  ) => { refundAmount: number };
+  leaveWaitlistInTx?: (
+    tx: DeletionTx,
+    sessionId: string,
+    uid: string,
+    reason: "LEFT",
+    by: "SYSTEM",
+  ) => Promise<void>;
   anonymizeReviews?: (uid: string) => Promise<void>;
   anonymizeCommunity?: (uid: string) => Promise<void>;
   // D (_shared/venue.ts, _shared/owner.ts, send-notification)
-  hideVenueForOwnerDeletionInTx?: (tx: DeletionTx, venueId: string) => Promise<void>;
-  cancelSessionInTx?: (tx: DeletionTx, session: QueryDocument, opts: { reason: string; refund: "FULL" }) => Promise<void>;
+  hideVenueForOwnerDeletionInTx?: (
+    tx: DeletionTx,
+    venueId: string,
+  ) => Promise<void>;
+  cancelSessionInTx?: (
+    tx: DeletionTx,
+    session: QueryDocument,
+    opts: { reason: string; refund: "FULL" },
+  ) => Promise<void>;
   deleteOwnerApplications?: (uid: string) => Promise<void>;
   sendNotification?: (n: NotificationInput) => Promise<void>;
   /** Số field transform mỗi lần gọi helper (`TRANSFORMS_PER_CALL` của từng module); thiếu thì dùng 2. */
@@ -83,7 +104,10 @@ export interface StorageAdmin {
 }
 
 export interface DeletionDeps {
-  firestore: Pick<typeof defaultFirestore, "get" | "commit" | "query" | "runTransaction">;
+  firestore: Pick<
+    typeof defaultFirestore,
+    "get" | "commit" | "query" | "runTransaction"
+  >;
   identity: Pick<typeof defaultIdentity, "setUserDisabled" | "deleteUser">;
   storage: StorageAdmin;
   helpers: DeletionHelpers;
@@ -91,7 +115,9 @@ export interface DeletionDeps {
 }
 
 /** Storage API của Supabase với service role (bucket `avatars`). */
-export function supabaseStorageAdmin(cfg: { url: string; serviceKey: string }): StorageAdmin {
+export function supabaseStorageAdmin(
+  cfg: { url: string; serviceKey: string },
+): StorageAdmin {
   const headers = {
     Authorization: `Bearer ${cfg.serviceKey}`,
     apikey: cfg.serviceKey,
@@ -164,10 +190,12 @@ const OPEN_SESSION = ["OPEN", "FULL"];
 const ACTIVE_REGISTRATION = ["REGISTERED", "WAITLISTED"];
 
 const asDate = (v: unknown): Date | null => (v instanceof Date ? v : null);
-const after = (v: unknown, now: Date): boolean => (asDate(v)?.getTime() ?? 0) > now.getTime();
+const after = (v: unknown, now: Date): boolean =>
+  (asDate(v)?.getTime() ?? 0) > now.getTime();
 
 function isUpcomingBooking(b: Doc, now: Date): boolean {
-  return UPCOMING_BOOKING.includes(String(b.status)) && b.checkedInAt == null && after(b.endAt, now);
+  return UPCOMING_BOOKING.includes(String(b.status)) && b.checkedInAt == null &&
+    after(b.endAt, now);
 }
 
 /** Tiền người dùng đã trả cho đơn hoặc lượt vãng lai (VND). */
@@ -178,13 +206,22 @@ export function paidAmount(doc: Doc): number {
 }
 
 async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-const byId = (a: QueryDocument, b: QueryDocument) => a.path.localeCompare(b.path);
+const byId = (a: QueryDocument, b: QueryDocument) =>
+  a.path.localeCompare(b.path);
 
-export async function computeImpact(uid: string, now: Date, reader: Reader): Promise<Impact> {
+export async function computeImpact(
+  uid: string,
+  now: Date,
+  reader: Reader,
+): Promise<Impact> {
   const myBookings = (await reader.query("bookings", [
     { field: "userId", op: "EQUAL", value: uid },
     { field: "status", op: "IN", value: UPCOMING_BOOKING },
@@ -202,11 +239,18 @@ export async function computeImpact(uid: string, now: Date, reader: Reader): Pro
       myWaitlists.push(reg);
     } else {
       const sessionId = String(reg.data.sessionId ?? reg.path.split("/")[1]);
-      myRegistrations.push({ registration: reg, session: (await reader.get(`dropInSessions/${sessionId}`)) ?? {} });
+      myRegistrations.push({
+        registration: reg,
+        session: (await reader.get(`dropInSessions/${sessionId}`)) ?? {},
+      });
     }
   }
 
-  const venues = (await reader.query("venues", [{ field: "ownerId", op: "EQUAL", value: uid }])).sort(byId);
+  const venues = (await reader.query("venues", [{
+    field: "ownerId",
+    op: "EQUAL",
+    value: uid,
+  }])).sort(byId);
   const guestBookings: QueryDocument[] = [];
   const guestSessions: GuestSession[] = [];
   for (const venue of venues) {
@@ -214,12 +258,20 @@ export async function computeImpact(uid: string, now: Date, reader: Reader): Pro
       { field: "venueId", op: "EQUAL", value: venue.id },
       { field: "status", op: "IN", value: UPCOMING_BOOKING },
     ]);
-    guestBookings.push(...bookings.filter((b) => b.data.userId !== uid && isUpcomingBooking(b.data, now)));
+    guestBookings.push(
+      ...bookings.filter((b) =>
+        b.data.userId !== uid && isUpcomingBooking(b.data, now)
+      ),
+    );
     const sessions = await reader.query("dropInSessions", [
       { field: "venueId", op: "EQUAL", value: venue.id },
       { field: "status", op: "IN", value: OPEN_SESSION },
     ]);
-    for (const session of sessions.filter((s) => after(s.data.startAt, now)).sort(byId)) {
+    for (
+      const session of sessions.filter((s) => after(s.data.startAt, now)).sort(
+        byId,
+      )
+    ) {
       const registrations = await reader.query("registrations", [
         { field: "status", op: "IN", value: ACTIVE_REGISTRATION },
       ], { parent: session.path });
@@ -234,7 +286,9 @@ export async function computeImpact(uid: string, now: Date, reader: Reader): Pro
     ...myWaitlists.map((d) => d.path),
     ...venues.map((d) => d.path),
     ...guestBookings.map((d) => d.path),
-    ...guestSessions.flatMap((g) => [g.session.path, ...g.registrations.map((r) => r.path)]),
+    ...guestSessions.flatMap((
+      g,
+    ) => [g.session.path, ...g.registrations.map((r) => r.path)]),
   ].sort();
   return {
     version: `sha256:${await sha256(ids.join("\n"))}`,
@@ -262,15 +316,19 @@ export function toPreview(impact: Impact, now: Date, helpers: DeletionHelpers) {
       startAt: asDate(b.data.startAt)?.toISOString() ?? null,
       status: b.data.status,
       paidAmount: paidAmount(b.data),
-      refundAmount: helpers.computeBookingRefund?.(b.data, now) ?? paidAmount(b.data),
+      refundAmount: helpers.computeBookingRefund?.(b.data, now) ??
+        paidAmount(b.data),
     })),
     myDropIns: impact.myRegistrations.map(({ registration, session }) => ({
-      sessionId: String(registration.data.sessionId ?? registration.path.split("/")[1]),
+      sessionId: String(
+        registration.data.sessionId ?? registration.path.split("/")[1],
+      ),
       venueName: String((session.venueSnapshot as Doc | undefined)?.name ?? ""),
       startAt: asDate(registration.data.sessionStartAt)?.toISOString() ?? null,
       paidAmount: paidAmount(registration.data),
-      refundAmount: helpers.computeRefund?.(registration.data, session, now).refundAmount ??
-        paidAmount(registration.data),
+      refundAmount:
+        helpers.computeRefund?.(registration.data, session, now).refundAmount ??
+          paidAmount(registration.data),
     })),
     waitlistCount: impact.myWaitlists.length,
     ownerImpact: impact.venues.length === 0 ? null : {
@@ -289,16 +347,25 @@ export const MAX_TRANSFORMS = 450;
  * `k × (đơn + lượt vãng lai + lượt chờ + buổi bị hủy + lượt của khách trong các buổi) + 2 × (số ví được hoàn)
  *  + số cơ sở + 3`, `k = transformsPerCall` (mặc định 2).
  */
-export function estimateTransforms(impact: Impact, helpers: DeletionHelpers = {}): number {
+export function estimateTransforms(
+  impact: Impact,
+  helpers: DeletionHelpers = {},
+): number {
   const k = helpers.transformsPerCall ?? 2;
   const guestRegs = impact.guestSessions.flatMap((g) => g.registrations);
-  const calls = impact.myBookings.length + impact.guestBookings.length + impact.myRegistrations.length +
+  const calls = impact.myBookings.length + impact.guestBookings.length +
+    impact.myRegistrations.length +
     impact.myWaitlists.length + impact.guestSessions.length + guestRegs.length;
   const wallets = new Set<string>();
   for (const b of [...impact.myBookings, ...impact.guestBookings]) {
     if (paidAmount(b.data) > 0) wallets.add(String(b.data.userId));
   }
-  for (const r of [...impact.myRegistrations.map((x) => x.registration), ...guestRegs]) {
+  for (
+    const r of [
+      ...impact.myRegistrations.map((x) => x.registration),
+      ...guestRegs,
+    ]
+  ) {
     if (paidAmount(r.data) > 0) wallets.add(r.id);
   }
   return k * calls + 2 * wallets.size + impact.venues.length + 3;
@@ -328,7 +395,10 @@ const MINUTE = 60_000;
 const OWNER_DELETED_REASON = "Cơ sở ngừng hoạt động";
 const ACCOUNT_DELETED_REASON = "Tài khoản đã bị xóa";
 
-function need<K extends keyof DeletionHelpers>(helpers: DeletionHelpers, name: K): NonNullable<DeletionHelpers[K]> {
+function need<K extends keyof DeletionHelpers>(
+  helpers: DeletionHelpers,
+  name: K,
+): NonNullable<DeletionHelpers[K]> {
   const fn = helpers[name];
   if (!fn) throw new HelperMissingError(name);
   return fn as NonNullable<DeletionHelpers[K]>;
@@ -362,11 +432,16 @@ class TxWriter implements DeletionTx {
   build(): Write[] {
     const writes = [...this.writes];
     for (const [path, fields] of this.increments) {
-      const transforms: FieldTransform[] = [...fields].map(([fieldPath, n]) => ({ fieldPath, increment: encodeValue(n) }));
+      const transforms: FieldTransform[] = [...fields].map((
+        [fieldPath, n],
+      ) => ({ fieldPath, increment: encodeValue(n) }));
       const name = defaultFirestore.documentName(path);
       const existing = writes.find((w) => w.update?.name === name);
       if (existing) {
-        existing.updateTransforms = [...(existing.updateTransforms ?? []), ...transforms];
+        existing.updateTransforms = [
+          ...(existing.updateTransforms ?? []),
+          ...transforms,
+        ];
       } else {
         writes.push({
           update: { name, fields: {} },
@@ -392,11 +467,15 @@ export async function commitDeletion(
   const { helpers } = deps;
   return await deps.firestore.runTransaction(async (rawTx) => {
     const tx = new TxWriter(rawTx);
-    if (await tx.get(`accountDeletions/${uid}`)) return { result: "ALREADY" as const, writes: [] };
+    if (await tx.get(`accountDeletions/${uid}`)) {
+      return { result: "ALREADY" as const, writes: [] };
+    }
 
     const now = deps.now();
     const impact = await computeImpact(uid, now, tx);
-    if (impact.version !== expectedVersion) throw new ImpactChangedError(impact);
+    if (impact.version !== expectedVersion) {
+      throw new ImpactChangedError(impact);
+    }
 
     for (const booking of impact.myBookings) {
       await need(helpers, "cancelBookingInTx")(tx, booking, {
@@ -406,12 +485,25 @@ export async function commitDeletion(
       });
     }
     for (const { registration } of impact.myRegistrations) {
-      const sessionId = String(registration.data.sessionId ?? registration.path.split("/")[1]);
-      await need(helpers, "cancelRegistrationInTx")(tx, sessionId, uid, "SYSTEM");
+      const sessionId = String(
+        registration.data.sessionId ?? registration.path.split("/")[1],
+      );
+      await need(helpers, "cancelRegistrationInTx")(
+        tx,
+        sessionId,
+        uid,
+        "SYSTEM",
+      );
     }
     for (const reg of impact.myWaitlists) {
       const sessionId = String(reg.data.sessionId ?? reg.path.split("/")[1]);
-      await need(helpers, "leaveWaitlistInTx")(tx, sessionId, uid, "LEFT", "SYSTEM");
+      await need(helpers, "leaveWaitlistInTx")(
+        tx,
+        sessionId,
+        uid,
+        "LEFT",
+        "SYSTEM",
+      );
     }
 
     const notify: NotifyEntry[] = [];
@@ -424,16 +516,27 @@ export async function commitDeletion(
         reason: OWNER_DELETED_REASON,
         refund: "FULL",
       });
-      notify.push({ kind: "BOOKING", id: booking.id, recipientUid: String(booking.data.userId) });
+      notify.push({
+        kind: "BOOKING",
+        id: booking.id,
+        recipientUid: String(booking.data.userId),
+      });
     }
     for (const { session, registrations } of impact.guestSessions) {
-      await need(helpers, "cancelSessionInTx")(tx, session, { reason: OWNER_DELETED_REASON, refund: "FULL" });
-      for (const reg of registrations) notify.push({ kind: "DROPIN", id: session.id, recipientUid: reg.id });
+      await need(helpers, "cancelSessionInTx")(tx, session, {
+        reason: OWNER_DELETED_REASON,
+        refund: "FULL",
+      });
+      for (const reg of registrations) {
+        notify.push({ kind: "DROPIN", id: session.id, recipientUid: reg.id });
+      }
     }
 
     const userExists = (await tx.get(`users/${uid}`)) != null;
     if (userExists) {
-      tx.write(updateWrite(`users/${uid}`, { fcmTokens: [] }, ["deletionRequestedAt"]));
+      tx.write(
+        updateWrite(`users/${uid}`, { fcmTokens: [] }, ["deletionRequestedAt"]),
+      );
     }
     tx.write({
       ...defaultFirestore.createWrite(`accountDeletions/${uid}`, {
@@ -469,46 +572,83 @@ type StepResult = "DONE" | "SKIPPED";
 
 // assistant*: DuBai (023) ledger, daily quota and rate control; the delete screen promises they go too.
 const SUBCOLLECTIONS = [
-  "favorites", "searchHistory", "aiUsage", "notifications", "ownerRevocationCommands",
-  "assistantRequests", "assistantUsage", "assistantControl",
+  "favorites",
+  "searchHistory",
+  "aiUsage",
+  "notifications",
+  "ownerRevocationCommands",
+  "assistantRequests",
+  "assistantUsage",
+  "assistantControl",
 ];
 const BATCH = 400;
 
-const isUserNotFound = (e: unknown) => e instanceof Error && e.message.includes("USER_NOT_FOUND");
+const isUserNotFound = (e: unknown) =>
+  e instanceof Error && e.message.includes("USER_NOT_FOUND");
 
-export async function deleteSubcollections(uid: string, deps: DeletionDeps): Promise<void> {
+export async function deleteSubcollections(
+  uid: string,
+  deps: DeletionDeps,
+): Promise<void> {
   // D1: the profile is already marked deleting. Drain child receipts before parents and repeat on finalSweep.
   for (;;) {
-    const jobs = await deps.firestore.query("notificationDeliveries", [{ field: "recipientUid", op: "EQUAL", value: uid }], { limit: 50 });
+    const jobs = await deps.firestore.query("notificationDeliveries", [{
+      field: "recipientUid",
+      op: "EQUAL",
+      value: uid,
+    }], { limit: 50 });
     if (!jobs.length) break;
     for (const job of jobs) {
       for (;;) {
-        const receipts = await deps.firestore.query("tokens", [], { parent: job.path, limit: 100 });
+        const receipts = await deps.firestore.query("tokens", [], {
+          parent: job.path,
+          limit: 100,
+        });
         if (!receipts.length) break;
-        await deps.firestore.commit(receipts.map(d => deleteWrite(d.path, false)));
+        await deps.firestore.commit(
+          receipts.map((d) => deleteWrite(d.path, false)),
+        );
       }
       await deps.firestore.commit([deleteWrite(job.path, false)]);
     }
   }
   for (const name of SUBCOLLECTIONS) {
     for (;;) {
-      const docs = await deps.firestore.query(name, [], { parent: `users/${uid}`, limit: BATCH });
+      const docs = await deps.firestore.query(name, [], {
+        parent: `users/${uid}`,
+        limit: BATCH,
+      });
       if (docs.length === 0) break;
       // An open DuBai request holds part of the budget shared by all users: settle it as it is deleted.
-      const open = name === "assistantRequests" ? docs.filter((d) => openStates.includes(String(d.data.state))) : [];
+      const open = name === "assistantRequests"
+        ? docs.filter((d) => openStates.includes(String(d.data.state)))
+        : [];
       for (const d of open) await discardRequest(deps.firestore, uid, d.id);
       const rest = docs.filter((d) => !open.includes(d));
-      if (rest.length) await deps.firestore.commit(rest.map((d) => deleteWrite(d.path, false)));
-      if (name.startsWith("assistant")) assistantMaintenance("DELETE_BATCH", docs.length);
+      if (rest.length) {
+        await deps.firestore.commit(
+          rest.map((d) => deleteWrite(d.path, false)),
+        );
+      }
+      if (name.startsWith("assistant")) {
+        assistantMaintenance("DELETE_BATCH", docs.length);
+      }
       if (docs.length < BATCH) break;
     }
   }
 }
 
 /** Chạy một bước; trả `SKIPPED` khi helper của nhóm khác chưa có (research R12). */
-export async function runStep(step: CleanupStep, uid: string, record: Doc, deps: DeletionDeps): Promise<StepResult> {
+export async function runStep(
+  step: CleanupStep,
+  uid: string,
+  record: Doc,
+  deps: DeletionDeps,
+): Promise<StepResult> {
   const h = deps.helpers;
-  const optional = async (fn: ((uid: string) => Promise<void>) | undefined): Promise<StepResult> => {
+  const optional = async (
+    fn: ((uid: string) => Promise<void>) | undefined,
+  ): Promise<StepResult> => {
     if (!fn) return "SKIPPED";
     await fn(uid);
     return "DONE";
@@ -529,7 +669,10 @@ export async function runStep(step: CleanupStep, uid: string, record: Doc, deps:
         await h.sendNotification({
           recipientUid: n.recipientUid,
           type: n.kind === "BOOKING" ? "BOOKING_CANCELLED" : "DROPIN_CHANGED",
-          data: { [n.kind === "BOOKING" ? "bookingId" : "sessionId"]: n.id, reason: OWNER_DELETED_REASON },
+          data: {
+            [n.kind === "BOOKING" ? "bookingId" : "sessionId"]: n.id,
+            reason: OWNER_DELETED_REASON,
+          },
           idempotencyKey: `${n.kind}_${n.id}_${n.recipientUid}_OWNER_DELETED`,
         });
       }
@@ -567,7 +710,10 @@ export async function markStep(
   deps: DeletionDeps,
   extra: Doc = {},
 ): Promise<void> {
-  const w = updateWrite(`accountDeletions/${uid}`, { steps: { [step]: value }, ...extra });
+  const w = updateWrite(`accountDeletions/${uid}`, {
+    steps: { [step]: value },
+    ...extra,
+  });
   w.updateMask = { fieldPaths: [`steps.${step}`, ...Object.keys(extra)] };
   await deps.firestore.commit([w]);
 }
@@ -578,13 +724,23 @@ export type CleanupOutcome = "DONE" | "PENDING" | "FAILED" | "NOT_FOUND";
  * Chạy các bước chưa `DONE`/`SKIPPED` theo thứ tự cố định tới khi xong, gặp lỗi (ghi `FAILED`, `lastError` chỉ có
  * tên bước và loại lỗi) hoặc quá `deadline` (epoch ms).
  */
-export async function runCleanup(uid: string, deadline: number, deps: DeletionDeps): Promise<CleanupOutcome> {
+export async function runCleanup(
+  uid: string,
+  deadline: number,
+  deps: DeletionDeps,
+): Promise<CleanupOutcome> {
   const record = await deps.firestore.get(`accountDeletions/${uid}`);
   if (!record) return "NOT_FOUND";
   if (record.state === "DONE") return "DONE";
   const attempts = Number(record.attempts ?? 0) + 1;
-  await deps.firestore.commit([updateWrite(`accountDeletions/${uid}`, { attempts })]);
-  if (attempts >= 20) console.error(`[delete-account] accountDeletions/${uid} đã chạy ${attempts} lần, cần xử lý tay`);
+  await deps.firestore.commit([
+    updateWrite(`accountDeletions/${uid}`, { attempts }),
+  ]);
+  if (attempts >= 20) {
+    console.error(
+      `[delete-account] accountDeletions/${uid} đã chạy ${attempts} lần, cần xử lý tay`,
+    );
+  }
 
   const steps = (record.steps ?? {}) as Record<string, string>;
   for (const step of CLEANUP_STEPS) {
@@ -594,11 +750,15 @@ export async function runCleanup(uid: string, deadline: number, deps: DeletionDe
       await markStep(uid, step, await runStep(step, uid, record, deps), deps);
     } catch (e) {
       const kind = e instanceof Error ? e.name : "Unknown";
-      await markStep(uid, step, "FAILED", deps, { lastError: `${step}:${kind}` });
+      await markStep(uid, step, "FAILED", deps, {
+        lastError: `${step}:${kind}`,
+      });
       return "FAILED";
     }
   }
-  const done = updateWrite(`accountDeletions/${uid}`, { state: "DONE" }, ["completedAt"]);
+  const done = updateWrite(`accountDeletions/${uid}`, { state: "DONE" }, [
+    "completedAt",
+  ]);
   await deps.firestore.commit([done]);
   return "DONE";
 }

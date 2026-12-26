@@ -457,7 +457,11 @@ export async function handleAssistant(
         if (direct) {
           outcome = direct.intent;
           return response({
-            ...await ledger.finishFixed(uid, id, validateParsed(direct, cat.venues)),
+            ...await ledger.finishFixed(
+              uid,
+              id,
+              validateParsed(direct, cat.venues),
+            ),
             usage: await ledger.usage(uid),
           });
         }
@@ -544,7 +548,8 @@ export async function handleAssistant(
       // Neither a failed transaction nor a late warmup may reach countTokens.
       await Promise.all([
         ledger.markCounting(uid, id, Number(reserved.fence)),
-        provider.prepareConnection && measure("connectMs", () => provider.prepareConnection!()),
+        provider.prepareConnection &&
+        measure("connectMs", () => provider.prepareConnection!()),
       ]);
       alive();
       stage = "COUNT";
@@ -618,8 +623,12 @@ export async function handleAssistant(
         parsed.patch.priceMin == null &&
         parsed.patch.priceMax == null
       ) {
-        const minCanon = /\b(?:priceMin|suggested_priceMin)=(\d+)/.exec(canonical);
-        const maxCanon = /\b(?:priceMax|suggested_priceMax)=(\d+)/.exec(canonical);
+        const minCanon = /\b(?:priceMin|suggested_priceMin)=(\d+)/.exec(
+          canonical,
+        );
+        const maxCanon = /\b(?:priceMax|suggested_priceMax)=(\d+)/.exec(
+          canonical,
+        );
         if (minCanon || maxCanon) {
           if (minCanon) parsed.patch.priceMin = Number(minCanon[1]);
           if (maxCanon) parsed.patch.priceMax = Number(maxCanon[1]);
@@ -644,7 +653,9 @@ export async function handleAssistant(
       }
       if (parsed.intent === "SEARCH" && rejectsRating(appText)) {
         if (parsed.patch.sort === "RATING") delete parsed.patch.sort;
-      } else if (parsed.intent === "SEARCH" && canonical.includes("danh gia tot")) {
+      } else if (
+        parsed.intent === "SEARCH" && canonical.includes("danh gia tot")
+      ) {
         parsed.patch.sort ??= "RATING";
         if (explicitDistrictMatch) {
           parsed.patch.districtId = explicitDistrictMatch;
@@ -673,14 +684,21 @@ export async function handleAssistant(
         parsed.patch.districtId !== context.districtId
       ) {
         // Compare literal names. Bare quantities and hours are not district numbers.
-        const words = normalize(appText).replace(/\b(?:quan|q\.?)\s*(?=\d)/g, "q")
+        const words = normalize(appText).replace(
+          /\b(?:quan|q\.?)\s*(?=\d)/g,
+          "q",
+        )
           .replace(/[^a-z0-9]+/g, " ").trim();
         const mentionsRequestedDistrict = cat.districts.some((d) => {
           if (d.id !== parsed.patch.districtId) return false;
-          const name = normalize(d.name).replace(/^(?:(?:quan|huyen|thanh pho|tp)\s+|q\.?\s*(?=\d))/, "")
+          const name = normalize(d.name).replace(
+            /^(?:(?:quan|huyen|thanh pho|tp)\s+|q\.?\s*(?=\d))/,
+            "",
+          )
             .replace(/[^a-z0-9]+/g, " ").trim();
           const token = /^\d+$/.test(name) ? "q" + name : name;
-          return token.length > 0 && (" " + words + " ").includes(" " + token + " ");
+          return token.length > 0 &&
+            (" " + words + " ").includes(" " + token + " ");
         });
         if (!mentionsRequestedDistrict) {
           parsed.patch.districtId = String(context.districtId);
@@ -697,7 +715,9 @@ export async function handleAssistant(
           .test(normalize(appText))
       ) {
         parsed.patch = { districtId: context.districtId };
-        if (parsed.missingField === "location" || parsed.missingField === "venue") {
+        if (
+          parsed.missingField === "location" || parsed.missingField === "venue"
+        ) {
           delete parsed.missingField;
         }
       }
@@ -709,13 +729,19 @@ export async function handleAssistant(
           if (parsed.missingField === "time") delete parsed.missingField;
           // Only anchor an affirmative, single-district request followed
           // entirely by time cues. A negation or alternative needs interpretation.
-          const dayAndArea = /^(hom nay|ngay mai|mai) (?:muon )?(?:danh|choi) cau(?: long)? (?:o |tai )?(?:quan |q\.? *)(?:[1-9]|1[0-2]) (?:[0-9h:.,?! –-]|\b(?:tu|den|luc|trong|tieng|gio|phut|sang|chieu|toi|xong|ket|thuc|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi)\b)+$/
-            .exec(normalize(appText));
+          const dayAndArea =
+            /^(hom nay|ngay mai|mai) (?:muon )?(?:danh|choi) cau(?: long)? (?:o |tai )?(?:quan |q\.? *)(?:[1-9]|1[0-2]) (?:[0-9h:.,?! –-]|\b(?:tu|den|luc|trong|tieng|gio|phut|sang|chieu|toi|xong|ket|thuc|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi)\b)+$/
+              .exec(normalize(appText));
           if (dayAndArea && explicitDistrictMatch) {
             parsed.patch.districtId = explicitDistrictMatch;
             const offset = dayAndArea[1] === "hom nay" ? 0 : 86_400_000;
-            parsed.patch.date = vietnamDateIso(new Date(deps.now().getTime() + offset));
-            if (parsed.missingField === "date" || parsed.missingField === "location") {
+            parsed.patch.date = vietnamDateIso(
+              new Date(deps.now().getTime() + offset),
+            );
+            if (
+              parsed.missingField === "date" ||
+              parsed.missingField === "location"
+            ) {
               delete parsed.missingField;
             }
           } else if (explicitTomorrow(appText) && !parsed.patch.date) {
@@ -797,7 +823,9 @@ export async function handleAssistant(
           ["PROVIDER_AUTH", "PROVIDER_PERMISSION", "MODEL_UNSUPPORTED"]
             .includes(diagnostic))
       ) {
-        await disableModel(deps, version).catch(() => assistantMaintenance("CIRCUIT_ERROR", 1));
+        await disableModel(deps, version).catch(() =>
+          assistantMaintenance("CIRCUIT_ERROR", 1)
+        );
       }
       const failure = received
         ? await ledger.fail(uid, id, code, generationUsage).catch(() => null)
