@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, deleteDoc, getDoc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { createTestEnv } from './setup';
@@ -276,5 +276,57 @@ describe('slot integrity after booking (review 2026-11-18)', () => {
   it('an expired hold cannot be confirmed', async () => {
     await seedSlot('HELD', { holdExpiresAt: Timestamp.fromMillis(Date.now() - 60 * 1000) });
     await assertFails(confirmBatch(player('player1'), 'req-01'));
+  });
+});
+
+describe('040 · atomic holds across independent player sessions', () => {
+  const ids = ['court-01_20301201_1700', 'court-01_20301201_1730', 'court-01_20301201_1800'];
+  const hold = (uid: string, id: string, expiresAt: number) => ({
+    venueId: 'demo-venue-01', courtId: 'court-01', date: '20301201', startTime: id.slice(-4),
+    status: 'HELD', holdBy: uid, bookingId: 'hold-' + uid, holdExpiresAt: Timestamp.fromMillis(expiresAt),
+  });
+
+  it('ten concurrent players contend for one slot and exactly one hold survives', async () => {
+    const contenders = Array.from({ length: 10 }, (_, i) => {
+      const uid = 'p' + i;
+      return { uid, ref: doc(player(uid), 'slots', ids[0]) };
+    });
+    const deadline = Date.now() + 290_000;
+    const outcomes = await Promise.allSettled(contenders.map(({ uid, ref }) =>
+      setDoc(ref, hold(uid, ids[0], deadline))));
+    const winners = contenders.filter((_, i) => outcomes[i].status === 'fulfilled');
+    expect(winners).toHaveLength(1);
+    for (const result of outcomes) {
+      if (result.status === 'rejected') expect(result.reason.code).toBe('permission-denied');
+    }
+    const stored = await getDoc(doc(unauth(), 'slots', ids[0]));
+    expect(stored.data()).toMatchObject(hold(winners[0].uid, ids[0], deadline));
+  }, 30_000);
+
+  it('two overlapping atomic requests have one winner and no orphan slot from the loser', async () => {
+    const submit = (uid: string, slots: string[]) => {
+      const db = player(uid);
+      const batch = writeBatch(db);
+      const deadline = Date.now() + 290_000;
+      for (const id of slots) batch.set(doc(db, 'slots', id), hold(uid, id, deadline));
+      return batch.commit();
+    };
+    const outcomes = await Promise.allSettled([submit('a', ids.slice(0, 2)), submit('b', ids.slice(1))]);
+    expect(outcomes.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    const denied = outcomes.find(r => r.status === 'rejected');
+    expect(denied?.reason.code).toBe('permission-denied');
+    const observer = unauth();
+    const rows = await Promise.all(ids.map(id => getDoc(doc(observer, 'slots', id))));
+    const owner = outcomes[0].status === 'fulfilled' ? 'a' : 'b';
+    expect(rows.map(r => r.data()?.holdBy)).toEqual(owner === 'a' ? ['a', 'a', undefined] : [undefined, 'b', 'b']);
+  });
+
+  it('another player can take an expired slot without cleanup from the original device', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'slots', ids[0]), hold('a', ids[0], Date.now() - 60_000));
+    });
+    const ref = doc(otherPlayer('b'), 'slots', ids[0]);
+    await assertSucceeds(setDoc(ref, hold('b', ids[0], Date.now() + 290_000)));
+    expect((await getDoc(ref)).data()?.holdBy).toBe('b');
   });
 });

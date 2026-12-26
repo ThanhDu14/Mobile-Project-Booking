@@ -3,7 +3,6 @@ package com.example.booking_app.feature.booking.ui
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.booking_app.core.navigation.HoldToPaymentArgs
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.feature.booking.data.cache.VenueMetadataCache
 import com.example.booking_app.feature.booking.domain.model.Court
@@ -24,10 +23,8 @@ import com.example.booking_app.feature.booking.domain.usecase.ResolveRecurringCo
 import com.example.booking_app.feature.booking.ui.state.BookingRecurringUiEffect
 import com.example.booking_app.feature.booking.ui.state.BookingRecurringUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,8 +55,6 @@ class BookingRecurringViewModel @Inject constructor(
 
     private val _uiEffect = Channel<BookingRecurringUiEffect>(Channel.BUFFERED)
     val uiEffect = _uiEffect.receiveAsFlow()
-
-    private var countdownJob: Job? = null
 
     // Form inputs state
     private var selectedDays: List<Int> = emptyList()
@@ -293,6 +288,7 @@ class BookingRecurringViewModel @Inject constructor(
             return
         }
 
+        if (currentState.isHolding || currentState.hasUnresolvedConflicts) return
         val validSessions = currentState.validSessions
         if (validSessions.size < 4) {
             viewModelScope.launch {
@@ -320,14 +316,10 @@ class BookingRecurringViewModel @Inject constructor(
                     _uiState.update { it.copy(isHolding = false) }
                     when (result) {
                         is RecurringHoldResult.Success -> {
-                            _uiState.update {
-                                it.copy(
-                                    activeRecurringGroupId = result.recurringGroupId,
-                                    holdCountdownSeconds = 300
-                                )
-                            }
-                            startCountdownTimer()
-                            _uiEffect.send(BookingRecurringUiEffect.NavigateToConfirm(result.recurringGroupId))
+                            currentRequestId = UUID.randomUUID().toString()
+                            _uiState.update { it.copy(activeRecurringGroupId = result.recurringGroupId) }
+                            val args = recurringPaymentArgs(result, venueId, currentState.venueName, validSessions)
+                            _uiEffect.send(BookingRecurringUiEffect.NavigateToConfirm(args))
                         }
                         is RecurringHoldResult.Conflict -> {
                             _uiEffect.send(
@@ -352,64 +344,14 @@ class BookingRecurringViewModel @Inject constructor(
         }
     }
 
-    fun startCountdownTimer() {
-        countdownJob?.cancel()
-        countdownJob = viewModelScope.launch {
-            while (_uiState.value.holdCountdownSeconds > 0) {
-                delay(1000L)
-                _uiState.update { it.copy(holdCountdownSeconds = it.holdCountdownSeconds - 1) }
-            }
-            // Hết giờ 5 phút
-            handleHoldExpired()
-        }
-    }
-
-    private fun handleHoldExpired() {
-        viewModelScope.launch {
-            releaseHold()
-            _uiEffect.send(BookingRecurringUiEffect.ShowToast("Hết thời gian giữ chỗ (5 phút)"))
-            _uiEffect.send(BookingRecurringUiEffect.PopBack)
-        }
-    }
-
     fun releaseHold() {
         val groupId = _uiState.value.activeRecurringGroupId ?: return
         val slotIds = _uiState.value.validSessions.flatMap { it.slotIds }
         val uid = sessionManager.currentUid() ?: ""
 
-        countdownJob?.cancel()
-        countdownJob = null
-
         viewModelScope.launch {
             releaseRecurringHoldUseCase(groupId, slotIds, uid)
             _uiState.update { it.copy(activeRecurringGroupId = null) }
         }
-    }
-
-    fun continueToPayment() {
-        val currentState = _uiState.value
-        val groupId = currentState.activeRecurringGroupId ?: return
-        val validSessions = currentState.validSessions
-
-        val args = HoldToPaymentArgs(
-            bookingId = groupId,
-            venueId = venueId,
-            venueName = currentState.venueName.ifEmpty { "Cơ sở cầu lông" },
-            isRecurring = true,
-            totalSessions = validSessions.size,
-            subtotalAmount = currentState.summary?.subtotalAmount ?: 0L,
-            slotIds = validSessions.flatMap { it.slotIds }.toTypedArray(),
-            holdExpiresAtMillis = System.currentTimeMillis() + currentState.holdCountdownSeconds * 1000L,
-            depositAmount = currentState.summary?.depositAmount ?: 0L
-        )
-
-        viewModelScope.launch {
-            _uiEffect.send(BookingRecurringUiEffect.NavigateToPayment(args))
-        }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        countdownJob?.cancel()
     }
 }

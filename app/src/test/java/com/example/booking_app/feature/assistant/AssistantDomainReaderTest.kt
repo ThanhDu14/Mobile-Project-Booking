@@ -2,11 +2,14 @@ package com.example.booking_app.feature.assistant
 
 import com.example.booking_app.core.assistant.*
 import com.example.booking_app.core.session.SessionManager
+import com.example.booking_app.core.pricing.PriceRule
+import com.example.booking_app.core.pricing.SlotPricing
+import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.data.DomainAssistantReader
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.booking_management.domain.BookingManagementRepository
-import com.example.booking_app.feature.booking_management.domain.BookingPage
+import com.example.booking_app.feature.booking_management.domain.BookingRangePage
 import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
@@ -44,6 +47,31 @@ class AssistantDomainReaderTest {
         assertTrue(incomplete.cards.isEmpty())
         assertTrue(incomplete.text.contains("giờ"))
         verify(exactly = 4) { search.search(any(), null) }
+    }
+
+    @Test fun recurringIsVenueOnlyAndRequiresFreshUnambiguousSupport() = runTest {
+        val repository = mockk<com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository>()
+        val reader = DomainAssistantReader(search, bookings, venues, session, clock, repository, mockk())
+        val venue = HomeVenue("v1", "CLB A", "Q1", null, 100000, 4.0, 1)
+        val page = CourtSearchPage(listOf(venue), complete = true, capped = false)
+        every { search.search(match { it.window == null && it.requestedCourt == null }, null) } returns flowOf(page)
+        coEvery { venues.fetchStatusFromServer("v1") } returns VenueAvailability.ACTIVE
+        val criteria = AssistantPatch(venueQuery = "CLB A", bookingMode = AssistantBookingMode.RECURRING,
+            date = "2020-02-02", startTime = "1700", endTime = "1800", courtLabel = "Sân 1")
+        coEvery { repository.isRecurringAccepted("v1", true) } returns Result.success(true)
+        val action = requireNotNull(reader.search(criteria).cards.single().action)
+        assertEquals(AssistantActionKind.OPEN_RECURRING_BOOKING, action.kind)
+        assertEquals("v1", action.venueId)
+        assertNull(action.date)
+        assertNull(action.courtId)
+        coEvery { repository.isRecurringAccepted("v1", true) } returns Result.success(false)
+        assertFalse(reader.validateAction(action))
+        assertNull(reader.search(criteria).cards.single().action)
+        coEvery { repository.isRecurringAccepted("v1", true) } throws java.io.IOException()
+        assertNull(reader.search(criteria).cards.single().action)
+        coEvery { repository.isRecurringAccepted("v1", true) } returns Result.success(true)
+        every { search.search(any(), null) } returns flowOf(page.copy(venues = listOf(venue, venue.copy(id = "v2"))))
+        assertTrue(reader.search(criteria).cards.all { it.action == null })
     }
 
     @Test fun verifiedWindowAppearsOnCardAndMatchesNavigation() = runTest {
@@ -110,7 +138,7 @@ class AssistantDomainReaderTest {
         verify { search.search(match { it.boundedCandidates }, null) }
     }
     @Test fun `booking summary only reports the loaded scope and foreign booking is never opened`() = runTest {
-        coEvery { bookings.getPage(any(), null, 10) } returns BookingPage(emptyList(), "next")
+        coEvery { bookings.getRangePage(any(), any()) } returns BookingRangePage(emptyList(), "next")
         val result = reader().myBookings("THIS_WEEK")
         assertFalse(result.complete); assertTrue(result.text.contains("phần đã tải"))
         coEvery { bookings.getBookingFromServer("foreign") } returns null
@@ -146,8 +174,40 @@ class AssistantDomainReaderTest {
         assertTrue(overflow.emptyRange)
         every { search.search(any(), null) } throws IllegalStateException("network down")
         assertTrue(runCatching { reader().search(AssistantPatch(districtId = "q12")) }.isFailure)
-        coEvery { bookings.getPage(any(), any(), 10) } throws IllegalStateException("offline")
+        coEvery { bookings.getRangePage(any(), any()) } throws IllegalStateException("offline")
         assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
+    }
+
+    @Test fun totalBudgetUsesTwoHourCourtQuoteBeforeDiscountOrDepositAndWaitsForCompletePage() = runTest {
+        val window = requireNotNull(BookingSearchWindow.parse("20261219", "1800", "2000"))
+        val patch = AssistantPatch(date = "2026-12-19", startTime = "1800", endTime = "2000",
+            districtId = "q10", priceUnit = AssistantPriceUnit.TOTAL, priceMax = 149000L)
+        val days = (1..7).toList()
+        fun quote(peak: Long) = requireNotNull(SlotPricing.priceForWindow(listOf(
+            PriceRule("early", days, "1800", "1900", 60000L, "NORMAL"),
+            PriceRule("late", days, "1900", "2000", peak, "PEAK")
+        ), window.date, window.start, window.end))
+        val expensive = HomeVenue("a", "Sân A", "Quận 10", null, 45000, 4.0, 1,
+            windowPricePerHour = 75000, window = window, windowTotal = quote(90000L))
+        val exact = expensive.copy(id = "b", name = "Sân B", windowTotal = quote(89000L))
+        assertEquals(150000L, expensive.windowTotal)
+        // A 30% deposit or a 10k voucher would fit. Neither changes the original court price.
+        assertTrue(quote(90000L) * 30 / 100 < patch.priceMax!!)
+        assertTrue(quote(90000L) - 10000 < patch.priceMax!!)
+        every { search.search(match { it.window == window && it.districtId == "q10" &&
+            it.totalBudget && it.priceMax == 149000L }, null) } returns flowOf(
+            CourtSearchPage(emptyList(), false, false),
+            CourtSearchPage(listOf(expensive, exact), true, false)
+        )
+        val result = reader().search(patch)
+        assertEquals("b", result.cards.single().action?.venueId)
+        assertTrue(result.cards.single().detail.contains(AssistantDisplay.money(149000)))
+        every { search.search(any(), null) } returns flowOf(CourtSearchPage(listOf(expensive), true, false))
+        val empty = reader().search(patch)
+        assertTrue(empty.complete && empty.cards.isEmpty())
+        assertTrue(empty.text.contains("bỏ lọc giá"))
+        verify(exactly = 2) { search.search(any(), null) }
+        verify(exactly = 0) { search.search(match { it.priceMax == null || it.districtId == null }, null) }
     }
 
     @Test fun totalsComeFromActualSlotsAndRatingCanStopBeforeTheNextBatch() = runTest {

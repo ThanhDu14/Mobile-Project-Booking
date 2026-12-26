@@ -1,0 +1,1863 @@
+{
+  "venues": [
+    {
+      "id": "demo020-00",
+      "name": "Sân cầu lông Hòa Bình",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 5,
+      "ratingCount": 40,
+      "minPricePerHour": 80000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-00-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-00-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "1900",
+          "pricePerHour": 80000
+        },
+        {
+          "id": "p1",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "1900",
+          "endTime": "2200",
+          "pricePerHour": 150000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "bi",
+        "bin",
+        "binh",
+        "ca",
+        "cau",
+        "ho",
+        "hoa",
+        "lo",
+        "lon",
+        "long",
+        "sa",
+        "san"
+      ]
+    },
+    {
+      "id": "demo020-01",
+      "name": "Sân A",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.9,
+      "ratingCount": 39,
+      "minPricePerHour": 52000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-01-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-01-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 52000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "a",
+        "sa",
+        "san"
+      ]
+    },
+    {
+      "id": "demo020-02",
+      "name": "Sân B",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.8,
+      "ratingCount": 38,
+      "minPricePerHour": 56000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-02-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-02-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 56000
+        }
+      ],
+      "slots": [
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c1",
+          "date": "+1",
+          "startTime": "1900",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c1",
+          "date": "+1",
+          "startTime": "1930",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c1",
+          "date": "+1",
+          "startTime": "2000",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c1",
+          "date": "+1",
+          "startTime": "2030",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c2",
+          "date": "+1",
+          "startTime": "1900",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c2",
+          "date": "+1",
+          "startTime": "1930",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c2",
+          "date": "+1",
+          "startTime": "2000",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-02",
+          "courtId": "demo020-02-c2",
+          "date": "+1",
+          "startTime": "2030",
+          "status": "BOOKED"
+        }
+      ],
+      "nameKeywords": [
+        "b",
+        "sa",
+        "san"
+      ]
+    },
+    {
+      "id": "demo020-03",
+      "name": "Sân C",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.7,
+      "ratingCount": 37,
+      "minPricePerHour": 60000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-03-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-03-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 60000
+        }
+      ],
+      "slots": [
+        {
+          "venueId": "demo020-03",
+          "courtId": "demo020-03-c1",
+          "date": "+1",
+          "startTime": "2000",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-03",
+          "courtId": "demo020-03-c1",
+          "date": "+1",
+          "startTime": "2030",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-03",
+          "courtId": "demo020-03-c2",
+          "date": "+1",
+          "startTime": "1900",
+          "status": "BOOKED"
+        },
+        {
+          "venueId": "demo020-03",
+          "courtId": "demo020-03-c2",
+          "date": "+1",
+          "startTime": "1930",
+          "status": "BOOKED"
+        }
+      ],
+      "nameKeywords": [
+        "c",
+        "sa",
+        "san"
+      ]
+    },
+    {
+      "id": "demo020-04",
+      "name": "Sân D",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.6,
+      "ratingCount": 36,
+      "minPricePerHour": 64000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-04-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-04-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 64000
+        }
+      ],
+      "slots": [
+        {
+          "venueId": "demo020-04",
+          "courtId": "demo020-04-c1",
+          "date": "+1",
+          "startTime": "1900",
+          "status": "HELD"
+        }
+      ],
+      "nameKeywords": [
+        "d",
+        "sa",
+        "san"
+      ]
+    },
+    {
+      "id": "demo020-05",
+      "name": "Trung tâm 05",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.5,
+      "ratingCount": 35,
+      "minPricePerHour": 68000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-05-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-05-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 68000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "05",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-06",
+      "name": "Trung tâm 06",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.4,
+      "ratingCount": 34,
+      "minPricePerHour": 72000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-06-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-06-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 72000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "06",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-07",
+      "name": "Trung tâm 07",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.3,
+      "ratingCount": 33,
+      "minPricePerHour": 76000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-07-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-07-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 76000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "07",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-08",
+      "name": "Trung tâm 08",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.2,
+      "ratingCount": 32,
+      "minPricePerHour": 80000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-08-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-08-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "08",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-09",
+      "name": "Trung tâm 09",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4.1,
+      "ratingCount": 31,
+      "minPricePerHour": 84000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-09-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-09-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 84000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "09",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-10",
+      "name": "Trung tâm 10",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 4,
+      "ratingCount": 30,
+      "minPricePerHour": 88000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-10-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-10-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 88000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "10",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-11",
+      "name": "Trung tâm 11",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.9,
+      "ratingCount": 29,
+      "minPricePerHour": 92000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-11-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-11-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 92000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "11",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-12",
+      "name": "Trung tâm 12",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.8,
+      "ratingCount": 28,
+      "minPricePerHour": 96000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-12-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-12-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 96000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "12",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-13",
+      "name": "Trung tâm 13",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.7,
+      "ratingCount": 27,
+      "minPricePerHour": 100000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-13-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-13-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 100000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "13",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-14",
+      "name": "Trung tâm 14",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.6,
+      "ratingCount": 26,
+      "minPricePerHour": 104000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-14-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-14-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 104000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "14",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-15",
+      "name": "Trung tâm 15",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.5,
+      "ratingCount": 25,
+      "minPricePerHour": 108000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-15-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-15-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 108000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "15",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-16",
+      "name": "Trung tâm 16",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.4,
+      "ratingCount": 24,
+      "minPricePerHour": 112000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-16-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-16-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 112000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "16",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-17",
+      "name": "Trung tâm 17",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.3,
+      "ratingCount": 23,
+      "minPricePerHour": 116000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-17-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-17-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 116000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "17",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-18",
+      "name": "Trung tâm 18",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.2,
+      "ratingCount": 22,
+      "minPricePerHour": 120000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-18-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-18-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "18",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-19",
+      "name": "Trung tâm 19",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3.1,
+      "ratingCount": 21,
+      "minPricePerHour": 124000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-19-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-19-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 124000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "19",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-20",
+      "name": "Trung tâm 20",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 3,
+      "ratingCount": 20,
+      "minPricePerHour": 128000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-20-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-20-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 128000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "20",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-21",
+      "name": "Trung tâm 21",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.9,
+      "ratingCount": 19,
+      "minPricePerHour": 132000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-21-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-21-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 132000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "21",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-22",
+      "name": "Trung tâm 22",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.8,
+      "ratingCount": 18,
+      "minPricePerHour": 136000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-22-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-22-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 136000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "22",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-23",
+      "name": "Trung tâm 23",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.7,
+      "ratingCount": 17,
+      "minPricePerHour": 140000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-23-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-23-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 140000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "23",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-24",
+      "name": "Trung tâm 24",
+      "status": "ACTIVE",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [],
+      "ratingAvg": 2.6,
+      "ratingCount": 16,
+      "minPricePerHour": 144000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-24-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-24-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 144000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "24",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-25",
+      "name": "Trung tâm 25",
+      "status": "ACTIVE",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.5,
+      "ratingCount": 15,
+      "minPricePerHour": null,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-25-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-25-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [],
+      "slots": [],
+      "nameKeywords": [
+        "25",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-26",
+      "name": "Trung tâm 26",
+      "status": "ACTIVE",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 0,
+      "ratingCount": 0,
+      "minPricePerHour": 152000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-26-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-26-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 152000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "26",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-27",
+      "name": "Khuất Sao",
+      "status": "HIDDEN",
+      "districtId": "q10",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.3,
+      "ratingCount": 13,
+      "minPricePerHour": 156000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-27-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-27-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 156000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "kh",
+        "khu",
+        "khua",
+        "khuat",
+        "sa",
+        "sao"
+      ]
+    },
+    {
+      "id": "demo020-28",
+      "name": "Trung tâm 28",
+      "status": "HIDDEN",
+      "districtId": "tan-binh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [
+        "parking",
+        "shower"
+      ],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.2,
+      "ratingCount": 12,
+      "minPricePerHour": 160000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-28-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-28-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 160000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "28",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    },
+    {
+      "id": "demo020-29",
+      "name": "Trung tâm 29",
+      "status": "LOCKED",
+      "districtId": "binh-thanh",
+      "openTime": "0600",
+      "closeTime": "2200",
+      "ownerId": "demo-owner-1",
+      "amenityIds": [],
+      "photoPaths": [
+        "fixtures/demo.jpg"
+      ],
+      "ratingAvg": 2.1,
+      "ratingCount": 11,
+      "minPricePerHour": 164000,
+      "courtCount": 2,
+      "courts": [
+        {
+          "id": "demo020-29-c1",
+          "name": "Sân 1",
+          "isActive": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "demo020-29-c2",
+          "name": "Sân 2",
+          "isActive": true,
+          "sortOrder": 2
+        }
+      ],
+      "priceRules": [
+        {
+          "id": "p0",
+          "daysOfWeek": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "0600",
+          "endTime": "2200",
+          "pricePerHour": 164000
+        }
+      ],
+      "slots": [],
+      "nameKeywords": [
+        "29",
+        "ta",
+        "tam",
+        "tr",
+        "tru",
+        "trun",
+        "trung"
+      ]
+    }
+  ]
+}

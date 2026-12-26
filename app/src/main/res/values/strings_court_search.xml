@@ -43,6 +43,7 @@
     <string name="search_all_count">Tất cả sân · %d</string>
     <string name="search_all_empty">Chưa có sân nào đang hoạt động.</string>
     <string name="search_filter_close">Đóng bộ lọc</string>
+    <string name="search_close_symbol" translatable="false">×</string>
     <string name="search_result_count">%d sân phù hợp</string>
     <string name="search_result_empty">Không tìm thấy sân phù hợp. Bạn có thể bỏ bớt bộ lọc.</string>
     <string name="search_result_initial">Nhập tên sân hoặc chọn bộ lọc.</string>
@@ -140,4 +141,6 @@
     <string name="search_rag_light">Ánh sáng tốt</string>
     <string name="search_rag_air">Thoáng mát</string>
     <string name="search_rag_service">Phục vụ tốt</string>
+    <string name="search_free_courts">Còn %d sân trống</string>
+    <string name="search_preview_count">Xem %d sân</string>
 </resources>

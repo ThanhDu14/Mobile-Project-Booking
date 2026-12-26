@@ -10,13 +10,15 @@ class ReleaseHoldUseCase @Inject constructor(
     suspend operator fun invoke(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     ): Result<Unit> {
         if (slotIds.isEmpty()) return Result.success(Unit)
         return repository.releaseHoldSlots(
             venueId = venueId,
             slotIds = slotIds,
-            userId = userId
+            userId = userId,
+            bookingId = bookingId
         )
     }
 }

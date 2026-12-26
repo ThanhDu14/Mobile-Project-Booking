@@ -7,6 +7,7 @@ import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
 import com.example.booking_app.core.di.DefaultDispatcher
 import com.example.booking_app.core.navigation.HoldToPaymentArgs
+import com.example.booking_app.core.network.AppError
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.feature.booking.data.time.ServerTimeOffsetProvider
 import com.example.booking_app.feature.booking.domain.model.BusySlotsUpdate
@@ -82,7 +83,9 @@ class BookingSlotGridViewModel @Inject constructor(
         BookingSlotUiState(
             venueId = venueId,
             dates = (0..BookingWindow.ADVANCE_DAYS).map { openedAt.toLocalDate().plusDays(it.toLong()) },
-            selectedDate = requestedWindow?.date ?: openedAt.toLocalDate(),
+            selectedDate = savedStateHandle.get<String>("pending_selected_date")?.let(LocalDate::parse)
+                ?.takeIf { BookingWindow.isDateAllowed(it, openedAt.toLocalDate()) }
+                ?: requestedWindow?.date ?: openedAt.toLocalDate(),
         )
     )
     val uiState: StateFlow<BookingSlotUiState> = _uiState.asStateFlow()
@@ -97,6 +100,7 @@ class BookingSlotGridViewModel @Inject constructor(
     private var realtimeSlotsJob: Job? = null
     private var periodicExpiryJob: Job? = null
     private var latestBusySlots: List<TimeSlot> = emptyList()
+    private var ownHoldObserved = false
     private var latestBusySlotsUpdate: BusySlotsUpdate? = null
     private var currentRequestId: String = UUID.randomUUID().toString()
 
@@ -125,26 +129,59 @@ class BookingSlotGridViewModel @Inject constructor(
         ?.takeIf { it.date == date && savedStateHandle.get<Boolean>("searchWindowShown") != true }
         ?.start?.toHhmm()
 
-    private val assistantUser = if (savedStateHandle.get<String>("assistantCourtId") != null) sessionManager.currentUid() else null
+    private val actionId = savedStateHandle.get<String>("assistantActionId")?.takeIf { it.isNotBlank() }
+    private val suggestedCourt = if (actionId != null) savedStateHandle.get<String>("courtId")
+        else savedStateHandle.get<String>("assistantCourtId") // restored pre-Safe Args route
+    private val assistantUser = suggestedCourt?.let { sessionManager.currentUid() }
+
+    internal fun holdInProgress() = uiState.value.isHolding || ownHoldObserved ||
+        (savedStateHandle.get<Long>("holdUntil") ?: 0L) > serverTime.now()
+
+    internal fun dismissProposal() {
+        savedStateHandle["consumedAssistantAction"] = actionId ?: "legacy"
+    }
 
     internal fun currentProposal(): AssistantGridProposal? {
         val window = requestedWindow ?: return null
-        if (assistantUser == null || assistantUser != sessionManager.currentUid() ||
-            selectionState.selectedSlots.isNotEmpty() || savedStateHandle.contains("pending_selected_slot_ids") ||
+        val grid = uiState.value
+        if (latestBusySlotsUpdate == null || holdInProgress() || grid.errorMessage != null ||
+            assistantUser == null || assistantUser != sessionManager.currentUid() ||
+            savedStateHandle.get<String>("consumedAssistantAction") == (actionId ?: "legacy") ||
+            savedStateHandle.contains("pending_selected_slot_ids") ||
+            grid.selectedSlotIds != selectionState.selectedSlots.map { it.slotId }.toSet() ||
+            grid.matrixRows.any { row -> row.slots.any { it.status == SlotStatus.HELD && it.holdRequestId == currentRequestId } } ||
             !window.isBookableAt(Instant.ofEpochMilli(serverTime.now()).atZone(BookingWindow.ZONE))) return null
         val hourly = savedStateHandle.get<Long>("assistantHourly")?.takeIf { it >= 0 } ?: return null
-        return uiState.value.assistantProposal(window, savedStateHandle["assistantCourtId"], hourly)
+        // Preview a replacement without clearing the user's actual selection.
+        val preview = if (grid.selectedSlotIds.isEmpty()) grid else grid.copy(
+            selectedSlots = emptyList(), selectedSlotIds = emptySet(),
+            matrixRows = grid.matrixRows.map { row -> row.copy(slots = row.slots.map {
+                if (it.status == SlotStatus.SELECTED && it.slotId in grid.selectedSlotIds)
+                    it.copy(status = SlotStatus.AVAILABLE) else it
+            }) }
+        )
+        val proposal = preview.assistantProposal(window, suggestedCourt, hourly) ?: return null
+        if (latestBusySlots.any { busy -> proposal.slots.any { it.slotId == busy.slotId } }) return null
+        val amount = when (savedStateHandle.get<String>("assistantPriceUnit")) {
+            "TOTAL" -> proposal.total
+            "HOUR" -> com.example.booking_app.core.pricing.SlotPricing.perHour(proposal.total, window.start, window.end)
+            null -> null
+            else -> return null
+        }
+        if (amount != null && (amount < (savedStateHandle.get<Long>("assistantMin") ?: 0L) ||
+                savedStateHandle.get<Long>("assistantMax")?.let { it >= 0 && amount > it } == true)) return null
+        return proposal.copy(replaces = grid.selectedSlotIds, actionId = actionId)
     }
 
     internal fun confirmProposal(proposal: AssistantGridProposal): Boolean {
         if (currentProposal() != proposal) return false
-        val all = uiState.value.matrixRows.flatMap { it.slots }
-        val checked = proposal.slots.fold(selectionState) { state, slot ->
-            validateSlotSelectionUseCase(state, slot, all)
+        val checked = proposal.slots.fold(SlotSelectionState()) { state, slot ->
+            validateSlotSelectionUseCase(state, slot, proposal.slots)
         }
-        if (checked.errorMessage != null || checked.selectedSlots.map { it.slotId } != proposal.slots.map { it.slotId }) return false
-        // Reuse the grid's selection logic only. Holding still requires the normal Continue action.
-        proposal.slots.forEach(::onSlotClicked)
+        if (!checked.isValid || checked.errorMessage != null ||
+            checked.selectedSlots.map { it.slotId } != proposal.slots.map { it.slotId }) return false
+        dismissProposal()
+        applySelection(checked)
         return true
     }
 
@@ -298,6 +335,7 @@ class BookingSlotGridViewModel @Inject constructor(
                             selectionDetailSummary = summaryText
                         )
                     }
+                    checkAndRestorePendingSelection()
                 }
             }.onFailure { error ->
                 _uiState.update {
@@ -345,7 +383,7 @@ class BookingSlotGridViewModel @Inject constructor(
     }
 
     fun selectDate(newDate: LocalDate) {
-        if (_uiState.value.selectedDate == newDate) return
+        if (uiState.value.isHolding || newDate !in uiState.value.dates || uiState.value.selectedDate == newDate) return
 
         // Xóa lựa chọn slot khi đổi ngày (US1-AS8)
         currentRequestId = UUID.randomUUID().toString()
@@ -390,7 +428,12 @@ class BookingSlotGridViewModel @Inject constructor(
         observeRealtimeSlots(newDate)
     }
 
-    fun onSlotClicked(clickedSlot: TimeSlot) {
+    fun onSlotClicked(clickedSlot: TimeSlot, online: Boolean = true) {
+        if (uiState.value.isHolding) return
+        if (!online && clickedSlot.slotId !in uiState.value.selectedSlotIds) {
+            _uiEffect.trySend(BookingSlotUiEffect.ShowErrorSnackbar("Không có kết nối mạng. Vui lòng kiểm tra lại đường truyền."))
+            return
+        }
         // Phản hồi khi người dùng bấm vào các slot không trống
         when (clickedSlot.status) {
             SlotStatus.BOOKED -> {
@@ -447,6 +490,10 @@ class BookingSlotGridViewModel @Inject constructor(
             }
         }
 
+        applySelection(newState)
+    }
+
+    private fun applySelection(newState: SlotSelectionState) {
         val oldSelectedSlots = selectionState.selectedSlots
         selectionState = newState.copy(errorMessage = null)
         if (oldSelectedSlots != selectionState.selectedSlots) {
@@ -457,7 +504,7 @@ class BookingSlotGridViewModel @Inject constructor(
 
         // P1-2: Tối ưu DiffUtil: Chỉ tái tạo hàng chứa slot thay đổi, giữ nguyên reference các hàng khác
         val changedSlotIds = (selectedIds - oldSelectedIds) + (oldSelectedIds - selectedIds)
-        val affectedStartTimes = changedSlotIds.mapNotNull { it.split("_").getOrNull(2) }.toSet()
+        val affectedStartTimes = changedSlotIds.map { it.substringAfterLast("_") }.toSet()
 
         val updatedMatrixRows = _uiState.value.matrixRows.map { row ->
             if (row.timeRaw !in affectedStartTimes) {
@@ -491,7 +538,12 @@ class BookingSlotGridViewModel @Inject constructor(
         }
     }
 
-    fun onProceedClicked() {
+    fun onProceedClicked(online: Boolean = true) {
+        if (uiState.value.isHolding) return
+        if (!online) {
+            _uiEffect.trySend(BookingSlotUiEffect.RetryHold(currentRequestId))
+            return
+        }
         // 1. Kiểm tra đăng nhập (Q10, US4)
         val userId = sessionManager.currentUid()
         if (userId == null) {
@@ -565,8 +617,9 @@ class BookingSlotGridViewModel @Inject constructor(
         val slotIds = selectionState.selectedSlots.map { it.slotId }
         val requestId = currentRequestId
 
+        val requested = selectionState
+        _uiState.update { it.copy(isHolding = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isHolding = true) }
 
             val result = holdSlotsTransactionUseCase(
                 venueId = venueId,
@@ -580,7 +633,8 @@ class BookingSlotGridViewModel @Inject constructor(
             result.onSuccess { holdResult ->
                 when (holdResult) {
                     is HoldResult.Success -> {
-                        val courtDetails = buildCourtDetailsForConfirm(selectionState.selectedSlots)
+                        savedStateHandle["holdUntil"] = holdResult.holdExpiresAtMillis
+                        val courtDetails = buildCourtDetailsForConfirm(requested.selectedSlots)
                         val args = HoldToPaymentArgs(
                             bookingId = holdResult.bookingId,
                             venueId = venueId,
@@ -590,7 +644,7 @@ class BookingSlotGridViewModel @Inject constructor(
                             photoUrl = _uiState.value.photoUrl.orEmpty(),
                             isRecurring = false,
                             totalSessions = 1,
-                            subtotalAmount = selectionState.totalPrice,
+                            subtotalAmount = requested.totalPrice,
                             slotIds = slotIds.toTypedArray(),
                             holdExpiresAtMillis = holdResult.holdExpiresAtMillis,
                             courtDetails = courtDetails.toTypedArray()
@@ -607,16 +661,28 @@ class BookingSlotGridViewModel @Inject constructor(
                 }
             }.onFailure { error ->
                 _uiState.update { it.copy(isHolding = false) }
-                _uiEffect.send(
-                    BookingSlotUiEffect.ShowErrorSnackbar(
+                when (error) {
+                    AppError.Network, AppError.Timeout -> _uiEffect.send(BookingSlotUiEffect.RetryHold(requestId))
+                    else -> _uiEffect.send(BookingSlotUiEffect.ShowErrorSnackbar(
                         error.message ?: "Có lỗi xảy ra khi giữ chỗ, vui lòng thử lại"
-                    )
-                )
+                    ))
+                }
             }
         }
     }
 
+    fun onHoldReleased() {
+        savedStateHandle.remove<Long>("holdUntil")
+        ownHoldObserved = false
+        currentRequestId = UUID.randomUUID().toString()
+    }
+
+    fun retryHold(requestId: String, online: Boolean) {
+        if (requestId == currentRequestId && uiState.value.canProceed) onProceedClicked(online)
+    }
+
     private fun handleHoldConflict(conflictedSlotIds: List<String>) {
+        currentRequestId = UUID.randomUUID().toString()
         val lostSlotNames = selectionState.selectedSlots
             .filter { conflictedSlotIds.contains(it.slotId) }
             .map { formatSlotShortName(it) }
@@ -635,7 +701,7 @@ class BookingSlotGridViewModel @Inject constructor(
         )
 
         val selectedIds = remainingSlots.map { it.slotId }.toSet()
-        val affectedStartTimes = conflictedSlotIds.mapNotNull { it.split("_").getOrNull(2) }.toSet()
+        val affectedStartTimes = conflictedSlotIds.map { it.substringAfterLast("_") }.toSet()
 
         val updatedMatrixRows = _uiState.value.matrixRows.map { row ->
             if (row.timeRaw !in affectedStartTimes) {
@@ -644,7 +710,7 @@ class BookingSlotGridViewModel @Inject constructor(
                 val updatedSlots = row.slots.map { slot ->
                     when {
                         selectedIds.contains(slot.slotId) -> if (slot.status != SlotStatus.SELECTED) slot.copy(status = SlotStatus.SELECTED) else slot
-                        slot.status == SlotStatus.SELECTED -> slot.copy(status = SlotStatus.AVAILABLE)
+                        slot.slotId in conflictedSlotIds && slot.status == SlotStatus.SELECTED -> slot.copy(status = SlotStatus.HELD)
                         else -> slot
                     }
                 }
@@ -691,10 +757,11 @@ class BookingSlotGridViewModel @Inject constructor(
     }
 
     private fun applyUpdatedSlots(slots: List<TimeSlot>) {
+        currentRequestId = UUID.randomUUID().toString()
         val oldSelectedIds = selectionState.selectedSlots.map { it.slotId }.toSet()
         val newSelectedIds = slots.map { it.slotId }.toSet()
         val changedSlotIds = (newSelectedIds - oldSelectedIds) + (oldSelectedIds - newSelectedIds)
-        val affectedStartTimes = changedSlotIds.mapNotNull { it.split("_").getOrNull(2) }.toSet()
+        val affectedStartTimes = changedSlotIds.map { it.substringAfterLast("_") }.toSet()
 
         val (total, deposit) = calculateTotalPriceUseCase(slots)
         selectionState = selectionState.copy(
@@ -738,47 +805,17 @@ class BookingSlotGridViewModel @Inject constructor(
 
     fun checkAndRestorePendingSelection() {
         val pendingSlotIds = savedStateHandle.get<List<String>>("pending_selected_slot_ids") ?: return
+        val state = uiState.value
+        if (state.isLoading || state.matrixRows.isEmpty() || latestBusySlotsUpdate == null) return
         savedStateHandle.remove<List<String>>("pending_selected_slot_ids")
-        if (pendingSlotIds.isEmpty()) return
+        val pendingDate = savedStateHandle.remove<String>("pending_selected_date")
+        if (pendingSlotIds.isEmpty() || pendingDate != state.selectedDate.toString()) return
 
-        val allSlots = _uiState.value.matrixRows.flatMap { it.slots }
-        val availablePendingSlots = allSlots.filter { slot ->
-            pendingSlotIds.contains(slot.slotId) && slot.status == SlotStatus.AVAILABLE
-        }
-        val lostSlotIds = pendingSlotIds.filter { id -> availablePendingSlots.none { it.slotId == id } }
-
-        if (availablePendingSlots.isNotEmpty()) {
-            val (newTotal, newDeposit) = calculateTotalPriceUseCase(availablePendingSlots)
-            val isValid = validateSlotSelectionUseCase.isSelectionValid(availablePendingSlots)
-            selectionState = SlotSelectionState(
-                selectedSlots = availablePendingSlots,
-                totalPrice = newTotal,
-                depositAmount = newDeposit,
-                isValid = isValid
-            )
-            val selectedIds = availablePendingSlots.map { it.slotId }.toSet()
-            val updatedMatrixRows = _uiState.value.matrixRows.map { row ->
-                val updatedSlots = row.slots.map { slot ->
-                    if (selectedIds.contains(slot.slotId)) slot.copy(status = SlotStatus.SELECTED) else slot
-                }
-                row.copy(slots = updatedSlots)
-            }
-            val courtNameMap = activeCourts.associate { it.id to it.name }
-            val incompleteHint = validateSlotSelectionUseCase.findIncompleteCourt(availablePendingSlots, courtNameMap)
-            val summaryText = incompleteHint ?: formatSelectionSummary(availablePendingSlots)
-
-            _uiState.update {
-                it.copy(
-                    matrixRows = updatedMatrixRows,
-                    selectedSlots = availablePendingSlots,
-                    selectedSlotIds = selectedIds,
-                    totalPrice = newTotal,
-                    depositAmount = newDeposit,
-                    canProceed = selectionState.isValid,
-                    selectionDetailSummary = summaryText
-                )
-            }
-        }
+        val available = state.matrixRows.flatMap { it.slots }.filter {
+            it.slotId in pendingSlotIds && (it.status == SlotStatus.AVAILABLE || it.status == SlotStatus.SELECTED)
+        }.map { it.copy(status = SlotStatus.SELECTED) }
+        val lostSlotIds = pendingSlotIds - available.map { it.slotId }.toSet()
+        applyUpdatedSlots(available)
 
         if (lostSlotIds.isNotEmpty()) {
             viewModelScope.launch {
@@ -797,7 +834,7 @@ class BookingSlotGridViewModel @Inject constructor(
         currentRequestId = UUID.randomUUID().toString()
         val oldSelectedIds = selectionState.selectedSlots.map { it.slotId }.toSet()
         selectionState = SlotSelectionState()
-        val affectedStartTimes = oldSelectedIds.mapNotNull { it.split("_").getOrNull(2) }.toSet()
+        val affectedStartTimes = oldSelectedIds.map { it.substringAfterLast("_") }.toSet()
 
         val updatedMatrixRows = _uiState.value.matrixRows.map { row ->
             if (row.timeRaw !in affectedStartTimes) {
@@ -825,7 +862,9 @@ class BookingSlotGridViewModel @Inject constructor(
     private fun observeRealtimeSlots(date: LocalDate) {
         realtimeSlotsJob?.cancel()
         val dateString = date.format(dateFormatter)
+        _uiState.update { it.copy(availabilityReceived = false) }
         latestBusySlotsUpdate = null
+        latestBusySlots = emptyList()
 
         realtimeSlotsJob = viewModelScope.launch {
             bookingRepository.getBusySlotsRealtime(venueId, dateString)
@@ -833,7 +872,16 @@ class BookingSlotGridViewModel @Inject constructor(
                     _uiState.update { it.copy(errorMessage = error.message) }
                 }
                 .collect { update ->
-                    onBusySlotsUpdate(update, dateString)
+                    // A listener can observe our own successful write before the transaction returns.
+                    fun ours(slot: TimeSlot) = slot.status == SlotStatus.HELD && slot.holdRequestId == currentRequestId
+                    if (_uiState.value.selectedDate.format(dateFormatter) != dateString) return@collect
+                    ownHoldObserved = update.allBusySlots.any(::ours)
+                    onBusySlotsUpdate(update.copy(
+                        allBusySlots = update.allBusySlots.filterNot(::ours),
+                        changes = update.changes.filterNot { ours(it.slot) && it.type != SlotChangeType.REMOVED }
+                    ), dateString)
+                    _uiState.update { it.copy(availabilityReceived = true) }
+                    checkAndRestorePendingSelection()
                 }
         }
     }
@@ -869,7 +917,7 @@ class BookingSlotGridViewModel @Inject constructor(
         periodicExpiryJob = viewModelScope.launch {
             while (isActive) {
                 delay(30_000L)
-                if (latestBusySlots.isNotEmpty() && activeCourts.isNotEmpty()) {
+                if (activeCourts.isNotEmpty() && !uiState.value.isHolding) {
                     val dateString = _uiState.value.selectedDate.format(dateFormatter)
                     processBusySlots(latestBusySlots, dateString)
                 }
@@ -885,7 +933,7 @@ class BookingSlotGridViewModel @Inject constructor(
     private suspend fun processBusySlots(busySlots: List<TimeSlot>, dateString: String) {
         if (activeCourts.isEmpty() || priceRules.isEmpty()) return
 
-        val selectedIds = selectionState.selectedSlots.map { it.slotId }.toSet()
+        val snapshot = latestBusySlotsUpdate
         val now = serverTime.now()
 
         // P1-2: Sinh slot và ghép ma trận hoàn toàn trên background thread
@@ -897,22 +945,26 @@ class BookingSlotGridViewModel @Inject constructor(
                 closeTime = closeTime,
                 dateString = dateString,
                 busySlots = busySlots,
-                selectedSlotIds = selectedIds,
+                selectedSlotIds = emptySet(),
                 currentTimeMillis = now
             )
         }
 
+        // A date change or newer listener snapshot supersedes a slow periodic refresh.
+        if (uiState.value.selectedDate.format(dateFormatter) != dateString || snapshot !== latestBusySlotsUpdate) return
+        val selectedIds = selectionState.selectedSlots.map { it.slotId }.toSet()
         // Kiểm tra xung đột Realtime: nếu slot đang chọn bị người khác giữ/đặt mất
         val allSlotsFlat = builtMatrixRows.flatMap { it.slots }
         val conflictedSlots = allSlotsFlat.filter { slot ->
             selectedIds.contains(slot.slotId) &&
-                    (slot.status == SlotStatus.HELD || slot.status == SlotStatus.BOOKED || slot.status == SlotStatus.BLOCKED)
+                    slot.status != SlotStatus.AVAILABLE
         }
 
         if (conflictedSlots.isNotEmpty()) {
             val remainingSlots = selectionState.selectedSlots.filter { selected ->
                 conflictedSlots.none { it.slotId == selected.slotId }
             }
+            currentRequestId = UUID.randomUUID().toString()
             val (newTotal, newDeposit) = calculateTotalPriceUseCase(remainingSlots)
             val isValid = validateSlotSelectionUseCase.isSelectionValid(remainingSlots)
             selectionState = SlotSelectionState(
@@ -923,7 +975,7 @@ class BookingSlotGridViewModel @Inject constructor(
             )
             _uiEffect.send(
                 BookingSlotUiEffect.ShowConflictWarning(
-                    "Khung giờ bạn chọn vừa có người đặt hoặc giữ chỗ. Vui lòng chọn lại."
+                    "Khung giờ bạn chọn không còn khả dụng. Vui lòng chọn lại."
                 )
             )
         }
@@ -952,7 +1004,7 @@ class BookingSlotGridViewModel @Inject constructor(
             it.copy(
                 isLoading = false,
                 matrixRows = displayMatrixRows,
-                slots = allSlotsFlat,
+                slots = displayMatrixRows.flatMap { it.slots },
                 selectedSlots = selectionState.selectedSlots,
                 selectedSlotIds = currentSelectedIds,
                 totalPrice = selectionState.totalPrice,
@@ -1060,10 +1112,16 @@ class BookingSlotGridViewModel @Inject constructor(
             Triple(updatedRows, conflictedSlotIds, updatedRows.flatMap { it.slots })
         }
 
+        if (uiState.value.selectedDate.format(dateFormatter) != dateString) return
+        if (uiState.value.matrixRows !== currentRows) {
+            processBusySlots(allBusySlots, dateString)
+            return
+        }
         val (updatedRows, conflictedSlotIds, allSlotsFlat) = result
 
         if (conflictedSlotIds.isNotEmpty()) {
             val remainingSlots = selectionState.selectedSlots.filterNot { it.slotId in conflictedSlotIds }
+            currentRequestId = UUID.randomUUID().toString()
             val (newTotal, newDeposit) = calculateTotalPriceUseCase(remainingSlots)
             val isValid = validateSlotSelectionUseCase.isSelectionValid(remainingSlots)
             selectionState = SlotSelectionState(
@@ -1185,16 +1243,10 @@ class BookingSlotGridViewModel @Inject constructor(
 
         for ((courtId, courtSlots) in courtGroups) {
             val courtName = activeCourts.find { it.id == courtId }?.name ?: "Sân"
-            val times = courtSlots.map { it.startTime }.sorted()
-            if (times.isNotEmpty()) {
-                val start = formatHourMinute(times.first())
-                val end = add30Minutes(times.last())
-                val hours = courtSlots.size * 0.5
-                val hoursText = if (hours % 1.0 == 0.0) "${hours.toInt()} giờ" else "$hours giờ"
-                val date = courtSlots.first().date
-                val dateText = formatDateForSummary(date)
-                parts.add("$courtName · $dateText · $start – $end · $hoursText")
-            }
+            val hours = courtSlots.size * 0.5
+            val hoursText = if (hours % 1.0 == 0.0) "${hours.toInt()} giờ" else "$hours giờ"
+            val dateText = formatDateForSummary(courtSlots.first().date)
+            parts.add("$courtName · $dateText · ${formatRanges(courtSlots)} · $hoursText")
         }
         return parts.joinToString("\n")
     }
@@ -1209,11 +1261,8 @@ class BookingSlotGridViewModel @Inject constructor(
             val courtBadge = "S$courtIndex"
             val courtName = court?.name ?: "Sân $courtIndex"
             val surfaceType = court?.surfaceType.orEmpty()
-            val times = courtSlots.map { it.startTime }.sorted()
-            val start = if (times.isNotEmpty()) formatHourMinute(times.first()) else ""
-            val end = if (times.isNotEmpty()) add30Minutes(times.last()) else ""
-            val dateText = if (courtSlots.isNotEmpty()) formatDateForSummary(courtSlots.first().date) else ""
-            val timeRangeText = "$start – $end"
+            val dateText = formatDateForSummary(courtSlots.first().date)
+            val timeRangeText = formatRanges(courtSlots)
             val subtotal = courtSlots.sumOf { it.price }
 
             result.add("$courtBadge|$courtName|$surfaceType|$dateText|$timeRangeText|$subtotal")
@@ -1260,13 +1309,18 @@ class BookingSlotGridViewModel @Inject constructor(
         return "${hhmm.substring(0, 2)}:${hhmm.substring(2, 4)}"
     }
 
-    private fun add30Minutes(hhmm: String): String {
-        if (hhmm.length < 4) return hhmm
-        val h = hhmm.substring(0, 2).toIntOrNull() ?: return hhmm
-        val m = hhmm.substring(2, 4).toIntOrNull() ?: return hhmm
-        val totalM = h * 60 + m + 30
-        val newH = (totalM / 60) % 24
-        val newM = totalM % 60
-        return String.format(Locale.US, "%02d:%02d", newH, newM)
+    // Không tính khoảng nghỉ giữa hai cụm giờ vào phần mô tả của sân.
+    private fun formatRanges(courtSlots: List<TimeSlot>): String {
+        val sorted = courtSlots.sortedBy { it.startTime }
+        val ranges = mutableListOf<String>()
+        var start = sorted.first().startTime
+        sorted.forEachIndexed { index, slot ->
+            val next = sorted.getOrNull(index + 1)
+            if (slot.endTime != next?.startTime) {
+                ranges.add("${formatHourMinute(start)} – ${formatHourMinute(slot.endTime)}")
+                if (next != null) start = next.startTime
+            }
+        }
+        return ranges.joinToString(", ")
     }
 }

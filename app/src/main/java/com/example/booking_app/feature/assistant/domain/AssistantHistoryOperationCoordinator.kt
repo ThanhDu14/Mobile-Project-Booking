@@ -37,6 +37,16 @@ class AssistantHistoryOperationCoordinator @Inject constructor() {
             withContext(HeldAccount(uid)) { block() }
         }
     }
+    suspend fun deactivate(uid: String) {
+        ensureOutside()
+        switches.withLock {
+            if (activeUid == uid) operation(uid) {
+                states.remove(uid)
+                activeUid = null
+            }
+        }
+    }
+
     suspend fun activate(uid: String?) {
         ensureOutside()
         switches.withLock {

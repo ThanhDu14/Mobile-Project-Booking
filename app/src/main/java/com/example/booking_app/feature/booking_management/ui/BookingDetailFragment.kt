@@ -184,7 +184,12 @@ class BookingDetailFragment : Fragment(R.layout.fragment_booking_detail_060) {
 
         if (booking.recurringGroupId != null) {
             binding.textRecurringGroup.isVisible = true
-            binding.textRecurringGroup.text = "Đơn đặt cố định theo tuần (Mã nhóm: ${bookingGroupCode(booking.recurringGroupId)})"
+            binding.textRecurringGroup.text = "Xem các buổi và hủy lịch · ${bookingGroupCode(booking.recurringGroupId)}"
+            binding.textRecurringGroup.setOnClickListener {
+                RecurringGroupSheet().apply {
+                    arguments = bundleOf("groupId" to booking.recurringGroupId)
+                }.show(childFragmentManager, "recurring")
+            }
         } else {
             binding.textRecurringGroup.isVisible = false
         }

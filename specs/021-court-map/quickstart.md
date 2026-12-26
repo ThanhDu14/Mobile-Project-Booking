@@ -20,7 +20,7 @@ Hướng dẫn chạy và kiểm tra spec 021 từ đầu đến cuối. Thiết
 
 | Tên | Tọa độ | Dùng cho |
 |---|---|---|
-| P1 Tân Bình | 10.7990, 106.6480 | 8 sân trong 5 km, gần nhất Nụ Cười 0,55 km |
+| P1 Tân Bình | 10.7990, 106.6480 | 8 sân gốc trong 5 km, gần nhất Nụ Cười 0,55 km |
 | P2 Quận 1 | 10.7769, 106.7009 | Không có sân seed trong 5 km (gần nhất 6,8 km); `mapdemo` Quận 10 cách khoảng 3,7 km |
 | P3 Quận 10 | 10.7735, 106.6670 | Ngay giữa cụm 8 sân `mapdemo` |
 
@@ -41,7 +41,7 @@ Phải xanh, gồm: SC-002 (tập bản đồ = tập danh sách trong cùng vù
 cd firestore-tests && npx vitest run test/map.test.ts
 ```
 
-M-1, M-2, M-5, M-6 xanh; M-3, M-4 là `todo` cho tới khi D áp Rules `venues` theo 020 R13 ([contracts/rules-and-indexes.md §3](contracts/rules-and-indexes.md#3-bảng-test-firestore-teststestmaptestts)).
+M-1 đến M-6 phải xanh, kể cả hai ca từ chối M-3 và M-4. Xem [kết quả](validation.md).
 
 ## 3. Kịch bản thủ công trên máy ảo
 
@@ -81,7 +81,7 @@ Ghi kết quả (Đạt/Không đạt, ảnh chụp) vào `docs/features/02-cour
 | # | Bước | Kết quả mong đợi | Yêu cầu |
 |---|---|---|---|
 | N1 | Cài lại app, mở màn hình tìm kiếm | "Sân gần bạn" ngay dưới thanh tìm kiếm, dòng giải thích + "Bật vị trí"; **không** tự hiện hộp xin quyền | FR-015a, research R9 |
-| N2 | Vị trí giả P1, bấm "Bật vị trí" → cho phép | Dải thẻ: Nụ Cười, K3, Trường Chinh 909, … tối đa 8 sân, tăng dần theo khoảng cách; **không** có Quang Vinh (5,47 km), Minh Tâm CN2 (5,80 km) | US4-2, FR-016 |
+| N2 | Vị trí giả P1, bấm "Bật vị trí" → cho phép | Dải thẻ: Nụ Cười, K3, Trường Chinh 909, … tối đa 10 sân (FR-016), tăng dần theo khoảng cách; **không** có Quang Vinh (5,47 km), Minh Tâm CN2 (5,80 km) | US4-2, FR-016 |
 | N3 | Bấm một thẻ | Mở chi tiết đúng sân | US4-3 |
 | N4 | "Xem tất cả trên bản đồ" | Chế độ bản đồ quanh P1 mức 14, có chấm vị trí; không có chip bộ lọc | US4-4, FR-017 |
 | N5 | Vị trí giả P2 (chạy lại khi chưa có `mapdemo`, chỉ seed) | "Chưa có sân trong bán kính 5 km quanh bạn" + "Tìm rộng hơn", "Tìm theo quận". "Tìm rộng hơn" mở bản đồ mức 12 quanh P2 | US4-5, FR-018 |
@@ -100,7 +100,7 @@ Ghi kết quả (Đạt/Không đạt, ảnh chụp) vào `docs/features/02-cour
 
 ## 4. Project thật (trước demo)
 
-1. Deploy index: `npx firebase-tools@15 deploy --only firestore:indexes --project mobile-22e6c`, chờ index `venues (status, geohash)` sang trạng thái *Enabled*.
+1. Dùng index của 020. Quyết định 18/11 đã bỏ index geohash riêng của 021.
 2. **Không** nạp `map-demo.json` (script từ chối). Dùng seed 10 sân.
 3. Chạy K1, K5, K9, K11, K12, K17 (vị trí giả P1), N2. Logcat không có `FAILED_PRECONDITION … requires an index`.
 

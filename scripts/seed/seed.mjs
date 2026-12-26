@@ -20,8 +20,12 @@ const VIRTUAL_PREFIX = "demo-virtual-";
 const { values: args } = parseArgs({
   options: {
     emulator: { type: "boolean", default: false },
+    today: { type: "string" },
+    stress: { type: "boolean" },
+    "search-demo": { type: "boolean" },
     project: { type: "string" },
     reset: { type: "boolean", default: false },
+    "with-map-demo": { type: "boolean" },
     "virtual-only": { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
   },
@@ -92,9 +96,14 @@ function geohash(lat, lng, precision = 10) {
   return hash;
 }
 
-function buildVenue(v) {
+function buildVenue(v, allowMapDemo = false) {
   const virtual = v.id.startsWith(VIRTUAL_PREFIX);
   const errors = [];
+  const { lat, lng } = v.location;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+      (lat === 0 && lng === 0 && !(v.testNoLocation && v.id === "mapdemo-no-location"))) {
+    errors.push("Vị trí không hợp lệ");
+  }
   const open = minutes(v.openTime);
   const close = minutes(v.closeTime);
   if (!catalog.districts.some((d) => d.id === v.districtId)) errors.push(`districtId ${v.districtId} không có trong catalog`);
@@ -134,7 +143,7 @@ function buildVenue(v) {
       }
     }
   }
-  if (!v.id.startsWith(DEMO_PREFIX)) errors.push(`ID phải bắt đầu bằng "${DEMO_PREFIX}"`);
+  if (!v.id.startsWith(DEMO_PREFIX) && !(allowMapDemo && v.id.startsWith("mapdemo-"))) errors.push(`ID phải bắt đầu bằng "${DEMO_PREFIX}"`);
   if (errors.length) throw new Error(`${v.id}:\n  - ${errors.join("\n  - ")}`);
   const weekdayMax = Math.max(...rules.filter((r) => r.dayCodes.some((d) => d !== "T7" && d !== "CN")).map((r) => r.pricePerHour));
 
@@ -163,21 +172,51 @@ function buildVenue(v) {
     openTime: v.openTime,
     closeTime: v.closeTime,
     phone: v.phone,
-    amenityIds: [],
+    amenityIds: v.amenityIds ?? [],
     photoPaths: v.photoUrls,
     courtCount: courts.length,
     minPricePerHour: Math.min(...rules.map((r) => r.pricePerHour)),
     acceptsRecurring: true,
-    status: "ACTIVE",
+    status: v.status ?? "ACTIVE",
   };
   return { id: v.id, venue, courts, priceRules };
 }
 
+const mapDemo = args["with-map-demo"];
+const mapHost = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+if (mapDemo && (!args.emulator || args.project || args["virtual-only"] || args["search-demo"] ||
+    args.stress || args.today || !/^127[.]0[.]0[.]1:[1-9][0-9]{0,4}$/.test(mapHost) || Number(mapHost.split(":")[1]) > 65535)) {
+  console.error("--with-map-demo chỉ dùng với --emulator trên 127.0.0.1");
+  process.exit(1);
+}
+if (args["dry-run"] || mapDemo) {
+  const vectors = JSON.parse(fs.readFileSync(here("./geohash.vectors.json"), "utf8"));
+  if (vectors.length !== 14 || new Set(vectors.map(v => v.id)).size !== 14 ||
+      venues.some(v => !v.id.startsWith(VIRTUAL_PREFIX) && !vectors.some(row => row.id === v.id))) throw Error("Expected 14 geohash vectors");
+  for (const row of vectors) {
+    const source = venues.find(v => v.id === row.id);
+    if (geohash(row.lat, row.lng) !== row.geohash ||
+        (source && (source.location.lat !== row.lat || source.location.lng !== row.lng))) throw Error(row.id);
+  }
+  console.log("14 geohash khớp vector");
+  const fixtures = JSON.parse(fs.readFileSync(here("./map-demo.json"), "utf8")).venues;
+  if (new Set(fixtures.map(v => v.id)).size !== 16 || fixtures.length !== 16 ||
+      fixtures.some(v => !/^mapdemo-[a-z0-9-]+$/.test(v.id))) throw Error("Invalid map demo IDs");
+  if (mapDemo) venues.push(...fixtures);
+  else fixtures.forEach(v => buildVenue(v, true));
+}
+
+if (args["search-demo"] || args.stress || args.today) {
+  const { seedSearch } = await import("./search-demo.mjs");
+  await seedSearch(args, generateKeywords);
+  process.exit(0);
+}
+
 const virtualOnly = args["virtual-only"];
-const selected = args["dry-run"] && !virtualOnly
+const selected = args["dry-run"] && !virtualOnly && !mapDemo
   ? venues
   : venues.filter((v) => v.id.startsWith(VIRTUAL_PREFIX) === virtualOnly);
-const built = selected.map(buildVenue);
+const built = selected.map(v => buildVenue(v, mapDemo));
 console.log(`Dữ liệu hợp lệ: ${catalog.districts.length} quận, ${catalog.amenities.length} tiện ích, ${built.length} cơ sở, ` +
   `${built.reduce((n, b) => n + b.courts.length, 0)} sân con, ${built.reduce((n, b) => n + b.priceRules.length, 0)} dòng giá ` +
   `(daysOfWeek theo ${DAY_CONVENTION}).`);
@@ -213,6 +252,11 @@ const db = getFirestore();
 const now = FieldValue.serverTimestamp();
 
 if (args.reset) {
+  if (args.emulator && !virtualOnly) {
+    const demo = await db.collection("venues").where(FieldPath.documentId(), ">=", "mapdemo-")
+      .where(FieldPath.documentId(), "<", "mapdemo-\uf8ff").get();
+    for (const doc of demo.docs) await db.recursiveDelete(doc.ref);
+  }
   const prefix = virtualOnly ? VIRTUAL_PREFIX : DEMO_PREFIX;
   const snap = await db.collection("venues")
     .where(FieldPath.documentId(), ">=", prefix)

@@ -64,3 +64,16 @@ node seed-reviews-030.mjs --emulator --project-id=mobile-22e6c   # khi Emulator 
 ```
 
 Ghi 12 đánh giá `demo-k3-review-01…12` cho `demo-k3` (1 `HIDDEN`, 1 của người đã xóa tài khoản, 1 có phản hồi của chủ sân, 2 có ảnh; mới nhất 30/10/2026, mỗi bài cách nhau 1 ngày) và cập nhật `ratingAvg`, `ratingCount`, `ratingSums` theo 11 đánh giá `VISIBLE`. Ảnh đánh giá chỉ là path, chưa có file trên Storage nên app hiện ảnh mặc định.
+
+### Bản đồ 021
+
+Chỉ dùng Firestore Emulator trống trên loopback với project `demo-smashnow`. Từ thư mục scripts/seed chạy các lệnh sau.
+
+```bash
+npm run check
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node seed.mjs --emulator --with-map-demo
+```
+
+Bộ thử gồm 10 cơ sở gốc và 16 cơ sở `mapdemo-*`, trong đó một cơ sở ẩn, một cơ sở có tọa độ 0, hai cơ sở trùng điểm và tám cơ sở quanh Quận 10. Kết quả mong đợi là 25 cơ sở ACTIVE và 24 cơ sở có vị trí hợp lệ. Tùy chọn `--reset` trên Emulator xóa cả dữ liệu mapdemo trước khi nạp lại bộ cơ sở gốc. Chế độ virtual-only chỉ đặt lại các cơ sở ảo.
+
+`npm run check` đối chiếu 14 vector geohash, tọa độ và schema bộ mẫu. Cờ map từ chối project thật, host ngoài loopback và các chế độ seed khác.

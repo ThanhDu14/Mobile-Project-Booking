@@ -31,7 +31,7 @@ data class VisibleVenues(val venues: List<HomeVenue>, val capped: Boolean)
  */
 enum class MapStatus { ERROR, LOADING, RESULTS_CAPPED, VIEW_CAPPED, EMPTY }
 
-/** Một cụm marker trên màn hình: [venueIds] theo thứ tự đầu vào, tâm tại điểm đầu tiên (FR-003). */
+/** Một cụm marker trên màn hình: [venueIds] theo thứ tự ID, tâm tại điểm đầu tiên (FR-003). */
 data class MarkerCluster(val venueIds: List<String>, val x: Float, val y: Float) {
     val isSingle: Boolean get() = venueIds.size == 1
 }
@@ -71,12 +71,12 @@ object CourtMap {
 
     /**
      * Gộp các marker gần nhau trên màn hình: mỗi điểm vào cụm đầu tiên có tâm cách nó không quá [radiusPx], không có
-     * thì mở cụm mới tại chính nó. Kết quả ổn định theo thứ tự đầu vào (FR-003).
+     * thì mở cụm mới tại chính nó. Kết quả ổn định theo ID (FR-003).
      */
     fun cluster(points: List<ScreenPoint>, radiusPx: Float): List<MarkerCluster> {
         val clusters = mutableListOf<Pair<ScreenPoint, MutableList<String>>>()
         val radius2 = radiusPx * radiusPx
-        for (point in points) {
+        for (point in points.sortedBy { it.venueId }) {
             val target = clusters.firstOrNull { (center, _) ->
                 val dx = center.x - point.x
                 val dy = center.y - point.y
@@ -125,5 +125,6 @@ object CourtMap {
         val position = venue.position ?: return@mapNotNull null
         val distance = meters(origin, position)
         if (distance <= radiusMeters) venue.copy(distanceMeters = distance) else null
-    }.sortedBy { it.distanceMeters }.take(limit)
+    }.sortedWith(compareBy<HomeVenue> { it.distanceMeters }
+        .thenByDescending { it.ratingAvg }.thenByDescending { it.ratingCount }.thenBy { it.id }).take(limit)
 }

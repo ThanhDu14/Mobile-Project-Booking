@@ -6,6 +6,7 @@
         tools:replace="android:name,android:label">
         <activity android:name="com.example.booking_app.MainActivity" tools:node="remove" />
         <activity android:name="android.app.Activity" android:exported="false" android:theme="@style/Theme.Bookingapp" />
+        <activity android:name="com.example.booking_app.feature.booking.BookingTestActivity" android:exported="false" android:theme="@style/Theme.Bookingapp" />
         <provider android:name="com.google.firebase.provider.FirebaseInitProvider" tools:node="remove" />
     </application>
 </manifest>

@@ -18,15 +18,12 @@ import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.databinding.FragmentBookingRecurringConfirmBinding
 import com.example.booking_app.feature.booking.data.time.ServerTimeOffsetProvider
 import com.example.booking_app.feature.booking.domain.model.RecurringSession
-import com.example.booking_app.feature.booking.domain.model.RecurringSessionStatus
 import com.example.booking_app.feature.booking.domain.usecase.ReleaseRecurringHoldUseCase
 import com.example.booking_app.feature.booking.ui.adapter.RecurringSessionSummaryAdapter
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 
@@ -69,14 +66,17 @@ class BookingRecurringConfirmFragment : Fragment() {
         }
 
         val args = holdArgs
-        if (args == null) {
+        val rows = args?.let { runCatching { it.courtDetails.map(SessionRow::fromDetail) }.getOrNull() }
+        if (args == null || rows.isNullOrEmpty() || rows.size != args.totalSessions ||
+            rows.sumOf { it.price } != args.subtotalAmount
+        ) {
             Toast.makeText(requireContext(), "Thiếu thông tin chu kỳ đặt sân", Toast.LENGTH_SHORT).show()
             findNavController().popBackStack()
             return
         }
 
         setupBackPressHandler()
-        setupUI(args)
+        setupUI(args, rows)
         startCountdown(args)
     }
 
@@ -108,7 +108,7 @@ class BookingRecurringConfirmFragment : Fragment() {
         }
     }
 
-    private fun setupUI(args: HoldToPaymentArgs) {
+    private fun setupUI(args: HoldToPaymentArgs, sessions: List<SessionRow>) {
         binding.tvVenueName.text = args.venueName.ifEmpty { "Cơ sở ${args.venueId}" }
         binding.tvRecurringScheduleOverview.text = "${args.totalSessions} buổi đặt cố định"
 
@@ -116,7 +116,6 @@ class BookingRecurringConfirmFragment : Fragment() {
         binding.rvConfirmSessions.layoutManager = LinearLayoutManager(requireContext())
         binding.rvConfirmSessions.adapter = summaryAdapter
 
-        val sessions = reconstructSessionsFromSlotIds(args)
         summaryAdapter.submitList(sessions)
 
         binding.tvSessionsListHeader.text = getString(R.string.recurring_sessions_list_title, args.totalSessions)
@@ -125,65 +124,8 @@ class BookingRecurringConfirmFragment : Fragment() {
         val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"))
         binding.tvConfirmSubtotal.text = "${formatter.format(args.subtotalAmount)} đ"
 
-        val deposit = if (args.depositAmount > 0L) {
-            args.depositAmount
-        } else {
-            val raw = (args.subtotalAmount * 30L) / 100L
-            ((raw + 500L) / 1000L) * 1000L
-        }
+        val deposit = args.depositAmount
         binding.tvConfirmDeposit.text = "${formatter.format(deposit)} đ"
-    }
-
-    private fun reconstructSessionsFromSlotIds(args: HoldToPaymentArgs): List<RecurringSession> {
-        val groupedSlots = args.slotIds.groupBy { slotId ->
-            val parts = slotId.split("_")
-            val court = if (parts.isNotEmpty()) parts[0] else ""
-            val date = if (parts.size >= 2) parts[1] else ""
-            "$court|$date"
-        }
-
-        val pricePerSession = if (args.totalSessions > 0) args.subtotalAmount / args.totalSessions else 0L
-
-        return groupedSlots.mapNotNull { (key, slotList) ->
-            val parts = key.split("|")
-            val courtId = parts[0]
-            val dateStr = parts[1]
-
-            val date = runCatching {
-                LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("yyyyMMdd"))
-            }.getOrNull() ?: return@mapNotNull null
-
-            val sortedSlots = slotList.sorted()
-            val startHhmm = sortedSlots.firstOrNull()?.split("_")?.getOrNull(2) ?: "0000"
-            val lastSlotHhmm = sortedSlots.lastOrNull()?.split("_")?.getOrNull(2) ?: "0000"
-            val endHhmm = calculateSlotEndTime(lastSlotHhmm)
-
-            RecurringSession(
-                date = date,
-                dayOfWeek = date.dayOfWeek.value,
-                startTime = startHhmm,
-                endTime = endHhmm,
-                courtId = courtId,
-                courtName = courtId,
-                surfaceType = "",
-                slotIds = slotList,
-                price = pricePerSession,
-                status = RecurringSessionStatus.HELD
-            )
-        }.sortedBy { it.date }
-    }
-
-    private fun calculateSlotEndTime(startTime: String): String {
-        return try {
-            val hour = startTime.substring(0, 2).toInt()
-            val minute = startTime.substring(2, 4).toInt()
-            val totalMinutes = hour * 60 + minute + 30
-            val endHour = (totalMinutes / 60) % 24
-            val endMinute = totalMinutes % 60
-            String.format(Locale.US, "%02d%02d", endHour, endMinute)
-        } catch (e: Exception) {
-            startTime
-        }
     }
 
     private fun startCountdown(args: HoldToPaymentArgs) {
@@ -233,8 +175,10 @@ class BookingRecurringConfirmFragment : Fragment() {
         val args = holdArgs ?: return
         val userId = sessionManager.currentUid() ?: ""
         if (userId.isNotEmpty()) {
-            viewLifecycleOwner.lifecycleScope.launch {
-                releaseRecurringHoldUseCase(
+            // Màn xác nhận được pop ngay. Giữ giao dịch nhả chỗ sống qua onDestroyView.
+            val release = releaseRecurringHoldUseCase
+            requireActivity().lifecycleScope.launch {
+                release(
                     recurringGroupId = args.bookingId,
                     slotIds = args.slotIds.toList(),
                     userId = userId

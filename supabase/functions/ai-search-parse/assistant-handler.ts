@@ -1,3 +1,4 @@
+import { assistantMaintenance } from "../_shared/assistant-observability.ts";
 import { directTask, numberedDistrict } from "./assistant-direct.ts";
 import {
   chooseSlot,
@@ -231,12 +232,15 @@ async function pollGate(deps: AssistantDeps, uid: string) {
   });
 }
 async function disableModel(deps: AssistantDeps, version: string) {
-  await deps.db.runTransaction(async (tx) => {
+  const changed = await deps.db.runTransaction(async (tx) => {
     const doc = await tx.get("assistantRuntime/config");
     if (doc && (await effectiveConfig(deps.env, doc)).version === version) {
       tx.write(fs.updateWrite("assistantRuntime/config", { enabled: false }));
+      return true;
     }
+    return false;
   });
+  if (changed) assistantMaintenance("CIRCUIT_OPEN", 1);
 }
 export async function handleAssistant(
   req: Request,
@@ -793,7 +797,7 @@ export async function handleAssistant(
           ["PROVIDER_AUTH", "PROVIDER_PERMISSION", "MODEL_UNSUPPORTED"]
             .includes(diagnostic))
       ) {
-        await disableModel(deps, version).catch(() => undefined);
+        await disableModel(deps, version).catch(() => assistantMaintenance("CIRCUIT_ERROR", 1));
       }
       const failure = received
         ? await ledger.fail(uid, id, code, generationUsage).catch(() => null)

@@ -164,6 +164,8 @@ Ví dụ "Sân cầu lông Hòa Bình" → từ `san`, `cau`, `long`, `hoa`, `bi
 
 ## R8. Index cần tạo
 
+Bổ sung ngày 26/12/2026. Khi xếp theo giá mà không giới hạn giá, pha thứ hai dùng bốn biến thể V1–V4 với điều kiện bằng trên `minPricePerHour` trước hai trường điểm. Truy vấn này đưa cơ sở chưa có giá xuống cuối. Emulator không xác minh yêu cầu index composite trên cloud.
+
 Thứ tự trường theo tài liệu Firestore: trường bằng → trường `orderBy` → trường khoảng còn lại. `nameKeywords` dùng `arrayConfig: CONTAINS`. Viết vào `firestore.indexes.json` (hiện rỗng).
 
 | # | Collection | Trường | Query |

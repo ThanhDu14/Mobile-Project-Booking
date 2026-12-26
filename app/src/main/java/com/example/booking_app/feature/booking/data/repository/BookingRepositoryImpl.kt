@@ -1,7 +1,6 @@
 package com.example.booking_app.feature.booking.data.repository
 
 import com.example.booking_app.core.network.AppError
-import com.example.booking_app.core.util.SystemAppClock
 import com.example.booking_app.feature.booking.data.cache.VenueMetadataCache
 import com.example.booking_app.feature.booking.data.datasource.BookingRemoteDataSource
 import com.example.booking_app.feature.booking.data.mapper.BookingSlotMapper
@@ -10,7 +9,6 @@ import com.example.booking_app.feature.booking.domain.model.BusySlotsUpdate
 import com.example.booking_app.feature.booking.domain.model.Court
 import com.example.booking_app.feature.booking.domain.model.HoldResult
 import com.example.booking_app.feature.booking.domain.model.PriceRule
-import com.example.booking_app.feature.booking.domain.model.TimeSlot
 import com.example.booking_app.feature.booking.domain.model.VenueInfo
 import com.example.booking_app.feature.booking.domain.repository.BookingRepository
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -104,23 +102,17 @@ class BookingRepositoryImpl @Inject constructor(
     override suspend fun releaseHoldSlots(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     ): Result<Unit> {
         return safeApiCall {
             remoteDataSource.releaseHoldSlots(
                 venueId = venueId,
                 slotIds = slotIds,
-                userId = userId
+                userId = userId,
+                bookingId = bookingId
             )
         }
-    }
-
-    override suspend fun confirmHoldToBooking(
-        args: com.example.booking_app.core.navigation.HoldToPaymentArgs,
-        paymentMethod: String,
-        userId: String
-    ): com.example.booking_app.feature.booking.domain.model.ConfirmBookingResult {
-        return remoteDataSource.confirmHoldToBooking(args, paymentMethod, userId)
     }
 
     private inline fun <T> safeApiCall(block: () -> T): Result<T> {

@@ -25,7 +25,7 @@ Các trường spec 020 dùng và **yêu cầu thêm** với D:
 
 ### 1.2. `venues/{venueId}/priceRules/{id}` (D)
 
-`daysOfWeek` (Array\<Int>), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, chia hết 2.000). Quy ước `daysOfWeek` **cần chốt** (đề xuất ISO 1 = Thứ hai … 7 = Chủ nhật, research R5).
+`daysOfWeek` (Array\<Int>), `startTime`, `endTime` (`HHmm`, bội số 30 phút), `pricePerHour` (Long, chia hết 2.000). Quy ước `daysOfWeek` dùng ISO 1 = Thứ hai … 7 = Chủ nhật theo `DayConvention.CURRENT`.
 
 ### 1.3. `venues/{venueId}/courts/{courtId}` (D)
 
@@ -151,3 +151,7 @@ Bảng V1–V12 và S1 ở [research R8](research.md#r8-index-cần-tạo), cú 
    - Thêm dòng `districts`, `amenities`: "Mọi người R; admin CUD".
    - Thêm dòng `searchHistory`: "Chủ R/C/U/D; người khác và khách bị chặn".
 6. **Mục 9:** câu 6 ghi "Đã chốt 19/10: dùng `nameKeywords` (spec 020 R6)".
+
+## Tích hợp bản đồ (cho spec 021)
+
+`HomeVenue.position` có thể rỗng nếu `location` thiếu hoặc không hợp lệ. Cơ sở vẫn có thể xuất hiện trong danh sách. `CourtMapState` giữ camera, marker và vị trí hiện tại trong RAM. Chỉ `mapVisible` được lưu để phục hồi chế độ, DataStore chỉ giữ cờ từng hỏi quyền.

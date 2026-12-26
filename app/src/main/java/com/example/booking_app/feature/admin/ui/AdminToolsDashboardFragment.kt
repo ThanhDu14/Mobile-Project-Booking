@@ -134,6 +134,9 @@ class AdminToolsDashboardFragment : Fragment() {
                     viewModel.saveDistrict(item.copy(name = newName))
                 }
             }
+            .setNeutralButton(if (item.isActive) R.string.admin_category_hide else R.string.admin_category_show) { _, _ ->
+                viewModel.saveDistrict(item.copy(isActive = !item.isActive))
+            }
             .setNegativeButton(R.string.admin_cancel, null)
             .show()
     }

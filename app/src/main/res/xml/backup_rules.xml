@@ -8,6 +8,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="notification_device_prefs.xml" />
     <exclude domain="file" path="datastore/admin_pending.preferences_pb" />
+    <exclude domain="root" path="no_backup/assistant" />
     <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>

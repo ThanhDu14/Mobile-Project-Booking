@@ -40,7 +40,8 @@ class CancelBookingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CancelBookingUiState(isLoading = true))
     val uiState: StateFlow<CancelBookingUiState> = _uiState.asStateFlow()
 
-    private var activeRequestId: String = UUID.randomUUID().toString()
+    private val activeRequestId: String = savedStateHandle.get<String>("cancelRequestId")
+        ?: UUID.randomUUID().toString().also { savedStateHandle["cancelRequestId"] = it }
     private var cancelInFlight = false
 
     init {
@@ -101,7 +102,7 @@ class CancelBookingViewModel @Inject constructor(
 
     private fun isReasonValid(key: String, otherText: String): Boolean {
         if (key.isBlank()) return false
-        if (key == "OTHER") return otherText.trim().isNotBlank()
+        if (key == "OTHER") return otherText.trim().length in 1..250
         return true
     }
 
@@ -129,7 +130,9 @@ class CancelBookingViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         isSuccess = true,
-                        resultMessage = "Hủy đơn thành công. Đã hoàn ${result.refundAmount} đ vào ví giả lập."
+                        resultMessage = if (result.refundAmount > 0)
+                            "Đã hủy đơn. Chờ chủ sân hoàn ${result.refundAmount} đ."
+                        else "Đã hủy đơn. Không phát sinh tiền hoàn."
                     )
                 }
             } catch (e: UnsupportedOperationException) {

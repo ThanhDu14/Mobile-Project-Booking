@@ -100,7 +100,6 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
             serverTimeOffsetProvider.ensureSynced()
             firestore.runTransaction { transaction ->
                 val nowMillis = serverTimeOffsetProvider.now()
-                val now = Timestamp(Date(nowMillis))
                 val conflicts = mutableListOf<String>()
 
                 // --- Phase 1: ALL READS ---
@@ -108,20 +107,29 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
                 val groupRef = firestore.collection(COLLECTION_RECURRING_GROUPS).document(recurringGroup.id)
                 val existingGroupSnap = transaction.get(groupRef)
                 if (existingGroupSnap.exists()) {
-                    val existingUserId = existingGroupSnap.getString("userId")
-                    val existingStatus = existingGroupSnap.getString("status")
-                    val existingExpiresAt = existingGroupSnap.getTimestamp("holdExpiresAt")
-                    if (existingUserId == userId && existingStatus == "HOLD") {
-                        val expiresAtMillis = existingExpiresAt?.toDate()?.time
-                            ?: recurringGroup.holdExpiresAt?.toDate()?.time
-                            ?: (nowMillis + HOLD_DURATION_MILLIS)
-                        return@runTransaction RecurringHoldResult.Success(
-                            recurringGroupId = recurringGroup.id,
-                            holdExpiresAtMillis = expiresAtMillis
-                        )
-                    } else {
-                        throw AppError.Conflict
+                    // Retry chỉ đọc, không kéo dài hạn hoặc hồi sinh slot đã nhả.
+                    val expiry = existingGroupSnap.getTimestamp("holdExpiresAt")?.toDate()?.time ?: 0L
+                    if (existingGroupSnap.getString("userId") != userId ||
+                        existingGroupSnap.getString("venueId") != venueId ||
+                        existingGroupSnap.getString("status") != "HOLD" ||
+                        existingGroupSnap.getLong("totalSessions") != sessions.size.toLong() ||
+                        expiry <= nowMillis || sessions.isEmpty()
+                    ) throw AppError.Conflict
+                    for (session in sessions) {
+                        val saved = transaction.get(firestore.collection(COLLECTION_BOOKINGS).document(session.id))
+                        if (saved.getString("recurringGroupId") != recurringGroup.id ||
+                            saved.getString("userId") != userId || saved.getString("status") != "HOLD" ||
+                            saved.get("slotIds") != session.slotIds
+                        ) throw AppError.Conflict
                     }
+                    for (slotId in slotIds) {
+                        val slot = transaction.get(firestore.collection(COLLECTION_SLOTS).document(slotId))
+                        if (slot.getString("status") != "HELD" || slot.getString("holdBy") != userId ||
+                            slot.getString("bookingId") != recurringGroup.id ||
+                            slot.getTimestamp("holdExpiresAt")?.toDate()?.time != expiry
+                        ) throw AppError.Conflict
+                    }
+                    return@runTransaction RecurringHoldResult.Success(recurringGroup.id, expiry)
                 }
 
                 val venueRef = firestore.collection(COLLECTION_VENUES).document(venueId)
@@ -134,7 +142,7 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
                 }
 
                 for (slotId in slotIds) {
-                    val parts = slotId.split("_")
+                    val parts = slotId.split("_").takeLast(3)
                     val slotDate = if (parts.size >= 2) parts[1] else ""
                     val slotStartTime = if (parts.size >= 3) parts[2].padStart(4, '0') else "0000"
                     val slotStartMillis = calculateSlotStartMillis(slotDate, slotStartTime)
@@ -150,7 +158,6 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
                     if (snapshot.exists()) {
                         val status = snapshot.getString("status")
                         val holdExpiresAt = snapshot.getTimestamp("holdExpiresAt")
-                        val holdBy = snapshot.getString("holdBy")
 
                         when (status?.uppercase()) {
                             "BOOKED", "BLOCKED" -> {
@@ -158,7 +165,7 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
                             }
                             "HELD" -> {
                                 val expiresAt = holdExpiresAt?.toDate()?.time ?: 0L
-                                if (expiresAt > nowMillis && holdBy != userId) {
+                                if (expiresAt > nowMillis) {
                                     conflicts.add(slotDate)
                                 }
                             }
@@ -185,10 +192,9 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
                 for (session in sessions) {
                     for (slotId in session.slotIds) {
                         val slotRef = firestore.collection(COLLECTION_SLOTS).document(slotId)
-                        val parts = slotId.split("_")
-                        val slotCourtId = if (parts.isNotEmpty()) parts[0] else session.courtId
-                        val slotDate = if (parts.size >= 2) parts[1] else session.date
-                        val slotStartTime = if (parts.size >= 3) parts[2].padStart(4, '0') else session.startTime
+                        val slotCourtId = session.courtId
+                        val slotDate = session.date
+                        val slotStartTime = slotId.substringAfterLast('_').padStart(4, '0')
                         val slotEndTime = calculateSlotEndTime(slotStartTime)
 
                         val slotData = hashMapOf<String, Any?>(
@@ -226,6 +232,10 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
         userId: String
     ) {
         firestore.runTransaction { transaction ->
+            val group = transaction.get(firestore.collection(COLLECTION_RECURRING_GROUPS).document(recurringGroupId))
+            if (group.getString("userId") != userId || group.getString("status") != "HOLD" ||
+                group.getString("paymentStatus") == "AWAITING_TRANSFER"
+            ) return@runTransaction
             // Phase 1: ALL READS
             val validSlotRefs = mutableListOf<com.google.firebase.firestore.DocumentReference>()
             for (slotId in slotIds) {
@@ -235,7 +245,8 @@ class FirestoreRecurringBookingRemoteDataSource @Inject constructor(
                 // trả nó về AVAILABLE sẽ mở đường đặt trùng (Rules cũng chặn).
                 if (snapshot.exists() &&
                     snapshot.getString("status") == "HELD" &&
-                    snapshot.getString("holdBy") == userId
+                    snapshot.getString("holdBy") == userId &&
+                    snapshot.getString("bookingId") == recurringGroupId
                 ) {
                     validSlotRefs.add(docRef)
                 }

@@ -24,33 +24,27 @@ Tính bằng số nguyên VND, dựa trên số tiền thực trả sau voucher 
 | Điều kiện | Phạt | Hoàn |
 |---|---:|---:|
 | PENDING hoặc CONFIRMED còn ít nhất 240 phút | 0 | 100% thực trả |
-| CONFIRMED trễ dưới 240 phút, ví giả lập | 30% thực trả, làm tròn xuống bội 1.000 VND | thực trả trừ phạt |
+| CONFIRMED trễ dưới 240 phút, chuyển khoản trả đủ | 30% thực trả, làm tròn xuống bội 1.000 VND | thực trả trừ phạt |
 | CONFIRMED trễ, đặt cọc | toàn bộ cọc đã trả | 0 |
 | Thanh toán tại sân, chưa trả | 0 | 0 |
 
-Luôn bảo đảm `penaltyAmount + refundAmount == paidAmount`. Ví dụ 111.111đ trả ví: phạt 33.000đ, hoàn 78.111đ. Không hiểu 70% là phép làm tròn độc lập.
+Luôn bảo đảm `penaltyAmount + refundAmount == paidAmount`. Ví dụ 111.111đ trả đủ: phạt 33.000đ, hoàn 78.111đ. Không hiểu 70% là phép làm tròn độc lập.
 
 ### Chuỗi cố định và voucher
 
-Hiển thị từng buổi với trạng thái riêng; cho chọn hủy một/vài buổi hoặc tất cả buổi còn lại đủ điều kiện. Phân bổ cọc/voucher theo tỷ lệ giá trị thực của buổi trên tổng chuỗi, làm tròn đồng và dồn phần dư vào buổi cuối, bảo toàn tổng. Áp dụng chính sách hủy độc lập cho phần tiền đã phân bổ của từng buổi: ví trễ phạt theo quy tắc trên; cọc trễ mất phần cọc buổi đó. Tổng hợp số hoàn khi hủy các buổi còn lại.
+Hiển thị từng buổi với trạng thái riêng; cho chọn hủy một/vài buổi hoặc tất cả buổi còn lại đủ điều kiện. Phân bổ cọc/voucher theo tỷ lệ giá trị thực của buổi trên tổng chuỗi, làm tròn đồng và dồn phần dư vào buổi cuối, bảo toàn tổng. Áp dụng chính sách hủy độc lập cho phần tiền đã phân bổ của từng buổi: trả đủ hủy trễ phạt theo quy tắc trên; cọc trễ mất phần cọc buổi đó. Tổng hợp số hoàn khi hủy các buổi còn lại.
 
-Voucher đơn chỉ hoàn lượt khi hủy đủ điều kiện hoàn 100%. Voucher dùng chung của chuỗi chỉ hoàn lượt khi **tất cả buổi liên quan đã hủy và từng buổi đều đủ điều kiện hoàn 100%**; hủy một phần không hoàn lượt. Việc xác định redemption nhóm phụ thuộc hợp đồng dữ liệu 050 thực tế, không tự giả định khóa hay đường dẫn.
+Voucher đơn chỉ hoàn lượt khi hủy đủ điều kiện hoàn 100%. Voucher dùng chung của chuỗi chỉ hoàn lượt khi **tất cả buổi liên quan đã hủy và từng buổi đều đủ điều kiện hoàn 100%**; hủy một phần không hoàn lượt. Khóa redemption là mã nhóm. Chỉ máy chủ được điều chỉnh các bộ đếm.
 
 ## Hợp đồng domain và server
 
-Repository cung cấp đọc danh sách phân trang, quan sát chi tiết realtime, đọc nhóm, lấy giờ server và gửi yêu cầu hủy. Domain có thể tính quote dự kiến thuần Kotlin, nhưng không dùng quote client làm thẩm quyền. Request hủy bao gồm định danh đơn hoặc các buổi cần hủy, lý do và `requestId` duy nhất; danh tính lấy từ phiên xác thực server. Retry sau timeout dùng lại cùng `requestId`. Phản hồi chứa trạng thái và số tiền hoàn/phạt thực tế hoặc lỗi xung đột/quyền; không coi API cụ thể đã tồn tại.
+Repository cung cấp đọc danh sách phân trang, quan sát chi tiết realtime, đọc nhóm, lấy giờ server và gửi yêu cầu hủy. Domain có thể tính quote dự kiến thuần Kotlin, nhưng không dùng quote client làm thẩm quyền. Request hủy bao gồm định danh đơn hoặc các buổi cần hủy, lý do và `requestId` duy nhất; danh tính lấy từ phiên xác thực server. Retry sau timeout dùng lại cùng `requestId`. Phản hồi chứa trạng thái và số tiền hoàn/phạt thực tế hoặc lỗi xung đột/quyền; gọi `player-cancel-booking` với đúng một trường `bookingId` hoặc `recurringGroupId`.
 
-Edge Function hoặc dịch vụ server có thẩm quyền thực hiện transaction nguyên tử: xác thực chủ đơn, kiểm tra trạng thái, chưa check-in, giờ bắt đầu theo giờ server và idempotency; đọc dữ liệu thanh toán/nhóm/voucher cần thiết, tính lại chính sách, cập nhật hủy, hoàn ví và lịch sử, nhả slot và hoàn voucher khi đủ điều kiện. Với chuỗi áp dụng độc lập cho từng buổi và quy tắc voucher nhóm trên. Race với duyệt/từ chối/check-in phải được kiểm tra trong transaction; retry không tạo hoàn tiền trùng. Không cho client tự ghi hủy, ví, giao dịch hoàn hoặc slot để thay thế transaction.
+Edge Function hoặc dịch vụ server có thẩm quyền thực hiện transaction nguyên tử: xác thực chủ đơn, kiểm tra trạng thái, chưa check-in, giờ bắt đầu theo giờ server và idempotency; đọc dữ liệu thanh toán/nhóm/voucher cần thiết, tính lại chính sách, cập nhật hủy, tạo khoản hoàn thủ công và biên nhận, nhả slot và hoàn voucher khi đủ điều kiện. Với chuỗi áp dụng độc lập cho từng buổi và quy tắc voucher nhóm trên. Race với duyệt/từ chối/check-in phải được kiểm tra trong transaction; retry không tạo hoàn tiền trùng. Không cho client tự ghi hủy, giao dịch hoàn hoặc slot để thay thế transaction.
 
 Security Rules giới hạn dữ liệu nhạy cảm cho chủ đơn và các quyền hợp lệ theo đúng cơ sở, không cấp mọi venue chỉ vì role chủ sân. Rules không thay thế tính toán hoặc transaction server; việc xác minh thời gian và số tiền cuối cùng thuộc server.
 
 ## Phụ thuộc và trạng thái
 
-- Schema chung `docs/design/database/README.md` và dữ liệu thực tế 040/041/050 cần đối chiếu: giá `items`, cấu trúc nhóm, thanh toán, phân bổ và slot.
-- Hợp đồng redemption voucher nhóm 050, endpoint hủy và transaction ví/slot/voucher, nguồn giờ server và điều hướng thực tế cần được xác minh hoặc bổ sung. Chưa có bằng chứng hoàn tất thì để bị chặn; không coi code hủy cũ thiếu hoàn tiền là hoàn thiện.
-- Timeout/từ chối và hoàn tiền 050/112, check-in 112, chuyển COMPLETED/NO_SHOW phía server và khóa review 070 là các phụ thuộc cần xác minh tích hợp.
-- Danh sách công việc và kiểm thử chưa nghiệm thu xem [tasks.md](../tasks.md).
-
-## Booking decisions approved 24/11/2026
-
-User approved B1 (payment source will be supplied later) and B2 with the stated limits in specs/100-notification/booking-decision-package-2026-11-24.md. B1 authorizes the internal helper contract, not a replacement payment flow; actual HOLD-to-PENDING producer integration remains blocked. B2 authorizes one reminder per booking ID, invocation-local paginated CONFIRMED/startAt window, late catch-up only before start, data.reminderStartAt Timestamp, same-transaction recheck/enqueue, and delivery-time source/time recheck. After a reminder exists, reschedule does not generate a second inbox; stale push is skipped. No booking marker, collection or reschedule API is added. Full field/query/identity semantics are in the approved package; no deploy/live migration is authorized.
+- [Đặc tả dữ liệu](../data-model.md) và [hợp đồng 050](../../050-payment-voucher/data-model.md) mô tả khoản hoàn và phân bổ tiền.
+- [Danh sách kiểm thử](../tasks.md) phân biệt kiểm thử trên máy với triển khai hạ tầng thật.

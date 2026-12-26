@@ -117,3 +117,7 @@ Chọn chiến lược:
 | Tiện ích | tên trong danh mục, mỗi tiện ích một chip | "Gửi xe" |
 
 Mục lịch sử (wireframe bước 4): dòng 1 = từ khóa, nếu không có thì tên quận, nếu không có thì "Tất cả sân"; dòng 2 = các nhãn còn lại nối bằng " · " cộng cách sắp xếp khác mặc định ("Giá thấp đến cao"), hoặc "Không có bộ lọc". Nhãn ngày tương đối ("Mai") tính lại lúc hiển thị.
+
+## Tích hợp bản đồ (cho spec 021)
+
+`FirestoreCourtSearchRepository.search` phục vụ cả hai chế độ. `CourtMap.visible` giới hạn 100 điểm trong vùng. `searchThisArea` chỉ bỏ điều kiện quận. Dải gần bạn lấy tối đa 10 sân trong 5 km, không truy vấn theo geohash hoặc ghi vị trí vào lịch sử.

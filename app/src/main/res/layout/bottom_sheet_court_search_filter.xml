@@ -32,7 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:contentDescription="@string/search_filter_close"
-            android:text="×"
+            android:text="@string/search_close_symbol"
             android:textSize="24sp" />
     </LinearLayout>
 

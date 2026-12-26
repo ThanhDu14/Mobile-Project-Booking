@@ -1,5 +1,7 @@
 # Nhật ký kiểm chứng DuBai v2
 
+**Mốc mới nhất ngày 25/12/2026** · [T052 sau khi triển khai ai-search-parse v50](#t052-v50). Backend đã phát hành. Chưa đủ dữ liệu để xác nhận sự cố vận hành đã khép lại.
+
 ## Mốc 988d3462, 13/12/2026
 
 Galaxy A54, người chơi. “Đề xuất 1 sân cho tôi đánh” trả một thẻ. Thêm “đi” hoặc hỏi “Tìm sân ở Quận 12” báo AI chưa khả dụng. Màn hình hiển thị 19/20. Đây là quan sát cũ, chưa đo lại v2.
@@ -633,3 +635,37 @@ Kết quả tự động gồm **1.964/1.964** ca JVM, trong đó 142 ca DuBai, 
 - **Hồi quy.** 195/195 ca backend đạt cả trước và sau, gồm 18 ca của 022 trong `handler.test.ts`. Bộ chấm xác minh lại [SC-005](evidence/v23/sc005-final.md) giữ 80/80, 30/30, 40/40, 10/10 cần sinh mới với dữ liệu lần đo đầy đủ đã lưu. Bài T051 trên A54 đạt 7/7, 16 ảnh trùng bộ A54 trước đây.
 - **Trạng thái phát hành.** Đã rà soát kỹ thuật T052 trên nhánh `feature/023-dubai-v2.3`. Khi kết thúc đợt đo, GitHub chưa có PR của nhánh này. Đang chờ review, merge và phát hành V2.3. Repo dùng nhánh mặc định `main`, chưa có nhánh `develop` trên remote. SC-007 chờ 5 người mới trong T051. Sau khi phát hành được phép, đối chiếu dấu vết 022/023 theo [mục 4](quickstart.md#4-đối-chiếu-sự-cố-đang-vận-hành), phân biệt tuyến chính và dự phòng. T052 vẫn mở.
 - **Sự cố vận hành.** Handler chạy tại máy cùng Firebase Emulator. Không triển khai, không gửi phép thử vào production. Chưa xác nhận sự cố production đã phục hồi.
+
+<a id="t052-v50"></a>
+## T052 · Hậu kiểm production ngày 25/12/2026
+
+### Phát hành và kiểm chứng kỹ thuật
+
+- DucDuyNguyen15-IT đã duyệt [PR #96](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/96). PR được merge vào `main` tại `0482774a` lúc 14:06:07 Việt Nam (07:06:07 UTC). Remote không có nhánh `develop` nêu trong Constitution. [CI của PR](https://github.com/ThanhDu14/Mobile-Project-Booking/actions/runs/51649943197) và [CI trên main](https://github.com/ThanhDu14/Mobile-Project-Booking/actions/runs/51746286043) đều đạt 3/3 nhóm kiểm tra.
+- Theo yêu cầu của chủ dự án, triển khai riêng `ai-search-parse` từ `main` tại `724e78e7`. Mã hàm, thư viện dùng chung và cấu hình trùng bản merge #96. Supabase ghi nhận **v50 ACTIVE** lúc **22:21:11 Việt Nam (15:21:11 UTC)**. Giữ cùng ID hàm, `verify_jwt=false` và xác thực người dùng Firebase trong handler. Cả 51 hàm khác giữ nguyên. Không phát hành APK, đổi khóa, cờ, hạn mức hay ghi dữ liệu Firebase.
+- Trước phát hành, 23/23 tệp v49 tải về trùng `a4dda8f8` của [PR #94](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/94). Đây là mốc nguồn để khôi phục riêng hàm nếu cần. Sau phát hành, 24/24 tệp v50 khớp từng byte với `724e78e7`. Có thêm `assistant-direct.ts`, ba tệp thay đổi là `assistant-handler.ts`, `assistant-provider.ts` và `_shared/assistant-scope.ts`. Mã 022 giữ nguyên. SHA-256 gói v50 do Supabase trả về là `742d0379c856cbe19fa5b93c80c6482504d3e3652e12dad094ec389263121c4d`.
+- **Kết luận kỹ thuật** · `deno check` đạt cả trên mã chuẩn bị và mã tải lại. Dùng tệp tải lại với bộ kiểm thử cùng commit, giới hạn kết nối Deno vào loopback, chạy với Auth và Firestore Emulator. **195/195 đạt, 0 bỏ qua**, gồm 18 ca trong [handler.test.ts](../../supabase/functions/ai-search-parse/handler.test.ts), kiểm tra 022 và 023 có thể tắt độc lập, cùng [ca Player, Owner, Admin](../../supabase/functions/ai-search-parse/assistant-roles.test.ts). Chưa xác nhận ba vai trò qua lưu lượng thật.
+- Đối chiếu [SC-001 đến SC-007](evidence/v23/acceptance.md) và điều kiện dừng, phục hồi. Tệp 150 câu khớp SHA-256 ở quickstart. Chạy lại bộ kiểm tra chấm điểm đạt 14/14 Python và 4/4 Deno. Giữ kết quả [SC-004 trên A54](evidence/v23/a54/README.md) và [SC-005 theo lớp](evidence/v23/sc005-final.md) trước phát hành. Không dùng lượt Gemini mới trong đợt hậu kiểm.
+
+### Sự cố vận hành và đối chiếu 022/023
+
+**Trước sửa** · Hai lần `MODEL_UNAVAILABLE` ở mốc `988d3462` có một COUNT và một GENERATE mỗi lượt, thiếu mã liên kết nên chưa rõ nguyên nhân. Lượt tái hiện riêng của T016 có HTTP 403 tại GENERATE. Sau khi tách cấu hình 023, lượt thử lại cùng phiên thành công. Không đủ căn cứ quy hai lỗi gốc cho 403 hoặc cho lỗi 503 khi đo Wi-Fi.
+
+**Sau phát hành** · Đọc theo [mục 4](quickstart.md#4-đối-chiếu-sự-cố-đang-vận-hành) từ 22:21:11 đến 22:26:04 Việt Nam (15:21:11–15:26:04 UTC). Lọc theo ID hàm trên hai nguồn Supabase, kiểm tra chéo đường dẫn, sự kiện 023 và số liệu Firestore. Cả hai nguồn Supabase vẫn ghi nhận sự kiện khác của dự án. Chỉ lưu số liệu tổng hợp.
+
+| Nguồn | Kết quả trong khoảng quan sát | Giới hạn |
+|---|---|---|
+| Supabase | 0 bản ghi `function-edge` và 0 bản ghi `functions` của `ai-search-parse`. | Chưa ghép được phiên bản ứng dụng, thời điểm và mã hỗ trợ với v50. |
+| 022 · Tìm sân AI | 0 bản ghi `aiMetrics` theo `createdAt`. Không thấy cảnh báo nhà cung cấp của 022. | Thiếu `provider` và `fallbackUsed`, chưa phân biệt được tuyến chính với dự phòng. |
+| 023 · DuBai | 0 sự kiện `feature=023`. Firestore ghi `enabled=true`, `checking=false`, model duyệt `gemini-3.5-flash-lite` với `verified=true`. | Thiếu dấu vết AUTH → CONFIG → BUDGET → COUNT → GENERATE → VALIDATE và kết quả READ trên ứng dụng. |
+| Hạn mức 023 | Cấu hình Firestore đặt trần chung 200 lượt và 200.000 token. Chưa có bản ghi ngân sách ngày 25/12 hoặc dấu hết hạn mức nhà cung cấp cho ngày tương ứng. | Chưa đo được hạn mức thực tế còn lại của Gemini. |
+
+**Mở rộng đến 23:54:12 Việt Nam (16:54:12 UTC) ngày 25/12.** Đọc lại từ lúc phát hành sau khi kết nối điện thoại. Bảng trên chỉ mô tả lần kiểm tra đầu.
+
+- Lúc 23:40, ADB nhận Galaxy A54 SM-A546E, Android 14. Gói `com.example.booking_app` có versionName 1.0, versionCode 1, cập nhật lúc 22:39:13. Không còn dòng mang nhãn `DuBai` trong bộ đệm chính. Không thể gán sự kiện máy chủ cho thiết bị này chỉ dựa trên giờ gần nhau.
+- Supabase có **1 yêu cầu HTTP 200** của v50 lúc 22:39:41 (15:39:41 UTC), thời gian qua cổng 2.159 ms. Trong 3 bản ghi hàm có 1 sự kiện 023 với mã hỗ trợ `bae7b92b-e598-49a8-9e1d-6eeebabbd432`, `USAGE`, `CONFIG`, `FIXED`, 244 ms, COUNT 0 và GENERATE 0. [Nhánh USAGE](../../supabase/functions/ai-search-parse/assistant-handler.ts#L333-L372) đã qua kiểm tra đăng nhập và đọc hạn mức. Chưa có bằng chứng sinh câu trả lời hay đọc kết quả trên ứng dụng.
+- 022 vẫn có 0 bản ghi `aiMetrics` từ lúc phát hành, không có cảnh báo nhà cung cấp và chưa nhận diện được tuyến. Hạn mức chung và trạng thái cấu hình 023 không thay đổi so với lần đầu.
+
+**Kết luận vận hành** · Xác nhận 023 đọc hạn mức thành công. Chưa xác nhận Gemini phục hồi hoặc 022 hoạt động qua tuyến nào. Không gửi câu thử, chạy tác vụ quản trị hoặc thay đổi cấu hình trên production.
+
+**T052 còn mở.** Khi có lưu lượng thông thường, đối chiếu phiên bản app và thời điểm với `supportId`, nguồn phản hồi, số lần COUNT/GENERATE, kết quả hiển thị và đọc dữ liệu của 023. Đối chiếu lượt 022 cùng khoảng giờ, tách tuyến chính, dự phòng và cache. Ghi riêng bước lỗi nếu có. SC-007 vẫn cần số liệu 5 người mới ở T051.

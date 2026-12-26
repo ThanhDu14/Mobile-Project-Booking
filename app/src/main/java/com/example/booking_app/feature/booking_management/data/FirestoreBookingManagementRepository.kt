@@ -29,16 +29,17 @@ import javax.inject.Singleton
 
 @Serializable
 private data class PlayerCancelBookingWire(
-    val bookingId: String,
+    val bookingId: String? = null,
+    val recurringGroupId: String? = null,
     val reason: String,
     val requestId: String
 )
 
 @Serializable
 private data class PlayerCancelBookingResponse(
-    val refundAmount: Long = 0L,
-    val penaltyAmount: Long = 0L,
-    val success: Boolean = true
+    val refundAmount: Long,
+    val penaltyAmount: Long,
+    val success: Boolean
 )
 
 @Singleton
@@ -62,6 +63,32 @@ class FirestoreBookingManagementRepository @Inject constructor(
             .whereEqualTo("userId", uid).whereIn("status", statuses(tab))
             .orderBy(sort.field, sort.direction)
             .orderBy(FieldPath.documentId(), sort.direction)
+    }
+
+    override suspend fun getRangePage(range: BookingRange, cursor: String?): BookingRangePage {
+        val uid = requireNotNull(session.currentUid())
+        val prefix = "${uid.length}:$uid:${range.from}:${range.until}:"
+        var query = firestore.collection("bookings")
+            .whereEqualTo("userId", uid)
+            .whereGreaterThanOrEqualTo("startAt", Timestamp(java.util.Date(range.from)))
+            .whereLessThan("startAt", Timestamp(java.util.Date(range.until)))
+            .orderBy("startAt").orderBy(FieldPath.documentId())
+        if (cursor != null) {
+            require(cursor.startsWith(prefix))
+            val (seconds, nanos, id) = cursor.removePrefix(prefix).split(':', limit = 3)
+            query = query.startAfter(Timestamp(seconds.toLong(), nanos.toInt()), id)
+        }
+        // One lookahead document distinguishes exactly 200 sessions from a truncated report.
+        val snapshot = query.limit(51L).get(Source.SERVER).await()
+        check(session.currentUid() == uid && isAuthoritativeSnapshot(snapshot.metadata.isFromCache, snapshot.metadata.hasPendingWrites()))
+        val docs = snapshot.documents.take(50)
+        val rows = docs.map { BookingManagementMapper.rangeRow(it.id, requireNotNull(it.data), uid) }
+        val next = if (snapshot.size() > 50) {
+            val last = docs.last()
+            val at = requireNotNull(last.getTimestamp("startAt"))
+            "$prefix${at.seconds}:${at.nanoseconds}:${last.id}"
+        } else null
+        return BookingRangePage(rows, next)
     }
 
     override suspend fun getPage(tab: BookingTab, cursor: String?, pageSize: Int): BookingPage {
@@ -270,8 +297,33 @@ class FirestoreBookingManagementRepository @Inject constructor(
         return BookingManagementMapper.map(doc.id, requireNotNull(doc.data), uid).takeIf { it.userId == uid }
     }
 
-    override fun observeGroup(recurringGroupId: String): Flow<RecurringBookingGroup?> =
-        throw UnsupportedOperationException("Recurring group reads require a complete, owner-verified group contract")
+    override fun observeGroup(recurringGroupId: String): Flow<RecurringBookingGroup?> = callbackFlow {
+        require(recurringGroupId.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+        val uid = requireNotNull(session.currentUid())
+        val group = firestore.collection("recurringGroups").document(recurringGroupId).get(Source.SERVER).await()
+        check(group.getString("userId") == uid && group.getString("status") == "DONE")
+        val expected = requireNotNull(group.getLong("totalSessions"))
+        val venueId = requireNotNull(group.getString("venueId"))
+        val paidIds = group.get("paymentSessionIds") as? List<*>
+        val registration = firestore.collection("bookings")
+            .whereEqualTo("userId", uid).whereEqualTo("recurringGroupId", recurringGroupId)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                } else if (snapshot != null && isAuthoritativeSnapshot(snapshot.metadata.isFromCache, snapshot.metadata.hasPendingWrites())) {
+                    runCatching {
+                        check(session.currentUid() == uid && snapshot.size().toLong() == expected)
+                        val rows = snapshot.documents.map {
+                            BookingManagementMapper.map(it.id, requireNotNull(it.data), uid)
+                        }.sortedBy { it.startAtMillis }
+                        check(rows.all { it.venueId == venueId && it.recurringGroupId == recurringGroupId })
+                        if (paidIds != null) check(paidIds.size == rows.size && rows.all { it.bookingId in paidIds })
+                        trySend(RecurringBookingGroup(recurringGroupId, rows))
+                    }.onFailure { close(it) }
+                }
+            }
+        awaitClose { registration.remove() }
+    }
 
     override suspend fun estimateQuote(bookingId: String): RefundPolicyQuote {
         require(bookingId.isNotBlank())
@@ -324,24 +376,23 @@ class FirestoreBookingManagementRepository @Inject constructor(
         require(request.reason.isNotBlank()) { "Lý do hủy không được để trống" }
         require(request.requestId.isNotBlank()) { "Mã yêu cầu không được để trống" }
 
-        return functionErrors.invokeWithAuthRetry {
-            val res = supabase.functions.invoke(
-                "player-cancel-booking",
-                body = PlayerCancelBookingWire(
-                    bookingId = request.bookingId,
-                    reason = request.reason,
-                    requestId = request.requestId
-                )
-            )
+        return cancel(PlayerCancelBookingWire(bookingId = request.bookingId, reason = request.reason, requestId = request.requestId))
+    }
+
+    override suspend fun cancelRemainingGroup(request: CancelGroupRequest): CancellationResult {
+        require(request.recurringGroupId.isNotBlank() && request.reason.isNotBlank() && request.requestId.isNotBlank())
+        return cancel(PlayerCancelBookingWire(recurringGroupId = request.recurringGroupId, reason = request.reason, requestId = request.requestId))
+    }
+
+    private suspend fun cancel(body: PlayerCancelBookingWire): CancellationResult =
+        functionErrors.invokeWithAuthRetry {
+            val res = supabase.functions.invoke("player-cancel-booking", body = body)
             val responseText = res.bodyAsText()
             val parsed = Json { ignoreUnknownKeys = true }.decodeFromString<PlayerCancelBookingResponse>(responseText)
+            check(parsed.success && parsed.refundAmount >= 0L && parsed.penaltyAmount >= 0L)
             CancellationResult(
                 refundAmount = parsed.refundAmount,
                 penaltyAmount = parsed.penaltyAmount
             )
         }
-    }
-
-    override suspend fun cancelRemainingGroup(request: CancelGroupRequest): CancellationResult =
-        throw UnsupportedOperationException("Cancellation of recurring groups requires confirmed group refund contract")
 }

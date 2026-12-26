@@ -41,7 +41,7 @@ object OwnerApplicationValidation {
         required(venue.address, "address")
         required(venue.districtId, "districtId")
         val location = venue.location
-        if (location == null || location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) {
+        if (location == null || !com.example.booking_app.core.location.VenueArea.contains(location.latitude, location.longitude)) {
             add(OwnerApplicationFieldError("location", "Chạm vào bản đồ để ghim vị trí cơ sở"))
         }
         phone(venue.phone, "venuePhone")

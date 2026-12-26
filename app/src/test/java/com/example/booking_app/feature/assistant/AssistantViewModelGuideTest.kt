@@ -65,17 +65,19 @@ class AssistantViewModelGuideTest {
         aiEnabled: Boolean = true,
         usagePending: CompletableDeferred<AssistantUsage>? = null,
         catalog: AssistantGuideCatalog? = null,
+        history: History = History(),
+        modes: MutableStateFlow<AppMode> = MutableStateFlow(AppMode.PLAYER),
     ): Triple<AssistantViewModel, Api, History> {
         val session = mockk<SessionManager>(); every { session.sessionState } returns states
         every { session.currentUid() } answers { (states.value as? SessionState.SignedIn)?.uid }
-        val mode = mockk<AppModeController>(); every { mode.mode } returns MutableStateFlow(AppMode.PLAYER)
+        val mode = mockk<AppModeController>(); every { mode.mode } returns modes
         val guides = object : AssistantGuideCatalog {
             override val version = "test"
             override fun get(topic: String) = if (topic == "HELP") AssistantGuide(topic, "Hướng dẫn", listOf("xin chào"), emptyList(), listOf("023")) else null
             override fun match(text: String) = if (text == "xin chào") get("HELP") else null
         }
         val provider = AssistantGuideProvider { catalog ?: guides }
-        val api = Api(aiEnabled, usagePending); val history = History()
+        val api = Api(aiEnabled, usagePending)
         return Triple(AssistantViewModel(api, history, reader, provider, session, mode, gate), api, history)
     }
     @Test fun `price refinement and unit answer keep district without model calls`() = runTest {
@@ -492,7 +494,7 @@ class AssistantViewModelGuideTest {
             com.example.booking_app.core.network.AppError.NotSignedIn to com.example.booking_app.R.string.assistant_auth_v2,
             AssistantFailure("UNAUTHENTICATED", "AUTH_REQUIRED") to com.example.booking_app.R.string.assistant_auth_v2,
             AssistantFailure("DAILY_TURN_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_personal_limit,
-            AssistantFailure("TOKEN_BUDGET_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_personal_limit,
+            AssistantFailure("TOKEN_BUDGET_LIMIT", "PERSONAL_LIMIT") to com.example.booking_app.R.string.assistant_token_limit,
             AssistantFailure("SERVICE_BUDGET_LIMIT", "SERVICE_LIMIT") to com.example.booking_app.R.string.assistant_service_limit,
             AssistantFailure("MODEL_UNAVAILABLE", "BUSY") to com.example.booking_app.R.string.assistant_busy_v2,
             AssistantFailure("MODEL_TIMEOUT", "TIMEOUT") to com.example.booking_app.R.string.assistant_timeout_pending,
@@ -835,4 +837,28 @@ class AssistantViewModelGuideTest {
         assertEquals(AssistantPatch(date = today, sort = "RATING"), seen.single())
         assertTrue(api.calls.isEmpty())
     }
+    @Test fun `new conversation invalidates a late parser result and history write`() = runTest {
+        val (vm, api, history) = setup(aiEnabled = true); runCurrent()
+        assertTrue(vm.send("Câu hỏi cần AI chưa có mẫu")); runCurrent()
+        assertEquals(1, api.calls.size)
+        vm.newConversation(); runCurrent()
+        api.finish(0, "q99"); runCurrent()
+        advanceTimeBy(100)
+        assertTrue(vm.uiState.value.messages.none { it.text.contains("q99") })
+        assertTrue(history.saved.none { it.text.contains("q99") })
+        assertEquals(AssistantPhase.READY, vm.uiState.value.phase)
+    }
+
+    @Test fun `clear invalidates a late parser result and leaves no stale pending turn`() = runTest {
+        val (vm, api, history) = setup(aiEnabled = true); runCurrent()
+        vm.send("Câu hỏi cần AI chưa có mẫu"); runCurrent()
+        assertEquals(1, api.calls.size)
+        vm.clearHistory(); runCurrent()
+        api.finish(0, "q88"); runCurrent()
+        advanceTimeBy(100)
+        assertTrue(vm.uiState.value.messages.isEmpty())
+        assertTrue(history.saved.isEmpty())
+        assertFalse(vm.uiState.value.canCheckPending)
+    }
+
 }

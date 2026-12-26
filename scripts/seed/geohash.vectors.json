@@ -1,0 +1,86 @@
+[
+  {
+    "id": "demo-truong-chinh-909",
+    "lat": 10.8128,
+    "lng": 106.6283,
+    "geohash": "w3gvd2km5k"
+  },
+  {
+    "id": "demo-pam-badminton",
+    "lat": 10.8299,
+    "lng": 106.6271,
+    "geohash": "w3gvd7e2xx"
+  },
+  {
+    "id": "demo-quang-vinh",
+    "lat": 10.8431,
+    "lng": 106.6259,
+    "geohash": "w3gvdmftes"
+  },
+  {
+    "id": "demo-minh-tam-cn1",
+    "lat": 10.8335,
+    "lng": 106.629,
+    "geohash": "w3gvdkhvey"
+  },
+  {
+    "id": "demo-tan-thoi-nhat",
+    "lat": 10.829,
+    "lng": 106.6172,
+    "geohash": "w3gvd5k72z"
+  },
+  {
+    "id": "demo-k3",
+    "lat": 10.8057,
+    "lng": 106.6412,
+    "geohash": "w3gv6xjgb0"
+  },
+  {
+    "id": "demo-gia-han",
+    "lat": 10.8305,
+    "lng": 106.6215,
+    "geohash": "w3gvd5xkjp"
+  },
+  {
+    "id": "demo-son-ta",
+    "lat": 10.8419,
+    "lng": 106.6373,
+    "geohash": "w3gvdtdyth"
+  },
+  {
+    "id": "demo-nu-cuoi",
+    "lat": 10.802,
+    "lng": 106.644,
+    "geohash": "w3gv6wry1q"
+  },
+  {
+    "id": "demo-minh-tam-cn2",
+    "lat": 10.8509,
+    "lng": 106.6535,
+    "geohash": "w3gvdzqend"
+  },
+  {
+    "id": "zero",
+    "lat": 0,
+    "lng": 0,
+    "geohash": "s000000000"
+  },
+  {
+    "id": "sydney",
+    "lat": -33.8688,
+    "lng": 151.2093,
+    "geohash": "r3gx2f77bn"
+  },
+  {
+    "id": "london",
+    "lat": 51.5074,
+    "lng": -0.1278,
+    "geohash": "gcpvj0duq5"
+  },
+  {
+    "id": "hcm",
+    "lat": 10.7769,
+    "lng": 106.7009,
+    "geohash": "w3gvk1c5zp"
+  }
+]

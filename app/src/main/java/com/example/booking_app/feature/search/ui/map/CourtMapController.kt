@@ -63,6 +63,12 @@ class CourtMapController(
     }
 
     private val mapView: MapView
+    private lateinit var accessibility: MapAccessibilityHelper
+    private var announced: List<String>? = null
+    private var opened = 0L
+    private var timedRequest = -1L
+    private var firstMarker = false
+    private var finished = false
     private var userGesture = false
     private val tileFailureGate = TileFailureGate()
     private var visible = false
@@ -96,6 +102,10 @@ class CourtMapController(
         tileFailureGate.setVisible(isVisible)
         tileHandler.removeCallbacks(failAfterGracePeriod)
         if (isVisible) {
+            opened = android.os.SystemClock.elapsedRealtime()
+            firstMarker = false
+            finished = false
+            announced = null
             mapView.invalidate()
         }
     }
@@ -103,7 +113,10 @@ class CourtMapController(
     init {
         val context = host.context
         OsmdroidSetup.configure(context)
-        mapView = MapView(context).apply {
+        mapView = object : MapView(context) {
+            override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+                accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+        }.apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
@@ -127,6 +140,8 @@ class CourtMapController(
                 override fun onZoom(event: ZoomEvent?): Boolean = report()
             }, VIEWPORT_DELAY_MS))
         }
+        accessibility = MapAccessibilityHelper(mapView)
+        androidx.core.view.ViewCompat.setAccessibilityDelegate(mapView, accessibility)
         trackGestures()
         host.addView(mapView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         lifecycleOwner.lifecycle.addObserver(this)
@@ -174,7 +189,7 @@ class CourtMapController(
         lastSelected = selectedId
         if (destroyed) return
         val zoom = mapView.zoomLevelDouble
-        val key = Triple(venues.map { it.id }, selectedId, (zoom * 10).roundToInt())
+        val key = Triple(venues, selectedId, mapView.mapCenter to (zoom * 10).roundToInt())
         if (key == shownKey) return
         // Chưa có kích thước thì chưa gom cụm được: không ghi nhớ để lần vẽ sau bố cục chạy lại đầy đủ
         // (quay lại từ chi tiết sân từng hiện các marker chồng nhau thay vì cụm).
@@ -196,13 +211,27 @@ class CourtMapController(
                 ScreenPoint(venue.id, point.x.toFloat(), point.y.toFloat())
             }, CLUSTER_RADIUS_DP * context.resources.displayMetrics.density)
         }
+        val targets = mutableListOf<MapAccessibilityHelper.Target>()
+        fun add(members: List<HomeVenue>, highlighted: Boolean) {
+            val item = members.first()
+            val group = members.size > 1
+            val marker = if (group) clusterMarker(members) else venueMarker(item, if (highlighted) selected else normal)
+            mapView.overlays.add(marker)
+            if (mapView.width == 0) return
+            val pixel = mapView.projection.toPixels(marker.position, Point())
+            val label = if (group) MarkerDescriptions.cluster(members.size, atMaxZoom())
+                else MarkerDescriptions.venue(item, highlighted)
+            targets += MapAccessibilityHelper.Target(members.map { it.id }, pixel.x, pixel.y, label) {
+                if (group) expand(members) else listener.onMarkerTapped(item.id)
+            }
+        }
         for (cluster in clusters) {
             val members = cluster.venueIds.mapNotNull(byId::get)
-            if (cluster.isSingle) mapView.overlays.add(venueMarker(members.first(), normal))
-            else mapView.overlays.add(clusterMarker(members))
+            add(members, false)
         }
         // Marker đang chọn vẽ sau cùng để nằm trên các marker khác; chấm vị trí của tôi giữ qua mỗi lần vẽ lại.
-        byId[selectedId]?.let { mapView.overlays.add(venueMarker(it, selected)) }
+        byId[selectedId]?.let { add(listOf(it), true) }
+        accessibility.replace(targets)
         myLocationMarker?.let(mapView.overlays::add)
         mapView.invalidate()
     }
@@ -269,14 +298,65 @@ class CourtMapController(
         setInfoWindow(null)
         title = mapView.context.getString(R.string.map_cd_cluster, members.size)
         setOnMarkerClickListener { _, _ ->
-            if (mapView.zoomLevelDouble >= mapView.maxZoomLevel - 0.5) {
-                listener.onMarkerTapped(members.first().id)
-            } else {
-                userGesture = true
-                val border = (CLUSTER_RADIUS_DP * 2 * mapView.context.resources.displayMetrics.density).roundToInt()
-                mapView.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), true, border)
-            }
+            expand(members)
             true
+        }
+    }
+
+    private fun atMaxZoom() = mapView.zoomLevelDouble >= mapView.maxZoomLevel - 0.5
+
+    private fun expand(members: List<HomeVenue>) {
+        if (atMaxZoom()) {
+            listener.onMarkerTapped(members.first().id)
+            return
+        }
+        userGesture = true
+        val points = members.map { it.position!!.toGeoPoint() }
+        if (members.all { it.position == members.first().position }) {
+            focus(members.first().position!!, mapView.maxZoomLevel)
+            return
+        }
+        val border = (CLUSTER_RADIUS_DP * 2 * mapView.context.resources.displayMetrics.density).roundToInt()
+        mapView.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), true, border)
+    }
+
+    fun fitDistrict(items: List<HomeVenue>): Boolean {
+        val points = items.mapNotNull { it.position?.toGeoPoint() }.distinct()
+        if (destroyed || mapView.width == 0 || points.isEmpty()) return false
+        userGesture = false
+        if (points.size == 1) {
+            focus(checkNotNull(items.first { it.position != null }.position), CourtMap.FOCUS_ZOOM)
+        } else {
+            val border = (48 * mapView.resources.displayMetrics.density).roundToInt()
+                .coerceAtMost(minOf(mapView.width, mapView.height) / 4)
+            mapView.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), true, border)
+        }
+        return true
+    }
+
+    fun reportResults(items: List<HomeVenue>, complete: Boolean, startedAt: Long) {
+        if (destroyed || !visible || mapView.width == 0) return
+        if (com.example.booking_app.BuildConfig.DEBUG) {
+            if (timedRequest != startedAt) {
+                timedRequest = startedAt
+                opened = maxOf(opened, startedAt)
+                firstMarker = false
+                finished = false
+            }
+            val ms = android.os.SystemClock.elapsedRealtime() - opened
+            if (items.isNotEmpty() && !firstMarker) {
+                firstMarker = true
+                android.util.Log.d("MapTiming", "firstMarkerMs=$ms")
+            }
+            if (complete && !finished) {
+                finished = true
+                android.util.Log.d("MapTiming", "completeMs=$ms")
+            }
+        }
+        val ids = items.map { it.id }
+        if (complete && ids != announced) {
+            announced = ids
+            mapView.announceForAccessibility(mapView.context.getString(R.string.map_results_announce, ids.size))
         }
     }
 

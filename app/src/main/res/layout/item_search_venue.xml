@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Thẻ sân dùng chung cho Trang chủ và kết quả tìm kiếm (spec 020 FR-015, ui-screens §2). Nút yêu thích để C (070). -->
+<!-- Thẻ sân dùng chung cho Trang chủ và kết quả tìm kiếm (spec 020 FR-015, ui-screens §2). -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -30,6 +30,15 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             tools:src="@drawable/img_venue_placeholder" />
+
+        <com.example.booking_app.feature.review.ui.favorite.FavoriteToggleButton
+            android:id="@+id/favorite"
+            android:layout_width="@dimen/touch_min"
+            android:layout_height="@dimen/touch_min"
+            android:visibility="gone"
+            android:layout_margin="@dimen/space_2"
+            app:layout_constraintTop_toTopOf="@id/photo"
+            app:layout_constraintEnd_toEndOf="@id/photo" />
 
         <TextView
             android:id="@+id/name"
