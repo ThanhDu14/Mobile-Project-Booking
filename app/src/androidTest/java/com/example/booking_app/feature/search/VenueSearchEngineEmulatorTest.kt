@@ -45,6 +45,13 @@ class VenueSearchEngineEmulatorTest {
         try {
             withTimeout(120_000) {
                 if (args.getString("stress") == "true") {
+                    val longName = CourtSearchCriteria(keyword = "Victory", districtId = "q10")
+                    assertNull(repo.count(longName))
+                    for (sort in listOf(CourtSearchSort.RATING, CourtSearchSort.PRICE_ASC, CourtSearchSort.NEAREST)) {
+                        val page = repo.search(longName.copy(sort = sort), GeoPoint(10.77, 106.66)).first { it.complete }
+                        assertEquals(listOf("demo020-long-victory"), page.venues.map { it.id })
+                        assertFalse(page.capped)
+                    }
                     val selected = CourtSearchCriteria(keyword = "stress", sort = CourtSearchSort.NEAREST)
                     val capped = repo.search(selected, GeoPoint(10.77, 106.66)).first { it.complete }
                     assertTrue(capped.capped)

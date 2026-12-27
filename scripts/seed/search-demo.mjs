@@ -20,6 +20,15 @@ export async function seedSearch(args, keywords) {
   const { venues } = read("./search-demo.json");
   if (venues.length !== 30) throw Error("Expected 30 venues");
   if (args.stress) {
+    // Both names overflow. Only the first matches "victory" after local verification.
+    for (const suffix of ["Victory", "Victorian"]) {
+      const id = "demo020-long-" + suffix.toLowerCase();
+      const name = "Badminton International Celebration Championship Recreation Sports " + suffix;
+      const nameKeywords = keywords(name);
+      if (nameKeywords.length !== 60 || !nameKeywords.includes("~")) throw Error("Missing overflow marker");
+      venues.push({ ...venues[1], id, name, nameKeywords, districtId: "q10",
+        courts: venues[1].courts.map((c, n) => ({ ...c, id: id + "-c" + n })) });
+    }
     for (let i = 0; i < 151; i++) {
       const id = "demo020-stress-" + i;
       const name = "Stress " + i;

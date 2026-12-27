@@ -30,3 +30,22 @@ internal class VenuePages<D : Any, R : Any>(
         return List(minOf(20, ready.size)) { ready.removeFirst() }
     }
 }
+
+/** Read past false positives without retaining a whole district in memory. */
+internal suspend fun <D : Any> matchingNameCandidates(
+    limit: Int,
+    fetch: suspend (D?) -> List<D>,
+    matches: (D) -> Boolean,
+): List<D> {
+    val result = mutableListOf<D>()
+    var cursor: D? = null
+    do {
+        val batch = fetch(cursor)
+        for (item in batch) {
+            if (matches(item)) result.add(item)
+            if (result.size == limit) return result
+        }
+        cursor = batch.lastOrNull()
+    } while (batch.size == limit)
+    return result
+}

@@ -1,6 +1,9 @@
 package com.example.booking_app.feature.search.data
 
 import com.example.booking_app.core.schedule.BookingSearchWindow
+import com.example.booking_app.core.text.KeywordGenerator
+import com.example.booking_app.feature.search.domain.matchesVenueName
+import kotlinx.coroutines.test.runTest
 import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.CourtSearchSort
 import com.google.firebase.firestore.Query
@@ -19,19 +22,19 @@ class VenueQueryBuilderTest {
             )
             val query = mockk<Query>()
             every { query.whereEqualTo(any<String>(), any()) } returns query
-            every { query.whereArrayContains(any<String>(), any()) } returns query
+            every { query.whereArrayContainsAny(any<String>(), any()) } returns query
             every { query.whereGreaterThanOrEqualTo(any<String>(), any()) } returns query
             every { query.whereLessThanOrEqualTo(any<String>(), any()) } returns query
             every { query.orderBy(any<String>(), any()) } returns query
             every { query.orderBy(any<String>()) } returns query
-            val plan = VenueQueryBuilder(filters)
+            val plan = VenueQueryBuilder(filters, overflowIndexed = true)
             plan.query(query)
             assertEquals(25L, plan.limit)
             assertFalse(plan.localSort)
             verifyOrder {
                 query.whereEqualTo("status", "ACTIVE")
                 if (mask and 2 != 0) query.whereEqualTo("districtId", "q10")
-                if (mask and 1 != 0) query.whereArrayContains("nameKeywords", "binh")
+                if (mask and 1 != 0) query.whereArrayContainsAny("nameKeywords", listOf("binh", "~"))
                 if (mask and 4 != 0) {
                     query.whereGreaterThanOrEqualTo("minPricePerHour", 50000L)
                     query.whereLessThanOrEqualTo("minPricePerHour", 100000L)
@@ -42,6 +45,44 @@ class VenueQueryBuilderTest {
             }
             confirmVerified(query)
         }
+    }
+
+    private val longName = "Badminton International Celebration Championship Recreation Sports Victory"
+
+    @Test fun truncatedNamesSurviveIndexedSearchAndStillRequireAllWords() {
+        val keys = KeywordGenerator.generate(longName)
+        assertEquals(60, keys.size)
+        assertEquals("~", keys.last())
+        assertEquals("victor", KeywordGenerator.generate(longName.dropLast(1)).last())
+        for (overflow in listOf(false, true)) {
+            val criteria = CourtSearchCriteria(keyword = "sports Victory", districtId = "q10")
+            val plan = VenueQueryBuilder(criteria, overflowIndexed = overflow)
+            val query = mockk<Query>()
+            every { query.whereEqualTo(any<String>(), any()) } returns query
+            every { query.orderBy(any<String>(), any()) } returns query
+            every { query.whereArrayContainsAny(any<String>(), any()) } returns query
+            plan.query(query)
+            verify(exactly = 1) { query.whereEqualTo("districtId", "q10") }
+            verify(exactly = if (overflow) 1 else 0) {
+                query.whereArrayContainsAny("nameKeywords", listOf("victory", "~"))
+            }
+            assertTrue(plan.matchesName(longName))
+            assertTrue(matchesVenueName(criteria.keyword, longName))
+            assertFalse(plan.matchesName(longName.replace("Sports", "Racing")))
+            assertFalse(plan.matchesName(longName.dropLast(1)))
+            assertFalse(VenueQueryBuilder(criteria.copy(keyword = "victory"), overflow).countable)
+        }
+    }
+
+    @Test fun localSortCapsMatchesAfterSkippingUnrelatedOverflowPages() = runTest {
+        val plan = VenueQueryBuilder(CourtSearchCriteria(keyword = "victory", sort = CourtSearchSort.NEAREST))
+        val cursors = mutableListOf<Int?>()
+        val result = matchingNameCandidates(3, { cursor: Int? ->
+            cursors.add(cursor)
+            ((cursor ?: 0) + 1..12).take(3)
+        }) { plan.matchesName(if (it in 5..9) longName else "Other") }
+        assertEquals(listOf(5, 6, 7), result)
+        assertEquals(listOf(null, 3, 6), cursors)
     }
 
     @Test fun pricePhasesCountAndNearest() {

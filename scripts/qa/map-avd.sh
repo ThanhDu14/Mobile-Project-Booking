@@ -19,6 +19,8 @@ ANDROID_AVD_HOME=$(mktemp -d)
 name=MapTest$$
 width=800
 height=1280
+# SearchFlowTest exercises single-pane navigation. On tablets a card selects a marker.
+if [[ ${1:-} == --search ]]; then width=480; height=960; fi
 if [[ "$ai" == true || "$audit" == true ]]; then
   name=SearchQa$$
   if [[ ${AI_TABLET:-false} != true ]]; then width=480; height=960; fi
@@ -67,6 +69,11 @@ done
 echo "Ready $name"
 adb install -t "$apk"
 adb install -t "$tests"
+if [[ ${1:-} == --search ]]; then
+  bash scripts/qa/search-emulator.sh --stress
+  bash scripts/qa/search-emulator.sh
+  exit 0
+fi
 if [[ "$ai" == true || "$audit" == true ]]; then
   # A freshly booted API 34 AVD can have a SIM but no default data route.
   # K21 must reach the host over the virtual radio, not through adb reverse.

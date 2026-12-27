@@ -22,3 +22,12 @@ Deno.test("020 demo uses the same keywords as the approval function", async () =
     assertEquals(venue.nameKeywords, generateKeywords(venue.name));
   }
 });
+
+Deno.test("020 a truncated array must still admit Victory as a candidate", () => {
+  const name =
+    "Badminton International Celebration Championship Recreation Sports Victory";
+  const keys = generateKeywords(name);
+  assertEquals(keys.length, 60);
+  assertEquals(keys.includes("victory") || keys.includes("~"), true);
+  assertEquals(generateKeywords(name.slice(0, -1)).at(-1), "victor");
+});

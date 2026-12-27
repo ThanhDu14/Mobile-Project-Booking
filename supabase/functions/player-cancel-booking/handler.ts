@@ -4,6 +4,7 @@ import { readJsonObject, runWithBackoff } from "../_shared/dropin-tx.ts";
 import { money, paidByPlayer, readGroup, voucherReturn } from "../_shared/cancellation.ts";
 import { refundCreateWrite, refundIdFor } from "../_shared/refunds.ts";
 import { type Doc } from "../_shared/payment-order.ts";
+import { parseSlotId } from "../_shared/slot-pricing.ts";
 
 export interface PlayerCancelBookingDeps {
   firestore?: Pick<typeof fs, "runTransaction">;
@@ -38,18 +39,60 @@ function quote(row: Doc, now: Date, single: boolean) {
   return { refundAmount: paid - penalty, penaltyAmount: penalty, fullRefundEligible: eligible };
 }
 
-async function releaseSlots(tx: fs.FirestoreTransaction, id: string, row: Doc, writes: fs.Write[]) {
-  if (!idOk(row.venueId)) throw conflict("INVALID_VENUE");
-  const ids = new Set([
+function sessionSlots(row: Doc) {
+  return new Set([
     ...(Array.isArray(row.slotIds) ? row.slotIds : []),
     ...(Array.isArray(row.items) ? row.items.map((item) => item?.slotId) : []),
   ]);
+}
+
+// Old confirmations kept the group ID on BOOKED slots. Use all sessions read by
+// readGroup in this transaction, including siblings skipped by a partial cancellation.
+function slotOwners(rows: { id: string; data: Doc }[]) {
+  const owners = new Map<string, string | null>();
+  for (const { id, data } of rows) {
+    for (const slotId of sessionSlots(data)) {
+      owners.set(slotId, owners.has(slotId) ? null : id);
+    }
+  }
+  return owners;
+}
+
+function legacySlotMatches(row: Doc, slot: Doc, slotId: string) {
+  if (!idOk(row.recurringGroupId) || slot.bookingId !== row.recurringGroupId ||
+    !Array.isArray(row.slotIds) || !row.slotIds.includes(slotId)) return false;
+  if (row.items != null && (!Array.isArray(row.items) || !row.items.some((item) => item?.slotId === slotId))) {
+    return false;
+  }
+  const parsed = parseSlotId(slotId);
+  if (!parsed) return false;
+  const start = row.startAt instanceof Date ? +row.startAt : Date.parse(String(row.startAt));
+  const end = row.endAt instanceof Date ? +row.endAt : Date.parse(String(row.endAt));
+  return start <= +parsed.startAt && +parsed.endAt <= end &&
+    (slot.holdBy == null || slot.holdBy === row.userId) &&
+    (row.courtId == null || row.courtId === parsed.courtId) &&
+    (row.date == null || row.date === parsed.date) &&
+    (slot.courtId == null || slot.courtId === parsed.courtId) &&
+    (slot.date == null || slot.date === parsed.date) &&
+    (slot.startTime == null || slot.startTime === parsed.startTime);
+}
+
+async function releaseSlots(
+  tx: fs.FirestoreTransaction,
+  id: string,
+  row: Doc,
+  owners: ReadonlyMap<string, string | null>,
+  writes: fs.Write[],
+) {
+  if (!idOk(row.venueId)) throw conflict("INVALID_VENUE");
+  const ids = sessionSlots(row);
   if (!ids.size) throw conflict("SLOT_MISMATCH");
   for (const slotId of ids) {
-    if (!idOk(slotId)) throw conflict("SLOT_MISMATCH");
+    if (!idOk(slotId) || owners.get(slotId) !== id) throw conflict("SLOT_MISMATCH");
     const path = `slots/${slotId}`;
     const slot = await tx.get(path);
-    if (!slot || slot.status !== "BOOKED" || slot.bookingId !== id || slot.venueId !== row.venueId) {
+    if (!slot || slot.status !== "BOOKED" || slot.venueId !== row.venueId ||
+      (slot.bookingId !== id && !legacySlotMatches(row, slot, slotId))) {
       throw conflict("SLOT_MISMATCH");
     }
     writes.push(fs.deleteWrite(path));
@@ -105,6 +148,7 @@ export async function handlePlayerCancelBooking(req: Request, deps: PlayerCancel
       const { group, rows } = key != null
         ? await readGroup(tx, key, token.uid)
         : { group: booking!, rows: [{ id: String(bookingId), data: booking! }] };
+      const owners = slotOwners(rows);
       const writes: fs.Write[] = [];
       const eligible = new Set<string>();
       const now = deps.now?.() ?? new Date();
@@ -117,7 +161,7 @@ export async function handlePlayerCancelBooking(req: Request, deps: PlayerCancel
         count++;
         refundAmount += amounts.refundAmount;
         penaltyAmount += amounts.penaltyAmount;
-        await releaseSlots(tx, id, data, writes);
+        await releaseSlots(tx, id, data, owners, writes);
         writes.push(fs.updateWrite(`bookings/${id}`, {
           status: "CANCELLED",
           cancelledBy: "USER",

@@ -42,6 +42,8 @@ Repository cung cấp đọc danh sách phân trang, quan sát chi tiết realti
 
 Edge Function hoặc dịch vụ server có thẩm quyền thực hiện transaction nguyên tử: xác thực chủ đơn, kiểm tra trạng thái, chưa check-in, giờ bắt đầu theo giờ server và idempotency; đọc dữ liệu thanh toán/nhóm/voucher cần thiết, tính lại chính sách, cập nhật hủy, tạo khoản hoàn thủ công và biên nhận, nhả slot và hoàn voucher khi đủ điều kiện. Với chuỗi áp dụng độc lập cho từng buổi và quy tắc voucher nhóm trên. Race với duyệt/từ chối/check-in phải được kiểm tra trong transaction; retry không tạo hoàn tiền trùng. Không cho client tự ghi hủy, giao dịch hoàn hoặc slot để thay thế transaction.
 
+Khi hủy bằng `player-cancel-booking`, slot phải là BOOKED, đúng cơ sở và chỉ thuộc một buổi trong các buổi đã đọc trong transaction. Chấp nhận mã buổi hiện tại. Với slot cũ còn giữ mã nhóm, chỉ nhả khi nhóm DONE đúng người, slot nằm trong slotIds và khớp items nếu có, mã slot xác định đúng khoảng thời gian của buổi, thông tin sân, ngày, giờ bắt đầu và người giữ không mâu thuẫn. Nếu có buổi khác cùng nhận slot, kể cả buổi không được chọn, từ chối với `409 SLOT_MISMATCH` và không ghi thay đổi nào. Không sửa hàng loạt slot cũ.
+
 Security Rules giới hạn dữ liệu nhạy cảm cho chủ đơn và các quyền hợp lệ theo đúng cơ sở, không cấp mọi venue chỉ vì role chủ sân. Rules không thay thế tính toán hoặc transaction server; việc xác minh thời gian và số tiền cuối cùng thuộc server.
 
 ## Phụ thuộc và trạng thái

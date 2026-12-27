@@ -27,8 +27,8 @@ Mỗi mục ghi: quyết định, lý do, phương án đã loại.
 |---|---|
 | `status == ACTIVE` (FR-004) | Firestore (bắt buộc, Rules không phải bộ lọc nên query phải có điều kiện này) |
 | Quận `districtId ==` | Firestore |
-| Từ khóa: **một** token dài nhất `nameKeywords array-contains` | Firestore |
-| Các token còn lại của từ khóa | Trên máy (so với tên đã chuẩn hóa) |
+| Token dài nhất hoặc dấu cắt tiền tố | Firestore khi đã chuyển dữ liệu theo [R6](contracts/keyword-normalization.md) |
+| Mọi token của từ khóa | Trên máy, so với tên đã chuẩn hóa |
 | Khoảng giá khi **không** có khung giờ (`minPricePerHour`) | Firestore |
 | Khoảng giá khi **có** khung giờ | Firestore cắt bớt bằng `minPricePerHour <= priceMax` (giá khung luôn ≥ giá thấp nhất), rồi máy tính giá khung chính xác |
 | Tiện ích (đủ tất cả) | Trên máy (`amenityIds.containsAll`) |
@@ -66,7 +66,7 @@ Lọc trên máy làm một trang Firestore 20 document có thể còn ít hơn 
 **Số đếm "N sân phù hợp" và nút "Xem N sân":**
 - S2 không có khung giờ ("Gần nhất" chỉ với bộ lọc rẻ): biết chính xác sau khi lọc.
 - S2 có khung giờ: kiểm tra lười nên chưa biết tổng; xử lý như S1 có lọc trên máy ("Kết quả phù hợp", "Xem kết quả").
-- S1 không có điều kiện lọc trên máy (không tiện ích, từ khóa ≤ 1 token, không khung giờ): dùng `count()` của cùng query (1 lượt đọc).
+- S1 không có điều kiện lọc trên máy (không tiện ích, không từ khóa, không khung giờ): dùng `count()` của cùng query (1 lượt đọc).
 - S1 có lọc trên máy: chưa biết tổng tới khi đọc hết. Tiêu đề hiện "Kết quả phù hợp" (không có số), nút trong bảng lọc hiện "Xem kết quả" thay cho "Xem N sân". Lệch nhỏ so với wireframe, không trái spec (spec không yêu cầu số đếm).
 
 **Phương án đã loại:** luôn đọc toàn bộ ứng viên rồi phân trang trong bộ nhớ: đơn giản hơn nhưng mỗi lần đổi điều kiện đọc lại toàn bộ cơ sở; trái ràng buộc "phân trang danh sách" của constitution khi dữ liệu tăng.
@@ -134,11 +134,11 @@ Giả sử cả nhóm thử và demo 300 lần tìm/ngày, trung bình 80 lượ
 **Cách sinh (`KeywordGenerator`, `core/text`):**
 1. Chuẩn hóa (`VietnameseNormalizer.normalize`): chữ thường theo `Locale.ROOT`; `đ`/`Đ` → `d`; tách dấu bằng Unicode NFD rồi bỏ ký tự dấu kết hợp (`\p{Mn}`); mọi ký tự không phải chữ cái Latin hoặc chữ số thành khoảng trắng; gộp khoảng trắng.
 2. Tách thành từ. Với mỗi từ, sinh mọi tiền tố dài từ **2** tới **min(độ dài từ, 15)** ký tự. Từ 1 ký tự giữ nguyên.
-3. Bỏ trùng, sắp xếp, tối đa **60** phần tử (tên dài hơn thì cắt phần cuối).
+3. Bỏ trùng, sắp xếp, giữ tối đa **60** phần tử. Khi vượt 60, giữ 59 tiền tố và dấu `~` theo [hợp đồng cập nhật](contracts/keyword-normalization.md).
 
 Ví dụ "Sân cầu lông Hòa Bình" → từ `san`, `cau`, `long`, `hoa`, `binh` → `["bi","bin","binh","ca","cau","ho","hoa","lo","lon","long","sa","san"]`.
 
-**Cách tìm (`KeywordQuery`):** chuẩn hóa từ khóa người chơi gõ bằng cùng hàm. Tổng độ dài (bỏ khoảng trắng) < 2 thì bỏ qua tìm theo tên (FR-001). Token dài nhất (cắt còn 15 ký tự nếu dài hơn) dùng cho `array-contains`. Mọi token đều phải là tiền tố của một từ trong tên đã chuẩn hóa (`VenueMatcher`), nên "oa bi" không khớp (US1-2) còn "hoa binh", "HÒA", "binh" khớp (US1-1).
+**Cách tìm (`KeywordQuery`):** chuẩn hóa từ khóa người chơi gõ bằng cùng hàm. Tổng độ dài (bỏ khoảng trắng) < 2 thì bỏ qua tìm theo tên (FR-001). Token dài nhất (cắt còn 15 ký tự nếu dài hơn) dùng cho `array-contains-any` cùng dấu `~` khi bật `searchKeywordOverflow`. Trước khi chuyển đủ dữ liệu, chỉ lọc theo tên ở máy. Mọi token đều phải là tiền tố của một từ trong tên đã chuẩn hóa (`VenueMatcher`), nên "oa bi" không khớp (US1-2) còn "hoa binh", "HÒA", "binh" khớp (US1-1).
 
 **Hai bản cài đặt, một bộ vector test:**
 - Kotlin: `core/text/KeywordGenerator.kt`. D gọi khi chủ sân lưu cơ sở (spec 111).

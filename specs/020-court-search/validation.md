@@ -96,3 +96,12 @@ Bản cuối qua 5/5 lượt instrumentation. Bộ cơ bản đạt VenueSearchE
 git ls-files -z 'app/src/*/java/com/example/booking_app/feature/search/*.kt' |
   xargs -0 java -jar "$KTLINT_JAR" --relative --reporter=plain
 ```
+
+## PR #98 · Tên sân dài với searchIndexed · 28/12/2026
+
+Tên `Badminton International Celebration Championship Recreation Sports Victory` tạo 61 tiền tố duy nhất. Trước khi sửa, 60 phần tử đầu dừng ở `victor`, nên Firestore loại sân trước bước lọc trên máy. Sau khi sửa, cả ba nơi ghi từ khóa đều giữ giới hạn 60 và dùng dấu `~` khi tràn. [Hợp đồng](contracts/keyword-normalization.md) quy định cách đọc dữ liệu cũ và điều kiện bật truy vấn nhanh.
+
+- Bộ kiểm thử JVM kiểm tra truy vấn tương thích và truy vấn có dấu, từ khóa nhiều từ, điều kiện quận, biên đúng 60 và phân trang khi cả lô không khớp. Không hiện số đếm máy chủ khi còn phải đối chiếu tên.
+- `--stress` bổ sung hai tên kết thúc bằng Victory và Victorian vào 30 sân nền và 151 sân Stress. Cả hai tên dài đều bị cắt tiền tố. Tìm Victory trong Quận 10 phải chỉ trả về sân thứ nhất ở ba kiểu sắp xếp. Tìm Stress vẫn trả tối đa 150 ứng viên gần nhất và đủ 151 kết quả khi xếp theo đánh giá.
+- Để chạy lại, kiểm tra CPU và RAM rồi build hai APK cô lập theo lệnh ở trên với `-PsearchIndexed=true`. Thêm `-PsearchKeywordOverflow=true` để thử nhánh dùng dấu trên seed mới. Chạy `bash scripts/qa/map-avd.sh --search` với Android SDK và ảnh AOSP API 34. Script dùng AVD tạm và hai lượt Firestore Emulator riêng cho stress và bộ cơ bản.
+- Cờ tối ưu từ khóa mặc định tắt để mảng cũ thiếu dấu vẫn được tìm thấy. Chưa chuyển dữ liệu production. Kết quả Emulator không kiểm chứng các composite index của dự án thật.

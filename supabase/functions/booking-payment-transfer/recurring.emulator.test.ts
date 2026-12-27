@@ -148,6 +148,11 @@ for (const option of ["TRANSFER_FULL", "TRANSFER_DEPOSIT"]) {
       assertEquals(approved.status, 200, await approved.text());
       assertEquals((await fs.get("bookings/" + rows[0].id))?.status, "CONFIRMED");
       assertEquals((await fs.get("bookings/" + rows[1].id))?.status, "PENDING");
+      // One paid session still carries the pre-migration group ID. The other
+      // three use session IDs. Cancellation and replay must refund each just once.
+      const oldSlots = rows[1].data.slotIds as string[];
+      assertEquals(oldSlots.length, 2);
+      await fs.commit(oldSlots.map((slot) => fs.updateWrite("slots/" + slot, { bookingId: group })));
       const requestId = crypto.randomUUID();
       const cancel = () => handlePlayerCancelBooking(bearer(token, {
         body: JSON.stringify({ recurringGroupId: group, reason: "Bận", requestId }),

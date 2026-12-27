@@ -13,7 +13,7 @@ Các trường spec 020 dùng và **yêu cầu thêm** với D:
 | Trường | Kiểu | Spec 020 dùng để | Yêu cầu với D |
 |---|---|---|---|
 | `name` | String | Thẻ kết quả, khớp từ khóa trên máy | |
-| `nameKeywords` | Array\<String> | `array-contains` token dài nhất | Sinh bằng `KeywordGenerator` (Kotlin) hoặc `_shared/search-keywords.ts` mỗi khi tạo/đổi `name`. ≤ 60 phần tử ([contract](contracts/keyword-normalization.md)) |
+| `nameKeywords` | Array\<String> | `array-contains-any` với token và `~` sau khi chuyển dữ liệu | Sinh bằng `KeywordGenerator` (Kotlin) hoặc `_shared/search-keywords.ts` mỗi khi tạo/đổi `name`. ≤ 60 phần tử ([contract](contracts/keyword-normalization.md)) |
 | `districtId` | String | Lọc quận, nhãn quận trên thẻ | ID có trong `districts` |
 | `location` | GeoPoint | Khoảng cách | |
 | `openTime`, `closeTime` | String `HHmm` | Khung giờ phải nằm trong giờ mở cửa | |

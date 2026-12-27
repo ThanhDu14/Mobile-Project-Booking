@@ -79,7 +79,9 @@ function generateKeywords(name) {
     if (w.length === 1) out.add(w);
     else for (let k = 2; k <= Math.min(w.length, 15); k++) out.add(w.slice(0, k));
   }
-  return [...out].sort().slice(0, 60);
+  // "~" cannot be a normalized prefix. Include clipped names in every keyword query.
+  const sorted = [...out].sort();
+  return sorted.length > 60 ? [...sorted.slice(0, 59), "~"] : sorted;
 }
 
 function geohash(lat, lng, precision = 10) {

@@ -116,6 +116,14 @@ class FirestoreCourtSearchRepository @Inject constructor(
                 all.addAll(page)
             } while (page.size == BROWSE_PAGE_SIZE.toInt())
             all
+        } else if (indexed && !criteria.boundedCandidates && plan.localSort && plan.hasKeyword) {
+            // Apply the 150-candidate cap to matching names, not unrelated names
+            // returned by the compatibility scan or by the overflow marker.
+            val query = plan.query(venues).limit(plan.limit)
+            matchingNameCandidates(MAX_VENUES + 1, { cursor: DocumentSnapshot? ->
+                (cursor?.let { query.startAfter(it) } ?: query).get(Source.SERVER)
+                    .awaitWithTimeout().also(reads::add).documents
+            }) { plan.matchesName(it.getString("name").orEmpty()) }
         } else {
             val query = if (indexed && !criteria.boundedCandidates) plan.query(venues) else legacy
             query.limit(MAX_VENUES + 1L).get(Source.SERVER).awaitWithTimeout().also(reads::add).documents

@@ -50,7 +50,7 @@ Chế độ `--virtual-only` dùng trên Emulator và chỉ ghi dưới `venues/
 | Số điện thoại thật của sân | Che 3 số giữa (`0944xxx486`). App hiển thị được nhưng không gọi được; validate SĐT của spec 111 sẽ không qua với dữ liệu này | — |
 | Loại mặt sân không có trên trang | Tất cả `surfaceType = "PU"` | — |
 | Tiện ích, chủ sân | `amenityIds = []`, `ownerId = "demo-owner-1"` (chưa có tài khoản thật) | D |
-| `nameKeywords` | Sinh theo [contract spec 020](../../specs/020-court-search/contracts/keyword-normalization.md). Thay bằng `_shared/search-keywords.ts` khi A làm xong T017 | A |
+| `nameKeywords` | Sinh theo [contract spec 020](../../specs/020-court-search/contracts/keyword-normalization.md). Đồng bộ với Kotlin và `_shared/search-keywords.ts`. Khi vượt 60, giữ 59 tiền tố và dấu `~` | A |
 
 ## Đánh giá demo cho chi tiết sân (spec 030)
 
