@@ -1,6 +1,6 @@
 # Nhật ký kiểm chứng DuBai v2
 
-**Mốc mới nhất ngày 25/12/2026** · [T052 sau khi triển khai ai-search-parse v50](#t052-v50). Backend đã phát hành. Chưa đủ dữ liệu để xác nhận sự cố vận hành đã khép lại.
+**Mốc mới nhất ngày 28/12/2026** · [Hậu kiểm T052 trên v50](#t052-2812). Có một lượt SEARCH sinh mới ở 023. Chưa đủ dữ liệu 022, kết quả trên ứng dụng và SC-007 để đóng T052.
 
 ## Mốc 988d3462, 13/12/2026
 
@@ -669,3 +669,35 @@ Kết quả tự động gồm **1.964/1.964** ca JVM, trong đó 142 ca DuBai, 
 **Kết luận vận hành** · Xác nhận 023 đọc hạn mức thành công. Chưa xác nhận Gemini phục hồi hoặc 022 hoạt động qua tuyến nào. Không gửi câu thử, chạy tác vụ quản trị hoặc thay đổi cấu hình trên production.
 
 **T052 còn mở.** Khi có lưu lượng thông thường, đối chiếu phiên bản app và thời điểm với `supportId`, nguồn phản hồi, số lần COUNT/GENERATE, kết quả hiển thị và đọc dữ liệu của 023. Đối chiếu lượt 022 cùng khoảng giờ, tách tuyến chính, dự phòng và cache. Ghi riêng bước lỗi nếu có. SC-007 vẫn cần số liệu 5 người mới ở T051.
+
+<a id="t052-2812"></a>
+## T052 · Hậu kiểm v50 ngày 28/12/2026
+
+### Lưu lượng thật
+
+Supabase vẫn báo `ai-search-parse` v50 ACTIVE. Đọc log sẵn có theo ID hàm từ 22:21:11 ngày 25/12 đến 02:10:50 ngày 28/12 giờ Việt Nam, chia thành ba khoảng tối đa 24 giờ. Không gửi câu thử, không gọi Gemini hoặc thay đổi production. Hai khoảng đầu không trả về hàng nào, kể cả sự kiện từng thấy ngày 25/12. Không suy ra khoảng này không có lưu lượng. Giữ nguyên [bằng chứng tại lúc phát hành](#t052-v50).
+
+Ngày 27/12 từ 17:00 đến 18:00 Việt Nam, cổng ghi nhận 11 POST HTTP 200 của v50. Log hàm có 7 sự kiện 023 với 7 mã hỗ trợ riêng. Các nhóm dưới đây tính từ log hàm.
+
+| Kết quả | Nguồn | Bước | Lượt | COUNT / GENERATE mỗi lượt |
+|---|---|---|---:|---|
+| USAGE | FIXED | CONFIG | 4 | 0 / 0 |
+| UNCLEAR | FIXED | BUDGET | 2 | 0 / 0 |
+| SEARCH | GENERATED | VALIDATE | 1 | 1 / 1 |
+
+Lúc 17:37:43, 023 ghi nhận một lần sinh mới qua VALIDATE trong 1.446 ms tại handler. Không có log ứng dụng để xác minh bước READ, phiên bản ứng dụng và kết quả người dùng thấy. Không dùng thời gian handler làm độ trễ trên thiết bị.
+
+**Giới hạn khi ghép log.** Có tiến trình xử lý nhiều yêu cầu. Nhật ký hàm lặp lại request_id của yêu cầu đầu trên cùng execution_id. Chỉ một lượt USAGE có cả hai mã tương ứng duy nhất trong khoảng kiểm tra. Không ghép sáu lượt còn lại với HTTP theo thời gian. Không gán các POST chưa ghép cho 022. Công cụ dưới đây chỉ đọc, loại phiên bản khác, từ chối mẫu có thể bị cắt và in số tổng hợp. Cửa sổ hẹp có thể bỏ sót yêu cầu trước đó trên cùng tiến trình.
+
+```bash
+python3 -B scripts/qa/dubai_postrelease.py --version 50 \
+  --start 2026-12-27T10:00:00Z --end 2026-12-27T11:00:00Z
+```
+
+Đối chiếu Firestore 022 theo createdAt suốt khoảng từ lúc triển khai tới mốc kiểm tra, chỉ chọn thời điểm, kết quả, provider và fallbackUsed. Có 0 hàng aiMetrics. [Handler v50](https://github.com/ThanhDu14/Mobile-Project-Booking/blob/724e78e7/supabase/functions/ai-search-parse/handler.ts) không ghi metric cho USAGE. Chưa xác định được tuyến chính, dự phòng hay cache của 022. Kết quả rỗng không chứng minh dịch vụ không hoạt động.
+
+### Bằng chứng kỹ thuật
+
+Tệp 150 câu khớp SHA-256 quy định. Đạt 25/25 kiểm thử Python gồm 7 ca mới cho hậu kiểm, 4/4 kiểm thử Deno SC-005 và 126/126 kiểm thử Deno của bốn nhóm common-questions, knowledge, handler và provider. Giữ riêng kết quả [42 lượt qua handler đã đo](evidence/v23/sc005-final.md). Không tạo mẫu Gemini mới.
+
+**T052 còn mở.** Đã xác nhận thêm một lượt sinh ở máy chủ. Chưa kết luận sự cố đã phục hồi. Còn thiếu dữ liệu 022 cùng khoảng, bằng chứng người dùng nhận kết quả 023 trên ứng dụng và nghiệm thu SC-007 của T051.

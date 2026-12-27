@@ -98,6 +98,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 95 | 2026-12-28 | [Kiểm thử trên Galaxy A54 · Tìm sân, vị trí và trợ năng](#mp95) | 02 |
 | 96 | 2026-12-28 | [Nghiệm thu bản đồ, tablet và nhập bằng giọng nói](#mp96) | 02 |
 | 97 | 2026-12-28 | [Nghiệm thu T080 và đối chiếu 13 task còn mở](#mp97) | 02 |
+| 98 | 2026-12-28 | [Rà 5 task còn mở, sửa Android Lint và hậu kiểm DuBai v50](#mp98) | 02 |
 
 
 
@@ -3596,3 +3597,13 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - Đếm lại tám checklist sau khi đóng T080. Tổng cộng 603/616 ô đã đóng, gồm các yêu cầu đã được thay thế. Spec 021 đạt 83/84. Spec 040, 041 và 060 đã đóng toàn bộ.
 - Còn 13 task ở năm spec. [020](../../specs/020-court-search/tasks.md) còn T097, T098, T101, T106. [021](../../specs/021-court-map/tasks.md) còn T030. [022](../../specs/022-ai-court-search/tasks.md) còn T049, T103, T107, T112, T113. [023](../../specs/023-ai-chatbot/tasks.md) còn T079. [121](../../specs/121-dubai-ai-v2/tasks.md) còn T051, T052.
 - Chỉ cập nhật hồ sơ nghiệm thu. Kiểm tra mã kịch bản, ảnh minh chứng và số ô trên bản chuẩn bị commit. Không chạy lại Gradle, Emulator hay thay đổi production.
+
+<a id="mp98"></a>
+
+## Mục 98. Rà 5 task còn mở, sửa Android Lint và hậu kiểm DuBai v50 · 28/12/2026
+
+- [021 T030](../../specs/021-court-map/validation.md). Đã kiểm tra PR #98, review, bình luận và commit 5330fd0d. Seed đạt 14/14 vector ở chế độ dry run. Chưa có review T022 của Duy.
+- [022 T049 và T103](../../specs/022-ai-court-search/validation.md). Deno đạt 4/4 ca tìm kiếm và 1/1 ca kiểm tra secret dọn dữ liệu. Cả hai hàm kiểm tra giá của chủ sân nhận 2.002.000 đồng, bộ phân tích AI loại mức này. Cần D chốt trần giá. Chỉ đọc cấu hình dự án nhóm, thấy tên secret và Vault, thiếu index aiUsage.expiresAt theo nhóm collection, hàm ai-cache-cleanup, migration và lịch chạy. Không triển khai hay dọn production.
+- [020 T101](../../specs/020-court-search/validation.md). CPU rảnh 79%, RAM khả dụng 6.163 MiB trước lần Gradle đầu. Khi [CI ae12c7c7](https://github.com/ThanhDu14/Mobile-Project-Booking/actions/runs/52157079241) báo MissingDefaultResource, đã dừng riêng lượt build cũ và chuyển khung hộp thoại AI sang layout mặc định, giữ nguyên XML và điều kiện mở trên tablet. Chạy lại lint, testDebugUnitTest, assembleDebug với CPU rảnh 73%, RAM khả dụng 6.425 MiB, một worker và hai lõi CPU. Đối chiếu kết quả theo [checks của PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98/checks). ktlint 1.7.1 mặc định báo 2.921 vi phạm trong 73 tệp dùng chung. Quickstart còn thiếu biên bản, phép đo mạng và 5 người dùng.
+- [121 T052](../../specs/121-dubai-ai-v2/validation.md#t052-2812). Ngày 27/12 có 7 sự kiện 023 trên v50, gồm một SEARCH sinh mới trong 1.446 ms với COUNT 1 và GENERATE 1. Cổng ghi 11 POST HTTP 200. request_id có thể lặp giữa các sự kiện hàm, chỉ một USAGE ghép được duy nhất trong khoảng kiểm tra. Thêm [công cụ đối chiếu chỉ đọc](../../scripts/qa/dubai_postrelease.py) và 7 ca hồi quy. Không lưu log thô. Chưa có aiMetrics 022, kết quả đọc trên ứng dụng hoặc SC-007. Không kết luận phục hồi.
+- Kiểm tra SHA-256 của 150 câu đạt. Python đạt 25/25. Deno SC-005 đạt 4/4. Lần đầu thiếu quyền đọc fixture, sau khi cấp quyền đọc đúng hai thư mục dữ liệu thử và hướng dẫn, bốn nhóm Deno đạt 126/126. Không gọi Gemini, không dùng điện thoại hoặc Emulator tại máy, giữ nguyên WikiCook. Năm task chưa đủ điều kiện đóng. Tám checklist giữ 603/616 ô đã đóng.

@@ -95,7 +95,7 @@ Mở **bảng lọc thủ công**: điều hướng tới `filterBottomSheet` c�
 
 ### 5.2. Máy tính bảng (`w600dp`)
 
-Theo layout hai ô của 020/021: `AiAssistantFragment` mở dạng dialog rộng 560dp thay vì toàn màn hình (`layout-w600dp/fragment_ai_assistant.xml` cùng ID view).
+Trên bố cục hai ô của 020/021 với cửa sổ rộng ít nhất 600 dp, `CourtSearchFragment` đưa cùng khối nhập AI vào `TabletSearchDialog` rộng 560 dp. Tài nguyên mặc định `layout/fragment_ai_assistant.xml` cung cấp khung hộp thoại. Cửa sổ nhỏ dùng khối nhập trực tiếp trong màn tìm kiếm.
 
 ## 6. Chuỗi (`values/strings_ai.xml`, tiền tố `ai_`)
 

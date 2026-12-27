@@ -116,3 +116,9 @@ adb -s emulator-5582 shell run-as com.example.booking_app.adminlocal touch cache
 ```
 
 Mã thoát thành công ở bước thủ công chỉ xác minh đã phóng vào và thoát điểm dừng. Ghi nhận từng quan sát trong [biên bản](device-review.md). Dùng dữ liệu của demo-smashnow trên 127.0.0.1:18744, không thay đổi dữ liệu thật.
+
+## T030 · Đối chiếu review ngày 28/12/2026
+
+[Thay đổi seed tại 5330fd0d](https://github.com/ThanhDu14/Mobile-Project-Booking/commit/5330fd0d) giữ nguyên đến `ae12c7c7`. Chạy `npm run check` tại `scripts/seed` đạt 14/14 vector, 28 cơ sở, 152 sân con và 151 dòng giá với bộ mặc định. Đây là dry run, không ghi Firestore.
+
+Đã kiểm tra review, bình luận chung, bình luận theo dòng của [PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98) và bình luận của commit. Chưa thấy DucDuyNguyen15-IT review T022. Yêu cầu sửa của lecongminhnhut thuộc một review khác. T030 vẫn mở cho đến khi Duy rà `scripts/seed/seed.mjs`.

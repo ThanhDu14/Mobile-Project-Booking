@@ -135,6 +135,30 @@ Dùng dịch vụ nhận dạng tiếng Việt của Android và tài khoản de
 | Task | Điều kiện còn thiếu |
 |---|---|
 | T049 | OwnerValidation yêu cầu giá giờ dương, chia hết cho 2.000. DropInValidation cho phép giá từ 0. Chưa có trần chung được D xác nhận. Giữ ngưỡng phân tích 2.000.000 và lọc isActive. |
-| T103 | Đã kiểm chứng lịch và phạm vi trên local. Cần xác nhận vận hành trên môi trường nhóm, cấu hình Vault và lần chạy thực tế. |
+| T103 | Đã kiểm chứng lịch và phạm vi trên local. Trên môi trường nhóm còn thiếu index, hàm, lịch và bằng chứng dọn thực tế. Xem hậu kiểm bên dưới. |
 | T107 | Chưa có nguồn canvas thiết kế SmashNow để cập nhật và xuất bộ ảnh sáng, tối. |
 | T112, T113 | Cần đo 20 lượt 4G và 3 lần khởi động nguội, thử với năm người ngoài nhóm. [Biểu mẫu nghiệm thu](../../docs/reports/ai-eval/022-nghiem-thu.md). |
+
+## T049 · Đối chiếu chủ sân và tìm kiếm ngày 28/12/2026
+
+`OwnerValidation` và [validatePriceRule](../../supabase/functions/sync-venue-price/mutations.ts) yêu cầu giá giờ dương, chia hết cho 2.000. `DropInValidation` và [parseOwnerSessionInput](../../supabase/functions/_shared/owner-dropin.ts) cho phép giá vãng lai bằng 0. Hai hàm phía máy chủ kiểm tra số nguyên an toàn. Chưa thấy trần nghiệp vụ trong các kiểm tra này trên nhánh PR và main tại 724e78e7.
+
+| Giá thử (đồng) | Bảng giá giờ | Giá mỗi người | [parseResult](../../supabase/functions/ai-search-parse/criteria.ts) với priceMax |
+|---|---|---|---|
+| 2.000.000 | Chấp nhận | Chấp nhận | Giữ nguyên |
+| 2.002.000 | Chấp nhận | Chấp nhận | Bỏ giá và trả INVALID_PRICE |
+
+Đã gọi trực tiếp ba hàm thuần, không ghi dữ liệu. `search-validation.test.ts` đạt 4/4, bao gồm biên 2.000.001. Khi ẩn danh mục, `AdminToolsDashboardFragment` đổi isActive, `AdminToolsRepositoryImpl.saveDistrict` ghi vào cùng ID. Hàm loadCatalog chỉ lấy quận và tiện ích đang hoạt động. Còn chờ thành viên D chốt trần giá của từng loại hoặc xác nhận không đặt trần để thống nhất cách xử lý của 022. Chưa thay đổi giới hạn.
+
+## T103 · Kiểm tra chỉ đọc ngày 28/12/2026
+
+Đã đối chiếu [migration](../../supabase/migrations/20261227003000_ai_cache_cleanup_cron.sql) với dự án nhóm. Không lấy giá trị secret, không kích hoạt dọn dữ liệu.
+
+| Thành phần | Quan sát |
+|---|---|
+| Firebase | `firebase firestore:indexes` trả về 10 field override, chưa có `aiUsage.expiresAt` theo COLLECTION_GROUP như ở repo. |
+| Supabase Vault và Edge Secrets | Có tên project_url, cron_secret và CRON_SECRET. Chưa kiểm tra nội dung hay tính tương ứng. |
+| Edge Functions | Danh sách 52 hàm chưa có ai-cache-cleanup. |
+| Postgres | Truy vấn chỉ đọc không thấy migration 20261227003000, job gọi ai-cache-cleanup hoặc lượt chạy ghép được với job này. |
+
+Ca Deno kiểm tra phương thức và secret đạt. Không chạy lại ca xóa 301 bản ghi trong đợt này. Bằng chứng Emulator ở trên vẫn tách biệt với môi trường nhóm. T103 còn mở. Khi có phép phát hành, cần xác nhận index sẵn sàng, triển khai hàm và lịch, rồi kiểm tra phản hồi HTTP và số lượng bản ghi hết hạn trước và sau lượt 00:30 giờ Việt Nam. Trạng thái thành công của pg_cron riêng lẻ chưa xác minh kết quả HTTP của pg_net.

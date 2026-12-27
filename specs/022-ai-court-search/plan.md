@@ -181,7 +181,6 @@ app/src/main/java/com/example/booking_app/
 
 app/src/main/res/
 ├── layout/ fragment_ai_entry_card.xml, fragment_ai_assistant.xml, bottom_sheet_ai_policy.xml, view_ai_relaxations.xml
-├── layout-w600dp/fragment_ai_assistant.xml
 ├── navigation/nav_search.xml                           # của 020: + aiAssistantFragment, aiPolicyBottomSheet
 ├── drawable/ ic_ai_sparkle.xml, ic_mic.xml, ic_mic_off.xml
 └── values/ strings_ai.xml, strings_ai_policy.xml

@@ -75,5 +75,24 @@ Bản cuối qua 5/5 lượt instrumentation. Bộ cơ bản đạt VenueSearchE
 |---|---|
 | T097 | Thiếu 6 kịch bản × 20 lượt trên 4G. USB reverse và Emulator không đo được độ trễ này. |
 | T098 | Không triển khai index hoặc ghi 30 cơ sở lên production theo phạm vi đã xác nhận. |
-| T101 | Chưa hoàn tất toàn bộ quickstart §1–§5a, bước 14 đã có kiểm thử backend. Cần thêm nghiệm thu người dùng, lint đầy đủ và ktlint. |
+| T101 | Chưa hoàn tất toàn bộ quickstart §1–§5a, bước 14 đã có kiểm thử backend. Cần hoàn tất biên bản, nghiệm thu người dùng và xử lý kết quả ktlint. Xem lần rà soát bên dưới. |
 | T106 | Chưa có biên bản của 5 người dùng độc lập cho SC-002 và SC-007. |
+
+## T101 · Rà soát ngày 28/12/2026
+
+| Quickstart | Kết quả đối chiếu |
+|---|---|
+| §1–2 | [Lượt CI trước khi sửa layout](https://github.com/ThanhDu14/Mobile-Project-Booking/actions/runs/52157079241) đạt Firestore Rules và Edge Functions. Android dừng ở lintDebug. Xem job Android của commit sửa trên [PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98/checks) để kiểm tra `lint testDebugUnitTest assembleDebug`. |
+| §3 | T099 có đủ 12 bộ điều kiện ở Emulator. T098 chưa có kết quả cloud. |
+| §4 | Lượt stress kiểm chứng số ID và phân trang. Chưa có bảng thời gian và lượt đọc cho 6 × 20 lượt trên 4G hoặc LTE mô phỏng theo quickstart. |
+| §5 | Có bằng chứng giao diện, bộ lọc, phân trang, TalkBack và backend bước 14 ở trên. Chưa có một biên bản bao phủ đủ các bước 1–15 và 14a. |
+| §5a | Thiếu thời gian và kết quả của 5 người chưa dùng app theo T106. |
+
+**Android Lint.** Lỗi MissingDefaultResource ở `layout-w600dp/fragment_ai_assistant.xml` trên ae12c7c7. Chuyển nguyên tệp về `layout/fragment_ai_assistant.xml`. Đã so khớp từng byte, kiểm tra ba ID ViewBinding và chiều rộng 560 dp. CourtSearchFragment vẫn chỉ mở hộp thoại khi có hai cột và cửa sổ rộng ít nhất 600 dp. Không tắt quy tắc lint.
+
+**ktlint.** Repo chưa ghim phiên bản hoặc cấu hình riêng. Đã dùng ktlint CLI 1.7.1 mặc định ở chế độ chỉ đọc trên 73 tệp Kotlin của `feature/search` gồm cả 020–022, unit test và androidTest. Có 2.921 vi phạm, nhiều nhất là function-signature (602), multiline-expression-wrapping (389) và chain-method-continuation (370). Cả 73 tệp đều có cảnh báo package-name do dấu gạch dưới trong `booking_app`. Không tự đổi namespace hoặc định dạng hàng loạt các spec khác. Chưa đạt điều kiện ktlint.
+
+```bash
+git ls-files -z 'app/src/*/java/com/example/booking_app/feature/search/*.kt' |
+  xargs -0 java -jar "$KTLINT_JAR" --relative --reporter=plain
+```
