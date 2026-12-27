@@ -97,6 +97,7 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 94 | 2026-12-27 | [Rà soát 020–022 · Hạn mức AI, lỗi mạng và đăng nhập](#mp94) | 02 |
 | 95 | 2026-12-28 | [Kiểm thử trên Galaxy A54 · Tìm sân, vị trí và trợ năng](#mp95) | 02 |
 | 96 | 2026-12-28 | [Nghiệm thu bản đồ, tablet và nhập bằng giọng nói](#mp96) | 02 |
+| 97 | 2026-12-28 | [Nghiệm thu T080 và đối chiếu 13 task còn mở](#mp97) | 02 |
 
 
 
@@ -3586,3 +3587,12 @@ Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fra
 - Lượt build cuối sau khi sửa N7 bắt đầu khi CPU rảnh 76%, RAM khả dụng 5.450 MiB. Dùng một worker, assembleDebug, assembleDebugAndroidTest và 107/107 unit test tìm sân đạt sau 3 phút 57 giây. Kiểm tra cú pháp Bash, ShellCheck mức cảnh báo và Deno fmt, check, lint cho các script QA đều đạt.
 - Trên AVD điện thoại API 34 sạch, chạy map-avd.sh --audit đạt 5/5 lượt instrumentation. Gồm mở bản đồ lần đầu khi mất mạng, định dạng thẻ, bản đồ và sân gần bạn (cả N7), vùng không có sân và nhóm hệ thống. Bốn phiên Firebase Emulator đều trả mã 0. AVD đã dừng. Các ca AI dùng backend demo, không gọi Gemini thật.
 - [T080](../../specs/021-court-map/device-review.md) có đủ 5/5 ảnh và đối chiếu 38/38 ca. Có 19 ca thao tác thiết bị, 16 ca tự động, K18 theo T018, T3 được duyệt và T4 miễn Scanner. Giữ T080 mở do chưa xác nhận dùng 16 ca tự động thay kiểm tra thủ công. Tổng 602/616 ô đóng trên tám checklist, trong đó 020 đạt 110/114, 021 đạt 82/84 và 022 đạt 130/135.
+
+<a id="mp97"></a>
+
+## Mục 97. Nghiệm thu T080 và đối chiếu 13 task còn mở · 28/12/2026
+
+- Hưng chấp nhận 16 ca tự động thay cho thao tác thủ công tương ứng. Đã đóng [021 T080](../../specs/021-court-map/device-review.md) theo biên bản 38 ca và 5 ảnh của mục 96. Giữ nguyên phân loại 19 ca trên thiết bị, 16 ca tự động, K18 theo T018, T3 được duyệt và T4 miễn Scanner.
+- Đếm lại tám checklist sau khi đóng T080. Tổng cộng 603/616 ô đã đóng, gồm các yêu cầu đã được thay thế. Spec 021 đạt 83/84. Spec 040, 041 và 060 đã đóng toàn bộ.
+- Còn 13 task ở năm spec. [020](../../specs/020-court-search/tasks.md) còn T097, T098, T101, T106. [021](../../specs/021-court-map/tasks.md) còn T030. [022](../../specs/022-ai-court-search/tasks.md) còn T049, T103, T107, T112, T113. [023](../../specs/023-ai-chatbot/tasks.md) còn T079. [121](../../specs/121-dubai-ai-v2/tasks.md) còn T051, T052.
+- Chỉ cập nhật hồ sơ nghiệm thu. Kiểm tra mã kịch bản, ảnh minh chứng và số ô trên bản chuẩn bị commit. Không chạy lại Gradle, Emulator hay thay đổi production.

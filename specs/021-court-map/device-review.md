@@ -1,5 +1,7 @@
 # 021 · Đối chiếu 38 kịch bản ngày 28/12/2026
 
+**T080 đã được nghiệm thu ngày 28/12/2026.** Hưng chấp nhận kết quả tự động của 16 ca K4, K6, K7, K8, K9, K15, K16, K19, K20, K21, K22, K24, K25, N1, N8, T2 thay cho việc chạy lại thủ công. Biên bản giữ nguyên phương pháp kiểm tra của từng ca. K18 theo T018, T3 đã được duyệt và T4 được miễn Scanner. Đã lưu đủ 5 ảnh bắt buộc của K3, K5, K17, N2 và T1.
+
 Đối chiếu [quickstart §3](quickstart.md#3-kịch-bản-thủ-công-trên-máy-ảo) với thiết kế 020–021 hiện hành. Bằng chứng kết hợp quan sát giao diện, thao tác qua ADB, Espresso và xác nhận của người thử. Mỗi hàng phân loại theo bằng chứng chính. Các ca dùng tọa độ Hilt hoặc thao tác trên accessibility node không được tính là thao tác cấp quyền Android. Các ảnh không có số điện thoại trong poster và không dùng GPS thật.
 
 | Ca | Mức kiểm tra | Bằng chứng hoặc phần cần làm |

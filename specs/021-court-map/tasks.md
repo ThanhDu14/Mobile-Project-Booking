@@ -42,9 +42,9 @@ Viết test trước, chạy thấy **fail**, rồi mới cài đặt.
 
 ---
 
-## Đối chiếu ngày 26/12/2026
+## Đối chiếu ngày 28/12/2026
 
-**82/84 ô đã đóng**, gồm 15 yêu cầu thay thế. Còn T030 và T080. Xem [bảng đối chiếu 37 task và bằng chứng kiểm thử](validation.md). Các ô **[THAY THẾ]** ghi nhận yêu cầu cũ đã hết hiệu lực theo quyết định 18/11. Giữ lại câu chữ và ghi chú gốc để truy vết. T079 không phát sinh deploy. Kết quả thực tế trên thiết bị thuộc T080.
+**83/84 ô đã đóng**, gồm 15 yêu cầu thay thế. Còn T030 chờ Duy review thay đổi seed. Xem [bảng đối chiếu 37 task và bằng chứng kiểm thử](validation.md). Các ô **[THAY THẾ]** ghi nhận yêu cầu cũ đã hết hiệu lực theo quyết định 18/11. Giữ lại câu chữ và ghi chú gốc để truy vết. T079 không phát sinh deploy. Kết quả thực tế trên thiết bị thuộc T080.
 
 ## Đối chiếu với code ngày 2026-11-18
 
@@ -376,8 +376,8 @@ Làm theo các lựa chọn ở [Clarifications 2026-11-18](spec.md#session-2026
   > Đối chiếu 2026-11-18: Chưa đo.
 - [x] T079 [THAY THẾ] Deploy index lên project thật (`npx firebase-tools@15 deploy --only firestore:indexes --project mobile-22e6c`, hỏi xác nhận trước khi chạy), chờ *Enabled*, chạy [quickstart §4](quickstart.md#4-project-thật-trước-demo) với seed 10 sân (không nạp `map-demo`); Logcat không có `FAILED_PRECONDITION … requires an index`
   > Đối chiếu 2026-11-18: Không áp dụng: bản đồ dùng chung kết quả tìm kiếm 020 (Clarifications 2026-11-18), không truy vấn geohash.
-- [ ] T080 Chạy toàn bộ kịch bản thủ công K1–K26, N1–N8, T1–T4 của [quickstart §3](quickstart.md#3-kịch-bản-thủ-công-trên-máy-ảo) trên Emulator với seed + `map-demo`; chụp ảnh K3, K5, K17, N2, T1 vào `docs/features/02-court-search/screenshots/021/`
-  > 28/12/2026 · [Biên bản 38 ca](device-review.md) đủ 5/5 ảnh. Còn 16 ca có kiểm thử tự động, chưa được xác nhận thay cho bước chạy thủ công.
+- [x] T080 Chạy toàn bộ kịch bản thủ công K1–K26, N1–N8, T1–T4 của [quickstart §3](quickstart.md#3-kịch-bản-thủ-công-trên-máy-ảo) trên Emulator với seed + `map-demo`; chụp ảnh K3, K5, K17, N2, T1 vào `docs/features/02-court-search/screenshots/021/`
+  > 28/12/2026 · [Biên bản 38 ca](device-review.md) đủ 5/5 ảnh. Hưng đã chấp nhận kết quả 16 ca tự động thay cho thao tác thủ công tương ứng và duyệt đóng T080.
   > Đối chiếu 2026-11-18: Một phần: đã thử trên Galaxy A54 (chế độ tối) các luồng chính: chuyển chế độ, marker, cụm, thẻ, vuốt thẻ, mở chi tiết rồi quay lại, "Tìm ở khu vực này", "Vị trí của tôi" kèm xin quyền, "Sân gần bạn" (chưa có quyền, không có sân trong 5 km, "Tìm rộng hơn"); sửa 5 lỗi tìm thấy (AI log Mục 58). Chưa thử: chế độ sáng, dải có sân trong 5 km (vị trí máy ở Dĩ An), mất mạng. Màn ngang điện thoại đã sửa và thử lại (bố cục `layout-land`).
 - [x] T081 [P] (Nên có) Viết `ATEST/feature/search/MapFlowTest.kt` (Espresso, Emulator đã seed): chuyển sang bản đồ → chạm marker (qua `MapAccessibilityHelper` hoặc gọi ViewModel) → chạm thẻ → mở chi tiết → quay lại, kiểm tra `selectedVenueId` và camera giữ nguyên
   > Đối chiếu 2026-11-18: Chưa làm.
