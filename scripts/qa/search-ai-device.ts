@@ -60,6 +60,66 @@ for (let n = 102; n <= 110; n++) {
     priceMax: n * 1000,
   });
 }
+replies.set("Quận 10 tối mai 19h-21h có gửi xe dưới 100k", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  districtId: "q10",
+  startTime: "19:00",
+  endTime: "21:00",
+  priceMax: 100000,
+  amenityIds: ["parking"],
+});
+replies.set("q10 duoi 100k co gui xe toi mai", {
+  intent: "search",
+  partOfDay: "EVENING",
+  districtId: "q10",
+  dayKind: "TOMORROW",
+  priceMax: 100000,
+  amenityIds: ["parking"],
+});
+replies.set("sân Hòa Bình chiều mai", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  venueName: "Hòa Bình",
+});
+replies.set("sân gần Quận 10 rẻ nhất", {
+  intent: "search",
+  districtId: "q10",
+  sort: "PRICE_ASC",
+});
+replies.set("sân gần tôi tối mai", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  sort: "NEAREST",
+});
+replies.set("tối thứ 7 có buổi vãng lai nào ở Q3 không", {
+  intent: "search",
+  type: "DROP_IN",
+  dayKind: "WEEKDAY",
+  weekday: 6,
+  districtId: "q3",
+  partOfDay: "EVENING",
+});
+replies.set("tối mai sân quận mười dưới một trăm nghìn", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  districtId: "q10",
+  partOfDay: "EVENING",
+  priceMax: 100000,
+});
+replies.set("tối mai sân q10 dưới 100k, sđt mình [phone]", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  districtId: "q10",
+  partOfDay: "EVENING",
+  priceMax: 100000,
+});
+replies.set("sân quận 3 tối mai", {
+  intent: "search",
+  dayKind: "TOMORROW",
+  districtId: "q3",
+  partOfDay: "EVENING",
+});
 const rotate = "tối mai Quận 10 xoay màn hình";
 replies.set(rotate, {
   intent: "search",

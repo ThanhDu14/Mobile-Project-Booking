@@ -35,9 +35,6 @@ abstract class SearchModule {
     @Binds
     abstract fun bindSearchHistoryRepository(impl: FirestoreSearchHistoryRepository): SearchHistoryRepository
 
-    @Binds
-    abstract fun bindVoiceInput(impl: AndroidVoiceInput): VoiceInput
-
     /** Xóa lịch sử câu hỏi AI của tài khoản khi đăng xuất. */
     @Binds
     @IntoSet
@@ -49,4 +46,12 @@ abstract class SearchModule {
 abstract class CourtAiModule {
     @Binds
     abstract fun bindCourtAiApi(impl: SupabaseCourtAiApi): CourtAiApi
+}
+
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class CourtVoiceModule {
+    @Binds
+    abstract fun bindVoiceInput(impl: AndroidVoiceInput): VoiceInput
 }

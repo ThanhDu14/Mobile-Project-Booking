@@ -34,6 +34,10 @@ Galaxy A54, Android 14, giao diện tối, dữ liệu giả lập tại Quận 
 
 [Tablet hai cột, chế độ sáng](screenshots/021/T1.png)
 
+Ngày 28/12/2026 trên Galaxy A54, vị trí mẫu P1 do bộ thử cung cấp. [N2 · Sân gần bạn](screenshots/021/N2.png) hiển thị Nụ Cười cách 550 m và K3 cách 1,1 km. [K17 · Vị trí của tôi](screenshots/021/K17.png) hiển thị marker và thẻ Nụ Cười ở mức phóng 15. Bản sao trên Emulator bỏ các áp phích chứa số điện thoại. Dữ liệu bản đồ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+[Biên bản 38 kịch bản](../../../specs/021-court-map/device-review.md) tách kết quả trên thiết bị, kiểm thử tự động và các bước thủ công còn thiếu.
+
 ### SC-001 · 20 lượt mỗi kịch bản
 
 Máy ảo API 34 dùng LTE giả lập (173/58 Mbps, trễ bổ sung 0 ms), Wi-Fi tắt, Firestore Emulator qua 10.0.2.2. Đo từ lúc gọi repository tới lần đầu có sân và tới khi xử lý hết kết quả, gồm tạo overlay, không tải tile. Kịch bản 6 đo bộ chọn sân gần P1. P95 là mẫu thứ 19 khi sắp tăng dần. [Dữ liệu đo](../../../specs/021-court-map/sc001.txt) chỉ gồm số vòng, kịch bản từ 0 đến 5, số đọc tích lũy và thời gian. Đây là số đo cục bộ, chưa phản ánh độ trễ cloud hoặc thời gian vẽ đủ bản đồ trên 4G thật.
@@ -53,7 +57,7 @@ Máy ảo API 34 dùng LTE giả lập (173/58 Mbps, trễ bổ sung 0 ms), Wi-F
 
 ## Ảnh chụp tham khảo
 
-### Tìm bằng AI 022 · Android 14 · 27/12/2026
+### Tìm bằng AI 022 · Android 14 · 27–28/12/2026
 
 Ảnh từ AVD tạm, tài khoản demo và phản hồi AI cố định. [Cách chạy lại](../../../specs/022-ai-court-search/quickstart.md) và [phạm vi đã kiểm tra](../../../specs/022-ai-court-search/validation.md).
 
@@ -66,7 +70,7 @@ Máy ảo API 34 dùng LTE giả lập (173/58 Mbps, trễ bổ sung 0 ms), Wi-F
 | [K25](screenshots/022-K25.png) | Đã dùng 10 lượt, nút Tìm sân bị khóa, có nút Dùng bộ lọc. |
 | [K26](screenshots/022-K26.png) | Khách có thể tìm tên sân và đăng nhập để dùng AI. |
 
-[K18 trên tablet 800 dp ở chế độ tối](screenshots/022-tablet-dark-K18.png) hiển thị phần AI bên trái, bản đồ bên phải. Dữ liệu bản đồ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+[K30 trên tablet 800 dp ở chế độ tối](screenshots/022-K30.png) cho thấy hộp thoại 560 dp với bốn lựa chọn thời gian. Khi đóng rồi mở lại, câu nháp vẫn còn. [Ảnh K18 trước khi đổi giao diện](screenshots/022-tablet-dark-K18.png) ghi lại phiên bản cũ với ô nhập bên trái. Dữ liệu bản đồ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Ghi chú thiết kế / quyết định
 

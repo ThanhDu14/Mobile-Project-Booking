@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="search_ai_dialog_title">Tìm sân bằng AI</string>
+    <string name="search_ai_dialog_close">Đóng tìm kiếm AI</string>
     <string name="search_venue_name">Tìm theo tên sân</string>
     <string name="search_filter_district">Quận</string>
     <string name="search_filters_title">Bộ lọc</string>

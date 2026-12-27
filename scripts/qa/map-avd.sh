@@ -5,7 +5,10 @@ cd "$(dirname "$0")/../.."
 : "${ANDROID_HOME:?Android SDK required}"
 # --ai uses the same disposable AVD but does not run map timing or access real providers.
 ai=false
-if [[ ${1:-} == --ai ]]; then ai=true; fi
+audit=false
+if [[ ${1:-} == --audit || ${1:-} == --manual || ${1:-} == --system ]]; then audit=true; fi
+if [[ ${1:-} == --ai || ${1:-} == --review ]]; then ai=true; fi
+if [[ ${1:-} == --review ]]; then audit=true; fi
 pkg=com.example.booking_app.adminlocal
 apk=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -16,7 +19,7 @@ ANDROID_AVD_HOME=$(mktemp -d)
 name=MapTest$$
 width=800
 height=1280
-if [[ "$ai" == true ]]; then
+if [[ "$ai" == true || "$audit" == true ]]; then
   name=SearchQa$$
   if [[ ${AI_TABLET:-false} != true ]]; then width=480; height=960; fi
   export SEARCH_QA_AVD_NAME="$name"
@@ -64,7 +67,7 @@ done
 echo "Ready $name"
 adb install -t "$apk"
 adb install -t "$tests"
-if [[ "$ai" == true ]]; then
+if [[ "$ai" == true || "$audit" == true ]]; then
   # A freshly booted API 34 AVD can have a SIM but no default data route.
   # K21 must reach the host over the virtual radio, not through adb reverse.
   if ! adb shell ip route get 10.0.2.2 >/dev/null 2>&1; then
@@ -91,10 +94,35 @@ if [[ "$ai" == true ]]; then
   if [[ ${AI_TABLET:-false} == true ]]; then [[ "$config" == *sw800dp* ]]; fi
   if [[ ${AI_NIGHT:-no} == yes ]]; then [[ "$config" == *-night-* ]]; fi
   status=0
+  # Cold test must run first. The AVD and its application cache are fresh.
+  if [[ "$audit" == true && ${AI_TABLET:-false} != true && ${AI_NIGHT:-no} == no ]]; then
+    bash scripts/qa/search-emulator.sh --map-cold || status=1
+  fi
+  # Interactive verification starts at the Q10 cluster. Only the operator ends the pause.
+  if [[ ${1:-} == --system || ${1:-} == --manual ]]; then
+    [[ ${AI_TABLET:-false} == false && ${AI_NIGHT:-no} == no ]]
+    bash scripts/qa/search-emulator.sh --map-system || status=1
+    if [[ $1 == --manual ]]; then
+      bash scripts/qa/search-emulator.sh --map-manual || status=1
+    fi
+    exit "$status"
+  fi
+  if [[ "$audit" == true ]]; then
+    bash scripts/qa/search-emulator.sh --map-audit || status=1
+    if [[ ${AI_TABLET:-false} != true ]]; then
+      bash scripts/qa/search-emulator.sh --nearby-empty || status=1
+      if [[ ${AI_NIGHT:-no} == no ]]; then
+        bash scripts/qa/search-emulator.sh --map-system || status=1
+      fi
+    fi
+    if [[ "$ai" != true ]]; then exit "$status"; fi
+  fi
   bash scripts/qa/search-emulator.sh --ai-avd || status=1
   if [[ -n ${AI_OUTPUT_DIR:-} ]]; then
     mkdir -p "$AI_OUTPUT_DIR"
-    for label in K2 K9 K13 K18 K25 K26; do
+    labels=(K2 K9 K13 K18 K25 K26)
+    if [[ ${AI_TABLET:-false} == true ]]; then labels=(K30); fi
+    for label in "${labels[@]}"; do
       if adb shell run-as "$pkg" test -s "cache/ai-$label.png"; then
         adb exec-out run-as "$pkg" cat "cache/ai-$label.png" >"$AI_OUTPUT_DIR/022-$label.png"
       else

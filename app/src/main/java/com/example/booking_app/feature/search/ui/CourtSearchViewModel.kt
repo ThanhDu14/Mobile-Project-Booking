@@ -74,7 +74,7 @@ private const val LIST_FOCUS_ZOOM = 14.0
 /** "Vị trí của tôi" chỉ tìm lại khi vị trí mới cách vị trí đã dùng hơn mức này (khoảng cách trên thẻ làm tròn 0,1 km). */
 private const val RESEARCH_DISTANCE_METERS = 100.0
 
-enum class SearchNotice { MAP_DISTRICT_DROPPED, AI_ERROR, QUOTA, LOCKED, SOURCE_UNAVAILABLE, INVALID_WINDOW, INVALID_DATE, DROPPED_FILTERS, OFF_TOPIC, LOCATION_UNAVAILABLE, HISTORY_DATE_PAST, VOICE_NO_MATCH, VOICE_NETWORK }
+enum class SearchNotice { MAP_TOO_WIDE, MAP_DISTRICT_DROPPED, AI_ERROR, QUOTA, LOCKED, SOURCE_UNAVAILABLE, INVALID_WINDOW, INVALID_DATE, DROPPED_FILTERS, OFF_TOPIC, LOCATION_UNAVAILABLE, HISTORY_DATE_PAST, VOICE_NO_MATCH, VOICE_NETWORK }
 
 data class CourtSearchUiState(
     val criteria: CourtSearchCriteria = CourtSearchCriteria(),
@@ -135,6 +135,8 @@ data class CourtMapState(
     val selectedId: String? = null,
     /** Sân được chạm trên bản đồ: thứ tự thẻ tính theo khoảng cách tới sân này và giữ nguyên khi vuốt (FR-008). */
     val cardAnchorId: String? = null,
+    // Keep the original card order while the camera follows a swipe.
+    val cardViewport: MapViewport? = null,
     val myLocation: LatLng? = null,
     /** Người dùng đã kéo/phóng sau lần tải gần nhất: hiện nút "Tìm ở khu vực này" khi có ích (FR-005). */
     val moved: Boolean = false,
@@ -190,6 +192,7 @@ class CourtSearchViewModel @Inject constructor(
     /** Âm lượng micro 0..1 khi đang nghe; tách khỏi [state] vì cập nhật vài chục lần mỗi giây. */
     val voiceLevel = _voiceLevel.asStateFlow()
     private var origin: GeoPoint? = null
+    private var locationEpoch = 0L
 
     /**
      * AI yêu cầu "Gần nhất" khi chưa có vị trí: chờ kết quả định vị rồi mới lưu lịch sử một lần (có vị trí thì lưu bản
@@ -317,8 +320,7 @@ class CourtSearchViewModel @Inject constructor(
             _effects.trySend(CourtSearchEffect.RequestLocation(LocationReason.SORT))
             return
         }
-        viewModelScope.launch {
-            val point = location.current()
+        withCurrentLocation { point ->
             if (point == null) {
                 _state.update { it.copy(notice = SearchNotice.LOCATION_UNAVAILABLE) }
                 recordPendingAiSearch()
@@ -778,7 +780,7 @@ class CourtSearchViewModel @Inject constructor(
         recordWhenLocated = false
         save(criteria)
         _state.update { it.copy(criteria = criteria, preference = preference, clarification = null, notice = null) }
-        _map.update { it.copy(moved = false) }
+        _map.update { it.copy(moved = false, selectedId = null, cardAnchorId = null, cardViewport = null) }
         search(debounce)
     }
 
@@ -851,7 +853,17 @@ class CourtSearchViewModel @Inject constructor(
 
     /** Bản đồ báo vùng đang xem; [byUser] khi người dùng kéo/phóng (không tự tải lại, FR-004). */
     fun mapMoved(viewport: MapViewport, byUser: Boolean) {
-        _map.update { it.copy(viewport = viewport, moved = it.moved || byUser) }
+        if (byUser && state.value.notice == SearchNotice.MAP_TOO_WIDE) {
+            _state.update { it.copy(notice = null) }
+        }
+        _map.update { it.copy(viewport = viewport, moved = it.moved || byUser,
+            cardViewport = if (byUser) null else it.cardViewport) }
+    }
+
+    /** Only the visible region and marker are restored, never permission, GPS fix or distances. */
+    fun restoreMap(viewport: MapViewport, selected: String?) {
+        if (map.value.viewport != null) return
+        _map.update { it.copy(visible = true, viewport = viewport, selectedId = selected, cardAnchorId = selected) }
     }
 
     /**
@@ -861,9 +873,15 @@ class CourtSearchViewModel @Inject constructor(
     fun selectVenue(id: String?, fromCard: Boolean = false) {
         _map.update {
             when {
-                id == null -> it.copy(selectedId = null, cardAnchorId = null)
-                fromCard -> it.copy(selectedId = id)
-                else -> it.copy(selectedId = id, cardAnchorId = id)
+                id == null -> it.copy(selectedId = null, cardAnchorId = null, cardViewport = null)
+                fromCard -> {
+                    val position = state.value.venues.firstOrNull { venue -> venue.id == id }?.position
+                    val focus = position?.let { point ->
+                        MapFocus(point, it.viewport?.zoom ?: CourtMap.DEFAULT_ZOOM, ++focusId)
+                    }
+                    it.copy(selectedId = id, cardViewport = it.cardViewport ?: it.viewport, focus = focus)
+                }
+                else -> it.copy(selectedId = id, cardAnchorId = id, cardViewport = null)
             }
         }
     }
@@ -880,6 +898,7 @@ class CourtSearchViewModel @Inject constructor(
                 visible = true,
                 selectedId = id,
                 cardAnchorId = id,
+                cardViewport = null,
                 focus = position?.let { p -> MapFocus(p, zoom, ++focusId) } ?: it.focus,
             )
         }
@@ -895,6 +914,12 @@ class CourtSearchViewModel @Inject constructor(
             _map.update { it.copy(moved = false) }
             return
         }
+        val region = map.value.viewport
+        if (region != null && CourtMap.meters(LatLng(region.north, region.east),
+                LatLng(region.south, region.west)) > 30_000.0) {
+            _state.update { it.copy(notice = SearchNotice.MAP_TOO_WIDE) }
+            return
+        }
         change(criteria.copy(districtId = null))
         _state.update { it.copy(notice = SearchNotice.MAP_DISTRICT_DROPPED) }
         recordSearch()
@@ -906,11 +931,10 @@ class CourtSearchViewModel @Inject constructor(
             _effects.trySend(CourtSearchEffect.RequestLocation(LocationReason.MAP))
             return
         }
-        viewModelScope.launch {
-            val point = location.current()
+        withCurrentLocation { point ->
             if (point == null) {
                 _state.update { it.copy(notice = SearchNotice.LOCATION_UNAVAILABLE) }
-                return@launch
+                return@withCurrentLocation
             }
             val here = LatLng(point.latitude, point.longitude)
             _map.update { it.copy(myLocation = here, focus = MapFocus(here, CourtMap.FOCUS_ZOOM, ++focusId)) }
@@ -945,15 +969,43 @@ class CourtSearchViewModel @Inject constructor(
     fun refreshLocationPermission() {
         if (location.hasPermission()) {
             if (state.value.nearbyStatus == NearbyStatus.NEED_LOCATION) startNearby()
-            return
+        } else {
+            clearLocation()
         }
-        if (origin == null && map.value.myLocation == null && state.value.nearbyLocation == null) return
+    }
+
+    // A fix can arrive after a trip to Settings, even after permission has been granted again.
+    private fun withCurrentLocation(onResult: (GeoPoint?) -> Unit) {
+        val epoch = locationEpoch
+        viewModelScope.launch {
+            val point = try {
+                location.current()
+            } catch (_: SecurityException) {
+                null
+            }
+            if (epoch != locationEpoch) return@launch
+            if (!location.hasPermission()) {
+                clearLocation()
+                return@launch
+            }
+            onResult(point)
+        }
+    }
+
+    private fun clearLocation() {
+        locationEpoch++
+        if (origin == null && map.value.myLocation == null && state.value.nearbyStatus == NearbyStatus.NEED_LOCATION &&
+            state.value.criteria.sort != CourtSearchSort.NEAREST) return
+        val loadingDistances = origin != null && !state.value.complete
         origin = null
         _map.update { it.copy(myLocation = null, focus = null) }
         _state.update { it.copy(nearbyLocation = null, nearbyStatus = NearbyStatus.NEED_LOCATION,
             venues = it.venues.map { venue -> venue.copy(distanceMeters = null) }) }
         if (state.value.criteria.sort == CourtSearchSort.NEAREST) {
             change(state.value.criteria.copy(sort = CourtSearchSort.RATING))
+        } else if (loadingDistances) {
+            // A later page from the old query would otherwise put the distances back.
+            search()
         }
     }
 
@@ -986,11 +1038,10 @@ class CourtSearchViewModel @Inject constructor(
 
     private fun locateNearby() {
         _state.update { it.copy(nearbyStatus = NearbyStatus.LOCATING) }
-        viewModelScope.launch {
-            val point = location.current()
+        withCurrentLocation { point ->
             if (point == null) {
                 _state.update { it.copy(nearbyStatus = NearbyStatus.UNAVAILABLE) }
-                return@launch
+                return@withCurrentLocation
             }
             val here = LatLng(point.latitude, point.longitude)
             _state.update { it.copy(nearbyStatus = NearbyStatus.READY, nearbyLocation = here) }

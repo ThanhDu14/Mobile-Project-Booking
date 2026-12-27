@@ -91,9 +91,9 @@ Phần server (2A–2D) **làm được ngay**, không chờ 020.
 
 ---
 
-## Đối chiếu 27/12/2026
+## Đối chiếu 28/12/2026
 
-**128/135 ô đã đóng.** Đợt này xử lý 31/38 mục, gồm 30 mục theo triển khai hiện hành và T012 đã thay thế. Xem [kết quả, phạm vi test và khác biệt với thiết kế gốc](validation.md). Giữ mô tả gốc và ghi chú lịch sử để truy vết. Các ô đã đóng dùng theo [plan tích hợp](plan.md). T012 được thay thế bởi từ chối truy cập trực tiếp cho cả admin và chủ tài khoản, hạn mức qua USAGE. Không mở quyền đọc dữ liệu thô. Các ca kiểm thử dùng provider giả không thay thế nghiệm thu thật hoặc số đo 4G.
+**130/135 ô đã đóng.** Đợt này xử lý 33/38 mục, gồm 32 mục theo triển khai hiện hành và T012 đã thay thế. Xem [kết quả, phạm vi test và khác biệt với thiết kế gốc](validation.md). Giữ mô tả gốc và ghi chú lịch sử để truy vết. Các ô đã đóng dùng theo [plan tích hợp](plan.md). T012 được thay thế bởi từ chối truy cập trực tiếp cho cả admin và chủ tài khoản, hạn mức qua USAGE. Không mở quyền đọc dữ liệu thô. Các ca kiểm thử dùng provider giả không thay thế nghiệm thu thật hoặc số đo 4G.
 
 ## Đối chiếu với code ngày 2026-11-18
 
@@ -482,14 +482,14 @@ Phần server (giữ/hoàn lượt, chặn gửi thẳng, E1–E7) đã xong ở
   > Đối chiếu 2026-11-18: Chưa làm.
 - [ ] T107 [P] Vẽ màn `AiAssistant` trên canvas thiết kế SmashNow (hàng mới dưới y≈28600, dùng design system và BottomNav có sẵn): ô nhập + chip ví dụ, đang nghe, hỏi lại, chính sách, lạc đề, hết lượt, khóa đếm ngược, thẻ AI của khách; sáng và tối. Xuất ảnh vào `specs/022-ai-court-search/ui/` (tên `02_ai-search_buocN_<mo-ta>.png`) kèm `README.md` như `specs/020-court-search/ui/README.md`. Chỉnh layout T059, T069, T078 cho khớp
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T108 [P] Tạo `RES/layout-w600dp/fragment_ai_assistant.xml` (cùng ID view; mở dạng dialog rộng 560dp); kiểm tra chế độ tối và TalkBack: bộ đếm ký tự, "Còn X/10", chip hỏi lại/ví dụ, micro, thẻ AI; vùng chạm ≥ 48dp (contract app §7)
-  > 27/12/2026 · Đã thử [tablet 800 dp chế độ tối](validation.md#t092), còn TalkBack, vùng chạm và đối chiếu bố cục.
+- [x] T108 [P] Tạo `RES/layout-w600dp/fragment_ai_assistant.xml` (cùng ID view; mở dạng dialog rộng 560dp); kiểm tra chế độ tối và TalkBack: bộ đếm ký tự, "Còn X/10", chip hỏi lại/ví dụ, micro, thẻ AI; vùng chạm ≥ 48dp (contract app §7)
+  > 28/12/2026 · [Hộp thoại 560 dp và trợ năng](validation.md#t108). Dùng lại khối nhập liệu của màn tìm kiếm.
 - [x] T109 Deploy lên project thật: `supabase secrets set --project-ref <ref>` cho `LLM_PROVIDER`, `LLM_MODEL`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `GROQ_MODEL`, `AI_ENV=prod`; `supabase functions deploy ai-search-parse`; `firebase deploy --only firestore:rules`; làm quickstart §4 (6 bước kiểm tra trước demo)
   > Đối chiếu 2026-11-18: `ai-search-parse` v9 đã deploy, có secret LLM.
 - [x] T110 [P] Espresso (nên có) `ATEST/feature/search/AiSearchFlowTest.kt` với Hilt test module thay `AiSearchApi` bằng bản giả: gõ câu → về `SearchFragment` có chip; API giả ném `AppError.Network` → thông báo và bảng lọc mở, câu còn trong ô
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T111 Chạy đủ kịch bản quickstart K1–K30 và V1–V5 trên Emulator với seed; chụp ảnh K2, K9, K13, K18, K25, K26 vào `docs/features/02-court-search/screenshots/`
-  > 27/12/2026 · Có [đủ 6 ảnh](../../docs/features/02-court-search/README.md) và [kết quả một phần](validation.md#t092). Còn các kịch bản ngoài bộ test tự động.
+- [x] T111 Chạy đủ kịch bản quickstart K1–K30 và V1–V5 trên Emulator với seed; chụp ảnh K2, K9, K13, K18, K25, K26 vào `docs/features/02-court-search/screenshots/`
+  > 28/12/2026 · [Đối chiếu 35 kịch bản](validation.md#t111-avd) theo giao diện hiện hành. 12/12 nhóm trên điện thoại AVD, 1/1 trên tablet tối, đủ 6 ảnh. Hộp quyền thật trên AVD, giọng nói mô phỏng và thử thêm trên Galaxy A54.
 - [ ] T112 Đo SC-004 theo [quickstart §5](quickstart.md#5-đo-thời-gian-sc-004) trên máy thật 4G với function đã deploy: 20 câu, ≥ 18 lần ≤ 4 giây; 3 lần cold start; đối chiếu `aiMetrics.latencyMs`, `llmLatencyMs`. Ghi kết quả vào `docs/reports/ai-eval/sc-004-<ngày>.md`
   > Đối chiếu 2026-11-18: Chưa đo.
 - [ ] T113 Thử SC-003 với 5 người ngoài nhóm theo quickstart §3 "Thử với người dùng"; ghi bảng thời gian vào `docs/reports/ai-eval/sc-003-<ngày>.md`

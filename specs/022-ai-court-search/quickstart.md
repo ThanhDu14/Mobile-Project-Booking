@@ -31,7 +31,29 @@ echo "$AI_OUTPUT_DIR"
 AI_OUTPUT_DIR="$AI_OUTPUT_DIR" bash scripts/qa/map-avd.sh --ai
 ```
 
-Script tạo AVD tạm, kiểm tra tên và serial rồi chạy bộ test với Firebase Emulator, handler local và phản hồi model cố định. Chỉ AVD này mới được dùng để bật chế độ máy bay, xoay màn hình và chụp ảnh. Ca dừng handler chạy cuối. Bỏ AI_OUTPUT_DIR nếu không cần xuất ảnh. Đặt AI_TABLET=true AI_NIGHT=yes để chạy giao diện tối 800×1280 mdpi. K26 đi từ Trang chủ tới Tìm sân theo thiết kế 020. Thẻ AI nằm trong Tìm sân. Host kiểm thử dùng form đăng nhập và quyết định của SessionRouter, tự áp dụng PopAuth do không khởi động MainActivity.
+Script tạo AVD tạm, kiểm tra tên và serial rồi chạy bộ test với Firebase Emulator, handler local và phản hồi model cố định. Chỉ AVD này mới được dùng để bật chế độ máy bay và chụp ảnh trong bộ thử AI. Ca xoay màn hình trên AVD và điện thoại chỉ đổi hướng của Activity thử. Ca dừng handler chạy cuối. Bỏ AI_OUTPUT_DIR nếu không cần xuất ảnh. Đặt AI_TABLET=true AI_NIGHT=yes để chạy giao diện tối 800×1280 mdpi. K26 đi từ Trang chủ tới Tìm sân theo thiết kế 020. Thẻ AI nằm trong Tìm sân. Host kiểm thử dùng form đăng nhập và quyết định của SessionRouter, tự áp dụng PopAuth do không khởi động MainActivity.
+
+K8 trên AVD kiểm tra cả khi từ chối lời mời và khi có vị trí P1 do Hilt cung cấp. K27 dùng số giả trong bộ mẫu, kiểm tra số đã được che trước khi gửi HTTP, provider chỉ nhận `[phone]` và cuối phiên kiểm tra lại `aiMetrics` trên Firestore Emulator. K6 chọn chiều mai, xác nhận khung 13–17 giờ trong giới hạn bốn giờ của 040. K10 và K20 tính theo lịch Việt Nam tại ngày chạy. Giữ bảng gốc bên dưới để đối chiếu.
+
+### Điện thoại thật và Firebase Emulator
+
+Sau khi cài hai APK cô lập, đặt ANDROID_SERIAL đúng với điện thoại đã mở khóa. Dùng ứng dụng adminlocal chưa cấp quyền vị trí. Giữ nguyên cài đặt kết nối và quyền micro trên máy.
+
+```bash
+bash scripts/qa/search-emulator.sh --ai-phone
+```
+
+Tám lượt dùng Auth và Firestore cục bộ, handler thật và model giả. Ngoài ba lượt của `--ai`, chạy guest, filters, quota, rotate và dropin. Nguồn dữ liệu thử bổ sung một cơ sở Quận 10 giá 120.000 đ/giờ có gửi xe cho K28. K6 và K8 dùng ngày mai để không phụ thuộc giờ chạy. K8 dừng ở lời giải thích xin vị trí và bấm Hủy. Chế độ máy bay và dừng dịch vụ chỉ chạy trên AVD tạm. Các lượt qua USB không dùng để tính p95 trên 4G.
+
+### Giọng nói và trợ năng
+
+Trên điện thoại, chạy `bash scripts/qa/search-emulator.sh --voice-phone`. Người thử tự thao tác quyền micro. Dịch vụ nhận dạng của Android có thể cần mạng. Chỉ đọc câu mẫu V2, không dùng thông tin cá nhân. Không gửi câu lên handler trong phiên này.
+
+- Khi `cache/listen-voice.ready` xuất hiện, người thử bấm micro, cho phép một lần nếu được hỏi, nói câu mẫu và kiểm tra chữ. Không bấm Gửi. Sau khi xác nhận, chạy `adb shell run-as com.example.booking_app.adminlocal touch cache/listen-voice.next`.
+- Chờ `cache/listen-silence.ready`, bấm micro và im lặng. Khi có thông báo V4, chạy `adb shell run-as com.example.booking_app.adminlocal touch cache/listen-silence.next`. Cả hai bước phải giữ nguyên số lượt và số lần gọi phân tích. Người thử thu hồi quyền sau khi thử nếu đã chọn cho phép lâu dài.
+- AVD tạm kiểm tra hộp thoại Android thật với bộ nhận dạng Hilt mô phỏng im lặng và trả chữ. V2 kiểm tra riêng hành động bấm gửi và bộ lọc. V5 dùng cấu hình không có dịch vụ nhận dạng. Chế độ tablet chạy riêng K30 và xuất ảnh 022-K30.png.
+
+Phiên `--talkback` theo [hướng dẫn 021](../021-court-map/validation.md#nghe-kiem-tra) có thêm câu tìm sân Quận 10 để nghe bộ đếm, hạn mức, micro nếu máy hỗ trợ và các lựa chọn hỏi lại.
 
 ### T032 · Kiểm tra Edge Function trong môi trường cô lập
 

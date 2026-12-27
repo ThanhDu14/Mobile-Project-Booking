@@ -89,11 +89,15 @@ class CourtMapController(
                     tileFailureGate.success()
                     removeCallbacks(failAfterGracePeriod)
                 }
-                MapTileProviderBase.MAPTILE_FAIL_ID -> if (tileFailureGate.failure()) {
-                    postDelayed(failAfterGracePeriod, TILE_FAILURE_GRACE_MS)
-                }
+                MapTileProviderBase.MAPTILE_FAIL_ID -> checkOfflineTiles()
             }
         }
+    }
+
+    // Offline with an empty cache, osmdroid can skip the download without a failure callback.
+    // Cached tiles still get the grace period to render. A loaded map must survive disconnects.
+    fun checkOfflineTiles() {
+        if (tileFailureGate.failure()) tileHandler.postDelayed(failAfterGracePeriod, TILE_FAILURE_GRACE_MS)
     }
 
     fun setVisible(isVisible: Boolean) {

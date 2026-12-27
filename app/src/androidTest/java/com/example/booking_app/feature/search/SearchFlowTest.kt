@@ -43,6 +43,8 @@ class SearchFlowTest {
         val home = InstrumentationRegistry.getArguments().getString("home") == "true"
         val auth = FirebaseAuth.getInstance(app)
         auth.useEmulator("127.0.0.1", 18745)
+        // The isolated debug package can retain a previous demo login across APK upgrades.
+        auth.signOut()
         check(auth.currentUser == null)
         FirebaseFirestore.getInstance(app).useEmulator("127.0.0.1", 18744)
         hilt.inject()

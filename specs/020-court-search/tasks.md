@@ -358,7 +358,7 @@ Theo bảng "Phối hợp với nhóm" của [plan.md](plan.md#phối-hợp-vớ
   > Đối chiếu 2026-11-18: Chưa: màn tìm kiếm chưa có lưới 2 cột.
 - [x] T094 [P] Rà chế độ tối và màu theo theme trong `RES/layout/fragment_search.xml`, `item_search_venue.xml`, `bottom_sheet_search_filter.xml`, `fragment_search_input.xml`; không hardcode màu/chuỗi (constitution V); ảnh chụp sáng/tối cho PR
   > Đối chiếu 2026-11-18: Chưa rà riêng.
-- [ ] T095 [P] Rà TalkBack: `contentDescription` cho chip, thẻ, nút sắp xếp, icon tiện ích; vùng chạm ≥ 48dp; thứ tự đọc của thẻ (tên → quận → khoảng cách → giá → điểm) trong `RES/layout/item_search_venue.xml`
+- [x] T095 [P] Rà TalkBack: `contentDescription` cho chip, thẻ, nút sắp xếp, icon tiện ích; vùng chạm ≥ 48dp; thứ tự đọc của thẻ (tên → quận → khoảng cách → giá → điểm) trong `RES/layout/item_search_venue.xml` · [Galaxy A54 và TalkBack](validation.md#t095)
   > Đối chiếu 2026-11-18: Chưa rà riêng.
 - [x] T096 Thêm log debug `SearchTiming` (từ lúc đổi điều kiện tới khi hiện trang đầu) và `SearchReads` (cộng `QuerySnapshot.size()`, +1 cho query rỗng) trong `SEARCH/data/FirestoreVenueSearchEngine.kt`, chỉ bật ở `BuildConfig.DEBUG`
   > Đối chiếu 2026-11-18: Chưa làm.

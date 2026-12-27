@@ -92,6 +92,9 @@
                     android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+        <include
+            android:id="@+id/mapEmptyActions"
+            layout="@layout/view_map_empty_actions" />
     </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton

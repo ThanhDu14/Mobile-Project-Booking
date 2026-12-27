@@ -3,6 +3,9 @@ package com.example.booking_app.feature.search.ui
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,6 +25,9 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.catch
 import androidx.lifecycle.Lifecycle
@@ -89,7 +95,7 @@ import javax.inject.Inject
 private const val RECENT_CHIPS = 5
 
 /** Mức phóng khi mở bản đồ từ "Sân gần bạn": thấy khoảng bán kính 5 km; "Tìm rộng hơn" thấy vài quận (spec 021). */
-private const val NEARBY_ZOOM = 13.5
+private const val NEARBY_ZOOM = 14.0
 private const val WIDER_ZOOM = 12.0
 private const val LIST_PANE_PERCENT = 0.4f
 
@@ -99,7 +105,26 @@ private val VOICE_NOTICES = setOf(SearchNotice.VOICE_NO_MATCH, SearchNotice.VOIC
 @AndroidEntryPoint
 class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     private val viewModel: CourtSearchViewModel by viewModels()
+    private var mapOffline = false
+    private var browsingHistory = false
     private var aiExpanded = false
+    private var tabletAi: TabletSearchDialog? = null
+
+    private fun renderAiPanel(controls: ViewCourtSearchControlsBinding) {
+        if (!twoPane || resources.configuration.screenWidthDp < 600) {
+            controls.aiBody.isVisible = aiExpanded && !viewModel.state.value.guest
+            return
+        }
+        if (!aiExpanded || viewModel.state.value.guest) {
+            tabletAi?.close()
+        } else if (tabletAi == null) {
+            tabletAi = TabletSearchDialog(controls) {
+                tabletAi = null
+                aiExpanded = false
+                viewModel.stopVoice()
+            }.also { it.show() }
+        }
+    }
     @Inject lateinit var favorites: com.example.booking_app.core.model.FavoriteGateway
     @Inject lateinit var searchSession: com.example.booking_app.core.session.SessionManager
     @Inject lateinit var avatarSource: AccountAvatarSource
@@ -118,6 +143,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        val map = viewModel.map.value
+        if (map.visible) map.viewport?.let {
+            outState.putDoubleArray("mapBounds", doubleArrayOf(it.north, it.south, it.east, it.west, it.zoom))
+            outState.putString("selectedMarker", map.selectedId)
+        }
         outState.putBoolean("aiExpanded", aiExpanded)
         outState.putString("locationReason", locationReason.name)
         super.onSaveInstanceState(outState)
@@ -149,6 +179,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     override fun onDestroyView() {
+        tabletAi?.close()
         // Hiệu ứng micro gắn với view cũ; view mới bắt đầu lại từ trạng thái nghỉ.
         micPulse?.cancel()
         micPulse = null
@@ -168,6 +199,9 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        savedInstanceState?.getDoubleArray("mapBounds")?.takeIf { it.size == 5 }?.let {
+            viewModel.restoreMap(MapViewport(it[0], it[1], it[2], it[3], it[4]), savedInstanceState.getString("selectedMarker"))
+        }
         aiExpanded = savedInstanceState?.getBoolean("aiExpanded") ?: aiExpanded
         val binding = FragmentCourtSearchBinding.bind(view)
         val columns = resources.getInteger(R.integer.search_grid_span)
@@ -195,7 +229,22 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         controls.keyword.setText(initial.criteria.keyword)
         controls.aiField.setLengthCounter { text -> text?.let { Character.codePointCount(it, 0, it.length) } ?: 0 }
         controls.aiInput.setText(initial.aiInput)
-        controls.keyword.doAfterTextChanged { viewModel.keyword(it.toString()) }
+        browsingHistory = false
+        controls.keyword.setOnClickListener {
+            browsingHistory = controls.keyword.text.isNullOrEmpty()
+            renderNearby(controls, viewModel.state.value)
+        }
+        // EditText may consume the first tap to acquire focus without dispatching a click.
+        val fieldFocus = controls.keyword.onFocusChangeListener
+        controls.keyword.setOnFocusChangeListener { view, focused ->
+            fieldFocus?.onFocusChange(view, focused)
+            browsingHistory = focused && controls.keyword.text.isNullOrEmpty()
+            renderNearby(controls, viewModel.state.value)
+        }
+        controls.keyword.doAfterTextChanged {
+            browsingHistory = false
+            viewModel.keyword(it.toString())
+        }
         controls.aiInput.doAfterTextChanged { viewModel.input(it.toString()) }
         controls.filtersKeptClear.setOnClickListener { viewModel.clearFilters() }
         controls.keyword.setOnEditorActionListener { _, action, _ ->
@@ -218,7 +267,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             }
         }
         controls.district.setOnClickListener { chooseDistrict() }
-        controls.aiManualFilters.setOnClickListener { showFilters() }
+        controls.aiManualFilters.setOnClickListener { tabletAi?.close(); showFilters() }
         controls.allFilters.setOnClickListener { showFilters() }
         controls.price.setOnClickListener { choosePrice() }
         controls.window.setOnClickListener { chooseWindow() }
@@ -236,7 +285,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             if (viewModel.state.value.guest) authNavigator.openLogin(findNavController())
             else {
                 aiExpanded = !aiExpanded
-                controls.aiBody.isVisible = aiExpanded
+                renderAiPanel(controls)
                 if (aiExpanded) controls.aiInput.requestFocus()
             }
         }
@@ -247,13 +296,23 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         binding.mapToggle.setOnClickListener { viewModel.showMap(!viewModel.map.value.visible) }
         binding.map.mapFilters.setOnClickListener { showFilters() }
         binding.map.myLocation.setOnClickListener { viewModel.locateOnMap() }
-        binding.map.searchArea.setOnClickListener { viewModel.searchThisArea() }
+        binding.map.searchArea.setOnClickListener {
+            if (mapOffline) {
+                Snackbar.make(binding.root, R.string.map_offline, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.map_retry) { if (!mapOffline) viewModel.searchThisArea() }.show()
+            } else viewModel.searchThisArea()
+        }
         val nearby = NearbyAdapter(::openVenue)
         controls.nearbyList.adapter = nearby
         controls.nearbySeeMap.setOnClickListener { viewModel.openNearbyMap(NEARBY_ZOOM) }
         controls.nearbySecondary.setOnClickListener { chooseDistrict() }
         viewModel.startNearby()
         binding.map.mapRetry.setOnClickListener { viewModel.retry() }
+        binding.map.mapEmptyActions.mapClear.setOnClickListener { viewModel.clearFilters() }
+        binding.map.mapEmptyActions.mapZoomOut.setOnClickListener {
+            val area = viewModel.map.value.viewport ?: return@setOnClickListener
+            mapController?.focus(area.center, (area.zoom - 2).coerceAtLeast(10.0))
+        }
         val cards = MapCardAdapter(::openVenue).also { mapCards = it }
         binding.map.mapCards.adapter = cards
         binding.map.mapCards.offscreenPageLimit = 1
@@ -292,7 +351,12 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 }
                 launch { viewModel.effects.collect(::handleEffect) }
                 launch {
-                    combine(viewModel.state, viewModel.map, ::Pair).collect { (state, map) -> renderMap(binding, state, map) }
+                    combine(viewModel.state, viewModel.map, mapNetwork(requireContext())) { state, map, offline ->
+                        Triple(state, map, offline)
+                    }.collect { (state, map, offline) ->
+                        mapOffline = offline
+                        renderMap(binding, state, map)
+                    }
                 }
                 launch { viewModel.voiceLevel.collect { renderVoiceLevel(controls, it) } }
                 launch {
@@ -328,8 +392,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         binding.filtersKeptRow.isVisible = state.filtersKept && state.criteria.hasFilters()
         renderHistory(binding, previous, state)
         renderRecent(binding, previous, state)
-        if (state.clarification != null) aiExpanded = true
-        binding.aiBody.isVisible = aiExpanded && !state.guest
+        if (state.guest) aiExpanded = false
+        if (state.clarification != null && state.clarification != previous?.clarification) aiExpanded = true
+        if (tabletAi != null && previous != null && previous.criteria != state.criteria &&
+            state.clarification == null) aiExpanded = false
+        renderAiPanel(binding)
         renderUsage(binding, state)
         // Lỗi ngày hiện trong khung AI, ngay trên câu hỏi chọn ngày; lỗi micro hiện dưới ô AI (renderVoice);
         // các thông báo khác giữ vị trí cũ.
@@ -339,6 +406,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         if (dateNotice) binding.aiDateNoticeText.setText(noticeText(SearchNotice.INVALID_DATE))
         binding.notice.isVisible = state.notice != null && !inAiPanel
         state.notice?.takeIf { !inAiPanel }?.let { binding.notice.setText(noticeText(it)) }
+        tabletAi?.notice(binding.notice.text.takeIf { binding.notice.isVisible })
         binding.clarify.isVisible = state.clarification != null
         val offTopic = state.notice == SearchNotice.OFF_TOPIC
         binding.clarifyChoices.isVisible = state.clarification != null || offTopic
@@ -532,7 +600,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     private fun showVoiceDenied() {
-        val root = view ?: return
+        val root = tabletAi?.root ?: view ?: return
         Snackbar.make(root, R.string.search_voice_denied, Snackbar.LENGTH_LONG)
             .setAction(R.string.search_voice_open_settings) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
@@ -1056,6 +1124,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     }
 
     private fun handleEffect(effect: CourtSearchEffect) {
+        if (effect == CourtSearchEffect.ManualFilters || effect is CourtSearchEffect.ChooseWindow ||
+            effect is CourtSearchEffect.DropIn || effect is CourtSearchEffect.RequestLocation) tabletAi?.close()
         when (effect) {
             CourtSearchEffect.ManualFilters -> showFilters()
             is CourtSearchEffect.ChooseWindow -> chooseWindow(effect.date, effect.suggestion)
@@ -1304,6 +1374,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
                 it.restore(map.viewport)
             }
         controller.setVisible(true)
+        if (mapOffline) controller.checkOfflineTiles()
         val district = state.criteria.districtId
         if (district == null) fittedDistrict = null
         else if (district != fittedDistrict && state.complete && !map.moved && map.selectedId == null &&
@@ -1321,7 +1392,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             if (here == null) venue else venue.copy(distanceMeters = CourtMap.meters(here, venue.position!!))
         }, map.selectedId)
         controller.reportResults(shown, state.complete && !state.failed && viewport != null, state.searchStartedAt)
-        renderMapCards(binding, shown, map)
+        val cardVenues = map.cardViewport?.let { CourtMap.visible(state.venues, it).venues } ?: shown
+        renderMapCards(binding, cardVenues, map)
         renderMapStatus(binding, state, visible)
         // Chỉ có ích khi đang lọc theo quận: kết quả không lọc quận đã gồm mọi sân khớp bộ lọc (FR-005).
         binding.map.searchArea.isVisible = map.moved && state.criteria.districtId != null
@@ -1344,12 +1416,22 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             MapStatus.RESULTS_CAPPED -> R.string.search_result_capped
             MapStatus.VIEW_CAPPED -> R.string.map_capped
             MapStatus.EMPTY -> R.string.map_empty
-            null -> null
+            null -> when {
+                mapOffline -> R.string.map_offline
+                state.nearbyStatus == NearbyStatus.NEED_LOCATION && viewModel.map.value.viewport?.let {
+                    kotlin.math.abs(it.zoom - CourtMap.DEFAULT_ZOOM) < 0.05 &&
+                        CourtMap.meters(it.center, CourtMap.DEFAULT_CENTER) < 100
+                } == true -> R.string.map_no_location
+                else -> null
+            }
         }
         binding.map.mapStatus.isVisible = text != null
         text?.let(binding.map.mapStatusText::setText)
         binding.map.mapLoading.isVisible = loading && !state.failed
         binding.map.mapRetry.isVisible = state.failed
+        binding.map.mapEmptyActions.root.isVisible = text == R.string.map_empty
+        binding.map.mapEmptyActions.mapClear.isVisible = state.criteria.hasFilters()
+        binding.map.mapEmptyActions.mapZoomOut.isEnabled = (viewModel.map.value.viewport?.zoom ?: 10.0) > 10.0
     }
 
     /**
@@ -1357,7 +1439,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
      * 5 km (FR-016); không có sân thì "Tìm rộng hơn" / "Tìm theo quận"; chưa có vị trí thì mời bật (FR-018).
      */
     private fun renderNearby(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
-        val show = !state.criteria.hasFilters() && state.criteria.keyword.isBlank()
+        val show = !browsingHistory && !state.criteria.hasFilters() && state.criteria.keyword.isBlank()
         binding.nearbySection.isVisible = show
         if (!show) return
         val here = state.nearbyLocation
@@ -1385,7 +1467,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
             binding.nearbyAction.setText(text)
             binding.nearbyAction.setOnClickListener { onClick() }
         }
-        binding.nearbySecondary.isVisible = state.nearbyStatus == NearbyStatus.READY && message != null
+        binding.nearbySecondary.isVisible = state.nearbyStatus == NearbyStatus.NEED_LOCATION ||
+            (state.nearbyStatus == NearbyStatus.READY && message != null)
     }
 
     /** Thẻ tóm tắt (FR-007, FR-008): thứ tự theo sân được chạm, cuộn tới sân đang chọn; ẩn khi bỏ chọn (FR-010). */
@@ -1430,6 +1513,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
     ).count { it }
 
     private fun noticeText(notice: SearchNotice): Int = when (notice) {
+        SearchNotice.MAP_TOO_WIDE -> R.string.map_zoom_in
         SearchNotice.MAP_DISTRICT_DROPPED -> R.string.map_district_dropped
         SearchNotice.AI_ERROR -> R.string.search_ai_unavailable
         SearchNotice.QUOTA -> R.string.search_ai_quota
@@ -1454,3 +1538,44 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
 }
 
 internal fun filterCeiling(value: Float): Long? = value.toLong().takeIf { it < 200_000 }
+
+
+/** Observe connectivity only while the search view is started. Do not drop existing markers on disconnect. */
+private fun mapNetwork(context: Context) = callbackFlow {
+    val manager = context.getSystemService(ConnectivityManager::class.java)
+    if (manager == null) {
+        trySend(false)
+        close()
+        return@callbackFlow
+    }
+    val initial = manager.activeNetwork
+    trySend(initial == null)
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        private var current = initial
+
+        override fun onAvailable(network: Network) {
+            current = network
+            trySend(false)
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (network == current) trySend(!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+        }
+
+        override fun onLost(network: Network) {
+            // activeNetwork can still refer to the lost network during this callback.
+            if (current == network) {
+                current = null
+                trySend(true)
+            }
+        }
+    }
+    try {
+        manager.registerDefaultNetworkCallback(callback)
+    } catch (_: RuntimeException) {
+        // Android limits the number of concurrent callbacks. Keep the last observed state.
+        close()
+        return@callbackFlow
+    }
+    awaitClose { manager.unregisterNetworkCallback(callback) }
+}.distinctUntilChanged()

@@ -5,6 +5,9 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.View
 import android.widget.TextView
+import android.view.ViewGroup
+import com.google.android.material.chip.Chip
+import com.example.booking_app.feature.search.domain.CourtSearchSort
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.NavHostFragment
 import androidx.test.core.app.ActivityScenario
@@ -29,20 +32,20 @@ import java.io.File
 
 /** Captures and connectivity tests are opt-in on the disposable demo AVD only. */
 internal class AiSearchDeviceChecks(
-    private val scenario: ActivityScenario<BookingTestActivity>,
+    internal val scenario: ActivityScenario<BookingTestActivity>,
     private val api: CourtAiApi,
-    private val calls: () -> Int,
+    internal val calls: () -> Int,
 ) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val disposable = InstrumentationRegistry.getArguments().getString("aiAvd") == "true"
+    internal val disposable = InstrumentationRegistry.getArguments().getString("aiAvd") == "true"
 
-    private fun nav(host: BookingTestActivity) =
+    internal fun nav(host: BookingTestActivity) =
         host.supportFragmentManager.primaryNavigationFragment as NavHostFragment
 
-    private fun model(host: BookingTestActivity): CourtSearchViewModel =
+    internal fun model(host: BookingTestActivity): CourtSearchViewModel =
         ViewModelProvider(requireNotNull(nav(host).childFragmentManager.primaryNavigationFragment))[CourtSearchViewModel::class.java]
 
-    private fun waitFor(label: String, condition: (BookingTestActivity) -> Boolean) {
+    internal fun waitFor(label: String, condition: (BookingTestActivity) -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 15000
         do {
             var done = false
@@ -67,11 +70,11 @@ internal class AiSearchDeviceChecks(
         }
     }
 
-    private fun type(text: String) {
+    internal fun type(text: String) {
         onView(withId(R.id.aiInput)).perform(replaceText(text), closeSoftKeyboard())
     }
 
-    private fun checkUsage(count: Int) {
+    internal fun checkUsage(count: Int) {
         val usage = runBlocking { api.usage() }
         assertEquals(count, usage.used)
         assertEquals(count, usage.attempts)
@@ -144,6 +147,110 @@ internal class AiSearchDeviceChecks(
         if (airplane) checkUsage(0)
     }
 
+    fun filters(grantDemoLocation: () -> Unit) {
+        fun send(query: String, used: Int) {
+            val before = calls()
+            type(query)
+            onView(withId(R.id.aiSubmit)).perform(click())
+            waitFor("parse #${before + 1}") {
+                val state = model(it).state.value
+                calls() == before + 1 && !state.aiBusy && state.usage?.used == used
+            }
+        }
+
+        waitFor("K1 initial quota") { model(it).state.value.usage?.remaining == 10 }
+        onView(withId(R.id.aiToggle)).check(matches(withText(org.hamcrest.Matchers.containsString("10/10"))))
+        scenario.onActivity { host ->
+            checkTouchTarget(host.findViewById(R.id.aiToggle))
+            val field = host.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.aiField)
+            if (disposable) check(!model(host).state.value.voiceAvailable) { "V5 needs a speech-free AVD" }
+            if (model(host).state.value.voiceAvailable) {
+                checkTouchTarget(field.findViewById(com.google.android.material.R.id.text_input_start_icon))
+            } else {
+                check(!field.isStartIconVisible)
+            }
+        }
+
+        // K28: the only matching venue costs 120k. Relaxing the price must not call AI again.
+        send("Quận 10 tối mai 19h-21h có gửi xe dưới 100k", 1)
+        waitFor("K28 price offer") {
+            val state = model(it).state.value
+            state.complete && state.venues.isEmpty() &&
+                state.relaxations.any { r -> r.criteria.priceMax == 120000L && r.count == 1 }
+        }
+        scenario.onActivity { host ->
+            val chips = host.findViewById<ViewGroup>(R.id.relaxChips)
+            val offer = (0 until chips.childCount).map { chips.getChildAt(it) as Chip }
+                .single { it.text.toString() == host.getString(R.string.search_relax_price, "120", 1) }
+            checkTouchTarget(offer)
+            check(offer.performClick())
+        }
+        waitFor("K28 matching venue") {
+            val state = model(it).state.value
+            state.criteria.priceMax == 120000L && state.venues.singleOrNull()?.id == "demo022-price"
+        }
+        assertEquals(1, calls())
+        checkUsage(1)
+
+        send("q10 duoi 100k co gui xe toi mai", 2)
+        send("  Q10  DUOI 100K CO GUI XE TOI MAI  ", 2)
+        waitFor("K3–K4 cached search") {
+            val c = model(it).state.value.criteria
+            c.districtId == "q10" && c.priceMax == 100000L && "parking" in c.amenityIds &&
+                c.window?.date == model(it).today().plusDays(1) &&
+                c.window?.start?.toHhmm() == "1800" && c.window?.end?.toHhmm() == "2200"
+        }
+        scenario.onActivity { host ->
+            val group = host.findViewById<ViewGroup>(R.id.filters)
+            val parking = (0 until group.childCount).map { group.getChildAt(it) as Chip }.single { it.text.toString() == "Gửi xe" }
+            checkTouchTarget(parking)
+            check(parking.performCloseIconClick())
+        }
+        waitFor("K5 remove chip") {
+            val state = model(it).state.value
+            state.complete && state.criteria.amenityIds.isEmpty() && state.criteria.districtId == "q10"
+        }
+        assertEquals(3, calls())
+        checkUsage(2)
+
+        // Use tomorrow so K6 can also run after the afternoon slot has passed.
+        send("sân Hòa Bình chiều mai", 3)
+        onView(withId(R.id.startValue)).inRoot(isDialog()).check(matches(withText("13:00")))
+        onView(withId(R.id.endValue)).inRoot(isDialog()).check(matches(withText("17:00")))
+        onView(withText(R.string.search_filter_apply)).inRoot(isDialog()).perform(click())
+        waitFor("K6 venue name") {
+            val c = model(it).state.value.criteria
+            c.keyword == "Hòa Bình" && c.window?.start?.toHhmm() == "1300"
+        }
+        send("sân gần Quận 10 rẻ nhất", 4)
+        waitFor("K7 cheapest") {
+            val c = model(it).state.value.criteria
+            c.districtId == "q10" && c.sort == CourtSearchSort.PRICE_ASC
+        }
+        send("sân gần tôi tối mai", 5)
+        onView(withText(R.string.search_location_rationale)).inRoot(isDialog()).check(matches(isDisplayed()))
+        onView(withText(R.string.common_cancel)).inRoot(isDialog()).perform(click())
+        checkUsage(5)
+        assertEquals(6, calls())
+        if (!disposable) return
+
+        // K8 replay from cache with a synthetic position, never the device's GPS.
+        grantDemoLocation()
+        send("sân gần tôi tối mai", 5)
+        waitFor("K8 nearest") {
+            val state = model(it).state.value
+            state.complete && state.criteria.sort == CourtSearchSort.NEAREST
+        }
+        checkUsage(5)
+        send("tối mai sân q10 dưới 100k, sđt mình 0912 345 678", 6)
+        waitFor("K27 masked") {
+            val state = model(it).state.value
+            state.complete && state.criteria.districtId == "q10" && state.criteria.priceMax == 100000L
+        }
+        checkUsage(6)
+        assertEquals(8, calls())
+    }
+
     fun quota() {
         checkUsage(0)
         val submit = onView(withId(R.id.aiSubmit))
@@ -188,7 +295,7 @@ internal class AiSearchDeviceChecks(
     }
 
     fun rotate() {
-        check(disposable)
+        check(disposable || InstrumentationRegistry.getArguments().getString("aiPhone") == "true")
         val text = "tối mai Quận 10 xoay màn hình"
         type(text)
         scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }

@@ -1,6 +1,6 @@
-# Đối chiếu 38 task Tìm bằng AI · 27/12/2026
+# Đối chiếu 38 task Tìm bằng AI · 28/12/2026
 
-Từ 97 lên 128/135 ô đóng. Trong 38 mục đã rà soát, 30 mục hoàn thành theo kiến trúc hiện tại, T012 được thay thế và 7 mục còn mở. Kiểm tra mã trên nhánh PR #98 sau 5330fd0d. DuBai V2.3 và Tìm bằng AI dùng chung đường dẫn Edge Function nhưng tách action, dữ liệu, hạn mức và kiểm thử. Bằng chứng SC-004 trên Wi-Fi của DuBai không thay được phép đo 022.
+Từ 97 lên 130/135 ô đóng. Trong 38 mục đã rà soát, 32 mục hoàn thành theo kiến trúc hiện tại, T012 được thay thế và 5 mục còn mở. Kiểm tra mã trên nhánh PR #98 sau 5330fd0d. DuBai V2.3 và Tìm bằng AI dùng chung đường dẫn Edge Function nhưng tách action, dữ liệu, hạn mức và kiểm thử. Bằng chứng SC-004 trên Wi-Fi của DuBai không thay được phép đo 022.
 
 ## Phạm vi và bằng chứng
 
@@ -80,13 +80,61 @@ AVD 800×1280 mdpi, Android 14. Kiểm tra cấu hình sw800dp, night. Chạy l�
 
 [Probe HTTP](../../scripts/qa/search-ai-local.ts) đạt với số thử có khoảng trắng. Phản hồi model giả chỉ được trả khi đầu vào có [phone] và không còn số gốc. Đổi cách viết số, viết hoa và thêm khoảng trắng vẫn trúng cache, used giữ ở 1. Đọc lại ba tài liệu aiMetrics của chính lượt chạy, theo thứ tự PARSED, CACHED, PARSED. Có piiDetected cho câu đầu. Không có số thử, UID hoặc trường query trong ba tài liệu. Kiểm tra cả stdout và stderr của probe không thấy số thử. Đây là bằng chứng backend local, chưa xác minh log vận hành production.
 
-## 7 mục còn mở
+### T111 · Galaxy A54 Android 14 · 28/12/2026
+
+Lệnh `bash scripts/qa/search-emulator.sh --ai-phone` đạt 7/7 lượt instrumentation gồm search, policy, resume, guest, filters, quota và rotate. Điện thoại nối USB với Firebase Emulator và handler 022 cục bộ, phản hồi mô hình được cố định. Không đo Gemini hoặc 4G.
+
+- Bổ sung kiểm tra hạn mức ban đầu 10/10, vùng chạm nút AI và nút micro khi hiển thị. Câu viết hoa và thừa khoảng trắng dùng lại kết quả mà không trừ thêm lượt. Xóa chip cập nhật tiêu chí.
+- K6 dùng “Hòa Bình chiều mai” để chạy được sau giờ sân buổi chiều. Kiểm tra khung 13–17 giờ, giá tăng dần ở K7 và hủy lời mời cấp quyền vị trí ở K8. Chưa kiểm tra cấp quyền GPS thật.
+- K28 chỉ có một sân Quận 10 có chỗ gửi xe, giá 120.000 đồng/giờ. Mức 100.000 đồng không có kết quả. Chấp nhận nới giá trả đúng sân, giữ nguyên số lượt AI. Dữ liệu này chỉ có trong môi trường thử.
+- Các bước trên kiểm tra một phần K1–K8 và K28. Chưa xác nhận toàn bộ biến thể thời gian, nhận dạng giọng nói và quyền micro. K21 và K22 chạy riêng trên AVD để tránh thay đổi mạng điện thoại.
+
+<a id="t108"></a>
+
+### T108 · Nghiệm thu tablet ngày 28/12/2026
+
+**Đạt.** Trên Android 14, sw800dp, chế độ tối, bài thử tablet đo chiều rộng cửa sổ 560 dp. [Ảnh K30](../../docs/features/02-court-search/screenshots/022-K30.png) cho thấy bốn lựa chọn nằm trọn hàng và gợi ý không bị cắt. Bản đồ hai cột giữ ở phía sau. Bảng dùng lại đúng ô nhập, ID, lịch sử, bộ đếm và listener của 020. Đóng rồi mở lại giữ nội dung. Chọn Tối mai áp dụng Quận 10, trở về kết quả và không gọi lại API. Hai lần gửi dùng hai lượt.
+
+Đã đo tối thiểu 48 dp với thẻ AI, nút đóng, micro mô phỏng, hai chip ví dụ và bốn lựa chọn. Nút gửi và micro thật đã kiểm tra trên điện thoại. Hưng chấp nhận phần nghe TalkBack trên Galaxy. Không tính là nghe trực tiếp trên AVD. T107 thiết kế vẫn là mục riêng. Dữ liệu bản đồ © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+### T108 · TalkBack trên Galaxy A54 · 28/12/2026
+
+Hưng xác nhận nghe đủ và không trùng nhãn trên màn hỏi lại với câu “tìm sân Quận 10”. Phiên [nghe trên máy](../021-court-map/validation.md#nghe-kiem-tra) gồm thẻ Tìm bằng AI, 9/10 lượt, ô nhập, bộ đếm, micro nếu ứng dụng hiển thị và bốn lựa chọn Tối nay, Tối mai, Cuối tuần, Tự chọn. Bộ kiểm thử xác nhận số lượng, nhãn và kích thước ít nhất 48 dp của bốn lựa chọn và nút gửi. Không khởi động nhận dạng tiếng nói.
+
+### T111 · Giọng nói thật trên Galaxy A54
+
+Dùng dịch vụ nhận dạng tiếng Việt của Android và tài khoản demo riêng, gói adminlocal ban đầu chưa có quyền ghi âm. Hưng tự thao tác trên điện thoại và xác nhận câu mẫu V2 hiển thị đúng trong ô. Không bấm Gửi. Lần tiếp theo im lặng, ứng dụng báo “Không nghe rõ…” như V4. Cả hai mốc đều giữ 10/10. Bài thử kiểm tra nội dung ô không rỗng ở V2, VOICE_NO_MATCH ở V4, số lần gọi phân tích, lượt dùng và số lần thử đều bằng 0. Không ghi lại âm thanh hoặc bản chép lời của người thử. Không tính đó là bằng chứng gửi giọng nói lên Gemini.
+
+<a id="t111-avd"></a>
+
+### T111 · Đối chiếu 35 kịch bản ngày 28/12/2026
+
+Đã chạy với Android 14, Firebase Auth và Firestore Emulator, handler 022 cục bộ và phản hồi mô hình cố định. Trên AVD điện thoại, 12/12 nhóm AI đạt. Tablet tối đạt 1/1 nhóm AI. Đây là kết quả riêng của 022. Lệnh kết hợp với 021 còn báo lỗi bản đồ ở bước K1. [Sáu ảnh bắt buộc và ảnh K30](../../docs/features/02-court-search/README.md) đã có trong repo. Bảng ghi các khác biệt so với câu chữ của quickstart gốc.
+
+| Kịch bản | Nhóm | Kết quả |
+|---|---|---|
+| K1–K5 | filters, quota | Thẻ AI nằm trong Tìm sân theo 020. Ban đầu 10/10. Quận 10, gửi xe, trần 100.000 đồng, khung 19–21 hoặc 18–22. Đổi chữ hoa và khoảng trắng vẫn trúng cache. Gỡ chip không trừ lượt. |
+| K6–K8 | filters | Dùng ngày mai để tránh giờ quá khứ. Hòa Bình, xác nhận 13–17 theo giới hạn bốn giờ của 040. Sắp xếp giá tăng dần không hỏi vị trí. “Gần tôi” có giải thích, thử hủy rồi dùng P1 từ Hilt để xác minh NEAREST. Gửi lại không trừ lượt. |
+| K9–K12 | search | Chọn tối mai, cuối tuần theo lịch hiện tại, tự chọn giữ quận, bỏ Quận 99. |
+| K13–K14 | search | Chính sách hủy, liên kết điều khoản và bốn chủ đề. |
+| K15–K19 | policy, resume | Câu lạc đề, chip ví dụ, yêu cầu lẫn tìm sân, yêu cầu tiết lộ prompt. Tìm sân ngắt chuỗi lạc đề. Ba câu lạc đề khóa ô, mở lại vẫn khóa và dùng được bộ lọc. |
+| K20 | dropin | Mở danh sách vãng lai 080, đối chiếu đối số Quận 3, thứ Bảy, buổi tối và một lượt. |
+| K21–K22 | airplane, stopped | Mất mạng thật trên AVD hoặc dừng HTTP cục bộ. Mở bộ lọc trong 10 giây, giữ câu. Firestore không phát sinh bản ghi lượt ở K22. |
+| K23–K25 | quota | Chặn câu trống và 201 ký tự, bộ đếm màu lỗi. Năm lần bấm chỉ một yêu cầu. Khóa sau 10 lượt. |
+| K26 | guest | Từ Trang chủ vào Tìm sân, lọc thủ công rồi đăng nhập, quay lại đúng từ khóa. |
+| K27 | filters | Trước khi gửi HTTP không còn đầu số thử. Provider chỉ nhận câu đã che. Bộ lọc Quận 10 và giá đúng. Không thấy số thử trong log lần chạy hoặc trong 37 tài liệu aiMetrics. Xem thêm probe HTTP ở trên. |
+| K28 | filters | Nới từ 100.000 lên 120.000 đồng, trả đúng một sân, không gọi lại AI. |
+| K29 | rotate | Giữ câu và nhận kết quả khi xoay giữa lúc gõ và gửi. |
+| K30 | tablet | Hộp thoại 560 dp, chế độ tối, bản nháp, chip ví dụ và bốn lựa chọn. Chạy lại cùng K24 của 021, thêm lượt đổi bản đồ sang Quận 3 từ ô AI. |
+| V1, V3 | deny | Hộp giải thích rồi hộp quyền Android. Từ chối vẫn nhập được, bấm lại có lối vào cài đặt. |
+| V2, V4 | spoken | Cho phép qua hộp quyền Android, Hilt phát sự kiện im lặng rồi câu mẫu. Không tự gửi. Bấm Gửi mới tính một lượt, áp Quận 10, tối mai, trần 100.000 đồng. Câu nói không yêu cầu gửi xe. Galaxy A54 đã xác minh nhận giọng và im lặng riêng ở trên. |
+| V5 | filters | AVD thiếu dịch vụ nhận dạng, micro ẩn. |
+
+## 5 mục còn mở
 
 | Task | Điều kiện còn thiếu |
 |---|---|
 | T049 | OwnerValidation yêu cầu giá giờ dương, chia hết cho 2.000. DropInValidation cho phép giá từ 0. Chưa có trần chung được D xác nhận. Giữ ngưỡng phân tích 2.000.000 và lọc isActive. |
 | T103 | Đã kiểm chứng lịch và phạm vi trên local. Cần xác nhận vận hành trên môi trường nhóm, cấu hình Vault và lần chạy thực tế. |
 | T107 | Chưa có nguồn canvas thiết kế SmashNow để cập nhật và xuất bộ ảnh sáng, tối. |
-| T108 | Đã kiểm tra trên tablet ở chế độ tối. Vẫn cần nghe TalkBack, kiểm tra đủ vùng chạm 48 dp và đối chiếu thiết kế. Màn tích hợp 020 dùng hai cột thay cho dialog rộng 560 dp. |
-| T111 | Có đủ sáu ảnh. Chưa kiểm tra đủ K1–K30 và V1–V5 trên Emulator, gồm nhập giọng nói, quyền micro và các ca tìm kiếm ngoài bộ hiện tại. |
 | T112, T113 | Cần đo 20 lượt 4G và 3 lần khởi động nguội, thử với năm người ngoài nhóm. [Biểu mẫu nghiệm thu](../../docs/reports/ai-eval/022-nghiem-thu.md). |

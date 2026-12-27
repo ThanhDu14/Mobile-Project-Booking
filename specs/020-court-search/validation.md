@@ -55,11 +55,24 @@ Cờ `searchIndexed` mặc định tắt. Trước khi bật cần kiểm tra d�
 
 [Kiểm thử xóa tài khoản](../../supabase/functions/delete-account/handler.test.ts) trên Firebase Auth và Firestore Emulator đạt 31/31 ca. Ca mới tạo hai mục searchHistory và một mục aiUsage dưới UID thử, xác nhận xóa qua handler, kiểm tra trạng thái DELETED và cả hai tập con rỗng. Bản ghi trùng ID dưới UID khác vẫn nguyên vẹn. Storage được giả lập. Đây là kiểm thử backend, chưa bao gồm thao tác xóa từ giao diện.
 
+<a id="t095"></a>
+
+### T095 · TalkBack trên Galaxy A54 · 28/12/2026
+
+**Đạt.** Tổng 110/114 task. Dùng [phiên nghe trên thiết bị](../021-court-map/validation.md#nghe-kiem-tra) với Firebase Emulator, giao diện tối, mật độ 450 dpi, vị trí P1 do bộ thử cung cấp. Hưng bật TalkBack trên máy và xác nhận đã nghe đủ chip, nút sắp xếp và thẻ đúng thứ tự, không đọc lặp.
+
+- Hai chip Tân Bình và Gửi xe có hành động xóa. Tiện ích được hiển thị bằng chữ trong giao diện hiện tại. Nút sắp xếp hiển thị Gần nhất. Thẻ Nụ Cười đọc tên, quận Tân Bình, khoảng cách 550 m, giá từ 60.000 đồng/giờ rồi trạng thái chưa có đánh giá.
+- MapFlowTest kiểm tra nhãn của thẻ so với VenueCardFormatter, nhãn và vùng chạm của thẻ, nút sắp xếp, tiện ích và các chip đang áp dụng. Mỗi view thao tác được có chiều rộng và chiều cao tối thiểu 48 dp (135 px trên máy này). Các phần mô tả con được loại khỏi thứ tự đọc riêng. Nút yêu thích có kiểm tra vùng chạm ở SearchLayoutTest.
+- Đây là một lượt nghe có người xác nhận. Không tính lượt này thành biên bản 5 người của T106.
+
+### Chạy lại trên cùng điện thoại · 28/12/2026
+
+Bản cuối qua 5/5 lượt instrumentation. Bộ cơ bản đạt VenueSearchEngineEmulatorTest (12 bộ ID theo thứ tự), SearchLayoutTest và SearchFlowTest. Lượt `--home` kiểm tra khách và người chơi tới lưới đặt sân. Lượt `--stress` xác nhận 150 ID riêng khi giới hạn gần nhất và 151 ID khi sắp xếp theo đánh giá. Dùng Auth và Firestore Emulator qua USB.
+
 ## Còn mở
 
 | Task | Bằng chứng còn thiếu |
 |---|---|
-| T095 | Cần nghe TalkBack thực tế, kiểm tra thứ tự đọc, chip, biểu tượng và toàn bộ vùng chạm. |
 | T097 | Thiếu 6 kịch bản × 20 lượt trên 4G. USB reverse và Emulator không đo được độ trễ này. |
 | T098 | Không triển khai index hoặc ghi 30 cơ sở lên production theo phạm vi đã xác nhận. |
 | T101 | Chưa hoàn tất toàn bộ quickstart §1–§5a, bước 14 đã có kiểm thử backend. Cần thêm nghiệm thu người dùng, lint đầy đủ và ktlint. |
