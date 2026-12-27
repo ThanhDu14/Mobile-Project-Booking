@@ -2,10 +2,11 @@ import { HttpError, requireUser, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { updateWrite, createWrite, FirestoreError } from "../_shared/firestore.ts";
 import { applicationPurpose, requireApprovedApplicant } from "../_shared/owner-application-purpose.ts";
+import { applicationOwnerDocPaths, OWNER_DOCS_RETENTION_MS, OWNER_DOCS_SUBMIT_MARGIN_MS } from "../_shared/owner-docs-storage.ts";
 
 export interface OwnerApplicationDeps {
   firestore: Pick<typeof defaultFirestore, "get" | "latestOwnerApplication" | "listOwnerApplications" | "runTransaction">;
-  verifyObjects(paths: string[]): Promise<boolean>;
+  verifyObjects(paths: string[], retained: ReadonlySet<string>): Promise<boolean>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -87,9 +88,7 @@ async function submit(
   const applicationId = string(body.applicationId);
   if (!UUID.test(applicationId)) throw new HttpError(400, "INVALID_APPLICATION_ID", "Mã hồ sơ không hợp lệ");
   const draft = parseDraft(body, uid, applicationId);
-  if (!await deps.verifyObjects([...(draft.venueDraft.photoPaths as string[]), ...draft.documentPaths])) {
-    throw new HttpError(400, "UPLOADED_FILES_REQUIRED", "Ảnh hoặc giấy tờ chưa tải lên đầy đủ");
-  }
+  const paths = [...new Set([...(draft.venueDraft.photoPaths as string[]), ...draft.documentPaths])];
 
   try {
     const result = await firestore.runTransaction(async (tx) => {
@@ -107,6 +106,9 @@ async function submit(
       if (district?.isActive !== true) throw new HttpError(400, "INVALID_DISTRICT", "Quận/huyện không còn hoạt động");
       if (user.accountStatus !== "ACTIVE" || user.deletionRequestedAt != null) throw new HttpError(403,"FORBIDDEN","Tài khoản không còn hoạt động");
       if (app && (app.uid !== uid || applicationPurpose(app.purpose) !== purpose)) throw new HttpError(403,"FORBIDDEN","Không có quyền sửa hồ sơ này");
+      if (!await deps.verifyObjects(paths, new Set(applicationOwnerDocPaths(app)))) {
+        throw new HttpError(400, "UPLOADED_FILES_REQUIRED", "Hãy tải lại ảnh hoặc giấy tờ còn thiếu hay đã hết hạn lưu.");
+      }
 
       if (purpose === "VENUE_ADDITION") {
         requireApprovedApplicant(user);
@@ -254,10 +256,11 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-async function verifyStagedObjects(paths: string[]): Promise<boolean> {
+async function verifyStagedObjects(paths: string[], retained: ReadonlySet<string>): Promise<boolean> {
   const base = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!base || !key) throw new Error("Thiếu cấu hình Supabase Storage server");
+  const minimumCreation = Date.now() - OWNER_DOCS_RETENTION_MS + OWNER_DOCS_SUBMIT_MARGIN_MS;
   for (const path of paths) {
     const encoded = path.split("/").map(encodeURIComponent).join("/");
     // Supabase storage-api route is /object/info/authenticated/{bucket}/* or /object/info/{bucket}/*
@@ -275,7 +278,7 @@ async function verifyStagedObjects(paths: string[]): Promise<boolean> {
         method: "HEAD",
         headers: { Authorization: `Bearer ${key}`, apikey: key },
       });
-      if (!head.ok) {
+      if (!head.ok || !retained.has(path)) {
         console.error(`[verifyStagedObjects] failed for ${path}: infoStatus=${response.status}, headStatus=${head.status}`);
         return false;
       }
@@ -290,10 +293,12 @@ async function verifyStagedObjects(paths: string[]): Promise<boolean> {
     const info = await response.json() as {
       size?: number;
       content_type?: string;
+      created_at?: string;
       metadata?: { size?: number; mimetype?: string; contentType?: string };
     };
     const size = Number(info.size ?? info.metadata?.size ?? 0);
     const mime = String(info.content_type ?? info.metadata?.mimetype ?? info.metadata?.contentType ?? "").toLowerCase();
+    if (!retained.has(path) && !(Date.parse(info.created_at ?? "") > minimumCreation)) return false;
     if (!ALLOWED_MIME.has(mime) || size <= 0 || size > MAX_BYTES) {
       console.error(`[verifyStagedObjects] invalid info metadata for ${path}: mime=${mime}, size=${size}`);
       return false;

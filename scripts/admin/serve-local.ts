@@ -8,6 +8,7 @@ import { handleAdminBroadcastNotification } from "../../supabase/functions/admin
 import { handleOwnerDocs } from "../../supabase/functions/owner-docs/handler.ts";
 import { handleOwnerApplications } from "../../supabase/functions/owner-applications/handler.ts";
 import { handleCheckinBooking } from "../../supabase/functions/checkin-booking/handler.ts";
+import { handleDailyStats } from "../../supabase/functions/daily-stats/handler.ts";
 import * as firestore from "../../supabase/functions/_shared/firestore.ts";
 
 const storage = Deno.env.get("SUPABASE_URL") ?? "";
@@ -33,6 +34,7 @@ const handlers = new Map<string, (request: Request) => Promise<Response>>([
   ["/functions/v1/owner-docs", handleOwnerDocs],
   ["/functions/v1/owner-applications", handleOwnerApplications],
   ["/functions/v1/checkin-booking", handleCheckinBooking],
+  ["/functions/v1/daily-stats", handleDailyStats],
 ]);
 const loseRecoveryResponse = Deno.env.get("ADMIN_LOCAL_LOST_RESPONSE") === "1";
 const interruptedCommands = new Set<string>();

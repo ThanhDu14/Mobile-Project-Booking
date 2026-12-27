@@ -4,9 +4,14 @@ const vietnamOffset = 7 * 60 * 60_000;
 const dayMillis = 24 * 60 * 60_000;
 const eligible = new Set(["CONFIRMED", "COMPLETED", "NO_SHOW"]);
 
+function alreadyCurrent(value: unknown, now: Date): boolean {
+  const timestamp = value instanceof Date ? value.getTime() : typeof value === "string" ? Date.parse(value) : NaN;
+  return timestamp >= now.getTime();
+}
+
 export async function handleDailyStats(
   request: Request,
-  deps: { store?: Pick<typeof firestore, "query" | "runTransaction">; now?: Date; cronSecret?: string } = {},
+  deps: { store?: Pick<typeof firestore, "query" | "count" | "runTransaction">; now?: Date; cronSecret?: string } = {},
 ): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405 });
   const secret = deps.cronSecret ?? Deno.env.get("CRON_SECRET");
@@ -50,18 +55,30 @@ export async function handleDailyStats(
     }
 
     const rows = [...totals];
+    const [totalUsers, totalVenues] = await Promise.all([store.count("users"), store.count("venues")]);
+    const totalBookings = rows.reduce((sum, [, values]) => sum + values.bookingCount, 0);
+    const totalRevenue = rows.reduce((sum, [, values]) => sum + values.paidRevenueVnd, 0);
+    if (!Number.isSafeInteger(totalRevenue)) throw new Error("Invalid system paid booking total");
+
     for (let offset = 0; offset < rows.length; offset += 100) {
       await store.runTransaction(async (tx) => {
         const snapshots = await Promise.all(rows.slice(offset, offset + 100).map(async ([venueId, values]) => {
           const path = `venues/${venueId}/dailyStats/${day}`;
           const snapshot = await tx.get(path);
-          if (snapshot?.updatedAt instanceof Date && snapshot.updatedAt >= now) return null;
+          if (alreadyCurrent(snapshot?.updatedAt, now)) return null;
           const data = { ...values, updatedAt: now };
           return snapshot ? firestore.updateWrite(path, data) : firestore.createWrite(path, data);
         }));
         for (const write of snapshots) if (write) tx.write(write);
       });
     }
+    const path = `systemStats/${day}`;
+    await store.runTransaction(async (tx) => {
+      const previous = await tx.get(path);
+      if (alreadyCurrent(previous?.updatedAt, now)) return;
+      const snapshot = { totalUsers, totalVenues, totalBookings, totalRevenue, updatedAt: now };
+      tx.write(previous ? firestore.updateWrite(path, snapshot) : firestore.createWrite(path, snapshot));
+    });
     return Response.json({ day, venues: rows.length });
   } catch {
     return Response.json({ error: "DAILY_STATS_UNAVAILABLE" }, { status: 503 });

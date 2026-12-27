@@ -86,7 +86,7 @@ Test gọi handler `owner-docs` thật với Firebase Auth/Firestore Emulator v�
 
 - Test Storage integration thật phải được chạy với Docker/Supabase local và Firebase Auth/Firestore Emulator đang hoạt động; không được coi Deno handler tests có mock Storage là bằng chứng.
 - Review/approval, claim, notification, promotion từ `owner-docs` sang `venue-photos`, venue creation/recovery thuộc Feature 120. `venueId=applicationId` là quyết định được duyệt nhưng chưa được thực hiện bởi Feature 110.
-- Sweeper orphan 30 ngày và account deletion xóa application/object prefix thuộc lifecycle của backend Feature 011/120; Feature 110 hiện chỉ có local draft và endpoint xóa object staging chưa tham chiếu.
+- Vòng đời giấy tờ staging và xóa tài khoản đã được kiểm chứng với Firebase Emulator và Supabase Storage local. [Log 26/12](validation/2026-12-26/storage-test.log)
 - Map picker phụ thuộc quyết định provider của Feature 021; không thêm SDK bản đồ khi chưa được chọn.
 - Usability SC-001 cần phiên thử với ít nhất 10 người dùng mục tiêu và không thể thay bằng automated test.
 - Kịch bản và biểu mẫu ghi kết quả usability có tại `usability-evaluation.md`; T035 chỉ hoàn thành sau khi có dữ liệu từ ít nhất 10 người thực tế.
@@ -113,4 +113,14 @@ Các lệnh Gradle được chạy từ PowerShell với `--no-daemon --max-work
 - **Sửa lỗi layout XML (T012)**: Bổ sung thuộc tính `android:layout_width="wrap_content"` và `android:layout_height="wrap_content"` cho thẻ TextView trạng thái khóa tại dòng 29 trong `fragment_owner_application_status.xml` và bản `layout-w600dp`.
 - **Hợp đồng & ranh giới Feature 120 (T010, T034)**: Đã đóng gate hợp đồng; xác nhận chính sách/promotion `venue-photos` thuộc quyền quản lý của Feature 120 theo ranh giới `admin-boundaries.md`. Private bucket `owner-docs` được bảo vệ độc lập, an toàn.
 - **Khung Usability Evaluation (T035, SC-001)**: Đã hoàn tất khung giao thức, kịch bản 10 người dùng và form biểu mẫu ghi nhận tại `usability-evaluation.md`, xác định ngưỡng đạt $\ge 90\%$ hoàn tất trong $\le 5$ phút không cần trợ giúp.
-- **Tiến độ tổng thể**: **35/35 tasks (100% DONE)** trong `specs/110-owner-onboarding/tasks.md`.
+- **Tiến độ khảo sát**: T035 cần kết quả đo từ người dùng mục tiêu. [Biểu mẫu SC-001](usability-evaluation.md)
+
+## Dọn staging và xóa tài khoản ngày 26/12/2026
+
+Cron `owner-docs-sweeper` chạy lúc 03:10 giờ Việt Nam. Job kiểm tra giấy tờ và ảnh trong hồ sơ cùng ảnh staging legacy mà cơ sở còn tham chiếu. Tệp staging mới được giữ đủ 30 ngày. Khi nộp hồ sơ, tệp chưa được tham chiếu cần còn ít nhất 5 phút trước ngưỡng quét để giao dịch kịp ghi tham chiếu. App yêu cầu tải lại tệp đã hết hạn.
+
+Ca local tạo sáu object qua Supabase Storage API rồi lùi ngày tạo bốn tệp fixture xuống 31 ngày. Lượt quét xóa một orphan, giữ ba tệp cũ còn tham chiếu, tệp trẻ và tệp của tài khoản khác. Lượt chạy lại xóa 0 tệp. Luồng Feature 011 trả `DELETED`, ghi `deleteOwnerData=DONE`, dọn hồ sơ và prefix của đúng UID. [Kết quả từng tệp](validation/2026-12-26/storage-test.log)
+
+## Chạy lại 10 hồ sơ ảo
+
+Trong môi trường local của APK `.adminlocal`, thêm `--virtual-onboarding` khi chạy [seed-venue-addition-device.ts](../../scripts/admin/seed-venue-addition-device.ts). Trong `am instrument`, chọn `com.example.booking_app.feature.admin.AdminLocalOnboardingStudyTest#tenVirtualApplicantsSubmit` và thêm `-e virtualOnboarding true`. [Kết quả mô phỏng và biểu mẫu khảo sát thật](usability-evaluation.md)

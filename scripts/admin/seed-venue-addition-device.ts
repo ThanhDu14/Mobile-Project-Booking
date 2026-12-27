@@ -7,7 +7,12 @@ assert(fs.projectId() === "demo-admin-repair");
 assert(Deno.env.get("FIRESTORE_EMULATOR_HOST") === "127.0.0.1:18080");
 assert(Deno.env.get("FIREBASE_AUTH_EMULATOR_HOST") === "127.0.0.1:19099");
 const docs: Record<string,Record<string,unknown>> = {};
-for (const [uid,role] of [["venue-test-owner","OWNER"],["venue-test-admin","ADMIN"],["venue-test-player","PLAYER"]]) {
+const virtualApplicants = Deno.args.includes("--virtual-onboarding")
+  ? Array.from({ length: 10 }, (_, i) => `handoff-applicant-${i + 1}`)
+  : [];
+const accounts = [["venue-test-owner","OWNER"],["venue-test-admin","ADMIN"],["venue-test-player","PLAYER"]];
+accounts.push(...virtualApplicants.map(uid => [uid, "PLAYER"]));
+for (const [uid,role] of accounts) {
   try { await createUser({localId:uid,email:`${uid}@example.test`,password:"Test123456",emailVerified:true}); }
   catch (error) { if (!/EMAIL_EXISTS|LOCAL_ID_EXISTS|DUPLICATE_LOCAL_ID/.test(String(error))) throw error; }
   await mergeClaims(uid,{appRole:role,role:"authenticated"});
@@ -18,7 +23,7 @@ const venue={name:"TEST Existing Venue",address:"Local TEST address",districtId:
 docs["venues/venue-test-existing"]=venue;
 docs["ownerApplications/venue-test-initial"]={uid:"venue-test-owner",venueDraft:venue,representativeName:"TEST Owner",representativePhone:"0900000000",documentPaths:[],status:"APPROVED",submittedAt:new Date("2026-01-01T00:00:00Z")};
 // Idempotent test reset, scoped to the test identities; retain unrelated fixtures.
-for(const uid of ["venue-test-owner","venue-test-player"]) {
+for(const uid of ["venue-test-owner","venue-test-player",...virtualApplicants]) {
   const applications=await fs.listOwnerApplications(uid);
   const writes=applications.filter(app=>app.__documentId!=="venue-test-initial").flatMap(app=>[
     {delete:fs.documentName(`ownerApplications/${app.__documentId}`)},

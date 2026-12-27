@@ -109,3 +109,17 @@ OWNER/APPROVED mở Thêm cơ sở, nhập form, chọn quận và vị trí, up
 Đã kiểm tra cả đăng ký quyền lần đầu và bổ sung trên vivo V2247 Android 15, dùng Firebase Emulator và Supabase local. Kiểm tra riêng backend xác nhận đúng hai venue của owner cũ, một venue của owner mới, giấy tờ không public và ảnh cơ sở public sau duyệt. Các test security/concurrency bao gồm ownership giả, thu hồi quyền, gửi lặp và duyệt đồng thời.
 
 Lệnh tương ứng ba job CI: gradlew.bat lint testDebugUnitTest assembleDebug --stacktrace; deno check . và deno test -A --no-check trong supabase/functions; SKIP_BLOCKED=1 vitest run trong firestore-tests. Log, số test và ảnh tại [bằng chứng kiểm chứng](../../docs/validation/venue-addition-2026-11-20/README.md), results.json là kết quả chốt. Rules giữ bốn skipped từ cấu hình CI hiện có. Không deploy hosted hoặc kết luận đạt SLA/4G/tablet thật.
+
+## Đo T038 trên Vivo ngày 26/12/2026
+
+Vivo V2247, Android 15/API 35, APK `com.example.booking_app` 1.0 (1), đã cài ngày 10/12. SHA-256 `E557065A156ACEA2AF65070D67CA276A9941AA7374165A17B95E121D3034D648`. Dùng tài khoản OWNER ảo với một cơ sở ẩn và một sân ban đầu. Máy dùng Internet 4G LTE đã xác thực, tắt Wi-Fi, qua Firebase và Supabase hosted. Cả lượt đọc lẫn lượt ghi dùng mạng LTE bình thường, không áp dụng giới hạn băng thông.
+
+UI Automator dùng đồng hồ đơn điệu của điện thoại. Bắt đầu khi nhấn nút. Với ca đọc, dừng khi hàng cơ sở hoặc ô lịch có dữ liệu xuất hiện. Với ca ghi, đo mốc nút bị khóa khi đang gửi và mốc app hiện sân mới sau xác nhận.
+
+| Ca | Phản hồi UI | Tải xong hoặc xác nhận | Ngưỡng | Kết quả |
+|---|---:|---:|---|---|
+| Mở Cơ sở của tôi | | 1,327 giây | Tải <3 giây | Đạt |
+| Mở lịch ngày có slot bảo trì | | 1,322 giây | Tải <3 giây | Đạt |
+| Thêm sân vào cơ sở ẩn | 0,341 giây | 4,627 giây | Phản hồi ≤1 giây, hoàn tất ≤3 giây | Đạt phản hồi, vượt ngưỡng hoàn tất |
+
+T038 còn mở vì ca ghi vượt ngưỡng hoàn tất. Lượt dò lịch đầu tiên dùng ngày trống, sau đó chạy lại với slot có thời điểm và trạng thái xác định. [Log từng ca](validation/2026-12-26/vivo-perf.log)

@@ -40,4 +40,10 @@ Android lưu UUID và nội dung đã xác nhận trước khi gọi Edge Functi
 
 - Admin ngừng sử dụng và bật lại danh mục qua `isActive` tại đúng document `districts` hoặc `amenities`. ID giữ nguyên để cơ sở và hồ sơ cũ vẫn đọc được tham chiếu.
 - `venues/{venueId}/dailyStats/{yyyyMMdd}` dùng ngày Asia/Ho_Chi_Minh. `bookingCount` đếm đơn CONFIRMED, COMPLETED hoặc NO_SHOW theo ngày chơi. `paidRevenueVnd` cộng `total` của các đơn PAID trong tập đó. `updatedAt` là Firestore Timestamp. Job `daily-stats` chụp ngày trước lúc 00:15 giờ Việt Nam.
+
+## Bản chụp toàn hệ thống
+
+`daily-stats` ghi `systemStats/{yyyyMMdd}` theo ngày chơi trước đó tại Asia/Ho_Chi_Minh. `totalBookings` và `totalRevenue` là tổng `bookingCount` và `paidRevenueVnd` của các cơ sở cùng ngày. `totalUsers` và `totalVenues` là số bản ghi ở thời điểm job đếm. `updatedAt` là Firestore Timestamp của lượt tạo. Lượt chạy cũ không ghi đè bản chụp có Timestamp mới hơn.
+
+Từ Tổng quan Admin, **Bản chụp thống kê** mở ngày hôm qua và cho chọn ngày khác hoặc tải lại. Màn đọc đúng document đã chọn từ Firestore server, chỉ hiện các chỉ số được lưu cùng đường dẫn nguồn và thời gian cập nhật.
 - Luồng Admin truy vấn một document từ server theo cơ sở/ngày, hiển thị các số liệu có sẵn và thời điểm nếu có. Khi không có snapshot hoặc số liệu được hỗ trợ, ứng dụng hiện trạng thái rỗng. Feature 112 vẫn dùng projection của riêng luồng Owner.

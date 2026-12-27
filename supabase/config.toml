@@ -431,6 +431,9 @@ verify_jwt = false
 [functions.owner-docs]
 verify_jwt = false
 
+[functions.owner-docs-sweeper]
+verify_jwt = false
+
 [functions.owner-approve-booking]
 verify_jwt = false
 

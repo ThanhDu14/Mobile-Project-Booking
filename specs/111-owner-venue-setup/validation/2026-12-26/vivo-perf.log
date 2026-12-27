@@ -1,0 +1,13 @@
+﻿2026-12-26T23:37:14.1225521+07:00 Vivo V2247 Android 15; installed APK version 1.0 (1); 4G LTE, Wi-Fi disabled, hosted Firestore/Supabase
+.VivoTiming 111-venues ack_ms=-1 done_ms=1327
+.VivoTiming 111-112-calendar-day ack_ms=-1 done_ms=-1
+.VivoTiming 112-calendar-week ack_ms=-1 done_ms=-1
+.VivoTiming 112-booking-queue ack_ms=-1 done_ms=1832
+.VivoTiming 111-112-calendar-day-fixture ack_ms=-1 done_ms=1297
+.VivoTiming 112-calendar-week-fixture ack_ms=-1 done_ms=1101
+.VivoTiming 111-112-calendar-day ack_ms=-1 done_ms=1322
+.VivoTiming 112-calendar-week-final ack_ms=-1 done_ms=1127
+.VivoTiming 111-add-court ack_ms=341 done_ms=4627
+.VivoTiming 112-lock-slot ack_ms=253 done_ms=3519
+Installed APK SHA-256 E557065A156ACEA2AF65070D67CA276A9941AA7374165A17B95E121D3034D648
+done_ms=-1 on the first calendar attempts: selected date had no slot fixture and the expected content marker was absent. Later day/week runs used a canonical fixture slot.

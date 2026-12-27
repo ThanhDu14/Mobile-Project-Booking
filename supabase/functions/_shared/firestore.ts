@@ -263,6 +263,23 @@ export function query(collectionId: string, filters: QueryFilter[], opts: QueryO
   return queryRequest(collectionId, filters, opts);
 }
 
+export async function count(collectionId: string): Promise<number> {
+  const res = await request(`${apiBase()}/${databaseRoot()}/documents:runAggregationQuery`, {
+    method: "POST",
+    body: JSON.stringify({
+      structuredAggregationQuery: {
+        structuredQuery: structuredQuery(collectionId, [], {}),
+        aggregations: [{ alias: "total", count: {} }],
+      },
+    }),
+  });
+  if (!res.ok) throw await toError(res);
+  const rows = await res.json() as { result?: { aggregateFields?: { total?: { integerValue?: string } } } }[];
+  const total = Number(rows.find((row) => row.result)?.result?.aggregateFields?.total?.integerValue);
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error("Invalid Firestore count");
+  return total;
+}
+
 export interface FirestoreTransaction {
   readonly id?: string;
   get(path: string): Promise<Record<string, unknown> | null>;

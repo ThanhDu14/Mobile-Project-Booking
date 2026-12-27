@@ -29,6 +29,7 @@ const application = (uid: string, id: string, submittedAt = "2026-11-01T00:00:00
 
 Deno.test("daily-stats projects real emulator booking documents once per local play date", async () => {
   requireLocal();
+  await clearEmulators();
   const now = new Date("2026-11-28T17:15:00Z");
   const start = new Date("2026-11-27T17:00:00Z");
   const id = crypto.randomUUID();
@@ -48,6 +49,18 @@ Deno.test("daily-stats projects real emulator booking documents once per local p
   await status(await run("local-stats-secret"));
   await status(await run("local-stats-secret"));
   assertEquals(await fs.get(path), { bookingCount: 2, paidRevenueVnd: 120000, updatedAt: now });
+  assertEquals(await fs.get("systemStats/20261128"), {
+    totalUsers: await fs.count("users"),
+    totalVenues: await fs.count("venues"),
+    totalBookings: 2,
+    totalRevenue: 120000,
+    updatedAt: now,
+  });
+  assertEquals(await fs.get("systemStats/20261129"), null);
+  const newer = "2026-11-28T17:16:00Z";
+  await fs.commit([fs.updateWrite("systemStats/20261128", { updatedAt: newer })]);
+  await status(await run("local-stats-secret"));
+  assertEquals((await fs.get("systemStats/20261128"))?.updatedAt, newer);
 });
 
 async function storageFixtures(paths: string[]) {

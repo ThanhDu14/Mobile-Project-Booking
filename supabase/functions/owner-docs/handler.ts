@@ -3,6 +3,7 @@ import { requireCurrentAdmin } from "../_shared/admin-authorization.ts";
 import * as firestore from "../_shared/firestore.ts";
 import { publishApprovedVenuePhotos } from "../_shared/venue-photo-publication.ts";
 import { applicationPurpose, requireApprovedApplicant } from "../_shared/owner-application-purpose.ts";
+import { applicationOwnerDocPaths, ownerStorageRequest, removeOwnerDocs } from "../_shared/owner-docs-storage.ts";
 
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -82,6 +83,9 @@ async function signUpload(uid: string, role: string | null, body: Record<string,
     throw new HttpError(400, "INVALID_FILE", "Chỉ nhận JPEG, PNG hoặc WebP tối đa 2 MB mỗi tệp");
   }
   const user = await firestore.get(`users/${uid}`);
+  if (!user || user.accountStatus !== "ACTIVE" || user.deletionRequestedAt != null) {
+    throw new HttpError(403, "FORBIDDEN", "Tài khoản không còn hoạt động");
+  }
   const purpose = applicationPurpose(body.purpose);
   const app = await firestore.get(`ownerApplications/${applicationId}`);
   if (purpose === "VENUE_ADDITION") {
@@ -147,32 +151,17 @@ async function deleteStaged(uid: string, body: Record<string, unknown>): Promise
   }
   const app = await firestore.get(`ownerApplications/${parts[1]}`);
   if (app?.uid && app.uid !== uid) throw new HttpError(403, "FORBIDDEN", "Không có quyền xóa tệp này");
-  if (app) {
-    const referenced = [
-      ...(Array.isArray(app.documentPaths) ? app.documentPaths : []),
-      ...(Array.isArray((app.venueDraft as Record<string, unknown> | undefined)?.photoPaths)
-        ? (app.venueDraft as Record<string, unknown>).photoPaths as unknown[] : []),
-    ];
-    if (referenced.includes(path)) throw new HttpError(409, "FILE_REFERENCED", "Tệp đang được hồ sơ tham chiếu");
+  const venue = await firestore.get(`venues/${parts[1]}`);
+  if (applicationOwnerDocPaths(app).includes(path) ||
+    (Array.isArray(venue?.photoPaths) && venue.photoPaths.includes(path))) {
+    throw new HttpError(409, "FILE_REFERENCED", "Tệp đang được tham chiếu");
   }
-  await storageRequest(`/object/${BUCKET}`, { method: "DELETE", body: JSON.stringify({ prefixes: [path] }) });
+  await removeOwnerDocs([path]);
   return json(200, { deleted: true });
 }
 
 async function storageRequest(path: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const base = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!base || !key) throw new Error("Thiếu cấu hình Supabase Storage server");
-  const response = await fetch(`${base}/storage/v1${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json", ...init.headers },
-  });
-  if (!response.ok) {
-    if (response.status === 404) throw new HttpError(404, "FILE_NOT_FOUND", "Không tìm thấy tệp");
-    throw new HttpError(response.status >= 500 ? 503 : response.status, "STORAGE_ERROR", "Không thể xử lý tệp, vui lòng thử lại");
-  }
-  if (response.status === 204) return {};
-  return await response.json() as Record<string, unknown>;
+  return await ownerStorageRequest<Record<string, unknown>>(path, init) ?? {};
 }
 
 function encodePath(path: string): string { return path.split("/").map(encodeURIComponent).join("/"); }
