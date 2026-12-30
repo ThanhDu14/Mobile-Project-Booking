@@ -1,4 +1,4 @@
-import { assertEquals, assertNotEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertNotEquals } from "../_shared/asserts.ts";
 import {
   lookupIntent,
   requestIdentity,
@@ -58,9 +58,10 @@ Deno.test("assistant cache: missing optional index degrades to a cache miss", as
   const { db } = fixtureDb();
   const broken = {
     ...db,
-    query: async () => {
-      throw new FirestoreError("FAILED_PRECONDITION", 400, "index required");
-    },
+    query: () =>
+      Promise.reject(
+        new FirestoreError("FAILED_PRECONDITION", 400, "index required"),
+      ),
   };
   assertEquals(await lookupIntent(broken, "a", "key", []), null);
 });

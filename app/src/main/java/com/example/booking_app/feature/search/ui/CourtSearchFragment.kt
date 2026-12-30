@@ -3,6 +3,9 @@ package com.example.booking_app.feature.search.ui
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,6 +25,11 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.catch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -88,7 +96,7 @@ import javax.inject.Inject
 private const val RECENT_CHIPS = 5
 
 /** Mức phóng khi mở bản đồ từ "Sân gần bạn": thấy khoảng bán kính 5 km; "Tìm rộng hơn" thấy vài quận (spec 021). */
-private const val NEARBY_ZOOM = 13.5
+private const val NEARBY_ZOOM = 14.0
 private const val WIDER_ZOOM = 12.0
 private const val LIST_PANE_PERCENT = 0.4f
 
@@ -101,14 +109,52 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     override var assistantDockAnchor: View? = null
         private set
     private val viewModel: CourtSearchViewModel by viewModels()
+    private var mapOffline = false
+    private var browsingHistory = false
     private var aiExpanded = false
+    private var tabletAi: TabletSearchDialog? = null
+
+    private fun renderAiPanel(controls: ViewCourtSearchControlsBinding) {
+        if (!twoPane || resources.configuration.screenWidthDp < 600) {
+            controls.aiBody.isVisible = aiExpanded && !viewModel.state.value.guest
+            return
+        }
+        if (!aiExpanded || viewModel.state.value.guest) {
+            tabletAi?.close()
+        } else if (tabletAi == null) {
+            tabletAi = TabletSearchDialog(controls) {
+                tabletAi = null
+                aiExpanded = false
+                viewModel.stopVoice()
+            }.also { it.show() }
+        }
+    }
+    @Inject lateinit var favorites: com.example.booking_app.core.model.FavoriteGateway
+    @Inject lateinit var searchSession: com.example.booking_app.core.session.SessionManager
     @Inject lateinit var avatarSource: AccountAvatarSource
     @Inject lateinit var accountEntryNavigator: AccountEntryNavigator
     @Inject lateinit var authNavigator: AuthNavigator
 
     private var locationReason = LocationReason.SORT
-    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        viewModel.locationResult(locationReason, grants.values.any { it })
+    @Inject lateinit var permissionStore: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>
+    private val locationPermission = com.example.booking_app.core.location.LocationPermissionHelper(this) {
+        viewModel.locationResult(locationReason, it)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        locationReason = savedInstanceState?.getString("locationReason")?.let { LocationReason.valueOf(it) } ?: LocationReason.SORT
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        val map = viewModel.map.value
+        if (map.visible) map.viewport?.let {
+            outState.putDoubleArray("mapBounds", doubleArrayOf(it.north, it.south, it.east, it.west, it.zoom))
+            outState.putString("selectedMarker", map.selectedId)
+        }
+        outState.putBoolean("aiExpanded", aiExpanded)
+        outState.putString("locationReason", locationReason.name)
+        super.onSaveInstanceState(outState)
     }
 
     /** Bản đồ tạo lần đầu khi chuyển sang chế độ bản đồ, gắn với view hiện tại (spec 021). */
@@ -123,6 +169,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     /** Điện thoại xoay ngang: ẩn tiêu đề khi xem bản đồ, thẻ ở góc trái nên nút vị trí không cần nhích. */
     private val compactLandscape: Boolean get() = resources.getBoolean(R.bool.map_compact_landscape)
     private var lastFocusId: Int? = null
+    private var fittedDistrict: String? = null
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.voicePermission(granted)
@@ -132,9 +179,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     override fun onResume() {
         super.onResume()
         viewModel.voicePermissionChecked(hasMicPermission())
+        viewModel.refreshLocationPermission()
     }
 
     override fun onDestroyView() {
+        tabletAi?.close()
         // Hiệu ứng micro gắn với view cũ; view mới bắt đầu lại từ trạng thái nghỉ.
         micPulse?.cancel()
         micPulse = null
@@ -155,16 +204,25 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        savedInstanceState?.getDoubleArray("mapBounds")?.takeIf { it.size == 5 }?.let {
+            viewModel.restoreMap(MapViewport(it[0], it[1], it[2], it[3], it[4]), savedInstanceState.getString("selectedMarker"))
+        }
+        aiExpanded = savedInstanceState?.getBoolean("aiExpanded") ?: aiExpanded
         val binding = FragmentCourtSearchBinding.bind(view)
         assistantDockAnchor = binding.mapToggle
-        val manager = LinearLayoutManager(requireContext())
+        val columns = resources.getInteger(R.integer.search_grid_span)
+        val manager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), columns).apply {
+            spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = if (position == 0) spanCount else 1
+            }
+        }
         binding.results.layoutManager = manager
         val controls = ViewCourtSearchControlsBinding.inflate(layoutInflater, binding.results, false)
         controls.loadingSkeleton.root.setPaddingRelative(0, 0, 0, 0) // đã nằm trong lề của danh sách
         binding.header.tabTitle.setText(R.string.nav_tab_search)
         MainTabHeader.bind(this, binding.header, avatarSource, accountEntryNavigator)
 
-        val venues = VenueCardAdapter(::onVenueCard).also { venueCards = it }
+        val venues = VenueCardAdapter(::watchFavorite, ::onVenueCard).also { venueCards = it }
         venues.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
         binding.results.adapter = ConcatAdapter(ControlsAdapter(controls.root), venues)
         binding.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -175,8 +233,24 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
 
         val initial = viewModel.state.value
         controls.keyword.setText(initial.criteria.keyword)
+        controls.aiField.setLengthCounter { text -> text?.let { Character.codePointCount(it, 0, it.length) } ?: 0 }
         controls.aiInput.setText(initial.aiInput)
-        controls.keyword.doAfterTextChanged { viewModel.keyword(it.toString()) }
+        browsingHistory = false
+        controls.keyword.setOnClickListener {
+            browsingHistory = controls.keyword.text.isNullOrEmpty()
+            renderNearby(controls, viewModel.state.value)
+        }
+        // EditText may consume the first tap to acquire focus without dispatching a click.
+        val fieldFocus = controls.keyword.onFocusChangeListener
+        controls.keyword.setOnFocusChangeListener { view, focused ->
+            fieldFocus?.onFocusChange(view, focused)
+            browsingHistory = focused && controls.keyword.text.isNullOrEmpty()
+            renderNearby(controls, viewModel.state.value)
+        }
+        controls.keyword.doAfterTextChanged {
+            browsingHistory = false
+            viewModel.keyword(it.toString())
+        }
         controls.aiInput.doAfterTextChanged { viewModel.input(it.toString()) }
         controls.filtersKeptClear.setOnClickListener { viewModel.clearFilters() }
         controls.keyword.setOnEditorActionListener { _, action, _ ->
@@ -199,6 +273,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             }
         }
         controls.district.setOnClickListener { chooseDistrict() }
+        controls.aiManualFilters.setOnClickListener { tabletAi?.close(); showFilters() }
         controls.allFilters.setOnClickListener { showFilters() }
         controls.price.setOnClickListener { choosePrice() }
         controls.window.setOnClickListener { chooseWindow() }
@@ -216,7 +291,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             if (viewModel.state.value.guest) authNavigator.openLogin(findNavController())
             else {
                 aiExpanded = !aiExpanded
-                controls.aiBody.isVisible = aiExpanded
+                renderAiPanel(controls)
                 if (aiExpanded) controls.aiInput.requestFocus()
             }
         }
@@ -227,13 +302,23 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         binding.mapToggle.setOnClickListener { viewModel.showMap(!viewModel.map.value.visible) }
         binding.map.mapFilters.setOnClickListener { showFilters() }
         binding.map.myLocation.setOnClickListener { viewModel.locateOnMap() }
-        binding.map.searchArea.setOnClickListener { viewModel.searchThisArea() }
+        binding.map.searchArea.setOnClickListener {
+            if (mapOffline) {
+                Snackbar.make(binding.root, R.string.map_offline, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.map_retry) { if (!mapOffline) viewModel.searchThisArea() }.show()
+            } else viewModel.searchThisArea()
+        }
         val nearby = NearbyAdapter(::openVenue)
         controls.nearbyList.adapter = nearby
         controls.nearbySeeMap.setOnClickListener { viewModel.openNearbyMap(NEARBY_ZOOM) }
         controls.nearbySecondary.setOnClickListener { chooseDistrict() }
         viewModel.startNearby()
         binding.map.mapRetry.setOnClickListener { viewModel.retry() }
+        binding.map.mapEmptyActions.mapClear.setOnClickListener { viewModel.clearFilters() }
+        binding.map.mapEmptyActions.mapZoomOut.setOnClickListener {
+            val area = viewModel.map.value.viewport ?: return@setOnClickListener
+            mapController?.focus(area.center, (area.zoom - 2).coerceAtLeast(10.0))
+        }
         val cards = MapCardAdapter(::openVenue).also { mapCards = it }
         binding.map.mapCards.adapter = cards
         binding.map.mapCards.offscreenPageLimit = 1
@@ -261,18 +346,27 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                             val text = if (viewModel.map.value.visible && state.notice == SearchNotice.LOCATION_UNAVAILABLE) {
                                 R.string.map_no_location
                             } else noticeText(state.notice)
-                            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).show()
+                            Snackbar.make(binding.root, text, Snackbar.LENGTH_LONG).apply {
+                                if (state.notice == SearchNotice.LOCATION_UNAVAILABLE) {
+                                    setAction(R.string.search_voice_open_settings) { locationPermission.openSettings() }
+                                }
+                            }.show()
                         }
                         previous = state
                     }
                 }
                 launch { viewModel.effects.collect(::handleEffect) }
                 launch {
-                    combine(viewModel.state, viewModel.map, ::Pair).collect { (state, map) -> renderMap(binding, state, map) }
+                    combine(viewModel.state, viewModel.map, mapNetwork(requireContext())) { state, map, offline ->
+                        Triple(state, map, offline)
+                    }.collect { (state, map, offline) ->
+                        mapOffline = offline
+                        renderMap(binding, state, map)
+                    }
                 }
                 launch { viewModel.voiceLevel.collect { renderVoiceLevel(controls, it) } }
                 launch {
-                    viewModel.refreshUsage()
+                    viewModel.refreshUsageOnResume()
                     var day = viewModel.today()
                     var wasLocked = viewModel.lockSeconds(viewModel.state.value.usage) > 0
                     while (true) {
@@ -304,8 +398,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         binding.filtersKeptRow.isVisible = state.filtersKept && state.criteria.hasFilters()
         renderHistory(binding, previous, state)
         renderRecent(binding, previous, state)
-        if (state.clarification != null) aiExpanded = true
-        binding.aiBody.isVisible = aiExpanded && !state.guest
+        if (state.guest) aiExpanded = false
+        if (state.clarification != null && state.clarification != previous?.clarification) aiExpanded = true
+        if (tabletAi != null && previous != null && previous.criteria != state.criteria &&
+            state.clarification == null) aiExpanded = false
+        renderAiPanel(binding)
         renderUsage(binding, state)
         // Lỗi ngày hiện trong khung AI, ngay trên câu hỏi chọn ngày; lỗi micro hiện dưới ô AI (renderVoice);
         // các thông báo khác giữ vị trí cũ.
@@ -315,14 +412,43 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         if (dateNotice) binding.aiDateNoticeText.setText(noticeText(SearchNotice.INVALID_DATE))
         binding.notice.isVisible = state.notice != null && !inAiPanel
         state.notice?.takeIf { !inAiPanel }?.let { binding.notice.setText(noticeText(it)) }
+        tabletAi?.notice(binding.notice.text.takeIf { binding.notice.isVisible })
         binding.clarify.isVisible = state.clarification != null
-        binding.clarifyChoices.isVisible = state.clarification != null
+        val offTopic = state.notice == SearchNotice.OFF_TOPIC
+        binding.clarifyChoices.isVisible = state.clarification != null || offTopic
 
-        if (previous?.clarification != state.clarification) {
+        if (previous?.clarification != state.clarification ||
+            (previous?.notice == SearchNotice.OFF_TOPIC) != offTopic) {
             binding.clarifyChoices.removeAllViews()
+            if (offTopic) {
+                for (id in listOf(R.string.search_ai_example_court, R.string.search_ai_example_policy)) {
+                    val example = getString(id)
+                    binding.clarifyChoices.addChoice(example) { viewModel.input(example) }
+                }
+            }
             state.clarification?.let { pending ->
-                viewModel.clarificationDates(pending).forEach { date ->
-                    binding.clarifyChoices.addChoice(dateLabel(date)) { viewModel.clarify(date) }
+                val periods = viewModel.availablePeriods(pending)
+                val dates = viewModel.clarificationDates(pending)
+                if (periods.isNotEmpty()) {
+                    periods.forEach { part ->
+                        val label = when (part) {
+                            "MORNING" -> R.string.search_ai_morning
+                            "AFTERNOON" -> R.string.search_ai_afternoon
+                            else -> R.string.search_ai_evening
+                        }
+                        binding.clarifyChoices.addChoice(getString(label)) { viewModel.clarify(dates.first(), part) }
+                    }
+                } else if ("SCHEMA_INVALID" !in pending.dropped) {
+                    dates.forEach { date ->
+                        val label = when {
+                            pending.filter?.dateChoices.orEmpty().isNotEmpty() -> dayWithWeekday(date)
+                            pending.filter?.start != null || pending.filter?.partOfDay != null -> dayWithWeekday(date)
+                            date == viewModel.today() -> getString(R.string.search_ai_tonight)
+                            date == viewModel.today().plusDays(1) -> getString(R.string.search_ai_tomorrow)
+                            else -> getString(R.string.search_ai_weekend)
+                        }
+                        binding.clarifyChoices.addChoice(label) { viewModel.clarify(date) }
+                    }
                 }
                 binding.clarifyChoices.addChoice(getString(R.string.search_ai_manual), viewModel::useManualClarification)
             }
@@ -480,7 +606,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     private fun showVoiceDenied() {
-        val root = view ?: return
+        val root = tabletAi?.root ?: view ?: return
         Snackbar.make(root, R.string.search_voice_denied, Snackbar.LENGTH_LONG)
             .setAction(R.string.search_voice_open_settings) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
@@ -642,17 +768,24 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
 
     private fun renderUsage(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
         val locked = viewModel.lockSeconds(state.usage)
-        binding.aiToggle.text = state.usage?.let { getString(R.string.search_ai_compact_usage, it.remaining, it.limit) }
-            ?: getString(R.string.search_ai_compact)
+        val exhausted = state.usage?.remaining == 0
+        binding.aiManualFilters.isVisible = !state.guest && (locked > 0 || exhausted)
+        binding.aiToggle.text = when {
+            state.guest -> getString(R.string.search_ai_login)
+            locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
+            state.usage != null -> getString(R.string.search_ai_compact_usage, state.usage.remaining, state.usage.limit)
+            else -> getString(R.string.search_ai_compact)
+        }
         binding.usage.isVisible = !state.guest && (state.usage != null || locked > 0)
         binding.usage.text = when {
             locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
+            state.usage?.remaining == 0 -> getString(R.string.search_ai_quota)
             state.usage != null -> getString(R.string.search_ai_usage, state.usage.remaining, state.usage.limit)
             else -> ""
         }
-        val input = state.aiInput.trim()
-        binding.aiSubmit.isEnabled = state.guest || (!state.aiBusy && locked == 0L && state.usage?.remaining != 0 &&
-            input.isNotEmpty() && input.codePointCount(0, input.length) <= 200)
+        val input = state.aiInput
+        binding.aiSubmit.isEnabled = state.guest || (!state.aiBusy && locked == 0L && !exhausted &&
+            input.isNotBlank() && input.codePointCount(0, input.length) <= 200)
         binding.aiSubmit.setText(when {
             state.guest -> R.string.search_ai_login
             state.aiBusy -> R.string.search_ai_loading
@@ -741,11 +874,28 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         val maxValue = ((original.priceMax ?: 200_000).coerceIn(0, 200_000) / 10_000 * 10_000).toFloat()
         sheet.priceRange.setValues(minOf(minValue, maxValue), maxOf(minValue, maxValue))
 
+        var previewJob: kotlinx.coroutines.Job? = null
+        fun preview() {
+            previewJob?.cancel()
+            sheet.apply.setText(R.string.search_show_results)
+            val values = sheet.priceRange.values
+            val draft = original.copy(
+                districtId = district, amenityIds = selectedAmenities.toSet(),
+                priceMin = if (priceChanged) values[0].toLong().takeIf { it > 0 } else original.priceMin,
+                priceMax = if (priceChanged) filterCeiling(values[1]) else original.priceMax,
+                window = selectedDay?.let { BookingSearchWindow(it, start, end) },
+            )
+            previewJob = viewLifecycleOwner.lifecycleScope.launch {
+                val count = viewModel.previewCount(draft)
+                if (count != null) sheet.apply.text = getString(R.string.search_preview_count, count)
+            }
+        }
         fun renderDistrict() {
             sheet.district.text = viewModel.state.value.districts.firstOrNull { it.id == district }?.name
                 ?: getString(R.string.search_filter_all_districts)
         }
         fun renderPrice() {
+            preview()
             val low = if (priceChanged) sheet.priceRange.values[0].toLong() else original.priceMin ?: 0L
             val high = if (priceChanged) sheet.priceRange.values[1].toLong().takeIf { it < 200_000 }
                 else original.priceMax
@@ -759,6 +909,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             sheet.windowError.isVisible = false
         }
         fun renderDays() {
+            preview()
             sheet.days.removeAllViews()
             val today = viewModel.today()
             val noDay = Chip(requireContext()).apply {
@@ -800,6 +951,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                 MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.search_filter_district_full)
                     .setSingleChoiceItems(names.toTypedArray(), districts.indexOfFirst { it.id == district } + 1) { picker, which ->
                         district = districts.getOrNull(which - 1)?.id
+                        preview()
                         sheet.district.text = districts.getOrNull(which - 1)?.name ?: names.first()
                         picker.dismiss()
                     }.show()
@@ -819,14 +971,15 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                             isChecked = amenity.id in selectedAmenities
                             setOnCheckedChangeListener { _, checked ->
                                 if (checked) selectedAmenities.add(amenity.id) else selectedAmenities.remove(amenity.id)
+                                preview()
                             }
                         })
                     }
                 }
             }
         }
-        sheet.start.setOnClickListener { chooseTime(start, false) { start = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
-        sheet.end.setOnClickListener { chooseTime(end, true) { end = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
+        sheet.start.setOnClickListener { chooseTime(start, false, selectedDay ?: viewModel.today().plusDays(1), start) { start = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
+        sheet.end.setOnClickListener { chooseTime(end, true, selectedDay ?: viewModel.today().plusDays(1), start) { end = it; if (selectedDay == null) selectedDay = viewModel.today().plusDays(1); renderTime(); renderDays() } }
         sheet.close.setOnClickListener { dialog.dismiss() }
         sheet.clear.setOnClickListener {
             selectedDay = null
@@ -841,10 +994,14 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         sheet.apply.setOnClickListener {
             val values = sheet.priceRange.values
             val min = if (priceChanged) values[0].toLong().takeIf { it > 0 } else original.priceMin
-            val max = if (priceChanged) values[1].toLong().takeIf { it < 200_000 } else original.priceMax
+            val max = if (priceChanged) filterCeiling(values[1]) else original.priceMax
             val window = selectedDay?.let { BookingSearchWindow(it, start, end) }
             if (viewModel.applyFilters(district, min, max, selectedAmenities.toSet(), window)) dialog.dismiss()
-            else sheet.windowError.isVisible = true
+            else {
+                sheet.windowError.setText(if (min != null && max != null && min > max)
+                    R.string.search_price_invalid else R.string.search_invalid_window)
+                sheet.windowError.isVisible = true
+            }
         }
         dialog.setOnShowListener {
             sheet.root.layoutParams = sheet.root.layoutParams.apply {
@@ -852,7 +1009,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             }
             BottomSheetBehavior.from(sheet.root.parent as View).state = BottomSheetBehavior.STATE_EXPANDED
         }
-        dialog.setOnDismissListener { catalogJob.cancel() }
+        dialog.setOnDismissListener { previewJob?.cancel(); catalogJob.cancel() }
         dialog.show()
     }
 
@@ -905,9 +1062,9 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         dialog.show()
     }
 
-    private fun chooseWindow(suggestedDate: LocalDate? = null) {
+    private fun chooseWindow(suggestedDate: LocalDate? = null, suggestion: BookingSearchWindow? = null) {
         val view = DialogCourtSearchWindowBinding.inflate(layoutInflater)
-        val current = viewModel.state.value.criteria.window
+        val current = suggestion ?: viewModel.state.value.criteria.window
         val today = viewModel.today()
         var day = suggestedDate?.takeIf { BookingWindow.isDateAllowed(it, today) } ?: current?.date ?: today.plusDays(1)
         var start = current?.start ?: TimeOfDay(18 * 60)
@@ -929,8 +1086,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                 datePicker.maxDate = today.plusDays(BookingWindow.ADVANCE_DAYS.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
             }.show()
         }
-        view.start.setOnClickListener { chooseTime(start, false) { start = it; render() } }
-        view.end.setOnClickListener { chooseTime(end, true) { end = it; render() } }
+        view.start.setOnClickListener { chooseTime(start, false, day, start) { start = it; render() } }
+        view.end.setOnClickListener { chooseTime(end, true, day, start) { end = it; render() } }
         val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.search_filter_window)
             .setView(view.root).setNegativeButton(R.string.common_cancel, null)
             .setPositiveButton(R.string.search_filter_apply, null).create()
@@ -943,8 +1100,12 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         dialog.show()
     }
 
-    private fun chooseTime(current: TimeOfDay, end: Boolean, selected: (TimeOfDay) -> Unit) {
-        val times = (0..(if (end) 48 else 47)).map { TimeOfDay(it * 30) }
+    private fun chooseTime(current: TimeOfDay, end: Boolean, day: LocalDate, start: TimeOfDay, selected: (TimeOfDay) -> Unit) {
+        val times = viewModel.timeChoices(day, start.takeIf { end })
+        if (times.isEmpty()) {
+            android.widget.Toast.makeText(requireContext(), R.string.search_invalid_window, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (end) getString(R.string.search_choose_end, current.format()) else getString(R.string.search_choose_start, current.format()))
             .setSingleChoiceItems(times.map(TimeOfDay::format).toTypedArray(), times.indexOf(current)) { dialog, which ->
@@ -969,28 +1130,24 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     private fun handleEffect(effect: CourtSearchEffect) {
+        if (effect == CourtSearchEffect.ManualFilters || effect is CourtSearchEffect.ChooseWindow ||
+            effect is CourtSearchEffect.DropIn || effect is CourtSearchEffect.RequestLocation) tabletAi?.close()
         when (effect) {
-            is CourtSearchEffect.ChooseWindow -> chooseWindow(effect.date)
+            CourtSearchEffect.ManualFilters -> showFilters()
+            is CourtSearchEffect.ChooseWindow -> chooseWindow(effect.date, effect.suggestion)
             is CourtSearchEffect.DropIn -> findNavController().navigate(effect.link)
             is CourtSearchEffect.Policy -> showPolicy(effect.topic)
             is CourtSearchEffect.Sources -> showSources(effect)
             is CourtSearchEffect.Explanation -> showExplanation(effect)
-            is CourtSearchEffect.RequestLocation -> MaterialAlertDialogBuilder(requireContext())
-                .setTitle(when (effect.reason) {
-                    LocationReason.SORT -> R.string.search_location_title
-                    LocationReason.MAP -> R.string.map_my_location
-                    LocationReason.NEARBY -> R.string.nearby_title
-                })
-                .setMessage(when (effect.reason) {
-                    LocationReason.SORT -> R.string.search_location_rationale
-                    LocationReason.MAP -> R.string.map_location_rationale
-                    LocationReason.NEARBY -> R.string.nearby_location_rationale
-                })
-                .setNegativeButton(R.string.common_cancel, null)
-                .setPositiveButton(android.R.string.ok) { _, _ ->
-                    locationReason = effect.reason
-                    locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                }.show()
+            is CourtSearchEffect.RequestLocation -> {
+                locationReason = effect.reason
+                val (title, body) = when (effect.reason) {
+                    LocationReason.SORT -> R.string.search_location_title to R.string.search_location_rationale
+                    LocationReason.MAP -> R.string.map_my_location to R.string.map_location_rationale
+                    LocationReason.NEARBY -> R.string.nearby_title to R.string.nearby_location_rationale
+                }
+                locationPermission.request(permissionStore, title, body)
+            }
         }
     }
 
@@ -1046,19 +1203,28 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     private fun showPolicy(topic: String?) {
-        val policies = listOf(
+        val policies = aiPolicies()
+        val policy = policies.firstOrNull { it.first == topic }?.second
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+        if (policy == null) dialog.setTitle(R.string.search_ai_policy)
+            .setItems(policies.map { getString(it.second.first) }.toTypedArray()) { _, which -> showPolicy(policies[which].first) }
+        else {
+            dialog.setTitle(policy.first).setMessage(policy.second).setPositiveButton(android.R.string.ok, null)
+            val terms = Uri.parse("smashnow://legal/TERMS")
+            val nav = findNavController()
+            if (nav.graph.hasDeepLink(terms)) {
+                dialog.setNeutralButton(R.string.search_ai_terms) { _, _ -> nav.navigate(terms) }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun aiPolicies() = listOf(
             "CANCELLATION" to (R.string.search_ai_policy_cancellation to R.string.search_ai_cancellation_body),
             "DEPOSIT" to (R.string.search_ai_policy_deposit to R.string.search_ai_deposit_body),
             "VOUCHER" to (R.string.search_ai_policy_voucher to R.string.search_ai_voucher_body),
             "PAYMENT" to (R.string.search_ai_policy_payment to R.string.search_ai_payment_body),
         )
-        val policy = policies.firstOrNull { it.first == topic }?.second
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-        if (policy == null) dialog.setTitle(R.string.search_ai_policy)
-            .setItems(policies.map { getString(it.second.first) }.toTypedArray()) { _, which -> showPolicy(policies[which].first) }
-        else dialog.setTitle(policy.first).setMessage(policy.second).setPositiveButton(android.R.string.ok, null)
-        dialog.show()
-    }
 
     /**
      * Máy tính bảng (spec 021 FR-023): danh sách luôn hiện, chiếm 40% khi có bản đồ và cả màn khi bản đồ lỗi; thẻ của
@@ -1074,6 +1240,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                 binding.results.layoutParams = params
             }
         }
+        val grid = binding.results.layoutManager as? androidx.recyclerview.widget.GridLayoutManager
+        grid?.spanCount = if (map.visible) 1 else resources.getInteger(R.integer.search_grid_span)
         val adapter = venueCards ?: return
         val selected = if (map.visible) map.selectedId else null
         adapter.selectedId = selected
@@ -1094,6 +1262,45 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     private fun onVenueCard(venue: HomeVenue) {
         if (twoPane && viewModel.map.value.visible && venue.position != null) viewModel.selectFromList(venue.id)
         else openVenue(venue)
+    }
+
+    private fun watchFavorite(
+        venue: HomeVenue,
+        button: com.example.booking_app.feature.review.ui.favorite.FavoriteToggleButton,
+    ) = viewLifecycleOwner.lifecycleScope.launch {
+        button.isVisible = true
+        button.isEnabled = false
+        button.setBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
+            button, com.google.android.material.R.attr.colorSurface))
+        viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            searchSession.sessionState.collectLatest { state ->
+                val uid = (state as? com.example.booking_app.core.session.SessionState.SignedIn)?.uid
+                button.isFavorite = false
+                button.isEnabled = false
+                button.setOnClickListener(null)
+                if (uid == null) {
+                    button.isEnabled = state is com.example.booking_app.core.session.SessionState.SignedOut
+                    button.setOnClickListener { authNavigator.openLogin(findNavController()) }
+                } else {
+                    favorites.observeIsFavorite(venue.id).catch { button.isEnabled = false }.collect { selected ->
+                        button.isFavorite = selected
+                        button.isEnabled = true
+                        button.contentDescription = "${button.contentDescription} · ${venue.name}"
+                        button.setOnClickListener {
+                            if (searchSession.currentUid() != uid) return@setOnClickListener
+                            val summary = com.example.booking_app.core.model.VenueSummary(
+                                venue.id, venue.name, venue.photoPath, venue.address)
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                if (favorites.setFavorite(summary, !selected).isFailure && isAdded) {
+                                    android.widget.Toast.makeText(requireContext(), R.string.favorite_sync_failed,
+                                        android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun openVenue(venue: HomeVenue) {
@@ -1162,6 +1369,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         binding.header.root.isVisible = !(map.visible && compactLandscape)
         if (twoPane) renderListPane(binding, map) else binding.results.isVisible = !map.visible
         if (!map.visible) {
+            if (state.criteria.districtId != fittedDistrict) fittedDistrict = null
             mapController?.setVisible(false)
             return
         }
@@ -1172,6 +1380,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                 it.restore(map.viewport)
             }
         controller.setVisible(true)
+        if (mapOffline) controller.checkOfflineTiles()
+        val district = state.criteria.districtId
+        if (district == null) fittedDistrict = null
+        else if (district != fittedDistrict && state.complete && !map.moved && map.selectedId == null &&
+            controller.fitDistrict(state.venues)) fittedDistrict = district
         map.focus?.takeIf { it.id != lastFocusId }?.let {
             lastFocusId = it.id
             controller.focus(it.center, it.zoom)
@@ -1180,8 +1393,13 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         val visible = viewport?.let { CourtMap.visible(state.venues, it) }
         val shown = visible?.venues.orEmpty()
         controller.showMyLocation(map.myLocation)
-        controller.render(shown, map.selectedId)
-        renderMapCards(binding, shown, map)
+        controller.render(shown.map { venue ->
+            val here = map.myLocation
+            if (here == null) venue else venue.copy(distanceMeters = CourtMap.meters(here, venue.position!!))
+        }, map.selectedId)
+        controller.reportResults(shown, state.complete && !state.failed && viewport != null, state.searchStartedAt)
+        val cardVenues = map.cardViewport?.let { CourtMap.visible(state.venues, it).venues } ?: shown
+        renderMapCards(binding, cardVenues, map)
         renderMapStatus(binding, state, visible)
         // Chỉ có ích khi đang lọc theo quận: kết quả không lọc quận đã gồm mọi sân khớp bộ lọc (FR-005).
         binding.map.searchArea.isVisible = map.moved && state.criteria.districtId != null
@@ -1204,12 +1422,22 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             MapStatus.RESULTS_CAPPED -> R.string.search_result_capped
             MapStatus.VIEW_CAPPED -> R.string.map_capped
             MapStatus.EMPTY -> R.string.map_empty
-            null -> null
+            null -> when {
+                mapOffline -> R.string.map_offline
+                state.nearbyStatus == NearbyStatus.NEED_LOCATION && viewModel.map.value.viewport?.let {
+                    kotlin.math.abs(it.zoom - CourtMap.DEFAULT_ZOOM) < 0.05 &&
+                        CourtMap.meters(it.center, CourtMap.DEFAULT_CENTER) < 100
+                } == true -> R.string.map_no_location
+                else -> null
+            }
         }
         binding.map.mapStatus.isVisible = text != null
         text?.let(binding.map.mapStatusText::setText)
         binding.map.mapLoading.isVisible = loading && !state.failed
         binding.map.mapRetry.isVisible = state.failed
+        binding.map.mapEmptyActions.root.isVisible = text == R.string.map_empty
+        binding.map.mapEmptyActions.mapClear.isVisible = state.criteria.hasFilters()
+        binding.map.mapEmptyActions.mapZoomOut.isEnabled = (viewModel.map.value.viewport?.zoom ?: 10.0) > 10.0
     }
 
     /**
@@ -1217,7 +1445,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
      * 5 km (FR-016); không có sân thì "Tìm rộng hơn" / "Tìm theo quận"; chưa có vị trí thì mời bật (FR-018).
      */
     private fun renderNearby(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
-        val show = !state.criteria.hasFilters() && state.criteria.keyword.isBlank()
+        val show = !browsingHistory && !state.criteria.hasFilters() && state.criteria.keyword.isBlank()
         binding.nearbySection.isVisible = show
         if (!show) return
         val here = state.nearbyLocation
@@ -1245,7 +1473,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             binding.nearbyAction.setText(text)
             binding.nearbyAction.setOnClickListener { onClick() }
         }
-        binding.nearbySecondary.isVisible = state.nearbyStatus == NearbyStatus.READY && message != null
+        binding.nearbySecondary.isVisible = state.nearbyStatus == NearbyStatus.NEED_LOCATION ||
+            (state.nearbyStatus == NearbyStatus.READY && message != null)
     }
 
     /** Thẻ tóm tắt (FR-007, FR-008): thứ tự theo sân được chạm, cuộn tới sân đang chọn; ẩn khi bỏ chọn (FR-010). */
@@ -1290,6 +1519,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     ).count { it }
 
     private fun noticeText(notice: SearchNotice): Int = when (notice) {
+        SearchNotice.MAP_TOO_WIDE -> R.string.map_zoom_in
         SearchNotice.MAP_DISTRICT_DROPPED -> R.string.map_district_dropped
         SearchNotice.AI_ERROR -> R.string.search_ai_unavailable
         SearchNotice.QUOTA -> R.string.search_ai_quota
@@ -1312,3 +1542,46 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
     }
 }
+
+internal fun filterCeiling(value: Float): Long? = value.toLong().takeIf { it < 200_000 }
+
+
+/** Observe connectivity only while the search view is started. Do not drop existing markers on disconnect. */
+private fun mapNetwork(context: Context) = callbackFlow {
+    val manager = context.getSystemService(ConnectivityManager::class.java)
+    if (manager == null) {
+        trySend(false)
+        close()
+        return@callbackFlow
+    }
+    val initial = manager.activeNetwork
+    trySend(initial == null)
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        private var current = initial
+
+        override fun onAvailable(network: Network) {
+            current = network
+            trySend(false)
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (network == current) trySend(!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+        }
+
+        override fun onLost(network: Network) {
+            // activeNetwork can still refer to the lost network during this callback.
+            if (current == network) {
+                current = null
+                trySend(true)
+            }
+        }
+    }
+    try {
+        manager.registerDefaultNetworkCallback(callback)
+    } catch (_: RuntimeException) {
+        // Android limits the number of concurrent callbacks. Keep the last observed state.
+        close()
+        return@callbackFlow
+    }
+    awaitClose { manager.unregisterNetworkCallback(callback) }
+}.distinctUntilChanged()

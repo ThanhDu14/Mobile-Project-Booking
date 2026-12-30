@@ -26,7 +26,9 @@ export interface AnonymizeResult {
 const BATCH = 400;
 
 async function commitChunks(deps: GroupDeps, writes: Write[]): Promise<void> {
-  for (let i = 0; i < writes.length; i += BATCH) await deps.firestore.commit(writes.slice(i, i + BATCH));
+  for (let i = 0; i < writes.length; i += BATCH) {
+    await deps.firestore.commit(writes.slice(i, i + BATCH));
+  }
 }
 
 /** `groups/{groupId}/...` → `groupId`. */
@@ -34,7 +36,11 @@ const groupIdOf = (path: string) => path.split("/")[1];
 
 /** (1) Bài của `uid` ở mọi nhóm: `authorSnapshot = null`, `authorDeleted = true` (bài đã ẩn danh thì bỏ qua). */
 async function anonymizePosts(deps: GroupDeps, uid: string): Promise<void> {
-  const posts = await deps.firestore.query("posts", [{ field: "authorId", op: "EQUAL", value: uid }], {
+  const posts = await deps.firestore.query("posts", [{
+    field: "authorId",
+    op: "EQUAL",
+    value: uid,
+  }], {
     allDescendants: true,
   });
   await commitChunks(
@@ -47,7 +53,11 @@ async function anonymizePosts(deps: GroupDeps, uid: string): Promise<void> {
 
 /** (2) Xóa `joinRequests/{uid}` đang chờ ở mọi nhóm và giảm `pendingRequestCount` (nhóm không còn thì chỉ xóa yêu cầu). */
 async function dropJoinRequests(deps: GroupDeps, uid: string): Promise<void> {
-  const requests = await deps.firestore.query("joinRequests", [{ field: "userId", op: "EQUAL", value: uid }], {
+  const requests = await deps.firestore.query("joinRequests", [{
+    field: "userId",
+    op: "EQUAL",
+    value: uid,
+  }], {
     allDescendants: true,
   });
   for (const groupId of new Set(requests.map((r) => groupIdOf(r.path)))) {
@@ -57,7 +67,10 @@ async function dropJoinRequests(deps: GroupDeps, uid: string): Promise<void> {
       writes.push(deleteWrite(joinRequestPath(groupId, uid)));
       if (group && group.status !== "DELETED") {
         writes.push(updateWrite(groupPath(groupId), {
-          pendingRequestCount: Math.max(0, asNumber(group.pendingRequestCount) - 1),
+          pendingRequestCount: Math.max(
+            0,
+            asNumber(group.pendingRequestCount) - 1,
+          ),
           updatedAt: deps.now(),
         }));
       }
@@ -68,7 +81,11 @@ async function dropJoinRequests(deps: GroupDeps, uid: string): Promise<void> {
 type Outcome = "skipped" | "left" | "transferred" | "deleted" | "purge";
 
 /** (3) Rời một nhóm; chủ nhóm thì chuyển quyền (ADMIN rồi MEMBER có `joinedAt` sớm nhất) hoặc đánh dấu xóa nhóm. */
-async function leaveOrTransfer(deps: GroupDeps, groupId: string, uid: string): Promise<Outcome> {
+async function leaveOrTransfer(
+  deps: GroupDeps,
+  groupId: string,
+  uid: string,
+): Promise<Outcome> {
   return await inGroupTx<Outcome>(deps, groupId, async (tx, writes) => {
     const raw = await tx.get(groupPath(groupId));
     if (!raw) return "skipped";
@@ -86,17 +103,30 @@ async function leaveOrTransfer(deps: GroupDeps, groupId: string, uid: string): P
     }
 
     // Chọn người nhận quyền trong lúc đọc, sắp xếp ở server để không cần composite index (role + joinedAt).
-    const others = (await tx.query("members", [], { parent: groupPath(groupId) })).filter((m) => m.id !== uid);
-    const at = (m: { data: Record<string, unknown> }) => asDate(m.data.joinedAt)?.getTime() ?? Infinity;
+    const others =
+      (await tx.query("members", [], { parent: groupPath(groupId) })).filter((
+        m,
+      ) => m.id !== uid);
+    const at = (m: { data: Record<string, unknown> }) =>
+      asDate(m.data.joinedAt)?.getTime() ?? Infinity;
     const earliest = (r: GroupRole) =>
-      others.filter((m) => m.data.role === r).sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id))[0];
+      others.filter((m) => m.data.role === r).sort((a, b) =>
+        at(a) - at(b) || a.id.localeCompare(b.id)
+      )[0];
     const heir = earliest("ADMIN") ?? earliest("MEMBER");
     if (!heir) {
       await markGroupDeleted(tx, writes, deps, groupId);
       return "deleted";
     }
-    writes.push(updateWrite(memberPath(groupId, heir.id), { role: "OWNER", updatedAt: deps.now() }));
-    await applyLeave(tx, writes, deps, groupId, group, uid, { ownerId: heir.id });
+    writes.push(
+      updateWrite(memberPath(groupId, heir.id), {
+        role: "OWNER",
+        updatedAt: deps.now(),
+      }),
+    );
+    await applyLeave(tx, writes, deps, groupId, group, uid, {
+      ownerId: heir.id,
+    });
     return "transferred";
   });
 }
@@ -112,7 +142,11 @@ export async function anonymizeCommunityGroups(
   await anonymizePosts(deps, uid);
   await dropJoinRequests(deps, uid);
 
-  const memberships = await deps.firestore.query("members", [{ field: "userId", op: "EQUAL", value: uid }], {
+  const memberships = await deps.firestore.query("members", [{
+    field: "userId",
+    op: "EQUAL",
+    value: uid,
+  }], {
     allDescendants: true,
   });
   const result: AnonymizeResult = { transferredGroups: [], deletedGroups: [] };

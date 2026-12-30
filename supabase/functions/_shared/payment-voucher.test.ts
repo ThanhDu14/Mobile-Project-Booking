@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assertEquals } from "./asserts.ts";
 import type { Write } from "./firestore.ts";
 import {
   checkVoucher,
@@ -17,19 +17,27 @@ Deno.env.set("FIREBASE_PROJECT_ID", "demo-smashnow");
 const NOW = new Date("2026-11-16T10:00:00Z");
 
 function fakeTx(docs: Record<string, Record<string, unknown>>) {
-  return { get: async (path: string) => docs[path] ?? null };
+  return { get: (path: string) => Promise.resolve(docs[path] ?? null) };
 }
 
-const pathOf = (w: Write) => (w.update?.name ?? w.delete ?? "").split("/documents/")[1];
+const pathOf = (w: Write) =>
+  (w.update?.name ?? w.delete ?? "").split("/documents/")[1];
 const increments = (w: Write) =>
   Object.fromEntries(
     (w.updateTransforms ?? [])
-      .filter((t): t is { fieldPath: string; increment: { integerValue: string } } => "increment" in t)
+      .filter((
+        t,
+      ): t is { fieldPath: string; increment: { integerValue: string } } =>
+        "increment" in t
+      )
       .map((t) => [t.fieldPath, Number(t.increment.integerValue)]),
   );
 const serverTimes = (w: Write) =>
-  (w.updateTransforms ?? []).filter((t) => "setToServerValue" in t).map((t) => t.fieldPath).sort();
-const stringField = (w: Write, key: string) => (w.update?.fields[key] as { stringValue?: string } | undefined)?.stringValue;
+  (w.updateTransforms ?? []).filter((t) => "setToServerValue" in t).map((t) =>
+    t.fieldPath
+  ).sort();
+const stringField = (w: Write, key: string) =>
+  (w.update?.fields[key] as { stringValue?: string } | undefined)?.stringValue;
 
 function voucherDoc(overrides: Record<string, unknown> = {}) {
   return {
@@ -81,7 +89,13 @@ Deno.test("payment-voucher: loadVoucher ưu tiên voucher cơ sở khi trùng m�
 });
 
 Deno.test("payment-voucher: loadVoucher rơi về systemVouchers và chuẩn hóa mã chữ thường", async () => {
-  const tx = fakeTx({ "systemVouchers/HE2026": voucherDoc({ code: "HE2026", type: "FIXED", value: 20000 }) });
+  const tx = fakeTx({
+    "systemVouchers/HE2026": voucherDoc({
+      code: "HE2026",
+      type: "FIXED",
+      value: 20000,
+    }),
+  });
   const v = await loadVoucher(tx, "v1", " he2026 ");
   assertEquals(v?.scope, "SYSTEM");
   assertEquals(v?.code, "HE2026");
@@ -115,7 +129,10 @@ Deno.test("payment-voucher: loadUserUsageCount và loadRedemption đọc dưới
   const v = loaded();
   const tx = fakeTx({
     "venues/v1/vouchers/GIAM20/userUsage/u1": { count: 2 },
-    "venues/v1/vouchers/GIAM20/redemptions/b1": { userId: "u1", status: "RESERVED" },
+    "venues/v1/vouchers/GIAM20/redemptions/b1": {
+      userId: "u1",
+      status: "RESERVED",
+    },
   });
   assertEquals(await loadUserUsageCount(tx, v, "u1"), 2);
   assertEquals(await loadUserUsageCount(tx, v, "u2"), 0);
@@ -130,29 +147,62 @@ Deno.test("payment-voucher: checkVoucher hợp lệ", () => {
 });
 
 Deno.test("payment-voucher: checkVoucher trả đúng lý do từ chối", () => {
-  assertEquals(checkVoucher(null, 0, 200000, NOW), { ok: false, reason: "NOT_FOUND" });
-  assertEquals(checkVoucher(loaded({ isActive: false }), 0, 200000, NOW), { ok: false, reason: "EXPIRED" });
+  assertEquals(checkVoucher(null, 0, 200000, NOW), {
+    ok: false,
+    reason: "NOT_FOUND",
+  });
+  assertEquals(checkVoucher(loaded({ isActive: false }), 0, 200000, NOW), {
+    ok: false,
+    reason: "EXPIRED",
+  });
   assertEquals(
-    checkVoucher(loaded({ validToMs: Date.parse("2026-11-15T00:00:00Z") }), 0, 200000, NOW),
+    checkVoucher(
+      loaded({ validToMs: Date.parse("2026-11-15T00:00:00Z") }),
+      0,
+      200000,
+      NOW,
+    ),
     { ok: false, reason: "EXPIRED" },
   );
   assertEquals(
-    checkVoucher(loaded({ validFromMs: Date.parse("2026-11-17T00:00:00Z") }), 0, 200000, NOW),
+    checkVoucher(
+      loaded({ validFromMs: Date.parse("2026-11-17T00:00:00Z") }),
+      0,
+      200000,
+      NOW,
+    ),
     { ok: false, reason: "EXPIRED" },
   );
   assertEquals(
     checkVoucher(loaded({ minOrderTotal: 300000 }), 0, 200000, NOW),
     { ok: false, reason: "MIN_ORDER", minOrderTotal: 300000 },
   );
-  assertEquals(checkVoucher(loaded({ usedCount: 10 }), 0, 200000, NOW), { ok: false, reason: "OUT_OF_USES" });
-  assertEquals(checkVoucher(loaded({ perUserLimit: 1 }), 1, 200000, NOW), { ok: false, reason: "PER_USER_LIMIT" });
+  assertEquals(checkVoucher(loaded({ usedCount: 10 }), 0, 200000, NOW), {
+    ok: false,
+    reason: "OUT_OF_USES",
+  });
+  assertEquals(checkVoucher(loaded({ perUserLimit: 1 }), 1, 200000, NOW), {
+    ok: false,
+    reason: "PER_USER_LIMIT",
+  });
 });
 
 Deno.test("payment-voucher: checkVoucher biên: đúng bằng đơn tối thiểu và đúng giờ hết hạn vẫn hợp lệ", () => {
-  assertEquals(checkVoucher(loaded({ minOrderTotal: 200000 }), 0, 200000, NOW), { ok: true });
-  assertEquals(checkVoucher(loaded({ validToMs: NOW.getTime() }), 0, 200000, NOW), { ok: true });
   assertEquals(
-    checkVoucher(loaded({ usageLimit: null, perUserLimit: null, usedCount: 999 }), 99, 200000, NOW),
+    checkVoucher(loaded({ minOrderTotal: 200000 }), 0, 200000, NOW),
+    { ok: true },
+  );
+  assertEquals(
+    checkVoucher(loaded({ validToMs: NOW.getTime() }), 0, 200000, NOW),
+    { ok: true },
+  );
+  assertEquals(
+    checkVoucher(
+      loaded({ usageLimit: null, perUserLimit: null, usedCount: 999 }),
+      99,
+      200000,
+      NOW,
+    ),
     { ok: true },
   );
 });
@@ -178,7 +228,8 @@ Deno.test("payment-voucher: reserveWrites tăng usedCount, userUsage.count và t
 });
 
 Deno.test("payment-voucher: reserveWrites với status USED dùng cho đơn chốt ngay (tại sân)", () => {
-  const redemption = reserveWrites(loaded({ scope: "SYSTEM" }), "u1", "b1", "USED")[2];
+  const redemption =
+    reserveWrites(loaded({ scope: "SYSTEM" }), "u1", "b1", "USED")[2];
   assertEquals(pathOf(redemption), "systemVouchers/GIAM20/redemptions/b1");
   assertEquals(stringField(redemption, "status"), "USED");
   assertEquals(serverTimes(redemption), ["reservedAt", "usedAt"]);
@@ -214,6 +265,12 @@ Deno.test("payment-voucher: releaseWrites giảm hai bộ đếm và xóa redemp
 
 Deno.test("payment-voucher: release/commit nhận VoucherRef (scope, venueId, code) đọc từ đơn", () => {
   const ref = { scope: "SYSTEM" as const, venueId: "v9", code: "HE2026" };
-  assertEquals(pathOf(releaseWrites(ref, "g1", { userId: "u2", status: "RESERVED" })[1]), "systemVouchers/HE2026/userUsage/u2");
-  assertEquals(pathOf(commitWrites(ref, "g1", { userId: "u2", status: "RESERVED" })[0]), "systemVouchers/HE2026/redemptions/g1");
+  assertEquals(
+    pathOf(releaseWrites(ref, "g1", { userId: "u2", status: "RESERVED" })[1]),
+    "systemVouchers/HE2026/userUsage/u2",
+  );
+  assertEquals(
+    pathOf(commitWrites(ref, "g1", { userId: "u2", status: "RESERVED" })[0]),
+    "systemVouchers/HE2026/redemptions/g1",
+  );
 });

@@ -239,3 +239,18 @@ Deno.test("checkin-booking: ended booking and blocked current owner cannot mutat
     assertEquals(response.status,blocked?403:400);await response.body?.cancel();assertEquals(commits.length,0);
   }
 });
+
+Deno.test("checkin: transfer deposit requires explicit confirmation of the unpaid balance", async () => {
+  const store = seed();
+  Object.assign(store["bookings/booking-1"], {
+    paymentMethod: "TRANSFER_DEPOSIT", paymentStatus: "DEPOSITED", depositAmount: 30000, paidAmount: 30000,
+  });
+  const { firestore, commits } = fakeFirestore(store);
+  for (const confirmPayment of [false, true]) {
+    const response = await handleCheckinBooking(checkinAs("owner-a", { bookingId: "booking-1", confirmPayment }), { firestore });
+    assertEquals(response.status, 200);
+    const result = await response.json();
+    assertEquals([result.requiresPaymentConfirmation, result.remainingAmount, commits.length],
+      confirmPayment ? [false, 0, 1] : [true, 70000, 0]);
+  }
+});

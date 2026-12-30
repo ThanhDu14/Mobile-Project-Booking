@@ -8,7 +8,9 @@ const CODE_SUFFIX_LENGTH = 8;
 /** Lệch giờ tối đa giữa `X-SePay-Timestamp` và giờ server (chống replay, theo mẫu của SePay). */
 export const MAX_CLOCK_SKEW_SECONDS = 300;
 
-export function generatePaymentCode(random: (n: number) => Uint8Array = randomBytes): string {
+export function generatePaymentCode(
+  random: (n: number) => Uint8Array = randomBytes,
+): string {
   const bytes = random(CODE_SUFFIX_LENGTH);
   let suffix = "";
   for (const b of bytes) suffix += CODE_ALPHABET[b % CODE_ALPHABET.length];
@@ -20,10 +22,14 @@ function randomBytes(n: number): Uint8Array {
 }
 
 function toHex(buffer: ArrayBuffer): string {
-  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+export async function hmacSha256Hex(
+  secret: string,
+  message: string,
+): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -31,7 +37,9 @@ export async function hmacSha256Hex(secret: string, message: string): Promise<st
     false,
     ["sign"],
   );
-  return toHex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return toHex(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)),
+  );
 }
 
 function constantTimeEquals(a: string, b: string): boolean {
@@ -57,9 +65,14 @@ export async function verifySepaySignature(
   if (!signatureHeader || !timestampHeader) return "MISSING";
   const timestamp = Number(timestampHeader);
   if (!Number.isInteger(timestamp)) return "INVALID";
-  if (Math.abs(nowSeconds - timestamp) > MAX_CLOCK_SKEW_SECONDS) return "EXPIRED";
-  const expected = "sha256=" + await hmacSha256Hex(secret, `${timestampHeader}.${rawBody}`);
-  return constantTimeEquals(expected, signatureHeader.trim().toLowerCase()) ? "OK" : "INVALID";
+  if (Math.abs(nowSeconds - timestamp) > MAX_CLOCK_SKEW_SECONDS) {
+    return "EXPIRED";
+  }
+  const expected = "sha256=" +
+    await hmacSha256Hex(secret, `${timestampHeader}.${rawBody}`);
+  return constantTimeEquals(expected, signatureHeader.trim().toLowerCase())
+    ? "OK"
+    : "INVALID";
 }
 
 /** Các trường của payload webhook SePay mà thanh toán cần. */
@@ -81,21 +94,30 @@ export function parseSepayTransaction(body: unknown): SepayTransaction | null {
   const amount = Number(b.transferAmount);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
-  const transferType = b.transferType === "out" ? "out" : b.transferType === "in" ? "in" : null;
+  const transferType = b.transferType === "out"
+    ? "out"
+    : b.transferType === "in"
+    ? "in"
+    : null;
   if (!transferType) return null;
   const content = typeof b.content === "string" ? b.content : "";
   return {
     id,
     transferType,
     transferAmount: amount,
-    code: normalizeCode(typeof b.code === "string" ? b.code : null) ?? findCodeInContent(content),
+    code: normalizeCode(typeof b.code === "string" ? b.code : null) ??
+      findCodeInContent(content),
     content,
     referenceCode: typeof b.referenceCode === "string" ? b.referenceCode : "",
-    transactionDate: typeof b.transactionDate === "string" ? b.transactionDate : "",
+    transactionDate: typeof b.transactionDate === "string"
+      ? b.transactionDate
+      : "",
   };
 }
 
-const CODE_PATTERN = new RegExp(`${PAYMENT_CODE_PREFIX}[${CODE_ALPHABET}]{${CODE_SUFFIX_LENGTH}}`);
+const CODE_PATTERN = new RegExp(
+  `${PAYMENT_CODE_PREFIX}[${CODE_ALPHABET}]{${CODE_SUFFIX_LENGTH}}`,
+);
 
 function normalizeCode(code: string | null): string | null {
   if (!code) return null;
@@ -112,7 +134,17 @@ export function findCodeInContent(content: string): string | null {
  * Ảnh VietQR do SePay sinh, trỏ tới `venues.payoutAccount` của chủ sân. Trong sandbox chỉ để hiển thị,
  * tiền đi bằng "Mô phỏng giao dịch". `bankBin` là mã BIN NAPAS 6 số.
  */
-export function vietQrUrl(bankBin: string, accountNumber: string, amount: number, code: string): string {
-  const params = new URLSearchParams({ acc: accountNumber, bank: bankBin, amount: String(amount), des: code });
+export function vietQrUrl(
+  bankBin: string,
+  accountNumber: string,
+  amount: number,
+  code: string,
+): string {
+  const params = new URLSearchParams({
+    acc: accountNumber,
+    bank: bankBin,
+    amount: String(amount),
+    des: code,
+  });
   return `https://qr.sepay.vn/img?${params}`;
 }

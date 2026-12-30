@@ -14,6 +14,7 @@ import com.example.booking_app.feature.payment.domain.model.PaymentReceipt
 import com.example.booking_app.feature.payment.domain.model.TransferInstruction
 import com.example.booking_app.feature.payment.domain.model.Voucher
 import com.example.booking_app.feature.payment.domain.model.VoucherCheck
+import com.example.booking_app.feature.payment.domain.model.VoucherScope
 import com.example.booking_app.feature.payment.domain.repository.VenuePayoutRepository
 import com.example.booking_app.feature.payment.domain.repository.VoucherRepository
 import com.example.booking_app.feature.payment.domain.usecase.ConfirmAtVenueUseCase
@@ -72,7 +73,7 @@ class PaymentViewModel @Inject constructor(
         ?: savedStateHandle.get<String>(REQUEST_ID_KEY)
         ?: UUID.randomUUID().toString().also { savedStateHandle[REQUEST_ID_KEY] = it }
 
-    private val _uiState = MutableStateFlow(initialState())
+    private val _uiState = MutableStateFlow(initialState(savedStateHandle))
     val uiState: StateFlow<PaymentUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<PaymentEffect>(Channel.BUFFERED)
@@ -102,10 +103,20 @@ class PaymentViewModel @Inject constructor(
         args?.let { loadPayout(it.venueId) }
     }
 
-    private fun initialState(): PaymentUiState {
+    private fun initialState(savedStateHandle: SavedStateHandle): PaymentUiState {
         val args = args ?: return PaymentUiState(loading = false, error = messages.missingOrder())
+        val resumed = savedStateHandle.get<String>(RESUME_METHOD)?.let { PaymentOption.valueOf(it) }
+        val heldVoucher = savedStateHandle.get<String>(RESUME_CODE)?.let { code ->
+            AppliedVoucher(
+                code,
+                VoucherScope.valueOf(requireNotNull(savedStateHandle.get<String>(RESUME_SCOPE))),
+                requireNotNull(savedStateHandle.get<Long>(RESUME_DISCOUNT))
+            )
+        }
         return PaymentUiState(
             loading = false,
+            selected = resumed ?: PaymentOption.AT_VENUE,
+            voucher = heldVoucher,
             summary = OrderSummary(
                 venueId = args.venueId,
                 venueName = args.venueName,
@@ -116,7 +127,7 @@ class PaymentViewModel @Inject constructor(
                 items = OrderItems.from(args),
                 holdExpiresAtMillis = args.holdExpiresAtMillis,
             ),
-            breakdown = PaymentCalculator.breakdown(args.subtotalAmount, discount = 0L),
+            breakdown = PaymentCalculator.breakdown(args.subtotalAmount, discount = heldVoucher?.discount ?: 0L),
         )
     }
 
@@ -243,7 +254,12 @@ class PaymentViewModel @Inject constructor(
             } else {
                 val result = startTransfer(request, option)
                 val instruction = result.getOrNull()
-                if (instruction != null) {
+                if (instruction != null && args.isRecurring &&
+                    (instruction.bookingId != requestId || instruction.amountDue != breakdown.amountDue(option))
+                ) {
+                    _uiState.update { it.copy(submitting = false) }
+                    _effects.send(PaymentEffect.ShowMessage("Mã chuyển khoản không khớp với nhóm hoặc số tiền đã chọn. Hãy mở lại từ Lịch đặt."))
+                } else if (instruction != null) {
                     _uiState.update { it.copy(submitting = false) }
                     _effects.send(PaymentEffect.OpenTransfer(instruction, args.isRecurring))
                 } else {
@@ -299,6 +315,10 @@ class PaymentViewModel @Inject constructor(
     companion object {
         /** Tên argument trong `nav_payment.xml`. */
         const val ARG_KEY = "args"
+        internal const val RESUME_METHOD = "resumeMethod"
+        internal const val RESUME_CODE = "resumeVoucherCode"
+        internal const val RESUME_SCOPE = "resumeVoucherScope"
+        internal const val RESUME_DISCOUNT = "resumeDiscount"
         private const val REQUEST_ID_KEY = "payment_request_id"
     }
 }

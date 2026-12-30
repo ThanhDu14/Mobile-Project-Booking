@@ -35,7 +35,7 @@
     <string name="my_bookings_060_cancel_success_title">Hủy đơn thành công</string>
     <string name="my_bookings_060_cancel_success_message">Đơn đặt sân đã được hủy.</string>
     <string name="my_bookings_060_cancel_success_refund">Đơn đặt sân đã được hủy. Chủ sân sẽ hoàn %1$s cho bạn bằng chuyển khoản.</string>
-    <string name="my_bookings_060_refund_amount">Bạn được hoàn %1$s</string>
+    <string name="my_bookings_060_refund_amount">Dự kiến hoàn %1$s</string>
     <string name="my_bookings_060_refund_none">Không có tiền hoàn</string>
     <string name="my_bookings_060_days_left">Còn %1$d ngày tới giờ chơi.</string>
     <string name="my_bookings_060_hours_left">Còn %1$d giờ tới giờ chơi.</string>

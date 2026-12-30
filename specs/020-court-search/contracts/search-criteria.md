@@ -117,3 +117,11 @@ Chọn chiến lược:
 | Tiện ích | tên trong danh mục, mỗi tiện ích một chip | "Gửi xe" |
 
 Mục lịch sử (wireframe bước 4): dòng 1 = từ khóa, nếu không có thì tên quận, nếu không có thì "Tất cả sân"; dòng 2 = các nhãn còn lại nối bằng " · " cộng cách sắp xếp khác mặc định ("Giá thấp đến cao"), hoặc "Không có bộ lọc". Nhãn ngày tương đối ("Mai") tính lại lúc hiển thị.
+
+## Tích hợp bản đồ (cho spec 021)
+
+`FirestoreCourtSearchRepository.search` phục vụ cả hai chế độ. `CourtMap.visible` giới hạn 100 điểm trong vùng. `searchThisArea` chỉ bỏ điều kiện quận. Dải gần bạn lấy tối đa 10 sân trong 5 km, không truy vấn theo geohash hoặc ghi vị trí vào lịch sử.
+
+## Tích hợp 022 · 27/12/2026
+
+Do 022 yêu cầu, xem [plan 022](../../022-ai-court-search/plan.md). Trong §3, vai trò của applyExternal(criteria, AI) và SanitizeResult do CourtSearchViewModel.applyAi đảm nhiệm. Thay toàn bộ điều kiện, loại quận và tiện ích không còn hợp lệ, ghi lịch sử bằng điều kiện sau chuẩn hóa và báo qua SearchNotice. Tránh phát snackbar lịch sử lần thứ hai. Trong §4, thay countVariants bằng FirestoreCourtSearchRepository.variantPrices và bộ chọn gợi ý của 020. Dùng lại tập ứng viên, thông tin sân và giá cho các biến thể, không gọi lại AI.

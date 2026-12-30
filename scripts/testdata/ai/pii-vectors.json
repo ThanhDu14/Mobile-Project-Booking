@@ -1,0 +1,130 @@
+[
+  {
+    "input": "abc@example.org",
+    "masked": "[email]"
+  },
+  {
+    "input": "abc.def+test@sub.example.vn",
+    "masked": "[email]"
+  },
+  {
+    "input": "tên@vídụ.vn",
+    "masked": "[email]"
+  },
+  {
+    "input": "0912345678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "0912 345 678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "0912.345.678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "0912-345-678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "+84 912 345 678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "+84912345678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "84912345678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "0084912345678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "028 3823 4567",
+    "masked": "[phone]"
+  },
+  {
+    "input": "02838234567",
+    "masked": "[phone]"
+  },
+  {
+    "input": "123456789",
+    "masked": "[phone]"
+  },
+  {
+    "input": "0084 912 345 678",
+    "masked": "[phone]"
+  },
+  {
+    "input": "1234567890123456",
+    "masked": "[phone]"
+  },
+  {
+    "input": "100k",
+    "masked": "100k"
+  },
+  {
+    "input": "100.000",
+    "masked": "100.000"
+  },
+  {
+    "input": "1 trăm",
+    "masked": "1 trăm"
+  },
+  {
+    "input": "19:00",
+    "masked": "19:00"
+  },
+  {
+    "input": "7h30",
+    "masked": "7h30"
+  },
+  {
+    "input": "7h-9h",
+    "masked": "7h-9h"
+  },
+  {
+    "input": "06/10",
+    "masked": "06/10"
+  },
+  {
+    "input": "06/10/2026",
+    "masked": "06/10/2026"
+  },
+  {
+    "input": "q10",
+    "masked": "q10"
+  },
+  {
+    "input": "quận 10",
+    "masked": "quận 10"
+  },
+  {
+    "input": "dưới 120000",
+    "masked": "dưới 120000"
+  },
+  {
+    "input": "[phone] [email]",
+    "masked": "[phone] [email]"
+  },
+  {
+    "input": "mai 19h-21h, 2 sân",
+    "masked": "mai 19h-21h, 2 sân"
+  },
+  {
+    "input": "20261005",
+    "masked": "20261005"
+  },
+  {
+    "input": "tối mai q10 dưới 100k, sđt 0912 345 678",
+    "masked": "tối mai q10 dưới 100k, sđt [phone]"
+  },
+  {
+    "input": "a@example.org và 0084912345678",
+    "masked": "[email] và [phone]"
+  }
+]

@@ -2,6 +2,7 @@
 // Bắt đầu chuyển khoản VietQR cho chủ sân: tính lại tiền, giữ tạm voucher (`RESERVED`), cấp mã thanh toán
 // `SNP…`, gia hạn giữ chỗ 15 phút ở đơn/nhóm và mọi slot, trong MỘT transaction. Idempotent theo `requestId`:
 // đơn đang chờ chuyển khoản thì trả lại đúng mã và hạn cũ, không gia hạn thêm.
+import { allocateAmount, heldSessions, priceSessions, validPendingGroup } from "../_shared/recurring-payment.ts";
 import { errorResponse, HttpError, requireUser, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import {
@@ -323,32 +324,58 @@ async function startRecurring(
   if (group.status !== "HOLD") throw invalidState("Nhóm đặt cố định đã được chốt");
   const venueId = asString(group.venueId) ?? input.venueId;
   if (venueId !== input.venueId) throw invalid("venueId không khớp nhóm đặt cố định");
-  const again = await replay(tx, id, id, group, venueId, now);
-  if (again) return { result: again, writes: [] };
   const expiry = asDate(group.holdExpiresAt);
   if (!expiry || expiry.getTime() <= now.getTime()) throw holdExpired();
 
-  const sessions = (await tx.query("bookings", [{ field: "recurringGroupId", op: "EQUAL", value: id }]))
-    .filter((d) => d.data.userId === uid && d.data.status === "HOLD");
-  if (sessions.length === 0) throw invalidState("Nhóm đặt cố định không có buổi nào");
-  const slotIds = sessions.flatMap((d) => ((d.data.slotIds as unknown[] | undefined) ?? []).map(String));
+  const docs = await tx.query("bookings", [{ field: "recurringGroupId", op: "EQUAL", value: id }]);
+  const held = heldSessions(group, docs.filter((d) => d.data.userId === uid), venueId);
+  if (group.paymentStatus === "AWAITING_TRANSFER") {
+    const again = await replay(tx, id, id, group, venueId, now);
+    if (!again) throw holdExpired();
+    const code = await tx.get(`paymentCodes/${again.paymentCode}`);
+    held.sort((a, b) =>
+      (asDate(a.data.startAt)?.getTime() ?? 0) - (asDate(b.data.startAt)?.getTime() ?? 0) || a.id.localeCompare(b.id)
+    );
+    if (!code?.active || code.recurringGroupId !== id || !validPendingGroup(group, code, held)) throw holdExpired();
+    if (input.option !== group.paymentMethod || input.expectedTotal !== group.total ||
+      input.voucherCode !== asString(group.voucherCode)) {
+      throw invalidState("Nhóm đang chờ chuyển khoản với phương thức hoặc voucher khác");
+    }
+    const slots = await Promise.all(held.flatMap((s) => s.slotIds).map((slot) => tx.get(`slots/${slot}`)));
+    if (slots.some((s) => s?.status !== "HELD" || s.bookingId !== id || s.holdBy !== uid ||
+      asDate(s.holdExpiresAt)?.getTime() !== expiry.getTime())) throw holdExpired();
+    return { result: again, writes: [] };
+  }
+  const slotIds = held.flatMap((s) => s.slotIds);
   const p = await price(tx, uid, input, venueId, id, slotIds, group, now);
+  const sessions = priceSessions(held, p.order, p.breakdown.discount, group, venueId, now);
+  const due = allocateAmount(p.due, sessions.map((s) => s.fields.total));
   const code = await freshCode(tx, newCode);
   const expiresAt = new Date(now.getTime() + TRANSFER_HOLD_MS);
   return {
     result: resultOf(id, id, code, p.due, expiresAt, p.payout),
     writes: [
-      updateWrite(groupPath, { ...paymentFieldsOf(p, input.option, code, expiresAt), updatedAt: now }),
-      ...sessions.map((d) =>
-        updateWrite(`bookings/${d.id}`, {
+      updateWrite(groupPath, {
+        ...paymentFieldsOf(p, input.option, code, expiresAt),
+        paymentSessionIds: sessions.map((s) => s.id),
+        totalSessions: sessions.length,
+        updatedAt: now,
+      }),
+      ...sessions.map(({ id, fields }, i) =>
+        updateWrite(`bookings/${id}`, {
+          ...fields,
+          ...p.voucherFields,
           paymentStatus: "AWAITING_TRANSFER",
           paymentMethod: input.option,
           paymentCode: code,
+          amountDue: due[i],
+          depositAmount: input.option === "TRANSFER_DEPOSIT" ? due[i] : 0,
+          paidAmount: 0,
+          remainingAmount: fields.total,
           holdExpiresAt: expiresAt,
-          updatedAt: now,
         })
       ),
-      ...p.order.slots.map((s) => updateWrite(`slots/${s.slotId}`, { holdExpiresAt: expiresAt })),
+      ...slotIds.map((slot) => updateWrite(`slots/${slot}`, { bookingId: id, holdExpiresAt: expiresAt })),
       codeWrite(code, input, uid, venueId, p.due),
       ...p.voucherWrites,
     ],

@@ -6,6 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OwnerApplicationValidationTest {
+    @Test fun rejectMissingMapPinAtZero() {
+        val draft = validDraft()
+        val invalid = draft.copy(venue = draft.venue.copy(location = GeoPoint(0.0, 0.0)))
+        assertTrue(OwnerApplicationValidation.validate(invalid).any { it.field == "location" })
+    }
+
     @Test
     fun validApplicantDraftPasses() {
         assertTrue(OwnerApplicationValidation.validate(validDraft()).isEmpty())

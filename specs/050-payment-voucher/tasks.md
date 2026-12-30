@@ -174,22 +174,22 @@ description: "Danh sách task triển khai spec 050 – Thanh toán và Khuyến
 
 - [x] T057 [P] (A, 011) Bỏ `walletBalance: 0` trong `FN/on-signup/handler.ts` (+ test); bỏ `walletBalance` ở `CORE/session/MyProfile.kt`, `CORE/session/FirestoreUserProfileReader.kt` và mọi chỗ hiển thị số dư (ví dụ `feature/account/ui/delete/DeleteAccountFragment.kt`); cập nhật `specs/011-account-profile/spec.md`
 - [x] T058 [P] (B, 060) `FN/player-cancel-booking/handler.ts` + test: bỏ cộng `users.walletBalance`; đơn `DEPOSITED`/`PAID` bị hủy → `paymentStatus = REFUND_PENDING`, `refunds/refund_{bookingId}` `status = PENDING`, `reason = CANCELLED`, `amount`/`penaltyAmount` theo `RefundPolicy`; `feature/booking_management/domain/RefundPolicy.kt` đổi enum sang `AT_VENUE`, `TRANSFER_DEPOSIT`, `TRANSFER_FULL`; cập nhật `specs/060-my-bookings/spec.md` (hoàn tiền thủ công, hiện trạng thái "Chờ chủ sân hoàn tiền", nút báo cáo gọi `refund-report`)
-- [ ] T059 [P] (D, 112) `FN/owner-reject-booking/handler.ts`, `FN/owner-cancel-booking/handler.ts` + test: đơn đã trả → `REFUND_PENDING` + refund `PENDING` (`REJECTED`/`CANCELLED`) thay vì `refundStatus = COMPLETED`; khi làm `booking-timeout` dùng `APPROVAL_TIMEOUT`, không hoàn ví
-- [ ] T060 [P] (D, 112) Màn "Cần hoàn tiền" của chủ sân: danh sách `refunds` `PENDING` của venue (số tiền, người chơi, lý do), nút "Đã hoàn tiền" gọi `owner-mark-refunded`; cập nhật `specs/112-owner-operations/spec.md`
-- [ ] T061 [P] (D, 111) Form "Tài khoản nhận tiền" trong quản lý cơ sở: `bankBin` (chọn từ danh sách ngân hàng), `bankShortName`, `accountNumber` (6–19 chữ số), `accountHolderName` (in hoa không dấu) ghi vào `venues/{venueId}.payoutAccount`; cập nhật `specs/111-*/spec.md`
-- [ ] T062 [P] (B) Cập nhật `docs/design/database/README.md`: §4.1 bỏ `walletBalance`; §4.4 thống nhất `HELD`/`HOLD`; §4.5 trường thanh toán + máy trạng thái `paymentStatus` theo [data-model.md §1.1](data-model.md); §4.5a trường nhóm; §4.6 `userUsage`, `redemptions.status`; thêm `paymentCodes`, `sepayTransactions`, `refunds`, `venues.payoutAccount`; §8a thêm function mới, sửa mô tả `booking-timeout`
-- [ ] T063 (cả nhóm) Sửa câu chữ constitution VI trong `.specify/memory/constitution.md`: cho phép chuyển khoản qua cổng ở chế độ sandbox (SePay Test mode), không Live, ghi rõ bản học tập; tăng phiên bản theo quy trình sửa đổi
-- [ ] T064 [P] (B) Vẽ lại wireframe màn chuyển khoản và cập nhật `specs/050-payment-voucher/ui/README.md` (bỏ ảnh `buoc1_nap-vi-gia-lap.png`)
+- [x] T059 [P] (D, 112) `FN/owner-reject-booking/handler.ts`, `FN/owner-cancel-booking/handler.ts` + test: đơn đã trả → `REFUND_PENDING` + refund `PENDING` (`REJECTED`/`CANCELLED`) thay vì `refundStatus = COMPLETED`; khi làm `booking-timeout` dùng `APPROVAL_TIMEOUT`, không hoàn ví
+- [x] T060 [P] (D, 112) Màn "Cần hoàn tiền" của chủ sân: danh sách `refunds` `PENDING` của venue (số tiền, người chơi, lý do), nút "Đã hoàn tiền" gọi `owner-mark-refunded`; cập nhật `specs/112-owner-operations/spec.md`
+- [x] T061 [P] (D, 111) Form "Tài khoản nhận tiền" trong quản lý cơ sở: `bankBin` (chọn từ danh sách ngân hàng), `bankShortName`, `accountNumber` (6–19 chữ số), `accountHolderName` (in hoa không dấu) ghi vào `venues/{venueId}.payoutAccount`; cập nhật `specs/111-*/spec.md`
+- [x] T062 [P] (B) Cập nhật `docs/design/database/README.md`: §4.1 bỏ `walletBalance`; §4.4 thống nhất `HELD`/`HOLD`; §4.5 trường thanh toán + máy trạng thái `paymentStatus` theo [data-model.md §1.1](data-model.md); §4.5a trường nhóm; §4.6 `userUsage`, `redemptions.status`; thêm `paymentCodes`, `sepayTransactions`, `refunds`, `venues.payoutAccount`; §8a thêm function mới, sửa mô tả `booking-timeout`
+- [x] T063 (cả nhóm) Sửa câu chữ constitution VI trong `.specify/memory/constitution.md`: cho phép chuyển khoản qua cổng ở chế độ sandbox (SePay Test mode), không Live, ghi rõ bản học tập; tăng phiên bản theo quy trình sửa đổi · [PR riêng #99](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/99) đã mở, chưa merge.
+- [x] T064 [P] (B) Vẽ lại wireframe màn chuyển khoản và cập nhật `specs/050-payment-voucher/ui/README.md` (bỏ ảnh `buoc1_nap-vi-gia-lap.png`)
 
 ---
 
 ## Phase 9: Polish
 
-- [ ] T065 Bỏ đường ghi đơn ở app: `ConfirmHoldToBookingUseCase`, `confirmHoldToBooking` trong `BookingRepository`/`FirestoreBookingRemoteDataSource` và test liên quan (sau T034)
-- [ ] T066 [P] Kiểm tra giao diện chế độ tối và `w600dp` cho 3 màn; vùng chạm ≥ 48dp; `contentDescription` cho ảnh QR
-- [ ] T067 Chạy `./gradlew testDebugUnitTest lintDebug assembleDebug`, `cd supabase/functions && deno test -A`, `cd firestore-tests && npm test`; ghi kết quả
+- [x] T065 Bỏ đường ghi đơn ở app: `ConfirmHoldToBookingUseCase`, `confirmHoldToBooking` trong `BookingRepository`/`FirestoreBookingRemoteDataSource` và test liên quan (sau T034)
+- [x] T066 [P] Kiểm tra giao diện chế độ tối và `w600dp` cho 3 màn; vùng chạm ≥ 48dp; `contentDescription` cho ảnh QR
+- [x] T067 Chạy `./gradlew testDebugUnitTest lintDebug assembleDebug`, `cd supabase/functions && deno test -A`, `cd firestore-tests && npm test`; ghi kết quả
 - [ ] T068 Chạy toàn bộ kịch bản thủ công [quickstart.md §3](quickstart.md) trên máy ảo với SePay Test mode
-- [ ] T069 Ghi mục AI log cho lần `/speckit-implement` vào `docs/ai-log/AI_log_1.md`
+- [x] T069 Ghi mục AI log cho lần `/speckit-implement` vào `docs/ai-log/AI_log_1.md` (đã có mục 45–51 của thành viên A, phần của B ở [mục 82](../../docs/ai-log/AI_log_2.md#mp82))
 
 ---
 
@@ -218,3 +218,7 @@ và T058/T059 phải xong trước khi gỡ hẳn ví (T057).
 1. **MVP** = Phase 1–4 (Setup, Foundational, US1, US2): đặt sân trả tại sân + voucher chạy qua server, đóng lỗ Rules "lát cắt test 050". Demo được ngay, chưa cần tài khoản SePay.
 2. **Tăng dần**: US4 (cần tài khoản SePay Test và T061 cho `payoutAccount`) → US3 (dọn hạn cho đơn chờ chuyển khoản) → US5.
 3. Phase 8 cần báo B và D trước, nên gửi ghi chú ngay khi bắt đầu Phase 2.
+
+## Đối chiếu ngày 26/12/2026
+
+[Xem kết quả trên Galaxy A54, Emulator và phạm vi chưa nghiệm thu](../../docs/ai-log/AI_log_2.md#mp82).

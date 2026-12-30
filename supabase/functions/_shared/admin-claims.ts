@@ -9,11 +9,21 @@ export async function reconcileAdminClaims(
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const before = await get(`users/${uid}`);
-      if (!before || !["OWNER", "PLAYER", "ADMIN"].includes(String(before.role))) break;
+      if (
+        !before || !["OWNER", "PLAYER", "ADMIN"].includes(String(before.role))
+      ) break;
       await merge(uid, { appRole: before.role });
       const after = await get(`users/${uid}`);
-      if (after?.role === before.role && after?.ownerStatus === before.ownerStatus) return;
+      if (
+        after?.role === before.role && after?.ownerStatus === before.ownerStatus
+      ) return;
     }
-  } catch { /* Return a recoverable, non-success result; do not expose Auth details. */ }
-  throw new HttpError(503, "CLAIM_SYNC_PENDING", "Quyết định đã được lưu nhưng quyền chưa đồng bộ. Vui lòng thử lại để đồng bộ quyền.");
+  } catch {
+    /* Return a recoverable, non-success result; do not expose Auth details. */
+  }
+  throw new HttpError(
+    503,
+    "CLAIM_SYNC_PENDING",
+    "Quyết định đã được lưu nhưng quyền chưa đồng bộ. Vui lòng thử lại để đồng bộ quyền.",
+  );
 }

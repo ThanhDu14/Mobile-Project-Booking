@@ -14,7 +14,7 @@ interface AiQueryHistory {
         const val LIMIT = 5
 
         private val email = Regex("""[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}""")
-        private val phone = Regex("""(?<![\p{L}\p{N}])(?:\+?84|0)(?:[\s.()-]*[0-9]){8,10}(?![0-9])""")
+        private val phone = Regex("""(?<![\p{L}\p{N}])(?:(?:0084|\+?84|0)(?:[\s.()-]*[0-9]){8,10}|[0-9]{9,})(?![0-9])""")
 
         /** Cùng quy tắc với `maskQuery` của Edge Function `ai-search-parse`. */
         fun mask(query: String): String = phone.replace(email.replace(query, "[email]"), "[phone]")

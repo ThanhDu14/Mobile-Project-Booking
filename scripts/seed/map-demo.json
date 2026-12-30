@@ -1,0 +1,469 @@
+{
+  "venues": [
+    {
+      "id": "mapdemo-q10-1",
+      "name": "Sân cầu lông q10-1",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77275,
+        "lng": 106.6655
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-2",
+      "name": "Sân cầu lông q10-2",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77275,
+        "lng": 106.6665
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-3",
+      "name": "Sân cầu lông q10-3",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77275,
+        "lng": 106.6675
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-4",
+      "name": "Sân cầu lông q10-4",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77275,
+        "lng": 106.6685
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-5",
+      "name": "Sân cầu lông q10-5",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77425,
+        "lng": 106.6655
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-6",
+      "name": "Sân cầu lông q10-6",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77425,
+        "lng": 106.6665
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-7",
+      "name": "Sân cầu lông q10-7",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77425,
+        "lng": 106.6675
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q10-8",
+      "name": "Sân cầu lông q10-8",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.77425,
+        "lng": 106.6685
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q3-same-1",
+      "name": "Sân cầu lông q3-same-1",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q3",
+      "location": {
+        "lat": 10.779,
+        "lng": 106.688
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q3-same-2",
+      "name": "Sân cầu lông q3-same-2",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q3",
+      "location": {
+        "lat": 10.779,
+        "lng": 106.688
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q3-1",
+      "name": "Sân cầu lông q3-1",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q3",
+      "location": {
+        "lat": 10.784,
+        "lng": 106.686
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q3-2",
+      "name": "Sân cầu lông q3-2",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q3",
+      "location": {
+        "lat": 10.785,
+        "lng": 106.686
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-q3-3",
+      "name": "Sân cầu lông q3-3",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q3",
+      "location": {
+        "lat": 10.786,
+        "lng": 106.686
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "mapdemo-no-location",
+      "name": "Sân cầu lông no-location",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 0,
+        "lng": 0
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "ACTIVE",
+      "testNoLocation": true
+    },
+    {
+      "id": "mapdemo-hidden",
+      "name": "Sân cầu lông hidden",
+      "address": "Dữ liệu thử 021",
+      "districtId": "q10",
+      "location": {
+        "lat": 10.7735,
+        "lng": 106.667
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [
+        "parking"
+      ],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 80000
+        }
+      ],
+      "status": "HIDDEN"
+    },
+    {
+      "id": "mapdemo-cu-chi",
+      "name": "Sân cầu lông cu-chi",
+      "address": "Dữ liệu thử 021",
+      "districtId": "cu-chi",
+      "location": {
+        "lat": 10.973,
+        "lng": 106.493
+      },
+      "openTime": "0600",
+      "closeTime": "2200",
+      "phone": "0000000000",
+      "photoUrls": [],
+      "courts": [
+        "Sân 1",
+        "Sân 2"
+      ],
+      "amenityIds": [],
+      "priceRules": [
+        {
+          "days": "T2-CN",
+          "start": "0600",
+          "end": "2200",
+          "pricePerHour": 120000
+        }
+      ],
+      "status": "ACTIVE"
+    }
+  ]
+}

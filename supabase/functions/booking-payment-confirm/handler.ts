@@ -2,6 +2,7 @@
 // Chốt đơn trả tại sân hoặc miễn phí (tổng 0đ), và đổi đơn đang chờ chuyển khoản sang trả tại sân.
 // Đọc slot/nhóm, cơ sở, bảng giá, voucher rồi ghi đơn + slot + voucher + thông báo trong MỘT transaction;
 // idempotent theo `requestId` (= bookingId, hoặc = recurringGroupId với đơn định kỳ).
+import { heldSessions, priceSessions } from "../_shared/recurring-payment.ts";
 import { errorResponse, HttpError, requireUser, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import {
@@ -288,21 +289,12 @@ async function confirmRecurring(
   }
   const expiresAt = asDate(group.holdExpiresAt);
   if (!expiresAt || expiresAt.getTime() <= now.getTime()) throw holdExpired();
-  if (sessionDocs.length === 0) {
-    throw new HttpError(
-      409,
-      "INVALID_STATE",
-      "Nhóm đặt cố định không có buổi nào",
-    );
-  }
-
   const venueId = asString(group.venueId) ?? input.venueId;
   if (venueId !== input.venueId) {
     throw invalid("venueId không khớp nhóm đặt cố định");
   }
-  const sessionSlots = sessionDocs.map((d) => ((d.data.slotIds as unknown[] | undefined) ?? []).map(String));
-  const order = await loadOrder(tx, uid, venueId, id, sessionSlots.flat(), now);
-  const priced = new Map(order.slots.map((s) => [s.slotId, s]));
+  const held = heldSessions(group, sessionDocs, venueId);
+  const order = await loadOrder(tx, uid, venueId, id, held.flatMap((s) => s.slotIds), now);
   const subtotal = order.slots.reduce((sum, s) => sum + s.price, 0);
   const voucher = await evaluateVoucher(
     tx,
@@ -320,37 +312,24 @@ async function confirmRecurring(
     input.expectedTotal,
   );
 
-  // Chia giảm giá theo tỷ lệ tiền từng buổi; phần lẻ vào buổi cuối để tổng các buổi = tổng nhóm.
-  let discountLeft = breakdown.discount;
-  const sessions = sessionDocs.map((d, idx) => {
-    const slots = sessionSlots[idx].map((s) => priced.get(s)!).sort((a, b) =>
-      a.startAt.getTime() - b.startAt.getTime()
-    );
-    const price = slots.reduce((sum, s) => sum + s.price, 0);
-    const discount = idx === sessionDocs.length - 1
-      ? discountLeft
-      : Math.floor(subtotal > 0 ? breakdown.discount * price / subtotal : 0);
-    discountLeft -= discount;
-    const startAt = slots[0].startAt;
+  const priced = priceSessions(held, order, breakdown.discount, group, venueId, now);
+  const sessions = priced.map(({ id, data, fields }) => {
     const patch: Doc = {
-      venueSnapshot: order.venueSnapshot,
-      items: itemsOf(slots),
-      startAt,
-      endAt: slots[slots.length - 1].endAt,
+      ...fields,
+      paymentCode: null,
       status: "PENDING",
-      ...paymentFields(price, discount, price - discount, voucher.voucher),
-      // Trạng thái thanh toán theo nhóm (nhóm 0đ thì mọi buổi PAID).
+      ...paymentFields(fields.subtotal, fields.discount, fields.total, voucher.voucher),
       paymentStatus: breakdown.total === 0 ? "PAID" : "UNPAID",
       holdExpiresAt: null,
       pendingAt: now,
-      approvalDeadline: approvalDeadline(now, startAt),
-      updatedAt: now,
+      approvalDeadline: approvalDeadline(now, fields.startAt),
     };
-    return { id: d.id, data: { ...d.data, ...patch }, patch };
+    return { id, data: { ...data, ...patch }, patch };
   });
 
   const groupPatch: Doc = {
     status: "DONE",
+    paymentCode: null,
     ...paymentFields(
       subtotal,
       breakdown.discount,
@@ -361,9 +340,7 @@ async function confirmRecurring(
     pendingAt: now,
     updatedAt: now,
   };
-  const first = [...sessions].sort((a, b) =>
-    (a.patch.startAt as Date).getTime() - (b.patch.startAt as Date).getTime() || a.id.localeCompare(b.id)
-  )[0];
+  const first = sessions[0];
   const notifications = await prepareBookingNew(tx, first.id, { ...first.data, venueId }, now, `booking_new_${id}`);
   return {
     result: groupResult(
@@ -374,11 +351,10 @@ async function confirmRecurring(
     writes: [
       updateWrite(groupPath, groupPatch),
       ...sessions.map((s) => updateWrite(`bookings/${s.id}`, s.patch)),
-      ...order.slots.map((s) =>
-        updateWrite(`slots/${s.slotId}`, {
-          status: "BOOKED",
-          holdExpiresAt: null,
-        })
+      ...priced.flatMap((s) =>
+        s.slotIds.map((slot) =>
+          updateWrite(`slots/${slot}`, { status: "BOOKED", bookingId: s.id, holdExpiresAt: null })
+        )
       ),
       ...voucher.writes,
       ...deactivateCode(group),

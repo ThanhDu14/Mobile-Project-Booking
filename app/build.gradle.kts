@@ -16,6 +16,10 @@ android {
 
     defaultConfig {
         applicationId = "com.example.booking_app"
+        // Enable once the target project has V1–V12 and legacy venues have been backfilled.
+        buildConfigField("boolean", "SEARCH_INDEXED", (providers.gradleProperty("searchIndexed").orNull == "true").toString())
+        // Only after all venue writers and existing truncated arrays use the overflow marker.
+        buildConfigField("boolean", "SEARCH_KEYWORD_OVERFLOW", (providers.gradleProperty("searchKeywordOverflow").orNull == "true").toString())
         minSdk = 29
         targetSdk = 37
         versionCode = 1
@@ -68,8 +72,11 @@ android {
             }
             sourceSets.getByName("androidTest").kotlin.srcDir(stagedSources)
             tasks.configureEach {
-                if (name == "compileDebugAndroidTestKotlin" || name == "kspDebugAndroidTestKotlin") {
-                    dependsOn(feature120Sources)
+                // Lint also reads the staged Android test sources, even without compiling them.
+                when (name) {
+                    "compileDebugAndroidTestKotlin", "kspDebugAndroidTestKotlin",
+                    "generateDebugAndroidTestLintModel", "lintAnalyzeDebugAndroidTest" ->
+                        dependsOn(feature120Sources)
                 }
             }
         } else {

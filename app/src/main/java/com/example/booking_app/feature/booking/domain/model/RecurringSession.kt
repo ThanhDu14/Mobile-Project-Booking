@@ -18,6 +18,8 @@ data class RecurringSession(
     val suggestedCourts: List<Court> = emptyList(),
     val isExcluded: Boolean = false
 ) {
+    val isIncluded: Boolean
+        get() = !isExcluded && status != RecurringSessionStatus.EXCLUDED && status != RecurringSessionStatus.MUST_SKIP
     val dateString: String get() = date.format(DateTimeFormatter.ofPattern("yyyyMMdd"))
     val isCourtChanged: Boolean get() = courtId != originalCourtId
 }

@@ -11,6 +11,8 @@
     <string name="map_empty">Không có sân phù hợp trong vùng này. Thu nhỏ bản đồ hoặc xóa bộ lọc.</string>
     <string name="map_capped">Phóng gần hơn để xem thêm sân</string>
     <string name="map_error">Không tải được danh sách sân.</string>
+    <string name="map_zoom_in">Phóng gần hơn để tìm sân.</string>
+    <string name="map_zoom_out">Thu nhỏ bản đồ</string>
     <string name="map_retry">Thử lại</string>
     <string name="map_tiles_failed">Không tải được bản đồ. Đã chuyển về danh sách.</string>
     <string name="map_offline">Không có mạng. Sân trên bản đồ có thể chưa cập nhật.</string>
@@ -36,4 +38,5 @@
     <string name="nearby_wider">Tìm rộng hơn</string>
     <string name="nearby_by_district">Tìm theo quận</string>
     <string name="nearby_try_again">Thử lại</string>
+    <string name="map_results_announce">%1$d sân trong vùng bản đồ</string>
 </resources>

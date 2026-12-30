@@ -5,8 +5,7 @@ import com.example.booking_app.core.navigation.HoldToPaymentArgs
 sealed interface BookingRecurringUiEffect {
     data class ShowToast(val message: String) : BookingRecurringUiEffect
     data class ShowErrorDialog(val title: String, val message: String) : BookingRecurringUiEffect
-    data class NavigateToConfirm(val recurringGroupId: String) : BookingRecurringUiEffect
-    data class NavigateToPayment(val args: HoldToPaymentArgs) : BookingRecurringUiEffect
+    data class NavigateToConfirm(val args: HoldToPaymentArgs) : BookingRecurringUiEffect
     data object NavigateBackToGrid : BookingRecurringUiEffect
     data object NavigateToLogin : BookingRecurringUiEffect
     data object PopBack : BookingRecurringUiEffect

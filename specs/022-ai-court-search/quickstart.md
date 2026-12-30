@@ -6,6 +6,91 @@ Hướng dẫn chạy và kịch bản kiểm tra. Chi tiết kỹ thuật nằm
 
 ## 0. Chuẩn bị
 
+### Kiểm thử cục bộ 27/12/2026
+
+Dùng JDK 21, Node 20+, Deno, Firebase CLI và hai APK tách biệt [như spec 020](../020-court-search/validation.md). Kiểm tra tải CPU và RAM trước Gradle. Cài thư viện trong scripts/seed và firestore-tests. Chạy từ thư mục gốc, đóng Emulator hiện có trùng cổng trước khi chạy phiên thử riêng. Không dùng khóa thật.
+
+```bash
+scripts/qa/search-emulator.sh --ai
+export FIREBASE_PROJECT_ID=demo-smashnow
+firebase emulators:exec --only auth,firestore --project demo-smashnow \
+  'deno run --no-lock --allow-env --allow-net=127.0.0.1 --allow-read scripts/qa/search-ai-local.ts && node --test scripts/ai-eval/export-metrics.test.mjs && cd supabase/functions && deno test --no-lock --allow-env --allow-net --allow-read ai-search-parse ai-cache-cleanup _shared/firestore-search.test.ts _shared/firestore-transaction.test.ts'
+firebase emulators:exec --only firestore --project demo-smashnow \
+  'cd firestore-tests && npx vitest run test/ai.test.ts'
+```
+
+Nếu cổng mặc định đã dùng, truyền `--config` với cổng loopback riêng và đặt FIREBASE_AUTH_EMULATOR_HOST, FIRESTORE_EMULATOR_HOST tương ứng. Probe HTTP dùng handler thật và nhà cung cấp giả. Kết quả [ghi tại đây](validation.md). Không dùng thời gian probe thay cho SC-004.
+
+### T092 · Chạy trên Android Emulator riêng
+
+Dùng hai APK như trên, Android SDK với AOSP API 34 x86_64 và KVM. Chạy từ thư mục gốc khi đủ CPU và RAM. Cần cổng AVD trống cùng các cổng 18744, 18745, 18747, 18442 và 18445.
+
+```bash
+AI_OUTPUT_DIR="$(mktemp -d)"
+echo "$AI_OUTPUT_DIR"
+AI_OUTPUT_DIR="$AI_OUTPUT_DIR" bash scripts/qa/map-avd.sh --ai
+```
+
+Script tạo AVD tạm, kiểm tra tên và serial rồi chạy bộ test với Firebase Emulator, handler local và phản hồi model cố định. Chỉ AVD này mới được dùng để bật chế độ máy bay và chụp ảnh trong bộ thử AI. Ca xoay màn hình trên AVD và điện thoại chỉ đổi hướng của Activity thử. Ca dừng handler chạy cuối. Bỏ AI_OUTPUT_DIR nếu không cần xuất ảnh. Đặt AI_TABLET=true AI_NIGHT=yes để chạy giao diện tối 800×1280 mdpi. K26 đi từ Trang chủ tới Tìm sân theo thiết kế 020. Thẻ AI nằm trong Tìm sân. Host kiểm thử dùng form đăng nhập và quyết định của SessionRouter, tự áp dụng PopAuth do không khởi động MainActivity.
+
+K8 trên AVD kiểm tra cả khi từ chối lời mời và khi có vị trí P1 do Hilt cung cấp. K27 dùng số giả trong bộ mẫu, kiểm tra số đã được che trước khi gửi HTTP, provider chỉ nhận `[phone]` và cuối phiên kiểm tra lại `aiMetrics` trên Firestore Emulator. K6 chọn chiều mai, xác nhận khung 13–17 giờ trong giới hạn bốn giờ của 040. K10 và K20 tính theo lịch Việt Nam tại ngày chạy. Giữ bảng gốc bên dưới để đối chiếu.
+
+### Điện thoại thật và Firebase Emulator
+
+Sau khi cài hai APK cô lập, đặt ANDROID_SERIAL đúng với điện thoại đã mở khóa. Dùng ứng dụng adminlocal chưa cấp quyền vị trí. Giữ nguyên cài đặt kết nối và quyền micro trên máy.
+
+```bash
+bash scripts/qa/search-emulator.sh --ai-phone
+```
+
+Tám lượt dùng Auth và Firestore cục bộ, handler thật và model giả. Ngoài ba lượt của `--ai`, chạy guest, filters, quota, rotate và dropin. Nguồn dữ liệu thử bổ sung một cơ sở Quận 10 giá 120.000 đ/giờ có gửi xe cho K28. K6 và K8 dùng ngày mai để không phụ thuộc giờ chạy. K8 dừng ở lời giải thích xin vị trí và bấm Hủy. Chế độ máy bay và dừng dịch vụ chỉ chạy trên AVD tạm. Các lượt qua USB không dùng để tính p95 trên 4G.
+
+### Giọng nói và trợ năng
+
+Trên điện thoại, chạy `bash scripts/qa/search-emulator.sh --voice-phone`. Người thử tự thao tác quyền micro. Dịch vụ nhận dạng của Android có thể cần mạng. Chỉ đọc câu mẫu V2, không dùng thông tin cá nhân. Không gửi câu lên handler trong phiên này.
+
+- Khi `cache/listen-voice.ready` xuất hiện, người thử bấm micro, cho phép một lần nếu được hỏi, nói câu mẫu và kiểm tra chữ. Không bấm Gửi. Sau khi xác nhận, chạy `adb shell run-as com.example.booking_app.adminlocal touch cache/listen-voice.next`.
+- Chờ `cache/listen-silence.ready`, bấm micro và im lặng. Khi có thông báo V4, chạy `adb shell run-as com.example.booking_app.adminlocal touch cache/listen-silence.next`. Cả hai bước phải giữ nguyên số lượt và số lần gọi phân tích. Người thử thu hồi quyền sau khi thử nếu đã chọn cho phép lâu dài.
+- AVD tạm kiểm tra hộp thoại Android thật với bộ nhận dạng Hilt mô phỏng im lặng và trả chữ. V2 kiểm tra riêng hành động bấm gửi và bộ lọc. V5 dùng cấu hình không có dịch vụ nhận dạng. Chế độ tablet chạy riêng K30 và xuất ảnh 022-K30.png.
+
+Phiên `--talkback` theo [hướng dẫn 021](../021-court-map/validation.md#nghe-kiem-tra) có thêm câu tìm sân Quận 10 để nghe bộ đếm, hạn mức, micro nếu máy hỗ trợ và các lựa chọn hỏi lại.
+
+### T032 · Kiểm tra Edge Function trong môi trường cô lập
+
+Trên Linux có Docker, Supabase CLI, Deno 2, socat, jq và curl, chạy từ thư mục gốc. Dùng JDK 21 cho Firebase Emulator. Chạy lần lượt để tránh trùng cổng.
+
+```bash
+(cd supabase/functions && deno check --no-lock . &&
+  deno lint ai-search-parse _shared && deno fmt --check ai-search-parse _shared)
+export FIREBASE_PROJECT_ID=demo-smashnow
+firebase emulators:exec --project demo-smashnow --only auth,firestore \
+  'bash scripts/qa/search-ai-edge.sh'
+```
+
+Script đăng ký người dùng thử, gán claim PLAYER và đăng nhập lại trên Auth Emulator. Lệnh `supabase functions serve ai-search-parse --env-file edge.env` chạy bản đóng gói trong thư mục tạm, chỉ thay giao tiếp với Gemini bằng dữ liệu cố định. Từ host, curl kiểm tra warmup 204, khách 401, tìm sân 200, lặp lại trúng cache không trừ thêm lượt và lạc đề. Dùng cổng 15421, 15422, 15428 và 18746. Chỉ chuyển tiếp Firestore lên bridge của project tạm. Script tự dọn Supabase khi thoát. Không cần khóa Gemini hoặc liên kết tới cloud.
+
+Bộ test đầy đủ cần thêm Supabase local mới, có Storage và migration của repo. Trong thư mục bản sao tạm với project_id và cổng riêng, chạy `supabase start`. Nạp API_URL và SERVICE_ROLE_KEY của **bản local** từ `supabase status -o env` vào shell riêng, không ghi khóa vào biên bản. Trở về thư mục gốc rồi chạy như sau.
+
+```bash
+[[ "$API_URL" == http://127.0.0.1:* && -n "$SERVICE_ROLE_KEY" ]] &&
+  SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+  FIREBASE_PROJECT_ID=demo-smashnow firebase emulators:exec \
+  --project demo-smashnow --only auth,firestore \
+  'cd supabase/functions && deno test --no-lock --no-check --allow-env --allow-net --allow-read'
+```
+
+### Android · Kiểm tra luồng hỏi lại và chính sách
+
+`scripts/qa/search-emulator.sh --ai` cần một thiết bị ADB với hai APK thử. Dùng thêm cổng loopback 18747 cho handler thật, token Auth Emulator, seed và dữ liệu mô hình cố định trong `scripts/qa/search-ai-device.ts`. Khi thử lại một câu, kiểm tra cả used và attempts trước và sau khi chọn chip. Ngày cuối tuần theo đồng hồ Việt Nam của máy chạy test. Với khung tìm sân dài hơn 4 giờ, app đề xuất 4 giờ đầu để người chơi xác nhận hoặc đổi lại, giữ nguyên ngày và các tiêu chí khác. Không gửi lại câu hỏi khi xác nhận.
+
+Lệnh `--ai` chạy ba lần instrumentation trên gói adminlocal. Dùng ID ứng dụng Firebase thử riêng, đăng nhập bằng hai tài khoản Emulator và đăng xuất sau từng lượt.
+
+| Lượt | Kiểm tra |
+|---|---|
+| search | K9–K12, buổi sáng quá 4 giờ, K13–K14, nội dung bốn chính sách và dự phòng Network giả lập. |
+| policy | K15–K19. Hai câu lạc đề, một yêu cầu có cả tìm sân và lạc đề, lặp hai câu đầu qua cache rồi gửi thêm một câu lạc đề mới. Kiểm tra còn dùng được bộ lọc. |
+| resume | Chạy lại app với cùng người dùng, truy vấn USAGE, xác nhận khóa vẫn còn và không gọi PARSE. |
+
 | Việc | Cách làm |
 |---|---|
 | Khóa Gemini | Google AI Studio → "Get API key" bằng tài khoản nhóm, **không** bật billing. Xem trang Rate limit trong AI Studio, ghi số RPM/RPD của mô hình Flash-Lite đang dùng vào [research R2](research.md#r2-chọn-nhà-cung-cấp-llm) |
@@ -99,7 +184,7 @@ Chỉ đọc và một vài lần gọi thật. Không chạy test tự động 
 1. `supabase secrets list --project-ref <ref>` có đủ biến ở [contract §6](contracts/edge-function-ai-search-parse.md#6-secrets-và-cấu-hình).
 2. `supabase functions deploy ai-search-parse --project-ref <ref>`.
 3. Firebase console → Firestore → TTL: ba policy ở trạng thái "Serving" (hoặc job `ai-cache-cleanup` đã có trong `cron.job`).
-4. Firebase console → Rules: đã deploy bản có `aiUsage`/`aiSearchCache`/`aiMetrics`.
+4. Firebase console → Rules: kiểm tra quyền từ chối truy cập trực tiếp vào `aiUsage`/`aiSearchCache`/`aiMetrics`.
 5. Gửi K2 bằng tài khoản demo: có document `users/<uid>/aiUsage/<hôm nay>` và một `aiMetrics` mới, không có trường nào chứa câu.
 6. AI Studio: còn đủ lượt trong ngày cho buổi demo.
 

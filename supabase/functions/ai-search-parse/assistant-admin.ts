@@ -135,10 +135,11 @@ async function checkFlow(): Promise<Doc> {
       env: assistantEnvironment(),
       secret: Deno.env.get("AI_CHAT_DIGEST_SECRET") ?? "",
       now: () => new Date(),
-      authenticate: async () => ({
-        uid: "_dubai_capability_probe_",
-        authScope: "SYSTEM_PUBLIC_PROBE",
-      }),
+      authenticate: () =>
+        Promise.resolve({
+          uid: "_dubai_capability_probe_",
+          authScope: "SYSTEM_PUBLIC_PROBE",
+        }),
       provider: (cfg) => {
         const p = new AssistantProvider(
           cfg,

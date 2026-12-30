@@ -3,7 +3,6 @@ package com.example.booking_app.feature.booking.data.datasource
 import com.example.booking_app.feature.booking.data.model.BusySlotsUpdateDto
 import com.example.booking_app.feature.booking.data.model.CourtDto
 import com.example.booking_app.feature.booking.data.model.PriceRuleDto
-import com.example.booking_app.feature.booking.data.model.SlotDto
 import com.example.booking_app.feature.booking.domain.model.HoldResult
 import com.example.booking_app.feature.booking.domain.model.VenueInfo
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +30,8 @@ interface BookingRemoteDataSource {
     suspend fun releaseHoldSlots(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     )
 
-    suspend fun confirmHoldToBooking(
-        args: com.example.booking_app.core.navigation.HoldToPaymentArgs,
-        paymentMethod: String,
-        userId: String
-    ): com.example.booking_app.feature.booking.domain.model.ConfirmBookingResult
 }

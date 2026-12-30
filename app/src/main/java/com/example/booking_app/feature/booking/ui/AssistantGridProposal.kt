@@ -8,7 +8,8 @@ import com.example.booking_app.feature.booking.domain.model.TimeSlot
 import com.example.booking_app.feature.booking.domain.usecase.ValidateSlotSelectionUseCase
 
 internal data class AssistantGridProposal(
-    val courtName: String, val slots: List<TimeSlot>, val total: Long, val priceChanged: Boolean
+    val courtName: String, val slots: List<TimeSlot>, val total: Long, val priceChanged: Boolean,
+    val replaces: Set<String> = emptySet(), val actionId: String? = null
 )
 
 /** Pure read of the current grid. A fresh comparison is required again on confirmation. */

@@ -281,13 +281,13 @@ Emulator không kiểm tra index, nên quickstart có bước chạy với proje
 
 | # | Ở đâu | Sửa gì | Lý do |
 |---|---|---|---|
-| 1 | spec 021, US4-1 và FR-012 | "mở Sân gần bạn lần đầu" → "bấm 'Bật vị trí' ở mục Sân gần bạn lần đầu" | R9, constitution VI |
-| 2 | spec 021, Assumptions | Thêm: "Vào bản đồ khi bộ lọc có quận thì bản đồ hiện toàn bộ sân của quận đó và đưa camera bao các sân; tìm theo vùng chỉ bắt đầu khi người chơi bấm 'Tìm ở khu vực này'" | R3 |
-| 3 | spec 021, US1 Independent Test | "10 cơ sở ở 3 quận" → "10 cơ sở ở 4 quận" (seed thật) | R13 |
-| 4 | spec 021, Edge case máy tính bảng | Ghi rõ trên `w600dp` chạm thẻ danh sách là chọn, chạm thẻ tóm tắt mới mở chi tiết | R11 |
-| 5 | spec 021, Assumptions | Thêm ngưỡng vùng quá rộng 15 km (nửa đường chéo) và mức phóng mặc định 12 | R2, R7 |
-| 6 | Đặc tả CSDL §4.3 | `geohash`: "độ dài 10, sinh bằng `GeoFireUtils.getGeoHashForLocation` (app) hoặc `geofire-common` (Edge Function); D ghi lại mỗi khi `location` đổi"; `location` bắt buộc hợp lệ khi `ACTIVE` | R2 |
-| 7 | Đặc tả CSDL §6 | Thay dòng `venues: geohash` bằng `venues: status ASC, geohash ASC` | R2 |
-| 8 | Wireframe `02_court-search_buoc1_ban-do-dang-chon-san.png` | Chữ "2026-10-05" thừa đè lên hàng chip (lỗi khi xuất ảnh) | Ghi vào `ui/README.md` |
-| 9 | plan/tasks 020 | 5 điểm ở R1 | R1 |
-| 10 | plan/tasks 030 | `VenueMapController` dùng `core/map` | R1, R4 |
+| 1 · đã rà | spec 021, US4-1 và FR-012 | "mở Sân gần bạn lần đầu" → "bấm 'Bật vị trí' ở mục Sân gần bạn lần đầu" | R9, constitution VI |
+| 2 · đã rà | spec 021, Assumptions | Thêm: "Vào bản đồ khi bộ lọc có quận thì bản đồ hiện toàn bộ sân của quận đó và đưa camera bao các sân; tìm theo vùng chỉ bắt đầu khi người chơi bấm 'Tìm ở khu vực này'" | R3 |
+| 3 · đã rà | spec 021, US1 Independent Test | "10 cơ sở ở 3 quận" → "10 cơ sở ở 4 quận" (seed thật) | R13 |
+| 4 · đã rà | spec 021, Edge case máy tính bảng | Ghi rõ trên `w600dp` chạm thẻ danh sách là chọn, chạm thẻ tóm tắt mới mở chi tiết | R11 |
+| 5 · đã rà | spec 021, Assumptions | Thêm ngưỡng vùng quá rộng 15 km (nửa đường chéo) và mức phóng mặc định 12 | R2, R7 |
+| 6 · thay thế | Đặc tả CSDL §4.3 | `geohash`: "độ dài 10, sinh bằng `GeoFireUtils.getGeoHashForLocation` (app) hoặc `geofire-common` (Edge Function); D ghi lại mỗi khi `location` đổi"; `location` bắt buộc hợp lệ khi `ACTIVE` | R2 |
+| 7 · thay thế | Đặc tả CSDL §6 | Thay dòng `venues: geohash` bằng `venues: status ASC, geohash ASC` | R2 |
+| 8 · đã rà | Wireframe `02_court-search_buoc1_ban-do-dang-chon-san.png` | Chữ "2026-10-05" thừa đè lên hàng chip (lỗi khi xuất ảnh) | Ghi vào `ui/README.md` |
+| 9 · đã rà | plan/tasks 020 | 5 điểm ở R1 | R1 |
+| 10 · theo dõi 030 | plan/tasks 030 | `VenueMapController` dùng `core/map` | R1, R4 |

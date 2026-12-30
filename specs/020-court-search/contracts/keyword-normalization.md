@@ -26,7 +26,9 @@ words    = normalize(name).split(" ")
 prefixes = for each w in words:
              if len(w) == 1: [w]
              else: [w[0..k) for k in 2..min(len(w), 15)]
-result   = distinct(prefixes), sắp xếp tăng dần, lấy tối đa 60 phần tử đầu
+sorted   = sort(distinct(prefixes))
+result   = sorted nếu có tối đa 60 phần tử
+           nếu vượt 60, lấy 59 phần tử đầu rồi thêm "~"
 ```
 
 ## 4. `KeywordQuery.parse(input)` (chỉ Kotlin)
@@ -35,6 +37,14 @@ result   = distinct(prefixes), sắp xếp tăng dần, lấy tối đa 60 phầ
 - Tổng số ký tự của các token < 2 → trả `null` (không tìm theo tên, FR-001; Edge case "chỉ có khoảng trắng hoặc ký tự đặc biệt").
 - `serverToken` = token dài nhất (cùng độ dài thì lấy token đứng trước), cắt còn 15 ký tự. Nếu token dài nhất chỉ 1 ký tự (ví dụ "a b") thì `serverToken = null` và chỉ lọc trên máy.
 - Khớp trên máy: mọi token phải là tiền tố của ít nhất một từ trong `normalize(venue.name)`.
+
+### Tên dài và dữ liệu cũ
+
+Ký tự `~` nằm ngoài bảng chữ cái sau chuẩn hóa. Nó chỉ báo tên có tiền tố bị cắt. Mảng đúng 60 phần tử vẫn giữ nguyên. Ví dụ `Badminton International Celebration Championship Recreation Sports Victory` có 61 tiền tố. Mảng cũ kết thúc ở `victor`, mảng mới có 59 tiền tố và dấu `~`.
+
+- Khi bật `searchIndexed` và giữ `searchKeywordOverflow` mặc định tắt, dùng index theo trạng thái, quận, giá và thứ tự. Kiểm tra tên trên máy để đọc được cả mảng cũ chưa có dấu. Phương án này có thể tăng số lượt đọc khi từ khóa hiếm.
+- Chỉ bật thêm `-PsearchKeywordOverflow=true` khi cả ứng dụng chủ sân, hàm duyệt và seed đã ghi định dạng mới, đã tạo lại mảng bị cắt từ tên gốc và ngăn ứng dụng cũ ghi lại mảng thiếu dấu. Với token dùng được trên máy chủ, truy vấn `array-contains-any [serverToken, "~"]` rồi kiểm tra lại toàn bộ từ trên tên thật. Nếu chưa bảo đảm các điều kiện này, giữ cờ tắt.
+- Truy vấn có từ khóa cần lọc lại nên không dùng `count()` để hiện số kết quả. Với sắp xếp cục bộ, lấy tiếp trang theo tài liệu cuối đã đọc đến khi đủ 151 tên phù hợp hoặc hết dữ liệu. Chỉ xét tối đa 150 ứng viên. Phần tử thứ 151 báo vượt giới hạn. Luồng giới hạn riêng của trợ lý vẫn giữ giới hạn ban đầu.
 
 ## 5. Vector test (trích; file JSON là bản đầy đủ)
 

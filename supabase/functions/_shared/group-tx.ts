@@ -5,7 +5,8 @@ import { createKeyedSerializer, runWithBackoff, UUID } from "./dropin-tx.ts";
 import type { FirestoreTransaction, Write } from "./firestore.ts";
 import type { GroupDeps } from "./groups.ts";
 
-export const invalid = (message: string) => new HttpError(400, "INVALID_ARGUMENT", message);
+export const invalid = (message: string) =>
+  new HttpError(400, "INVALID_ARGUMENT", message);
 
 /** Hàng đợi theo `groupId` trong một isolate: các request cùng nhóm chạy lần lượt để giảm tranh chấp (giống register-drop-in). */
 const isolateSerializer = createKeyedSerializer();
@@ -28,7 +29,8 @@ export function inGroupTx<T>(
         const tx: FirestoreTransaction = {
           id: raw.id,
           get: (path) => raw.get(path),
-          query: (collectionId, filters, opts) => raw.query(collectionId, filters, opts),
+          query: (collectionId, filters, opts) =>
+            raw.query(collectionId, filters, opts),
           write: (w) => {
             writes.push(w);
           },
@@ -49,14 +51,22 @@ export function requireId(body: Record<string, unknown>, key: string): string {
 }
 
 /** Trường `key` phải là UUID (trả về chữ thường). */
-export function requireUuid(body: Record<string, unknown>, key: string): string {
+export function requireUuid(
+  body: Record<string, unknown>,
+  key: string,
+): string {
   const v = body[key];
-  if (typeof v !== "string" || !UUID.test(v)) throw invalid(`${key} phải là UUID`);
+  if (typeof v !== "string" || !UUID.test(v)) {
+    throw invalid(`${key} phải là UUID`);
+  }
   return v.toLowerCase();
 }
 
-export const requireRequestId = (body: Record<string, unknown>): string => requireUuid(body, "requestId");
+export const requireRequestId = (body: Record<string, unknown>): string =>
+  requireUuid(body, "requestId");
 
-export const asDate = (v: unknown): Date | null => (v instanceof Date && !Number.isNaN(v.getTime()) ? v : null);
+export const asDate = (
+  v: unknown,
+): Date | null => (v instanceof Date && !Number.isNaN(v.getTime()) ? v : null);
 export const asNumber = (v: unknown, fallback = 0): number =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;

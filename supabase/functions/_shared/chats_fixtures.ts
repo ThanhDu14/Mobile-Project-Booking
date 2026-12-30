@@ -1,5 +1,5 @@
 // Dữ liệu và công cụ dùng chung cho test Deno của spec 091 (chỉ dùng trong test, cần Firebase Emulator).
-import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { assert, assertEquals } from "./asserts.ts";
 import { requireUser } from "./auth.ts";
 import {
   type ChatDeps,
@@ -24,7 +24,8 @@ export class ChatNotificationRecorder {
     return Promise.resolve();
   };
   recipients(messageId?: string): string[] {
-    return this.sent.filter((n) => !messageId || n.data.messageId === messageId).map((n) => n.recipientUid).sort();
+    return this.sent.filter((n) => !messageId || n.data.messageId === messageId)
+      .map((n) => n.recipientUid).sort();
   }
   reset(): void {
     this.sent.length = 0;
@@ -86,7 +87,8 @@ async function seedParticipantsAndMessages(
   let last: Record<string, unknown> | null = null;
   for (const [i, m] of messages.entries()) {
     const id = m.id ?? crypto.randomUUID();
-    const createdAt = m.createdAt ?? new Date(SEED_TIME.getTime() + (i + 1) * 1000);
+    const createdAt = m.createdAt ??
+      new Date(SEED_TIME.getTime() + (i + 1) * 1000);
     const status = m.status ?? "NORMAL";
     const text = status === "RECALLED" ? "" : m.text ?? `Tin ${i + 1}`;
     writes.push(createWrite(messagePath(chatId, id), {
@@ -111,7 +113,9 @@ async function seedParticipantsAndMessages(
 }
 
 async function commitChunks(writes: Write[]): Promise<void> {
-  for (let i = 0; i < writes.length; i += 400) await commit(writes.slice(i, i + 400));
+  for (let i = 0; i < writes.length; i += 400) {
+    await commit(writes.slice(i, i + 400));
+  }
 }
 
 /** Chat riêng `player`–`owner` (ID `{nhỏ}_{lớn}`), `unreadCounts` = 0; trả `chatId`. */
@@ -125,7 +129,12 @@ export async function seedDirectChat(
   await ensureUsers([player, owner]);
   const chatId = directChatId(player, owner);
   const writes: Write[] = [];
-  const lastMessage = await seedParticipantsAndMessages(chatId, [player, owner], messages, writes);
+  const lastMessage = await seedParticipantsAndMessages(
+    chatId,
+    [player, owner],
+    messages,
+    writes,
+  );
   writes.unshift(createWrite(chatPath(chatId), {
     type: "DIRECT",
     memberIds: [player, owner].sort(),
@@ -134,7 +143,10 @@ export async function seedDirectChat(
     playerId: player,
     venueId,
     venueSnapshot: { name: "Sân mẫu", photoPath: null },
-    memberSnapshots: { [player]: await snap(player), [owner]: await snap(owner) },
+    memberSnapshots: {
+      [player]: await snap(player),
+      [owner]: await snap(owner),
+    },
     lastMessage,
     unreadCounts: { [player]: 0, [owner]: 0 },
     status,
@@ -146,11 +158,20 @@ export async function seedDirectChat(
 }
 
 /** `chats/group_{groupId}` khớp `memberIds`; trả `chatId`. */
-export async function seedGroupChat(groupId: string, memberIds: string[], messages: SeedMessage[] = []): Promise<string> {
+export async function seedGroupChat(
+  groupId: string,
+  memberIds: string[],
+  messages: SeedMessage[] = [],
+): Promise<string> {
   await ensureUsers(memberIds);
   const chatId = groupChatId(groupId);
   const writes: Write[] = [];
-  const lastMessage = await seedParticipantsAndMessages(chatId, memberIds, messages, writes);
+  const lastMessage = await seedParticipantsAndMessages(
+    chatId,
+    memberIds,
+    messages,
+    writes,
+  );
   writes.unshift(createWrite(chatPath(chatId), {
     type: "GROUP",
     memberIds,
@@ -175,7 +196,9 @@ export async function seedVenue(
 ): Promise<void> {
   await ensureUsers([ownerId]);
   await commit([
-    firestore.updateWrite(`users/${ownerId}`, { ownerStatus: opts.ownerStatus ?? "APPROVED" }),
+    firestore.updateWrite(`users/${ownerId}`, {
+      ownerStatus: opts.ownerStatus ?? "APPROVED",
+    }),
     createWrite(`venues/${venueId}`, {
       name: `Sân ${venueId}`,
       ownerId,
@@ -193,12 +216,29 @@ export async function assertChatInvariant(chatId: string): Promise<void> {
   const chat = await firestore.get(chatPath(chatId));
   assert(chat, `chats/${chatId} không tồn tại`);
   const members = (chat.memberIds as string[]).slice().sort();
-  assertEquals(Object.keys((chat.unreadCounts ?? {}) as object).sort(), members, "khóa unreadCounts != memberIds");
-  const parts = await firestore.query("participants", [], { parent: chatPath(chatId) });
-  assertEquals(parts.map((p) => p.id).sort(), members, "participants != memberIds");
-  const msgs = await firestore.query("messages", [], { parent: chatPath(chatId) });
+  assertEquals(
+    Object.keys((chat.unreadCounts ?? {}) as object).sort(),
+    members,
+    "khóa unreadCounts != memberIds",
+  );
+  const parts = await firestore.query("participants", [], {
+    parent: chatPath(chatId),
+  });
+  assertEquals(
+    parts.map((p) => p.id).sort(),
+    members,
+    "participants != memberIds",
+  );
+  const msgs = await firestore.query("messages", [], {
+    parent: chatPath(chatId),
+  });
   if (msgs.length === 0) return;
-  const t = (m: { data: Record<string, unknown> }) => (m.data.createdAt as Date).getTime();
+  const t = (m: { data: Record<string, unknown> }) =>
+    (m.data.createdAt as Date).getTime();
   const newest = msgs.reduce((a, b) => (t(b) > t(a) ? b : a));
-  assertEquals((chat.lastMessage as { messageId: string }).messageId, newest.id, "lastMessage không phải tin mới nhất");
+  assertEquals(
+    (chat.lastMessage as { messageId: string }).messageId,
+    newest.id,
+    "lastMessage không phải tin mới nhất",
+  );
 }

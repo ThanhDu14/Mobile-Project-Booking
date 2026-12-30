@@ -2,8 +2,8 @@ package com.example.booking_app.feature.booking.domain.usecase
 
 import com.example.booking_app.feature.booking.domain.model.PriceRule
 import com.example.booking_app.feature.booking.domain.model.RecurringSession
-import com.example.booking_app.feature.booking.domain.model.RecurringSessionStatus
 import com.example.booking_app.feature.booking.domain.model.RecurringSummary
+import com.example.booking_app.feature.payment.domain.PaymentCalculator
 import javax.inject.Inject
 
 class CalculateRecurringPriceUseCase @Inject constructor() {
@@ -29,17 +29,12 @@ class CalculateRecurringPriceUseCase @Inject constructor() {
         return total
     }
 
-    fun calculateDepositAmount(subtotal: Long): Long {
-        val rawDeposit = (subtotal * 30L) / 100L
-        return ((rawDeposit + 500L) / 1000L) * 1000L
-    }
+    fun calculateDepositAmount(subtotal: Long): Long = PaymentCalculator.deposit(subtotal)
 
     fun calculateSummary(
         sessions: List<RecurringSession>
     ): RecurringSummary {
-        val validSessions = sessions.filter {
-            !it.isExcluded && it.status != RecurringSessionStatus.EXCLUDED
-        }
+        val validSessions = sessions.filter(RecurringSession::isIncluded)
         val subtotal = validSessions.sumOf { it.price }
         val deposit = calculateDepositAmount(subtotal)
         val canProceed = validSessions.size >= 4

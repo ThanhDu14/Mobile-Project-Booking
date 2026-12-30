@@ -166,3 +166,7 @@
 Hồ sơ bổ sung dùng purpose VENUE_ADDITION, độc lập với quyền OWNER/APPROVED. Hồ sơ cũ thiếu purpose thuộc OWNER_ONBOARDING. Duyệt tạo venues/{applicationId} một lần; từ chối/nộp lại không đổi tài khoản hoặc venue cũ. Không giới hạn số venue/hồ sơ.
 
 Hợp đồng gửi, đọc trạng thái, upload và review: [owner-application-api.md](../110-owner-onboarding/contracts/owner-application-api.md).
+
+## Tài khoản nhận tiền của cơ sở · 050/T061
+
+Chủ cơ sở chọn ngân hàng trong danh sách, nhập số tài khoản 6–19 chữ số và tên chủ tài khoản. Khi lưu, ứng dụng lấy cặp `bankBin` và `bankShortName` từ cùng lựa chọn, giữ số 0 đầu của `accountNumber`, chuẩn hóa `accountHolderName` thành chữ hoa không dấu và ghi vào `venues/{venueId}.payoutAccount`. Chặn số sai, tên trống hoặc quá 50 ký tự và cơ sở bị khóa. Dùng tài khoản thử cho bản học tập.

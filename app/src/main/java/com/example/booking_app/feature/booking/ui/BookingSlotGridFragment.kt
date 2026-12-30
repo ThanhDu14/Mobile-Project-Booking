@@ -1,6 +1,8 @@
 package com.example.booking_app.feature.booking.ui
 
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -48,6 +50,8 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
     override val assistantDockAnchor: View? get() = _binding?.bottomSummary?.root
 
     private val viewModel: BookingSlotGridViewModel by viewModels()
+
+    internal fun holdInProgress() = viewModel.holdInProgress()
 
     // Trái tim yêu thích của spec 070 (C)
     private val favoriteViewModel: FavoriteToggleViewModel by viewModels()
@@ -97,6 +101,12 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        // Two grids may share a venue but must never share a view or its listeners on the back stack.
+        if (arguments?.getString("assistantActionId") != null) {
+            val fresh = FragmentBookingSlotGridBinding.inflate(inflater, container, false)
+            _binding = fresh
+            return fresh.root
+        }
         val currentVenueId = arguments?.getString("venueId") ?: ""
         if (cachedVenueId != null && cachedVenueId != currentVenueId) {
             clearViewCache()
@@ -131,7 +141,7 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
             matrixAdapter = existingMatrixAdapter
             dateAdapter = existingDateAdapter
             matrixAdapter.setOnSlotClickListener { clickedSlot ->
-                viewModel.onSlotClicked(clickedSlot)
+                viewModel.onSlotClicked(clickedSlot, online())
             }
             dateAdapter.setOnDateClickListener { selectedDate ->
                 if (viewModel.hasSelectedSlots()) {
@@ -154,6 +164,9 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
     override fun onResume() {
         super.onResume()
         // Q10: Kiểm tra và khôi phục lựa chọn nếu người dùng vừa quay lại sau khi đăng nhập
+        if (findNavController().currentBackStackEntry?.savedStateHandle?.remove<Boolean>("holdReleased") == true) {
+            viewModel.onHoldReleased()
+        }
         viewModel.checkAndRestorePendingSelection()
         viewModel.startPeriodicExpiryCheck()
     }
@@ -180,13 +193,19 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
 
         // 2. Adapter lưới ma trận (Q3: Danh sách các hàng giờ 30 phút)
         matrixAdapter = SlotMatrixRowAdapter { clickedSlot ->
-            viewModel.onSlotClicked(clickedSlot)
+            viewModel.onSlotClicked(clickedSlot, online())
         }
         binding.rvSlotMatrixRows.apply {
             layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false)
             adapter = matrixAdapter
             itemAnimator = null
         }
+    }
+
+    private fun online(): Boolean {
+        val manager = requireContext().getSystemService(ConnectivityManager::class.java) ?: return false
+        return manager.getNetworkCapabilities(manager.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
     private fun setupListeners() {
@@ -199,7 +218,7 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         }
 
         binding.bottomSummary.btnProceed.setOnClickListener {
-            viewModel.onProceedClicked()
+            viewModel.onProceedClicked(online())
         }
 
         // Q13: Nút điều hướng sang Feature 041 "Đặt cố định theo tuần"
@@ -207,10 +226,12 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         binding.btnRecurringBooking.setOnClickListener {
             val nav = findNavController()
             // Bấm đúp: lần thứ hai đã rời lưới, action không còn hợp lệ.
-            if (nav.currentDestination?.id == R.id.bookingSlotGridFragment) {
+            if (nav.currentDestination?.id == R.id.bookingSlotGridFragment &&
+                viewModel.venueId.isNotBlank() && !viewModel.uiState.value.isHolding
+            ) {
                 nav.navigate(
                     R.id.action_bookingSlotGrid_to_recurringBooking,
-                    bundleOf("venueId" to viewModel.venueId),
+                    bundleOf("venueId" to viewModel.venueId)
                 )
             }
         }
@@ -226,9 +247,12 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         }
     }
 
+    private var proposalDialog: android.app.Dialog? = null
+
     private fun focusRequestedWindow(state: BookingSlotUiState) {
         val rootView = view ?: return
         if (viewModel.uiState.value.selectedDate != state.selectedDate) return
+        if (arguments?.getString("assistantActionId") != null && !state.availabilityReceived) return
         val start = viewModel.requestedStartFor(state.selectedDate) ?: return
         val row = matrixAdapter.currentList.indexOfFirst { it.timeRaw == start }
         if (row < 0 || rootView !== binding.root) return
@@ -236,15 +260,25 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         val day = state.dates.indexOf(state.selectedDate)
         if (day >= 0) binding.rvDateSelector.scrollToPosition(day)
         viewModel.markRequestedWindowShown()
-        val proposal = viewModel.currentProposal() ?: return
+        val proposal = viewModel.currentProposal() ?: run {
+            if (arguments?.getString("assistantActionId") != null)
+                Toast.makeText(rootView.context, R.string.assistant_grid_stale, Toast.LENGTH_LONG).show()
+            return
+        }
+        val column = state.courts.indexOfFirst { it.id == proposal.slots.first().courtId }
+        val header = binding.layoutCourtHeaders.getChildAt(column)
+        header?.post {
+            if (view === rootView) binding.scrollViewMatrix.scrollTo(header.left, 0)
+        }
         val message = if (proposal.priceChanged) R.string.assistant_grid_price_changed else R.string.assistant_grid_review
         val amount = com.example.booking_app.feature.assistant.domain.AssistantDisplay.money(proposal.total)
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.assistant_grid_title)
+        proposalDialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (proposal.replaces.isEmpty()) R.string.assistant_grid_title else R.string.assistant_grid_replace)
+            .setOnCancelListener { viewModel.dismissProposal() }
             .setMessage(getString(message, proposal.courtName, state.selectedDate.toString(),
                 proposal.slots.first().startTime.chunked(2).joinToString(":"),
                 proposal.slots.last().endTime.chunked(2).joinToString(":"), amount))
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> viewModel.dismissProposal() }
             .setPositiveButton(R.string.assistant_grid_select) { _, _ ->
                 if (view === rootView && !viewModel.confirmProposal(proposal)) {
                     Toast.makeText(rootView.context, R.string.assistant_grid_stale, Toast.LENGTH_LONG).show()
@@ -297,6 +331,7 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
 
         // 5. Banner Kín Sân
         binding.layoutFullyBookedBanner.isVisible = state.isFullyBooked
+        binding.btnNextAvailableDate.isEnabled = state.selectedDate != state.dates.lastOrNull()
         binding.btnNextAvailableDate.setOnClickListener {
             viewModel.selectDate(state.selectedDate.plusDays(1))
         }
@@ -336,7 +371,9 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         // 9. Thanh tóm tắt đáy màn hình (Bottom Summary)
         if (state.selectedSlotsCount > 0) {
             if (state.selectionDetailSummary.isNotEmpty()) {
-                binding.bottomSummary.tvSelectedSummary.text = state.selectionDetailSummary
+                binding.bottomSummary.tvSelectedSummary.text = getString(
+                    R.string.booking_summary_detail, state.selectedSlotsCount, state.selectionDetailSummary
+                )
             } else {
                 val totalHours = state.selectedSlotsCount * 0.5
                 val hoursString = if (totalHours % 1.0 == 0.0) {
@@ -358,6 +395,7 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
         binding.bottomSummary.tvDepositAmount.text = "• Cọc 30%: ${priceFormat.format(state.depositAmount)} đ"
 
         // Nút "Giữ chỗ" (Q6, Q2: chỉ kích hoạt khi đủ >= 2 slot hợp lệ)
+        binding.btnRecurringBooking.isEnabled = !state.isHolding && viewModel.venueId.isNotBlank()
         binding.bottomSummary.btnProceed.isEnabled = state.canProceed && !state.isHolding
         binding.bottomSummary.btnProceed.isVisible = !state.isHolding
         binding.bottomSummary.progressProceed.isVisible = state.isHolding
@@ -463,6 +501,13 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
                                 .show()
                         }
 
+                        is BookingSlotUiEffect.RetryHold -> {
+                            Snackbar.make(binding.root, R.string.booking_hold_network_error, Snackbar.LENGTH_INDEFINITE)
+                                .setAnchorView(binding.bottomSummary.root)
+                                .setAction(R.string.booking_retry) { viewModel.retryHold(effect.requestId, online()) }
+                                .show()
+                        }
+
                         is BookingSlotUiEffect.ShowErrorSnackbar -> {
                             Snackbar.make(binding.root, effect.message, Snackbar.LENGTH_SHORT)
                                 .setAnchorView(binding.bottomSummary.root)
@@ -477,7 +522,7 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
                             Snackbar.make(binding.root, R.string.booking_login_required, Snackbar.LENGTH_LONG)
                                 .setAction("Đăng nhập") {
                                     try {
-                                        findNavController().navigate(R.id.nav_auth)
+                                        findNavController().navigate(android.net.Uri.parse("smashnow://auth/login"))
                                     } catch (e: Exception) {
                                         Snackbar.make(binding.root, "Đang mở màn hình đăng nhập...", Snackbar.LENGTH_SHORT).show()
                                     }
@@ -555,6 +600,8 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
     }
 
     override fun onDestroyView() {
+        proposalDialog?.dismiss()
+        proposalDialog = null
         super.onDestroyView()
         _binding?.let {
             it.scrollViewMatrix.removeOnLayoutChangeListener(matrixWidthListener)
@@ -565,7 +612,9 @@ class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
             it.scrollStickyHeaders.isVisible = false
         }
         // Tháo view khỏi ViewGroup cha để có thể tái gắn vào container ở lần hiển thị kế tiếp
-        (globalCachedView?.parent as? ViewGroup)?.removeView(globalCachedView)
+        if (_binding?.root === globalCachedView) {
+            (globalCachedView?.parent as? ViewGroup)?.removeView(globalCachedView)
+        }
         _binding = null
     }
 

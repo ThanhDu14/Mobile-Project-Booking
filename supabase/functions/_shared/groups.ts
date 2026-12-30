@@ -1,7 +1,12 @@
 // Phần server dùng chung của spec 090 (Nhóm/CLB): kiểu dữ liệu, kiểm tra quyền, hook thành viên cho spec 091,
 // storage, thông báo và khung điều phối action của 3 function `group-manage`, `group-post`, `group-media-url`
 // (contracts/edge-functions-community.md mục 4).
-import { errorResponse, HttpError, requireUser, toErrorResponse } from "./auth.ts";
+import {
+  errorResponse,
+  HttpError,
+  requireUser,
+  toErrorResponse,
+} from "./auth.ts";
 import * as defaultFirestore from "./firestore.ts";
 import type { FirestoreTransaction } from "./firestore.ts";
 import { readJsonObject } from "./dropin-tx.ts";
@@ -32,10 +37,14 @@ export interface GroupDoc extends Record<string, unknown> {
 }
 
 export const groupPath = (groupId: string) => `groups/${groupId}`;
-export const memberPath = (groupId: string, uid: string) => `groups/${groupId}/members/${uid}`;
-export const joinRequestPath = (groupId: string, uid: string) => `groups/${groupId}/joinRequests/${uid}`;
-export const removalPath = (groupId: string, uid: string) => `groups/${groupId}/removals/${uid}`;
-export const postPath = (groupId: string, postId: string) => `groups/${groupId}/posts/${postId}`;
+export const memberPath = (groupId: string, uid: string) =>
+  `groups/${groupId}/members/${uid}`;
+export const joinRequestPath = (groupId: string, uid: string) =>
+  `groups/${groupId}/joinRequests/${uid}`;
+export const removalPath = (groupId: string, uid: string) =>
+  `groups/${groupId}/removals/${uid}`;
+export const postPath = (groupId: string, postId: string) =>
+  `groups/${groupId}/posts/${postId}`;
 export const attendeePath = (groupId: string, postId: string, uid: string) =>
   `groups/${groupId}/posts/${postId}/attendees/${uid}`;
 
@@ -47,10 +56,16 @@ export interface DocReader {
 // ---------- Kiểm tra quyền và nạp nhóm ----------
 
 /** Vai trò của `uid` trong nhóm (đọc `members/{uid}`); không phải thành viên thì `null`. */
-export async function getMembership(tx: DocReader, groupId: string, uid: string): Promise<GroupRole | null> {
+export async function getMembership(
+  tx: DocReader,
+  groupId: string,
+  uid: string,
+): Promise<GroupRole | null> {
   const member = await tx.get(memberPath(groupId, uid));
   const role = member?.role;
-  return role === "OWNER" || role === "ADMIN" || role === "MEMBER" ? role : null;
+  return role === "OWNER" || role === "ADMIN" || role === "MEMBER"
+    ? role
+    : null;
 }
 
 /**
@@ -63,7 +78,9 @@ export async function loadGroupForWrite(
   opts: { allowLocked?: boolean } = {},
 ): Promise<GroupDoc> {
   const group = await tx.get(groupPath(groupId)) as GroupDoc | null;
-  if (!group || group.status === "DELETED") throw new HttpError(404, "GROUP_NOT_FOUND", "Nhóm không còn tồn tại");
+  if (!group || group.status === "DELETED") {
+    throw new HttpError(404, "GROUP_NOT_FOUND", "Nhóm không còn tồn tại");
+  }
   if (group.status === "LOCKED" && !opts.allowLocked) {
     throw new HttpError(423, "GROUP_LOCKED", "Nhóm đã bị tạm khóa");
   }
@@ -71,10 +88,15 @@ export async function loadGroupForWrite(
 }
 
 /** Ảnh chụp tên và ảnh đại diện từ `users/{uid}` để chép vào thành viên/yêu cầu/bài; thiếu dữ liệu thì `null`. */
-export async function userSnapshot(reader: DocReader, uid: string): Promise<UserSnapshot> {
+export async function userSnapshot(
+  reader: DocReader,
+  uid: string,
+): Promise<UserSnapshot> {
   const user = await reader.get(`users/${uid}`);
   return {
-    displayName: typeof user?.displayName === "string" ? user.displayName : null,
+    displayName: typeof user?.displayName === "string"
+      ? user.displayName
+      : null,
     avatarPath: typeof user?.avatarPath === "string" ? user.avatarPath : null,
   };
 }
@@ -105,7 +127,10 @@ export function onGroupMembershipChanged(
 }
 
 // `anonymizeCommunityGroups(uid)` cho `delete-account` (A) gọi (T069, research R16) nằm ở `group-anonymize.ts`.
-export { anonymizeCommunityGroups, type AnonymizeResult } from "./group-anonymize.ts";
+export {
+  anonymizeCommunityGroups,
+  type AnonymizeResult,
+} from "./group-anonymize.ts";
 
 // ---------- Storage (Supabase Storage, 2 bucket: group-media, group-avatars) ----------
 
@@ -124,9 +149,17 @@ export interface GroupStorage {
   /** Trả số object đã xóa. */
   remove(bucket: string, paths: string[]): Promise<number>;
   /** `upsert` cho phép ghi đè object cũ cùng path (ảnh đại diện, ảnh bài của chính tác giả); mặc định không. */
-  createSignedUploadUrl(bucket: string, path: string, upsert?: boolean): Promise<SignedUpload>;
+  createSignedUploadUrl(
+    bucket: string,
+    path: string,
+    upsert?: boolean,
+  ): Promise<SignedUpload>;
   /** Path không có trong kết quả nghĩa là object không tồn tại hoặc ký lỗi. */
-  createSignedUrls(bucket: string, paths: string[], expiresInSeconds: number): Promise<Record<string, string>>;
+  createSignedUrls(
+    bucket: string,
+    paths: string[],
+    expiresInSeconds: number,
+  ): Promise<Record<string, string>>;
 }
 
 /** Supabase Storage REST bằng service role (bỏ qua RLS). */
@@ -134,10 +167,15 @@ export function supabaseGroupStorage(
   url = Deno.env.get("SUPABASE_URL") ?? "",
   key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
 ): GroupStorage {
-  const headers = { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" };
+  const headers = {
+    Authorization: `Bearer ${key}`,
+    apikey: key,
+    "Content-Type": "application/json",
+  };
   const root = `${url.replace(/\/+$/, "")}/storage/v1`;
   const base = `${root}/object`;
-  const absolute = (rel: string) => rel.startsWith("http") ? rel : `${root}${rel}`;
+  const absolute = (rel: string) =>
+    rel.startsWith("http") ? rel : `${root}${rel}`;
 
   async function listFolder(bucket: string, folder: string): Promise<string[]> {
     const res = await fetch(`${base}/list/${bucket}`, {
@@ -145,7 +183,9 @@ export function supabaseGroupStorage(
       headers,
       body: JSON.stringify({ prefix: folder, limit: 1000, offset: 0 }),
     });
-    if (!res.ok) throw new Error(`storage list ${res.status}: ${await res.text()}`);
+    if (!res.ok) {
+      throw new Error(`storage list ${res.status}: ${await res.text()}`);
+    }
     const rows = await res.json() as { name: string; id: string | null }[];
     // `id == null` là thư mục con; chỉ lấy file.
     return rows.filter((r) => r.id !== null).map((r) => `${folder}/${r.name}`);
@@ -153,7 +193,10 @@ export function supabaseGroupStorage(
 
   return {
     async exists(bucket, path) {
-      return (await listFolder(bucket, path.substring(0, path.lastIndexOf("/")))).includes(path);
+      return (await listFolder(
+        bucket,
+        path.substring(0, path.lastIndexOf("/")),
+      )).includes(path);
     },
     list: (bucket, prefix) => listFolder(bucket, prefix.replace(/\/+$/, "")),
     async remove(bucket, paths) {
@@ -163,7 +206,9 @@ export function supabaseGroupStorage(
         headers,
         body: JSON.stringify({ prefixes: paths }),
       });
-      if (!res.ok) throw new Error(`storage remove ${res.status}: ${await res.text()}`);
+      if (!res.ok) {
+        throw new Error(`storage remove ${res.status}: ${await res.text()}`);
+      }
       return (await res.json() as unknown[]).length;
     },
     async createSignedUploadUrl(bucket, path, upsert = false) {
@@ -172,10 +217,18 @@ export function supabaseGroupStorage(
         headers: upsert ? { ...headers, "x-upsert": "true" } : headers,
         body: "{}",
       });
-      if (!res.ok) throw new Error(`storage upload sign ${res.status}: ${await res.text()}`);
+      if (!res.ok) {
+        throw new Error(
+          `storage upload sign ${res.status}: ${await res.text()}`,
+        );
+      }
       const { url: rel } = await res.json() as { url: string };
       const signedUrl = absolute(rel);
-      return { path, signedUrl, token: new URL(signedUrl).searchParams.get("token") ?? "" };
+      return {
+        path,
+        signedUrl,
+        token: new URL(signedUrl).searchParams.get("token") ?? "",
+      };
     },
     async createSignedUrls(bucket, paths, expiresInSeconds) {
       if (paths.length === 0) return {};
@@ -184,10 +237,17 @@ export function supabaseGroupStorage(
         headers,
         body: JSON.stringify({ expiresIn: expiresInSeconds, paths }),
       });
-      if (!res.ok) throw new Error(`storage sign ${res.status}: ${await res.text()}`);
-      const rows = await res.json() as { path: string; signedURL: string | null }[];
+      if (!res.ok) {
+        throw new Error(`storage sign ${res.status}: ${await res.text()}`);
+      }
+      const rows = await res.json() as {
+        path: string;
+        signedURL: string | null;
+      }[];
       const out: Record<string, string> = {};
-      for (const r of rows) if (r.signedURL) out[r.path] = absolute(r.signedURL);
+      for (const r of rows) {
+        if (r.signedURL) out[r.path] = absolute(r.signedURL);
+      }
       return out;
     },
   };
@@ -214,7 +274,10 @@ export interface GroupNotification {
 // ---------- Deps và khung điều phối ----------
 
 export interface GroupDeps {
-  firestore: Pick<typeof defaultFirestore, "runTransaction" | "get" | "query" | "commit">;
+  firestore: Pick<
+    typeof defaultFirestore,
+    "runTransaction" | "get" | "query" | "commit"
+  >;
   storage: GroupStorage;
   /** Xác thực người gọi; mặc định `requireUser` (401, 403 ACCOUNT_LOCKED, ...). */
   authenticate: (req: Request) => Promise<{ uid: string }>;
@@ -261,12 +324,18 @@ export async function dispatchGroupAction(
   handlers: Record<string, ActionHandler>,
 ): Promise<Response> {
   try {
-    if (req.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED", "Chỉ hỗ trợ POST");
+    if (req.method !== "POST") {
+      return errorResponse(405, "METHOD_NOT_ALLOWED", "Chỉ hỗ trợ POST");
+    }
     const { uid } = await deps.authenticate(req);
     const body = await readJsonObject(req);
     const action = body.action;
     if (typeof action !== "string" || !actions.includes(action)) {
-      throw new HttpError(400, "INVALID_ARGUMENT", `action phải là một trong: ${actions.join(", ")}`);
+      throw new HttpError(
+        400,
+        "INVALID_ARGUMENT",
+        `action phải là một trong: ${actions.join(", ")}`,
+      );
     }
     return await (handlers[action] ?? notImplemented)({ uid, body, deps });
   } catch (e) {

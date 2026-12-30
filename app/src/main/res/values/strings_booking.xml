@@ -110,4 +110,6 @@
     <string name="booking_slot_a11y">%1$s, %2$s đến %3$s, %4$s</string>
     <string name="booking_slot_column">Cột sân %1$d</string>
     <string name="booking_slot_drop_in">Đã dành cho buổi ghép</string>
+    <string name="booking_hold_network_error">Không có kết nối mạng hoặc đã hết thời gian chờ. Vui lòng kiểm tra lại đường truyền.</string>
+    <string name="booking_summary_detail">%1$d khung giờ · %2$s</string>
 </resources>

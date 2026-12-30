@@ -1,6 +1,13 @@
 # Contract: assistant actions trong ai-search-parse
 
-Thiết kế additive, chưa deploy. Các action PARSE/USAGE/RECOMMEND/SOURCE/EXPLAIN của 022 giữ response, limit và execution policy cũ. Supabase gateway/Firebase Third-party Auth và `_shared/auth.ts::requireUser` vẫn dùng như hiện tại.
+Đặc tả gốc 023 và cập nhật cho V2.3. [Biên bản 25/12](../../121-dubai-ai-v2/validation.md#t052-v50) ghi nhận triển khai ai-search-parse v50. Các action PARSE/USAGE/RECOMMEND/SOURCE/EXPLAIN của 022 giữ response, limit và execution policy cũ. Supabase gateway/Firebase Third-party Auth và `_shared/auth.ts::requireUser` vẫn dùng như hiện tại.
+
+## Hành vi đã đối chiếu trên V2.3
+
+- Lệnh cục bộ và FAQ cố định không cần sinh câu trả lời. Khi dùng dịch vụ, không gửi transcript, dữ liệu đơn hoặc khóa vào prompt. Mỗi yêu cầu hợp lệ có tối đa một lần đếm và một lần sinh. Kiểm tra trạng thái bằng `ASSISTANT_USAGE` với UUID ban đầu, không gọi lại provider. Các bộ đếm của 022 độc lập.
+- `AssistantViewModel` dành tối đa 7.850 ms cho parse trong luồng gửi 9.000 ms. `SupabaseAssistantApi` giới hạn từng lệnh 9.000 ms. Server ghi `deadline` sau 13.000 ms để xử lý ngân sách. Hết giờ phía Android không xác nhận rằng server đã hủy.
+- `AssistantLedger` giới hạn 10 tin tự do và 5 lượt sinh mỗi phút, 100 yêu cầu mới mỗi ngày. Trần mặc định mỗi tài khoản là 20 lượt và 20.000 token mỗi ngày, theo giờ Việt Nam. Ba lượt lạc đề liên tiếp trong 5 phút khóa 5 phút. Không cộng lỗi hoặc câu chưa rõ vào chuỗi lạc đề.
+- `expire-holds` gọi `_shared/assistant-cleanup.ts`. Sau hạn cộng 60 giây, tác vụ kiểm tra lại trạng thái trước khi hoàn ngân sách chưa gửi và vô hiệu hóa worker cũ. Khi đã gửi (`DISPATCHED`), thiếu số liệu sử dụng cũng không được tự hoàn. Xóa bản ghi sau thời hạn lưu 7 ngày độc lập với quyết toán. Đây là cơ chế trong mã, không xác nhận đã bật TTL Firestore trên cloud.
 
 ## 1. ASSISTANT_PARSE
 

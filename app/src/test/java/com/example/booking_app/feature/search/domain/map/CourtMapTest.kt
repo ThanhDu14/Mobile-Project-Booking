@@ -89,4 +89,12 @@ class CourtMapTest {
         assertEquals(null, CourtMap.status(false, false, false, false, VisibleVenues(emptyList(), false)))
         assertEquals(null, CourtMap.status(false, false, false, true, some))
     }
+
+    @Test fun clustersAndTiesAreStableAcrossSnapshotOrders() {
+        val points = listOf(ScreenPoint("a", 0f, 0f), ScreenPoint("b", 39f, 0f), ScreenPoint("c", 78f, 0f))
+        assertEquals(CourtMap.cluster(points, 40f), CourtMap.cluster(points.reversed(), 40f))
+        val tied = listOf(venue("z", 10.8, 106.6).copy(ratingAvg = 2.0, ratingCount = 8),
+            venue("a", 10.8, 106.6).copy(ratingAvg = 5.0, ratingCount = 5))
+        assertEquals(listOf("a", "z"), CourtMap.nearby(tied, LatLng(10.8, 106.6)).map { it.id })
+    }
 }

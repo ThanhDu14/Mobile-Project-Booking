@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { type AdminDeps, handleAssistantAdmin } from "./assistant-admin.ts";
 import { fixtureDb } from "./assistant-test-fixtures.ts";
 
@@ -10,14 +10,15 @@ function setup() {
     operatorKey: "test-operator-token",
     env: { AI_CHAT_ENABLED: "true", AI_CHAT_MODEL: "gemini-3.5-flash-lite" },
     now: () => new Date("2026-12-05T03:00:00Z"),
-    probe: async () => {
-      calls++;
-      return {
-        modelVersion: "gemini-3.5-flash-lite",
-        counted: 1000,
-        used: 1100,
-      };
-    },
+    probe: () =>
+      Promise.try(() => {
+        calls++;
+        return {
+          modelVersion: "gemini-3.5-flash-lite",
+          counted: 1000,
+          used: 1100,
+        };
+      }),
   };
   const send = (mode: string, token = deps.operatorKey) =>
     handleAssistantAdmin(
@@ -64,9 +65,7 @@ Deno.test("assistant operator: enables only a verified bounded model and status 
 });
 Deno.test("assistant operator: failed provider probe cannot leave model enabled or reveal key/errors", async () => {
   const h = setup();
-  h.deps.probe = async () => {
-    throw Error("secret-key-value");
-  };
+  h.deps.probe = () => Promise.reject(Error("secret-key-value"));
   const response = await h.send("CHECK_ENABLE");
   assertEquals(response.status, 503);
   const text = await response.text();
@@ -100,10 +99,11 @@ Deno.test("assistant operator: concurrent disable wins over a late capability su
 Deno.test("assistant operator: flow diagnostic is fixed, authenticated, throttled and never changes enablement", async () => {
   const h = setup();
   let calls = 0;
-  h.deps.flow = async () => {
-    calls++;
-    return { status: 200, outcome: "GROUNDED" };
-  };
+  h.deps.flow = () =>
+    Promise.try(() => {
+      calls++;
+      return { status: 200, outcome: "GROUNDED" };
+    });
   const unauthorized = await h.send("CHECK_FLOW", "firebase-user-token");
   assertEquals(unauthorized.status, 401);
   await unauthorized.body?.cancel();

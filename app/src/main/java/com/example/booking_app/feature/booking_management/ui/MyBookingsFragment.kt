@@ -18,7 +18,13 @@ import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.session.SessionState
 import com.example.booking_app.core.ui.showSkeleton
 import com.example.booking_app.databinding.FragmentMyBookings060Binding
+import com.example.booking_app.feature.booking_management.data.RecurringCheckoutReader
+import com.example.booking_app.feature.booking_management.domain.BookingDetail
 import com.example.booking_app.feature.booking_management.domain.BookingTab
+import com.example.booking_app.feature.payment.ui.PaymentViewModel
+import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import com.example.booking_app.feature.booking_management.domain.RefundPolicy
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
@@ -29,7 +35,32 @@ import kotlinx.coroutines.launch
 class MyBookingsFragment : Fragment(R.layout.fragment_my_bookings_060) {
     @Inject lateinit var sessionManager: SessionManager
     @Inject lateinit var authNavigator: AuthNavigator
+    @Inject lateinit var checkoutReader: RecurringCheckoutReader
+    private var resuming: Job? = null
     private val viewModel: MyBookingsViewModel by viewModels()
+
+    private fun resumeGroup(booking: BookingDetail) {
+        if (resuming?.isActive == true) return
+        resuming = viewLifecycleOwner.lifecycleScope.launch {
+            val checkout = try {
+                checkoutReader.read(booking)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Snackbar.make(requireView(), "Không thể mở lại thanh toán. Hãy kiểm tra kết nối và tải lại lịch đặt.", Snackbar.LENGTH_LONG).show()
+                return@launch
+            }
+            val nav = findNavController()
+            if (nav.currentDestination?.id != R.id.myBookingsFragment) return@launch
+            nav.navigate(R.id.nav_payment, bundleOf(
+                PaymentViewModel.ARG_KEY to checkout.args,
+                PaymentViewModel.RESUME_METHOD to checkout.option.name,
+                PaymentViewModel.RESUME_CODE to checkout.voucher?.code,
+                PaymentViewModel.RESUME_SCOPE to checkout.voucher?.scope?.name,
+                PaymentViewModel.RESUME_DISCOUNT to checkout.voucher?.discount
+            ))
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -50,7 +81,8 @@ class MyBookingsFragment : Fragment(R.layout.fragment_my_bookings_060) {
                     bundleOf("bookingId" to booking.bookingId)
                 )
             },
-            onContinuePayment = { booking ->
+            onContinuePayment = resume@{ booking ->
+                if (booking.recurringGroupId != null) return@resume resumeGroup(booking)
                 val args = com.example.booking_app.core.navigation.HoldToPaymentArgs(
                     bookingId = booking.bookingId,
                     venueId = booking.venueId,
@@ -60,7 +92,7 @@ class MyBookingsFragment : Fragment(R.layout.fragment_my_bookings_060) {
                     slotIds = booking.items.map { it.slotId }.toTypedArray(),
                     holdExpiresAtMillis = booking.holdExpiresAtMillis ?: 0L,
                     depositAmount = booking.finance.depositAmount,
-                    isRecurring = booking.recurringGroupId != null
+                    isRecurring = false
                 )
                 findNavController().navigate(
                     R.id.bookingConfirmFragment,

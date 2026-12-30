@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { canonicalize, normalize, scope } from "../_shared/assistant-scope.ts";
 
 Deno.test("assistant scope: app name cannot admit general content", () => {
@@ -50,7 +50,7 @@ Deno.test("assistant request rejects transcripts and arbitrary authority", async
   const { validateRequest, validateParsed } = await import(
     "../_shared/assistant-models.ts"
   );
-  const { assertThrows } = await import("jsr:@std/assert@1");
+  const { assertThrows } = await import("../_shared/asserts.ts");
   const base = {
     action: "ASSISTANT_PARSE",
     requestId: crypto.randomUUID(),

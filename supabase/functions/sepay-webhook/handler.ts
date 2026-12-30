@@ -1,3 +1,4 @@
+import { allocateAmount, validPendingGroup } from "../_shared/recurring-payment.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { createWrite, type FirestoreTransaction, updateWrite, type Write } from "../_shared/firestore.ts";
 import { approvalDeadline, asDate, asNumber, asString, type Doc } from "../_shared/payment-order.ts";
@@ -61,10 +62,10 @@ async function loadTarget(tx: FirestoreTransaction, code: Doc): Promise<Target |
   if (groupId) {
     const doc = await tx.get(`recurringGroups/${groupId}`);
     const sessions = (await tx.query("bookings", [{ field: "recurringGroupId", op: "EQUAL", value: groupId }]))
-      .map((d) => ({ id: d.id, data: d.data }))
+      .filter((d) => d.data.userId === doc?.userId)
       .sort((a, b) => (asDate(a.data.startAt)?.getTime() ?? 0) - (asDate(b.data.startAt)?.getTime() ?? 0) ||
         a.id.localeCompare(b.id));
-    const slotIds = sessions.flatMap((s) => ((s.data.slotIds as unknown[] | undefined) ?? []).map(String));
+    const slotIds = sessions.flatMap((s) => Array.isArray(s.data.slotIds) ? s.data.slotIds : []);
     return { path: `recurringGroups/${groupId}`, key: groupId, recurring: true, doc, sessions, slotIds };
   }
   if (bookingId) {
@@ -80,8 +81,13 @@ async function stillWaiting(tx: FirestoreTransaction, t: Target, code: Doc, paym
   if (code.active !== true || !t.doc) return false;
   if (t.doc.status !== "HOLD" || t.doc.paymentStatus !== "AWAITING_TRANSFER") return false;
   if (asString(t.doc.paymentCode) !== paymentCode || t.slotIds.length === 0) return false;
+  if (t.recurring && !validPendingGroup(t.doc, code, t.sessions)) return false;
   const slots = await Promise.all(t.slotIds.map((id) => tx.get(`slots/${id}`)));
-  return slots.every((s) => s?.status === "HELD" && s.bookingId === t.key);
+  return slots.every((s) =>
+    s?.status === "HELD" && s.bookingId === t.key &&
+    (!t.recurring || (s.holdBy === code.userId &&
+      asDate(s.holdExpiresAt)?.getTime() === asDate(t.doc?.holdExpiresAt)?.getTime()))
+  );
 }
 
 function heldVoucherRef(doc: Doc, venueId: string): VoucherRef | null {
@@ -111,6 +117,7 @@ async function confirmWrites(
   }, now, `booking_new_${t.key}`) : [];
 
   const docWrites: Write[] = [];
+  const slotOwners = new Map<string, string>();
   if (t.recurring) {
     docWrites.push(updateWrite(t.path, {
       ...paidFields,
@@ -119,18 +126,19 @@ async function confirmWrites(
       remainingAmount: total - paid,
       pendingAt: now,
     }));
-    // Chia số đã trả theo tỷ lệ tiền từng buổi, phần lẻ vào buổi cuối.
-    let left = paid;
+    const shares = doc.paymentSessionIds != null
+      ? t.sessions.map((s) => asNumber(s.data.amountDue))
+      : allocateAmount(paid, t.sessions.map((s) => asNumber(s.data.total)));
     t.sessions.forEach((s, i) => {
       const sTotal = asNumber(s.data.total);
-      const sPaid = i === t.sessions.length - 1 ? left : Math.floor(total > 0 ? paid * sTotal / total : 0);
-      left -= sPaid;
-      const startAt = asDate(s.data.startAt) ?? now;
+      const sPaid = shares[i];
+      const startAt = asDate(s.data.startAt)!;
+      for (const slot of s.data.slotIds as string[]) slotOwners.set(slot, s.id);
       docWrites.push(updateWrite(`bookings/${s.id}`, {
         ...paidFields,
         status: "PENDING",
         paidAmount: sPaid,
-        depositAmount: paymentStatus === "DEPOSITED" ? sPaid : 0,
+        depositAmount: doc.paymentMethod === "TRANSFER_DEPOSIT" ? sPaid : 0,
         remainingAmount: sTotal - sPaid,
         pendingAt: now,
         approvalDeadline: approvalDeadline(now, startAt),
@@ -149,7 +157,11 @@ async function confirmWrites(
   }
   return [
     ...docWrites,
-    ...t.slotIds.map((id) => updateWrite(`slots/${id}`, { status: "BOOKED", holdExpiresAt: null })),
+    ...t.slotIds.map((id) => updateWrite(`slots/${id}`, {
+      status: "BOOKED",
+      bookingId: slotOwners.get(id) ?? t.key,
+      holdExpiresAt: null,
+    })),
     updateWrite(`paymentCodes/${paymentCode}`, { active: false }),
     ...voucher,
     ...notifications,

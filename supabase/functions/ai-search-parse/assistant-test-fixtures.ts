@@ -1,6 +1,8 @@
 import { FakeFirestore } from "../_shared/fake-firestore.ts";
 import type * as firestore from "../_shared/firestore.ts";
-Deno.env.set("FIREBASE_PROJECT_ID", "demo-smashnow");
+if (Deno.env.get("FIREBASE_PROJECT_ID") !== "demo-smashnow") {
+  Deno.env.set("FIREBASE_PROJECT_ID", "demo-smashnow");
+}
 export const fixtureEnv = {
   AI_CHAT_ENABLED: "true",
   AI_CHAT_MODEL: "fake-model",
@@ -31,9 +33,9 @@ export function fixtureDb(optimistic = false) {
   });
   fake.seed("assistantRuntime/config", runtimeDoc);
   const db = {
-    get: async (path: string) => fake.read(path),
-    query: async (...args: Parameters<typeof firestore.query>) =>
-      fake.query(...args),
+    get: (path: string) => Promise.resolve(fake.read(path)),
+    query: (...args: Parameters<typeof firestore.query>) =>
+      Promise.resolve(fake.query(...args)),
     runTransaction: fake.runTransaction,
   };
   return { fake, db };

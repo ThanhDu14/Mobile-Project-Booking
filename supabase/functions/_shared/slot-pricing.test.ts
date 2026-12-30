@@ -1,7 +1,12 @@
 // Giá slot ở server phải khớp app (`GenerateDailySlotsUseCase`).
 //   cd supabase/functions && deno test _shared/slot-pricing.test.ts
-import { assertEquals } from "jsr:@std/assert@1.0.19";
-import { isoDayOfWeek, parseSlotId, type PriceRule, slotPrice } from "./slot-pricing.ts";
+import { assertEquals } from "./asserts.ts";
+import {
+  isoDayOfWeek,
+  parseSlotId,
+  type PriceRule,
+  slotPrice,
+} from "./slot-pricing.ts";
 
 const rules: PriceRule[] = [
   {

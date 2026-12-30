@@ -56,6 +56,58 @@ class BookingSlotGridViewModelTest {
 
     private val venueId = "demo-truong-chinh-909"
 
+    @Test fun suggestionWaitsForAvailabilityAndRejectsLostSlotOrStaleTakeover() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val date = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
+            .format(DateTimeFormatter.BASIC_ISO_DATE)
+        val args = mapOf("venueId" to venueId, "date" to date, "startTime" to "1900", "endTime" to "2000",
+            "courtId" to "c1", "assistantActionId" to "suggestion-1", "assistantHourly" to 130000L)
+        val updates = MutableSharedFlow<BusySlotsUpdate>()
+        every { repository.getBusySlotsRealtime(venueId, date) } returns updates
+        val handle = SavedStateHandle(args)
+        val vm = createViewModel(handle)
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, vm.currentProposal())
+        updates.emit(BusySlotsUpdate(emptyList(), true))
+        testScheduler.advanceUntilIdle()
+        val first = requireNotNull(vm.currentProposal())
+        val other = vm.uiState.value.matrixRows.first { it.timeRaw == "1900" }.slots.single { it.courtId == "c2" }
+        vm.onSlotClicked(other)
+        assertFalse(vm.confirmProposal(first))
+        val replacement = requireNotNull(vm.currentProposal())
+        assertEquals(setOf(other.slotId), replacement.replaces)
+        updates.emit(BusySlotsUpdate(listOf(first.slots.last().copy(status = SlotStatus.BOOKED)), true))
+        testScheduler.advanceUntilIdle()
+        assertFalse(vm.confirmProposal(replacement))
+        assertEquals(setOf(other.slotId), vm.uiState.value.selectedSlotIds)
+        vm.dismissProposal()
+        assertEquals("suggestion-1", handle.get<String>("consumedAssistantAction"))
+        io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun budgetIsCheckedAgainAndConsentReplacesTheWholeSelectionOnce() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val handle = SavedStateHandle(mapOf("venueId" to venueId,
+            "date" to LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
+                .format(DateTimeFormatter.BASIC_ISO_DATE),
+            "startTime" to "1900", "endTime" to "2000", "courtId" to "c1",
+            "assistantActionId" to "suggestion-2", "assistantHourly" to 90000L,
+            "assistantPriceUnit" to "TOTAL", "assistantMax" to 129999L))
+        val vm = createViewModel(handle)
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, vm.currentProposal())
+        handle["assistantMax"] = 130000L
+        vm.onSlotClicked(vm.uiState.value.matrixRows.first { it.timeRaw == "1900" }.slots.last())
+        val proposal = requireNotNull(vm.currentProposal())
+        assertTrue(proposal.replaces.isNotEmpty())
+        assertTrue(vm.confirmProposal(proposal))
+        assertEquals(proposal.slots.map { it.slotId }.toSet(), vm.uiState.value.selectedSlotIds)
+        assertEquals(130000L, vm.uiState.value.totalPrice)
+        assertEquals(null, vm.currentProposal())
+        assertFalse(vm.confirmProposal(proposal))
+        io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+    }
+
     @Test fun assistantProposalRequiresExplicitSelectionAndNeverHolds() = runTest {
         sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
         val date = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(1)
@@ -580,41 +632,151 @@ class BookingSlotGridViewModelTest {
         }
     }
 
-    @Test
-    fun separateBlocksOnOneCourt_areListedAndPricedSeparately() = runTest {
-        sessionManager.sessionState.value = SessionState.SignedIn(
-            uid = "u1",
-            appRole = com.example.booking_app.core.session.AppRole.PLAYER,
-            emailVerified = true
-        )
-        coEvery {
-            repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any())
-        } returns Result.success(HoldResult.Success("b1", System.currentTimeMillis() + 300_000L))
+    @Test fun loginOrBackPreservesSelectedCellsWithoutFalseConflict() = runTest {
         val vm = createViewModel()
         testScheduler.advanceUntilIdle()
         vm.selectDate(vm.uiState.value.dates[1])
         testScheduler.advanceUntilIdle()
-
-        fun click(court: Int, vararg times: String) = times.forEach { time ->
-            vm.onSlotClicked(vm.uiState.value.matrixRows.first { it.timeRaw == time }.slots[court])
+        vm.uiState.value.matrixRows.take(2).forEach { vm.onSlotClicked(it.slots.first()) }
+        val ids = vm.uiState.value.selectedSlotIds
+        vm.uiEffect.test {
+            repeat(2) { attempt ->
+                vm.onProceedClicked()
+                assertEquals(BookingSlotUiEffect.NavigateToLogin, awaitItem())
+                if (attempt == 1) sessionManager.sessionState.value =
+                    SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+                vm.checkAndRestorePendingSelection()
+                testScheduler.advanceUntilIdle()
+                expectNoEvents()
+                assertEquals(ids, vm.uiState.value.selectedSlotIds)
+                assertEquals(80000L, vm.uiState.value.totalPrice)
+            }
         }
-        // Khối đầu vắt qua mốc đổi giá 18:00: 40.000 + 2 x 65.000
-        click(0, "1730", "1800", "1830", "2030", "2100")
-        click(1, "1800", "1830")
+        io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+    }
 
-        val lines = vm.uiState.value.selectionDetailSummary.lines()
-        assertEquals(3, lines.size)
-        assertTrue(lines[0].startsWith("Sân 1 · ") && lines[0].endsWith(" · 17:30 – 19:00 · 1.5 giờ"))
-        assertTrue(lines[1].startsWith("Sân 1 · ") && lines[1].endsWith(" · 20:30 – 21:30 · 1 giờ"))
-        assertTrue(lines[2].startsWith("Sân 2 · ") && lines[2].endsWith(" · 18:00 – 19:00 · 1 giờ"))
+    @Test fun restoredGuestWaitsForAvailabilityAndKeepsOnlyFreeCells() = runTest {
+        val day = LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE).plusDays(2)
+        val date = day.format(DateTimeFormatter.BASIC_ISO_DATE)
+        val ids = listOf("c1_${date}_0500", "c1_${date}_0530")
+        val handle = SavedStateHandle(mapOf("venueId" to venueId,
+            "pending_selected_date" to day.toString(), "pending_selected_slot_ids" to ids))
+        val flow = MutableSharedFlow<BusySlotsUpdate>(replay = 1)
+        coEvery { repository.getBusySlotsRealtime(venueId, date) } returns flow
+        val vm = createViewModel(handle)
+        vm.checkAndRestorePendingSelection()
+        testScheduler.advanceUntilIdle()
+        assertTrue(handle.contains("pending_selected_slot_ids"))
+        vm.uiEffect.test {
+            flow.emit(BusySlotsUpdate(listOf(TimeSlot(ids.first(), "c1", date, "0500", "0530", 40000L, SlotStatus.BOOKED)), true))
+            testScheduler.advanceUntilIdle()
+            assertTrue(awaitItem() is BookingSlotUiEffect.ShowConflictWarning)
+            assertEquals(setOf(ids.last()), vm.uiState.value.selectedSlotIds)
+            assertFalse(vm.uiState.value.canProceed)
+            assertFalse(handle.contains("pending_selected_slot_ids"))
+        }
+    }
 
+    @Test fun offlineAndDoubleTapCannotSendASecondRequestOrChangeTheQuote() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val vm = createViewModel()
+        testScheduler.advanceUntilIdle()
+        vm.selectDate(vm.uiState.value.dates[1])
+        testScheduler.advanceUntilIdle()
+        val slots = vm.uiState.value.matrixRows.take(3).map { it.slots.first() }
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) } coAnswers {
+            gate.await()
+            Result.success(HoldResult.Success(arg<String>(5), System.currentTimeMillis() + 300000L))
+        }
+        vm.uiEffect.test {
+            vm.onSlotClicked(slots.first(), online = false)
+            assertTrue(awaitItem() is BookingSlotUiEffect.ShowErrorSnackbar)
+            assertFalse(vm.hasSelectedSlots())
+            slots.take(2).forEach { vm.onSlotClicked(it) }
+            vm.onProceedClicked(online = false)
+            val retry = awaitItem() as BookingSlotUiEffect.RetryHold
+            io.mockk.coVerify(exactly = 0) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+            vm.retryHold(retry.requestId, true)
+            vm.onProceedClicked()
+            vm.onSlotClicked(slots.last())
+            vm.selectDate(vm.uiState.value.dates[2])
+            assertTrue(vm.uiState.value.isHolding)
+            assertEquals(2, vm.uiState.value.selectedSlotsCount)
+            gate.complete(Unit)
+            testScheduler.advanceUntilIdle()
+            val result = (awaitItem() as BookingSlotUiEffect.NavigateToBookingSummary).args
+            assertEquals(80000L, result.subtotalAmount)
+            assertEquals(retry.requestId, result.bookingId)
+            assertTrue(vm.holdInProgress())
+            vm.onHoldReleased()
+            assertFalse(vm.holdInProgress())
+            vm.retryHold(retry.requestId, true)
+            testScheduler.advanceUntilIdle()
+            io.mockk.coVerify(exactly = 1) { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) }
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun periodicCheckDropsSelectedSlotsThatHavePassedWithoutASnapshot() = runTest {
+        val vm = createViewModel()
+        testScheduler.advanceUntilIdle()
+        vm.selectDate(vm.uiState.value.dates[1])
+        testScheduler.advanceUntilIdle()
+        vm.uiState.value.matrixRows.take(2).forEach { vm.onSlotClicked(it.slots.first()) }
+        assertTrue(vm.uiState.value.canProceed)
+        serverOffset = 3L * 24 * 60 * 60 * 1000
+        vm.startPeriodicExpiryCheck()
+        try {
+            testScheduler.advanceTimeBy(30001L)
+            assertFalse(vm.hasSelectedSlots())
+            assertFalse(vm.uiState.value.canProceed)
+            assertEquals(0L, vm.uiState.value.totalPrice)
+            assertTrue(vm.uiState.value.slots.all { it.status == SlotStatus.PAST })
+        } finally {
+            vm.stopPeriodicExpiryCheck()
+        }
+    }
+
+    @Test fun separatedBlocksExcludeTheBreakFromSummaryAndConfirmation() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn("u1", com.example.booking_app.core.session.AppRole.PLAYER, true)
+        val vm = createViewModel()
+        testScheduler.advanceUntilIdle()
+        vm.selectDate(vm.uiState.value.dates[1])
+        testScheduler.advanceUntilIdle()
+        val rows = vm.uiState.value.matrixRows
+        listOf(0, 1, 4, 5).forEach { vm.onSlotClicked(rows[it].slots.first()) }
+        val ranges = "05:00 – 06:00, 07:00 – 08:00"
+        assertTrue(vm.uiState.value.selectionDetailSummary.contains(ranges))
+        coEvery { repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any()) } coAnswers {
+            Result.success(HoldResult.Success(arg<String>(5), System.currentTimeMillis() + 300000L))
+        }
         vm.uiEffect.test {
             vm.onProceedClicked()
             testScheduler.advanceUntilIdle()
-            val details = (awaitItem() as BookingSlotUiEffect.NavigateToBookingSummary).args.courtDetails.map { it.split("|") }
-            assertEquals(listOf("S1", "S1", "S2"), details.map { it[0] })
-            assertEquals(listOf("17:30 – 19:00", "20:30 – 21:30", "18:00 – 19:00"), details.map { it[4] })
-            assertEquals(listOf("170000", "130000", "130000"), details.map { it[5] })
+            val args = (awaitItem() as BookingSlotUiEffect.NavigateToBookingSummary).args
+            assertTrue(args.courtDetails.single().contains(ranges))
+            assertEquals(160000L, args.subtotalAmount)
         }
+    }
+
+    @Test fun switchingDayClearsSelectionAndCannotGoBeyondThirtyDays() = runTest {
+        val vm = createViewModel()
+        testScheduler.advanceUntilIdle()
+        assertEquals(LocalDate.now(com.example.booking_app.core.schedule.BookingWindow.ZONE), vm.uiState.value.selectedDate)
+        vm.selectDate(vm.uiState.value.dates[1])
+        testScheduler.advanceUntilIdle()
+        val cells = vm.uiState.value.matrixRows.take(2).map { it.slots.first() }
+        cells.forEach { vm.onSlotClicked(it) }
+        vm.onSlotClicked(cells.last())
+        assertEquals(40000L, vm.uiState.value.totalPrice)
+        assertFalse(vm.uiState.value.canProceed)
+        val last = vm.uiState.value.dates[30]
+        vm.selectDate(last)
+        vm.selectDate(last.plusDays(1))
+        testScheduler.advanceUntilIdle()
+        assertEquals(last, vm.uiState.value.selectedDate)
+        assertFalse(vm.hasSelectedSlots())
+        assertEquals(0L, vm.uiState.value.totalPrice)
     }
 }

@@ -1,8 +1,17 @@
 // Phần server dùng chung của spec 091 (Chat): kiểu, đường dẫn, deps, khung xử lý request, đồng bộ chat nhóm
 // (`syncGroupChat`, hook của 090), dọn chat (`purgeChat`) và ẩn danh khi xóa tài khoản (`anonymizeCommunityChats`).
 // Contract: specs/091-chat/contracts/edge-functions-chat.md.
-import { errorResponse, HttpError, requireUser, toErrorResponse } from "./auth.ts";
-import { createKeyedSerializer, readJsonObject, runWithBackoff } from "./dropin-tx.ts";
+import {
+  errorResponse,
+  HttpError,
+  requireUser,
+  toErrorResponse,
+} from "./auth.ts";
+import {
+  createKeyedSerializer,
+  readJsonObject,
+  runWithBackoff,
+} from "./dropin-tx.ts";
 import * as defaultFirestore from "./firestore.ts";
 import {
   createWrite,
@@ -14,12 +23,20 @@ import {
   updateWrite,
   type Write,
 } from "./firestore.ts";
-import { type DocReader, type GroupStorage, type MembershipChange, supabaseGroupStorage, userSnapshot } from "./groups.ts";
+import {
+  type DocReader,
+  type GroupStorage,
+  type MembershipChange,
+  supabaseGroupStorage,
+  userSnapshot,
+} from "./groups.ts";
 import { CHAT_MEDIA_BUCKET, deletePrefix } from "./media.ts";
 
 export const chatPath = (chatId: string) => `chats/${chatId}`;
-export const participantPath = (chatId: string, uid: string) => `chats/${chatId}/participants/${uid}`;
-export const messagePath = (chatId: string, messageId: string) => `chats/${chatId}/messages/${messageId}`;
+export const participantPath = (chatId: string, uid: string) =>
+  `chats/${chatId}/participants/${uid}`;
+export const messagePath = (chatId: string, messageId: string) =>
+  `chats/${chatId}/messages/${messageId}`;
 export const groupChatId = (groupId: string) => `group_${groupId}`;
 /** `{uidNhỏ}_{uidLớn}` (research R3). */
 export const directChatId = (a: string, b: string) => [a, b].sort().join("_");
@@ -45,7 +62,10 @@ export interface ChatNotification {
 }
 
 export interface ChatDeps {
-  firestore: Pick<typeof defaultFirestore, "runTransaction" | "get" | "query" | "commit">;
+  firestore: Pick<
+    typeof defaultFirestore,
+    "runTransaction" | "get" | "query" | "commit"
+  >;
   storage: GroupStorage;
   authenticate: (req: Request) => Promise<{ uid: string }>;
   /** Former callback, kept as a regression-test seam. */
@@ -73,9 +93,15 @@ export interface ChatContext {
 export type ChatHandler = (ctx: ChatContext) => Promise<Response>;
 
 /** Chỉ POST, xác thực, đọc JSON, chạy handler; `HttpError` thành `{ error: { code, message } }`. */
-export async function handleChat(req: Request, deps: ChatDeps, handler: ChatHandler): Promise<Response> {
+export async function handleChat(
+  req: Request,
+  deps: ChatDeps,
+  handler: ChatHandler,
+): Promise<Response> {
   try {
-    if (req.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED", "Chỉ hỗ trợ POST");
+    if (req.method !== "POST") {
+      return errorResponse(405, "METHOD_NOT_ALLOWED", "Chỉ hỗ trợ POST");
+    }
     const { uid } = await deps.authenticate(req);
     return await handler({ uid, body: await readJsonObject(req), deps });
   } catch (e) {
@@ -84,10 +110,20 @@ export async function handleChat(req: Request, deps: ChatDeps, handler: ChatHand
 }
 
 /** Router theo `body.action` (action lạ → 400). */
-export function routeActions(handlers: Record<string, ChatHandler>): ChatHandler {
+export function routeActions(
+  handlers: Record<string, ChatHandler>,
+): ChatHandler {
   return (ctx) => {
-    const h = typeof ctx.body.action === "string" ? handlers[ctx.body.action] : undefined;
-    if (!h) throw new HttpError(400, "INVALID_ARGUMENT", `action phải là một trong: ${Object.keys(handlers).join(", ")}`);
+    const h = typeof ctx.body.action === "string"
+      ? handlers[ctx.body.action]
+      : undefined;
+    if (!h) {
+      throw new HttpError(
+        400,
+        "INVALID_ARGUMENT",
+        `action phải là một trong: ${Object.keys(handlers).join(", ")}`,
+      );
+    }
     return h(ctx);
   };
 }
@@ -117,11 +153,21 @@ export function inChatTx<T>(
 }
 
 /** Đọc `chats/{chatId}`: không có hoặc `DELETED` → 404; người gọi không trong `memberIds` → 403. */
-export async function loadChatForMember(tx: DocReader, chatId: string, uid: string): Promise<ChatDoc> {
+export async function loadChatForMember(
+  tx: DocReader,
+  chatId: string,
+  uid: string,
+): Promise<ChatDoc> {
   const chat = await tx.get(chatPath(chatId)) as ChatDoc | null;
-  if (!chat || chat.status === "DELETED") throw new HttpError(404, "CHAT_NOT_FOUND", "Cuộc trò chuyện không còn");
+  if (!chat || chat.status === "DELETED") {
+    throw new HttpError(404, "CHAT_NOT_FOUND", "Cuộc trò chuyện không còn");
+  }
   if (!Array.isArray(chat.memberIds) || !chat.memberIds.includes(uid)) {
-    throw new HttpError(403, "NOT_PARTICIPANT", "Bạn không ở trong cuộc trò chuyện này");
+    throw new HttpError(
+      403,
+      "NOT_PARTICIPANT",
+      "Bạn không ở trong cuộc trò chuyện này",
+    );
   }
   return chat;
 }
@@ -129,14 +175,23 @@ export async function loadChatForMember(tx: DocReader, chatId: string, uid: stri
 // ---------- Ghi một phần document (field path lồng nhau) ----------
 
 const fp = (...segs: string[]) =>
-  segs.map((s) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : "`" + s.replace(/[\\`]/g, "\\$&") + "`").join(".");
+  segs.map((s) =>
+    /^[A-Za-z_][A-Za-z0-9_]*$/.test(s)
+      ? s
+      : "`" + s.replace(/[\\`]/g, "\\$&") + "`"
+  ).join(".");
 export { fp as fieldPath };
 
 /**
  * Sửa document đã có: `fields` là dữ liệu lồng nhau, `mask` là các field path được ghi (path không có trong `fields`
  * thì bị xóa), `transforms` là giờ server / cộng dồn.
  */
-export function patchWrite(path: string, fields: Record<string, unknown>, mask: string[], transforms: FieldTransform[] = []): Write {
+export function patchWrite(
+  path: string,
+  fields: Record<string, unknown>,
+  mask: string[],
+  transforms: FieldTransform[] = [],
+): Write {
   return {
     update: { name: documentName(path), fields: encodeFields(fields) },
     updateMask: { fieldPaths: mask },
@@ -145,8 +200,14 @@ export function patchWrite(path: string, fields: Record<string, unknown>, mask: 
   };
 }
 
-export const requestTime = (fieldPath: string): FieldTransform => ({ fieldPath, setToServerValue: "REQUEST_TIME" });
-export const incrementBy1 = (fieldPath: string): FieldTransform => ({ fieldPath, increment: { integerValue: "1" } });
+export const requestTime = (fieldPath: string): FieldTransform => ({
+  fieldPath,
+  setToServerValue: "REQUEST_TIME",
+});
+export const incrementBy1 = (fieldPath: string): FieldTransform => ({
+  fieldPath,
+  increment: { integerValue: "1" },
+});
 
 // ---------- Hook đồng bộ chat nhóm (research R5) ----------
 
@@ -160,14 +221,26 @@ const participantData = (chatId: string, uid: string, snap: unknown) => ({
 });
 
 /** `participants/{uid}` mới: `joinedAt = lastReadAt = REQUEST_TIME` (tin cũ không tính là chưa đọc). */
-export const newParticipantWrite = (chatId: string, uid: string, snap: unknown): Write =>
-  createWrite(participantPath(chatId, uid), participantData(chatId, uid, snap), ["joinedAt", "lastReadAt"]);
+export const newParticipantWrite = (
+  chatId: string,
+  uid: string,
+  snap: unknown,
+): Write =>
+  createWrite(
+    participantPath(chatId, uid),
+    participantData(chatId, uid, snap),
+    ["joinedAt", "lastReadAt"],
+  );
 
 /**
  * Hook `onGroupMembershipChanged` của 090 gọi trong CÙNG transaction. Chat chưa tồn tại (nhóm có từ trước 091) thì
  * `added`/`removed`/`deleted` bỏ qua, chỉ `created` tạo mới.
  */
-export async function syncGroupChat(tx: FirestoreTransaction, groupId: string, change: MembershipChange): Promise<void> {
+export async function syncGroupChat(
+  tx: FirestoreTransaction,
+  groupId: string,
+  change: MembershipChange,
+): Promise<void> {
   const chatId = groupChatId(groupId);
   const added = change.added ?? [];
   if (change.created) {
@@ -183,14 +256,21 @@ export async function syncGroupChat(tx: FirestoreTransaction, groupId: string, c
       unreadCounts,
       status: "ACTIVE",
     }, ["createdAt", "updatedAt"]));
-    added.forEach((uid, i) => tx.write(newParticipantWrite(chatId, uid, snaps[i])));
+    added.forEach((uid, i) =>
+      tx.write(newParticipantWrite(chatId, uid, snaps[i]))
+    );
     return;
   }
   const chat = await tx.get(chatPath(chatId)) as ChatDoc | null;
   if (!chat || chat.status === "DELETED") return;
   const members = chat.memberIds ?? [];
   if (change.deleted) {
-    tx.write(patchWrite(chatPath(chatId), { memberIds: [], status: "DELETED" }, ["memberIds", "status"]));
+    tx.write(
+      patchWrite(chatPath(chatId), { memberIds: [], status: "DELETED" }, [
+        "memberIds",
+        "status",
+      ]),
+    );
     return;
   }
   const removed = (change.removed ?? []).filter((u) => members.includes(u));
@@ -198,7 +278,11 @@ export async function syncGroupChat(tx: FirestoreTransaction, groupId: string, c
   if (removed.length === 0 && joined.length === 0) return;
   const snaps = await Promise.all(joined.map((u) => userSnapshot(tx, u)));
   // Read child leases before any write; removing a participant must not leave presence descendants.
-  const removedPresence = (await Promise.all(removed.map(uid => tx.query("presence", [], { parent: participantPath(chatId, uid) })))).flat();
+  const removedPresence = (await Promise.all(
+    removed.map((uid) =>
+      tx.query("presence", [], { parent: participantPath(chatId, uid) })
+    ),
+  )).flat();
   const memberIds = [...members.filter((u) => !removed.includes(u)), ...joined];
   // Khóa unreadCounts của người rời có trong mask nhưng không có trong fields nên bị xóa.
   tx.write(patchWrite(
@@ -207,17 +291,28 @@ export async function syncGroupChat(tx: FirestoreTransaction, groupId: string, c
     ["memberIds", ...[...joined, ...removed].map((u) => fp("unreadCounts", u))],
   ));
   for (const lease of removedPresence) tx.write(deleteWrite(lease.path, false));
-  for (const uid of removed) tx.write(deleteWrite(participantPath(chatId, uid), false));
-  joined.forEach((uid, i) => tx.write(newParticipantWrite(chatId, uid, snaps[i])));
+  for (const uid of removed) {
+    tx.write(deleteWrite(participantPath(chatId, uid), false));
+  }
+  joined.forEach((uid, i) =>
+    tx.write(newParticipantWrite(chatId, uid, snaps[i]))
+  );
 }
 
 // ---------- purgeChat (090-T060, H2) ----------
 
 const BATCH = 500;
 
-async function drain(deps: Pick<ChatDeps, "firestore">, collectionId: string, parent: string): Promise<void> {
+async function drain(
+  deps: Pick<ChatDeps, "firestore">,
+  collectionId: string,
+  parent: string,
+): Promise<void> {
   for (;;) {
-    const rows = await deps.firestore.query(collectionId, [], { parent, limit: BATCH });
+    const rows = await deps.firestore.query(collectionId, [], {
+      parent,
+      limit: BATCH,
+    });
     if (rows.length === 0) return;
     await deps.firestore.commit(rows.map((r) => deleteWrite(r.path, false)));
     if (rows.length < BATCH) return;
@@ -230,7 +325,11 @@ export async function purgeChat(
   deps: Pick<ChatDeps, "firestore" | "storage"> = defaultChatDeps(),
 ): Promise<void> {
   await drain(deps, "messages", chatPath(chatId));
-  for (const participant of await deps.firestore.query("participants", [], { parent: chatPath(chatId) })) {
+  for (
+    const participant of await deps.firestore.query("participants", [], {
+      parent: chatPath(chatId),
+    })
+  ) {
     await drain(deps, "presence", participant.path);
   }
   await drain(deps, "participants", chatPath(chatId));
@@ -247,14 +346,20 @@ export async function anonymizeCommunityChats(
   uid: string,
   deps: Pick<ChatDeps, "firestore" | "sleep"> = defaultChatDeps(),
 ): Promise<void> {
-  const parts = await deps.firestore.query("participants", [{ field: "userId", op: "EQUAL", value: uid }], {
+  const parts = await deps.firestore.query("participants", [{
+    field: "userId",
+    op: "EQUAL",
+    value: uid,
+  }], {
     allDescendants: true,
   });
   for (const part of parts) await drain(deps, "presence", part.path);
   for (const chatId of new Set(parts.map((p) => p.path.split("/")[1]))) {
     await inChatTx(deps, chatId, async (tx, writes) => {
       const chat = await tx.get(chatPath(chatId));
-      if (!chat || chat.type !== "DIRECT" || chat.status === "READ_ONLY") return;
+      if (!chat || chat.type !== "DIRECT" || chat.status === "READ_ONLY") {
+        return;
+      }
       writes.push(patchWrite(
         chatPath(chatId),
         { status: "READ_ONLY", memberSnapshots: { [uid]: null } },
@@ -262,13 +367,19 @@ export async function anonymizeCommunityChats(
       ));
     });
   }
-  const messages = await deps.firestore.query("messages", [{ field: "senderId", op: "EQUAL", value: uid }], {
+  const messages = await deps.firestore.query("messages", [{
+    field: "senderId",
+    op: "EQUAL",
+    value: uid,
+  }], {
     allDescendants: true,
   });
   const todo = messages.filter((m) => m.data.senderDeleted !== true);
   for (let i = 0; i < todo.length; i += 400) {
     await deps.firestore.commit(
-      todo.slice(i, i + 400).map((m) => updateWrite(m.path, { senderSnapshot: null, senderDeleted: true })),
+      todo.slice(i, i + 400).map((m) =>
+        updateWrite(m.path, { senderSnapshot: null, senderDeleted: true })
+      ),
     );
   }
 }

@@ -4,6 +4,8 @@ import com.example.booking_app.core.assistant.*
 import com.example.booking_app.feature.assistant.data.*
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.assistant.ui.DefaultAssistantHost
+import com.example.booking_app.core.session.LocalSessionEndHook
+import dagger.multibindings.IntoSet
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -13,6 +15,7 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AssistantModule {
+    @Binds @IntoSet abstract fun sessionEnd(impl: AssistantSessionCoordinator): LocalSessionEndHook
     @Binds abstract fun api(impl: SupabaseAssistantApi): AssistantApi
     @Binds abstract fun transport(impl: SupabaseAssistantTransport): AssistantTransport
     @Binds abstract fun history(impl: EncryptedAssistantHistoryRepository): AssistantHistory

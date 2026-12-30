@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,8 +95,9 @@ class MyBookingsViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             try {
                 val page = repository.getPage(tab, if (replace) null else cursor, 10)
-                if (currentTab != tab) return@launch
-                loaded = if (replace) page.bookings else loaded + page.bookings
+                if (currentTab != tab || !kotlinx.coroutines.currentCoroutineContext().isActive) return@launch
+                loaded = (if (replace) page.bookings else loaded + page.bookings)
+                    .groupBy { it.bookingId }.values.map { versions -> versions.maxBy { it.updatedAtMillis } }
                 cursor = page.nextCursor
                 _state.value = if (loaded.isEmpty()) MyBookingsState.Empty else MyBookingsState.Content(loaded, cursor)
             } catch (cancelled: CancellationException) {
@@ -104,7 +106,7 @@ class MyBookingsViewModel @Inject constructor(
                 _state.value = MyBookingsState.Error("", true)
             } catch (error: Exception) {
                 Log.w(TAG, "Không tải được tab $tab", error)
-                if (currentTab == tab) {
+                if (currentTab == tab && isActive) {
                     _state.value = MyBookingsState.Error("Không thể tải lịch đặt. Kiểm tra kết nối rồi thử lại.")
                 }
             }

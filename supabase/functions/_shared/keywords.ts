@@ -20,7 +20,9 @@ function normalize(name: string): string {
 export function nameKeywords(name: string): string[] {
   const out = new Set<string>();
   for (const word of normalize(name).split(/[^\p{L}\p{N}]+/u)) {
-    for (let k = 1; k <= Math.min(word.length, MAX_KEYWORD_LENGTH); k++) out.add(word.slice(0, k));
+    for (let k = 1; k <= Math.min(word.length, MAX_KEYWORD_LENGTH); k++) {
+      out.add(word.slice(0, k));
+    }
   }
   return [...out];
 }

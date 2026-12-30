@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { handleAiSearch } from "./handler.ts";
 import type { VerifiedToken } from "../_shared/auth.ts";
 import type { FirestoreTransaction } from "../_shared/firestore.ts";
@@ -39,12 +39,10 @@ function setup(appRole: VerifiedToken["appRole"] = "OWNER") {
       {
         db: {
           ...db,
-          commit: async () => {
-            throw Error("Unexpected write");
-          },
+          commit: () => Promise.reject(Error("Unexpected write")),
         },
         now: () => new Date("2026-12-05T03:00:00Z"),
-        authenticate: async () => ({ uid: "a" }),
+        authenticate: () => Promise.resolve({ uid: "a" }),
         providers: [],
         assistantOperations: {
           verify: () => Promise.resolve({ uid: "a", appRole } as VerifiedToken),

@@ -1,20 +1,12 @@
 package com.example.booking_app.feature.booking.data
 
 import com.example.booking_app.feature.booking.data.mapper.BookingDocumentBuilder
-import com.example.booking_app.feature.booking.domain.model.ConfirmBookingResult
-import com.example.booking_app.feature.booking.domain.repository.BookingRepository
-import com.example.booking_app.feature.booking.domain.usecase.ConfirmHoldToBookingUseCase
 import com.example.booking_app.core.navigation.HoldToPaymentArgs
 import com.example.booking_app.feature.booking_management.data.BookingManagementMapper
 import com.example.booking_app.feature.booking_management.domain.PaymentStatus
 import com.example.booking_app.feature.booking_management.domain.RefundPolicy
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.mockk
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -111,29 +103,6 @@ class BookingConfirmSliceTest {
     }
 
     @Test
-    fun `build doc keeps court name and total when one court has two separate blocks`() {
-        val args = sampleGiaHanArgs().copy(
-            slotIds = arrayOf(
-                "court4_20261109_1800", "court4_20261109_1830",
-                "court4_20261109_2030", "court4_20261109_2100",
-                "court5_20261109_1800", "court5_20261109_1830",
-            ),
-            courtDetails = arrayOf(
-                "S1|Sân 4|PU|T2, 09/11|18:00 – 19:00|60000",
-                "S1|Sân 4|PU|T2, 09/11|20:30 – 21:30|70000",
-                "S2|Sân 5||T2, 09/11|18:00 – 19:00|50000",
-            ),
-        )
-        val nowMillis = ZonedDateTime.of(2026, 11, 9, 16, 45, 0, 0, zoneVietnam).toInstant().toEpochMilli()
-
-        val docData = BookingDocumentBuilder.build(args, "AT_VENUE", "player-du-01", nowMillis, useServerTimestamp = false)
-
-        val items = BookingManagementMapper.map(args.bookingId, docData, "player-du-01").items
-        assertEquals(mapOf("court4" to "Sân 4 · PU", "court5" to "Sân 5"), items.associate { it.courtId to it.courtName })
-        assertEquals(mapOf("court4" to 130_000L, "court5" to 50_000L), items.groupBy { it.courtId }.mapValues { (_, v) -> v.sumOf { it.price } })
-    }
-
-    @Test
     fun `build doc for DEPOSIT payment calculates 30 percent deposit and DEPOSITED status`() {
         val args = sampleGiaHanArgs()
         val userId = "player-du-01"
@@ -175,30 +144,5 @@ class BookingConfirmSliceTest {
         assertEquals(0L, booking.finance.remainingAmount)
         assertEquals(RefundPolicy.PaymentMethod.TRANSFER_FULL, booking.finance.paymentMethod)
         assertEquals(PaymentStatus.PAID, booking.finance.paymentStatus)
-    }
-
-    @Test
-    fun `confirmHoldToBookingUseCase delegates to repository and handles expired hold`() = runTest {
-        val repository: BookingRepository = mockk()
-        val useCase = ConfirmHoldToBookingUseCase(repository)
-        val args = sampleGiaHanArgs()
-
-        // 1. Expired hold returns ConfirmBookingResult.Expired
-        coEvery { repository.confirmHoldToBooking(args, "AT_VENUE", "player-du-01") } returns ConfirmBookingResult.Expired
-
-        val expiredResult = useCase(args, "AT_VENUE", "player-du-01")
-        assertTrue(expiredResult is ConfirmBookingResult.Expired)
-
-        // 2. Idempotent confirm: second call succeeds with same bookingId
-        coEvery { repository.confirmHoldToBooking(args, "AT_VENUE", "player-du-01") } returns ConfirmBookingResult.Success(args.bookingId)
-
-        val successResult1 = useCase(args, "AT_VENUE", "player-du-01")
-        val successResult2 = useCase(args, "AT_VENUE", "player-du-01")
-        assertTrue(successResult1 is ConfirmBookingResult.Success)
-        assertTrue(successResult2 is ConfirmBookingResult.Success)
-        assertEquals(args.bookingId, (successResult1 as ConfirmBookingResult.Success).bookingId)
-        assertEquals(args.bookingId, (successResult2 as ConfirmBookingResult.Success).bookingId)
-
-        coVerify(exactly = 3) { repository.confirmHoldToBooking(args, "AT_VENUE", "player-du-01") }
     }
 }

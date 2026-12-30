@@ -270,4 +270,6 @@
     <string name="admin_stats_error">%s · Chạm để thử lại</string>
     <string name="admin_tools_venues_title">Quản lý cơ sở</string>
     <string name="admin_tools_venues_sub">Xem mọi cơ sở, lọc theo trạng thái, khóa hoặc mở khóa.</string>
+    <string name="admin_category_hide">Ẩn khỏi bộ lọc</string>
+    <string name="admin_category_show">Hiện trong bộ lọc</string>
 </resources>

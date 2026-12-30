@@ -1,3 +1,4 @@
+import { assistantMaintenance } from "../_shared/assistant-observability.ts";
 import { errorResponse, toErrorResponse } from "../_shared/auth.ts";
 import * as defaultFirestore from "../_shared/firestore.ts";
 import { deleteWrite, type FirestoreTransaction, updateWrite, type Write } from "../_shared/firestore.ts";
@@ -83,6 +84,8 @@ export async function handleExpireHolds(
     let skipped = 0;
 
     for (const doc of candidates) {
+      // Buổi dùng chung mã và voucher của nhóm. Chỉ transaction nhóm bên dưới được nhả chúng.
+      if (doc.data.recurringGroupId) continue;
       const expiry = millis(doc.data.holdExpiresAt);
       if (expiry === null || expiry > now.getTime()) {
         skipped++;
@@ -90,7 +93,7 @@ export async function handleExpireHolds(
       }
       const didExpire = await deps.firestore.runTransaction(async (tx) => {
         const current = await tx.get(`bookings/${doc.id}`);
-        if (!current || current.status !== "HOLD") {
+        if (!current || current.recurringGroupId || current.status !== "HOLD") {
           return { result: false, writes: [] };
         }
         const currentExpiry = millis(current.holdExpiresAt);
@@ -250,6 +253,8 @@ export async function handleExpireHolds(
 
     // Never let a DuBai failure stop hold expiry; -1 marks a failed sweep in the cron log.
     const assistantReclaimed = await deps.assistantCleanup(now).catch(() => -1);
+    if (assistantReclaimed < 0) assistantMaintenance("LEDGER_ERROR", 1);
+    else assistantMaintenance("LEDGER_RECLAIM", assistantReclaimed);
 
     return Response.json({
       success: true,

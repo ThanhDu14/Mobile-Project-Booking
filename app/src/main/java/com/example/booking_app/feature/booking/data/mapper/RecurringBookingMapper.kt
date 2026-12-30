@@ -6,6 +6,7 @@ import com.example.booking_app.feature.booking.domain.model.RecurringConfig
 import com.example.booking_app.feature.booking.domain.model.RecurringSession
 import com.example.booking_app.feature.booking.domain.model.RecurringSessionStatus
 import com.example.booking_app.feature.booking.domain.model.RecurringSummary
+import com.example.booking_app.feature.payment.domain.PaymentCalculator
 import com.google.firebase.Timestamp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -27,7 +28,7 @@ object RecurringBookingMapper {
         holdExpiresAtMillis: Long,
         createdAtMillis: Long = System.currentTimeMillis()
     ): RecurringGroupDto {
-        val validSessions = sessions.filter { !it.isExcluded && it.status != RecurringSessionStatus.MUST_SKIP }
+        val validSessions = sessions.filter(RecurringSession::isIncluded)
         val startDateStr = validSessions.minOfOrNull { it.date }?.format(DATE_FORMATTER) ?: ""
         val endDateStr = validSessions.maxOfOrNull { it.date }?.format(DATE_FORMATTER) ?: ""
 
@@ -54,14 +55,32 @@ object RecurringBookingMapper {
         )
     }
 
+    /** Làm tròn cọc một lần cho nhóm, bù phần lẻ từ buổi cuối như máy chủ 050. */
+    fun sessionDeposits(summary: RecurringSummary): List<Long> {
+        val prices = summary.validSessions.map { it.price }
+        val subtotal = summary.subtotalAmount
+        val deposit = summary.depositAmount
+        if (deposit == 0L) return prices.map { 0L }
+        require(deposit in 1..subtotal && prices.sum() == subtotal && prices.all { it >= 0 })
+        val shares = prices.map { (it.toBigInteger() * deposit.toBigInteger() / subtotal.toBigInteger()).toLong() }.toMutableList()
+        var left = deposit - shares.sum()
+        for (i in shares.indices.reversed()) {
+            if (left == 0L) break
+            val extra = minOf(left, prices[i] - shares[i])
+            shares[i] += extra
+            left -= extra
+        }
+        return shares
+    }
+
     fun toBookingSessionDto(
         session: RecurringSession,
         recurringGroupId: String,
         userId: String,
         venueId: String,
-        bookingId: String = UUID.randomUUID().toString()
+        bookingId: String = UUID.randomUUID().toString(),
+        depositAmount: Long = PaymentCalculator.deposit(session.price)
     ): BookingSessionDto {
-        val depositAmount = ((session.price * 30L + 500L) / 1000L) * 1000L / 100L
         return BookingSessionDto(
             id = bookingId,
             recurringGroupId = recurringGroupId,

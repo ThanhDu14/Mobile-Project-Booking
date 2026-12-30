@@ -76,7 +76,9 @@ export function toPriceRule(doc: Record<string, unknown>): PriceRule | null {
     typeof doc.startTime !== "string" || typeof doc.endTime !== "string" ||
     !Number.isFinite(price)
   ) return null;
-  const days = Array.isArray(doc.daysOfWeek) ? doc.daysOfWeek.map(Number).filter(Number.isFinite) : [];
+  const days = Array.isArray(doc.daysOfWeek)
+    ? doc.daysOfWeek.map(Number).filter(Number.isFinite)
+    : [];
   return {
     daysOfWeek: days,
     startTime: doc.startTime,

@@ -27,14 +27,14 @@ class ReleaseHoldUseCaseTest {
     @Test
     fun releaseHold_successful_callsRepositoryAndReturnsSuccess() = runTest {
         coEvery {
-            repository.releaseHoldSlots(venueId, slotIds, userId)
+            repository.releaseHoldSlots(venueId, slotIds, userId, "hold-040")
         } returns Result.success(Unit)
 
-        val result = useCase(venueId, slotIds, userId)
+        val result = useCase(venueId, slotIds, userId, "hold-040")
 
         assertTrue(result.isSuccess)
         coVerify(exactly = 1) {
-            repository.releaseHoldSlots(venueId, slotIds, userId)
+            repository.releaseHoldSlots(venueId, slotIds, userId, "hold-040")
         }
     }
 
@@ -42,10 +42,10 @@ class ReleaseHoldUseCaseTest {
     fun releaseHold_repositoryFails_returnsFailure() = runTest {
         val error = RuntimeException("Network error")
         coEvery {
-            repository.releaseHoldSlots(venueId, slotIds, userId)
+            repository.releaseHoldSlots(venueId, slotIds, userId, "hold-040")
         } returns Result.failure(error)
 
-        val result = useCase(venueId, slotIds, userId)
+        val result = useCase(venueId, slotIds, userId, "hold-040")
 
         assertTrue(result.isFailure)
     }

@@ -79,6 +79,27 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 75 | 2026-12-25 | [DuBai V2.3, thời gian phản hồi và kiểm tra 150 câu](#mp75) | 02 |
 | 76 | 2026-12-25 | [DuBai V2.3, kiểm tra T051 và T052 với Android Emulator và Gemini](#mp76) | 02 |
 | 77 | 2026-12-25 | [DuBai V2.3, T052 và 50 lượt Wi-Fi trên Galaxy A54](#mp77) | 02 |
+| 78 | 2026-12-25 | [Phát hành DuBai V2.3 và hậu kiểm 022, 023 trên v50](#mp78) | 02 |
+| 80 | 2026-12-26 | [Sửa P0 thanh toán chuỗi 041 → 050 → 060](#mp80) | 04, 05, 06 |
+| 81 | 2026-12-26 | [Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi](#mp81) | 04, 05, 06 |
+| 82 | 2026-12-26 | [Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060](#mp82) | 04, 05, 06 |
+| 83 | 2026-12-26 | [Lưới giữ chỗ 040 và đối chiếu DuBai V1 với V2.3](#mp83) | 02, 04 |
+| 84 | 2026-12-26 | [DuBai V1 và kiểm thử tự động](#mp84) | 02 |
+| 85 | 2026-12-26 | [DuBai T030 trên Galaxy A54](#mp85) | 02 |
+| 86 | 2026-12-26 | [DuBai T032–T044 tìm sân và đặt sân](#mp86) | 02, 04 |
+| 87 | 2026-12-26 | [DuBai US3 và US4 · Lịch đặt và hoàn tiền](#mp87) | 02, 06 |
+| 88 | 2026-12-26 | [DuBai · Phiên, hạn mức, log và nghiệm thu](#mp88) | 02, 06 |
+| 89 | 2026-12-26 | [DuBai · Sao lưu, khôi phục và chấm nghiệm thu thực tế](#mp89) | 02, 06 |
+| 90 | 2026-12-26 | [Tìm sân · Đối chiếu 35 task spec 020](#mp90) | 02 |
+| 91 | 2026-12-26 | [Bản đồ · Rà soát 37 task spec 021](#mp91) | 02 |
+| 92 | 2026-12-27 | [Tìm bằng AI · Rà soát 38 task spec 022](#mp92) | 02 |
+| 93 | 2026-12-27 | [Tìm bằng AI · Kiểm thử Edge Function và luồng hỏi lại](#mp93) | 02 |
+| 94 | 2026-12-27 | [Rà soát 020–022 · Hạn mức AI, lỗi mạng và đăng nhập](#mp94) | 02 |
+| 95 | 2026-12-28 | [Kiểm thử trên Galaxy A54 · Tìm sân, vị trí và trợ năng](#mp95) | 02 |
+| 96 | 2026-12-28 | [Nghiệm thu bản đồ, tablet và nhập bằng giọng nói](#mp96) | 02 |
+| 97 | 2026-12-28 | [Nghiệm thu T080 và đối chiếu 13 task còn mở](#mp97) | 02 |
+| 98 | 2026-12-28 | [Rà 5 task còn mở, sửa Android Lint và hậu kiểm DuBai v50](#mp98) | 02 |
+| 99 | 2026-12-28 | [PR #98 · Hủy buổi có mã nhóm cũ và tìm tên sân dài](#mp99) | 02, 06 |
 
 
 
@@ -3254,3 +3275,347 @@ firebase emulators:exec --project demo-smashnow --only auth,firestore \
 ### Chuẩn bị PR vào main
 
 Người dùng yêu cầu commit, push và gửi Duy review. Đã kiểm tra `main` là nhánh mặc định của repo, không có nhánh `develop` trên remote tại thời điểm kiểm tra. Phạm vi PR gồm Android, backend, kiểm thử, tài liệu và bằng chứng DuBai. Trước lần chạy Gradle theo CI, CPU rảnh trung bình 75%, RAM khả dụng 7 GiB và không ghi swap trong 6 giây. Không merge hoặc triển khai production trong bước này.
+
+---
+
+<a id="mp78"></a>
+## Mục 78. Phát hành DuBai V2.3 và hậu kiểm T052
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-25, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 02 – Tìm sân và DuBai |
+| Công cụ AI | OpenAI Codex |
+| Nguồn và nhánh ghi biên bản | `main` tại `724e78e7`, `docs/023-dubai-v23-postdeploy` |
+
+### Triển khai và kiểm chứng
+
+- Sau khi DucDuyNguyen15-IT duyệt [PR #96](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/96) và PR được merge, chủ dự án yêu cầu phát hành riêng `ai-search-parse`. Supabase ghi nhận **v50 ACTIVE** lúc 22:21:11 (15:21:11 UTC). Bản lưu v49 khớp 23/23 tệp với `a4dda8f8`. Bản v50 tải lại khớp 24/24 tệp với `724e78e7`. Giữ xác thực Firebase, cấu hình, khóa và 51 hàm khác. Không phát hành APK.
+- `deno check` đạt. Bản tải lại qua **195/195** ca với Auth và Firestore Emulator, gồm 18 ca 022, tắt độc lập hai tính năng và luồng ba vai trò. Bộ kiểm tra chấm điểm đạt 14 ca Python và 4 ca Deno.
+
+### Hậu kiểm vận hành
+
+[Biên bản T052](../../specs/121-dubai-ai-v2/validation.md#t052-v50) ghi hai lần đối chiếu. ADB nhận Galaxy A54, Android 14, app 1.0. Bộ đệm không còn log DuBai để nối mã. Đến 23:54:12, v50 có một lượt đọc hạn mức 023 thành công lúc 22:39:41, HTTP 200, 244 ms trong handler, không đếm token hoặc sinh câu trả lời. Không có chỉ số 022 để xác định tuyến. Chỉ đọc nhật ký đã lọc và số liệu tổng hợp, không gửi câu thử hay đổi trạng thái hệ thống. T052 còn thiếu bằng chứng sử dụng thật cho hai luồng. Chưa kết luận sự cố đã phục hồi.
+
+---
+
+<a id="mp80"></a>
+## Mục 80. Sửa P0 thanh toán chuỗi từ 041 qua 050 đến 060
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-26, giờ Việt Nam |
+| Người thực hiện | Lê Quốc Hưng |
+| Nhóm tính năng | 04, 05, 06 |
+| Công cụ AI | OpenAI Codex |
+| Phạm vi | Mã nguồn và kiểm thử cục bộ trên nhánh `docs/023-dubai-v23-postdeploy` |
+
+### Lỗi và cách sửa
+
+Chạy lại [hai ca audit](../../specs/060-my-bookings/evidence/2026-12-25-recurring-payment.md) trước khi sửa, cả hai đều trượt. 041 ghi `price`, còn webhook lấy `total` chưa có trên buổi và dồn tiền vào buổi cuối. Lịch đặt thiếu dữ liệu giờ và giá từng ô.
+
+- **041** dùng cùng danh sách buổi hợp lệ khi xem giá, tính cọc và giữ chỗ. Loại `MUST_SKIP` và buổi đã bỏ, làm tròn cọc một lần cho cả nhóm. Màn xác nhận nhận giá và tên sân từng buổi cùng hạn giữ gốc. Bỏ đồng hồ thứ hai có thể nhả chỗ sau khi chuyển màn. Thử lại cùng mã phải còn đúng nhóm, buổi và slot. Không nhả slot đã chuyển nhóm hoặc chờ chuyển khoản. Kiểm tra số lượt đọc cộng ghi dưới 500 theo T021.
+- **050** tính lại từ bảng giá máy chủ, lưu các ô giờ, thông tin cơ sở, thời điểm, giá và số tiền từng buổi khi cấp mã. [Hàm phân bổ](../../supabase/functions/_shared/recurring-payment.ts) chia voucher theo giá gốc và tiền chuyển theo giá sau giảm, bù phần lẻ từ cuối trong giới hạn từng buổi. Đối chiếu danh sách buổi và tổng trước khi trả lại QR hoặc xác nhận. Chốt slot theo mã buổi để chủ sân duyệt riêng. Khi hết hạn, giao dịch nhóm xử lý mã và voucher chung. Giữ quy tắc ân hạn của [050/R4](../../specs/050-payment-voucher/research.md#r4-webhook-sepay-tái-dùng-_sharedsepayts-đổi-đích-từ-ví-sang-đơn).
+- **060** dùng [mẫu chung](../../specs/050-payment-voucher/contracts/recurring-payment-sessions.json) giữa Deno và Kotlin để kiểm tra mapper. Nút “Thanh toán tiếp” đọc lại đủ nhóm trên máy chủ, kiểm tra người đặt và hạn, dùng mã nhóm, toàn bộ khung giờ, voucher và phương thức đã giữ. Chặn hiển thị QR sai số tiền.
+
+### Kết quả kiểm chứng
+
+| Bốn buổi, mỗi buổi 120.000đ | Đã trả mỗi buổi | Còn lại mỗi buổi | Đã trả cả nhóm | Còn lại cả nhóm |
+|---|---:|---:|---:|---:|
+| Trả đủ | 120.000đ | 0đ | 480.000đ | 0đ |
+| Đặt cọc | 36.000đ | 84.000đ | 144.000đ | 336.000đ |
+
+- [Hồi quy Deno](../../supabase/functions/booking-payment-transfer/recurring.test.ts) đạt 17/17 ca khi cấm mạng. Trong đó có 16.200 phép đối chiếu phân bổ cho nhóm 4–84 buổi. Bao phủ khác giá, voucher lẻ, buổi miễn phí, callback lặp, slot đã nhả, nhóm sai dữ liệu và đổi sang trả tại sân.
+- [Firebase Emulator](../../supabase/functions/booking-payment-transfer/recurring.emulator.test.ts) kiểm tra cả hai phương thức, gửi lại giao dịch, đọc đủ bốn buổi, kiểm tra tám slot và duyệt riêng một buổi. Firestore Rules đạt 371/371, gồm giao dịch 12 tuần thành công và rollback khi tuần thứ sáu có lượt giữ khác của cùng người.
+- Kiểm tra CPU, RAM, tiến trình và swap trước mỗi lần chạy Gradle. CPU rảnh 74–84% khi lấy mẫu, RAM khả dụng khoảng 5,9–6,0 GB. Giới hạn hai lõi, một worker, ưu tiên thấp. Bộ JVM chọn lọc ban đầu đạt 275/275. Khi bổ sung khôi phục voucher, lần biên dịch đầu báo sai kiểu `AppliedVoucher`. Đã sửa để truyền số tiền giảm.
+- Lần chạy cuối `:app:testDebugUnitTest :app:assembleDebug` thành công sau 5 phút 48 giây. JUnit đạt **1.971/1.971**, không bỏ qua ca nào. Trong đó có 137 ca đặt sân, 63 ca thanh toán và 76 ca quản lý lịch. Kiểm tra cấu trúc APK debug bằng `unzip -tq` thành công. Còn cảnh báo API Android đã đánh dấu deprecated như `bundleOf`.
+- Bộ Deno liên quan đạt **151/151** với Auth và Firestore Emulator, gồm 17 ca hồi quy ngoại tuyến nêu trên. `deno check` đạt cho hai tệp hồi quy và handler dọn hết hạn. Ba tệp TypeScript mới đạt lint và kiểm tra định dạng. `git diff --check` đạt.
+
+### Giới hạn và phát hành
+
+Chưa cài APK hay thao tác giao diện trên điện thoại. Dùng cơ sở dữ liệu giả, Firebase Emulator và thanh toán mô phỏng. Chưa triển khai Rules hoặc các function lên production. Khi phát hành cần đồng bộ `booking-payment-transfer`, `booking-payment-confirm`, `sepay-webhook`, `booking-payment-simulate` và `expire-holds` cùng mã dùng chung. Phiên cũ thiếu tổng từng buổi không đủ điều kiện chốt. Webhook ghi một yêu cầu hoàn thủ công theo giao dịch. Không tự sửa đơn lịch sử. Hủy một phần, hủy các buổi còn lại, hoàn voucher chung và thống nhất chính sách hoàn khi từ chối hoặc quá hạn duyệt vẫn cần xử lý riêng.
+
+---
+
+<a id="mp81"></a>
+## Mục 81. Chuẩn bị PR và đối chiếu tiến độ thanh toán chuỗi
+
+Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex để tách thay đổi thanh toán sang nhánh `fix/041-050-060-recurring-payment-p0` từ `origin/main` tại `724e78e7`. Đối chiếu báo cáo kiểm thử của mục 80 và kiểm tra diff trước khi gửi PR. Hai mục 78 và 79 thuộc đợt tài liệu riêng.
+
+- Theo checkbox, 041 đạt 43/44, 050 đạt 57/69 và 060 đạt 43/48. Tổng 143/161, còn 18. Mục mới tích so với main là 060/T046 về [khóa redemption theo nhóm](../../specs/050-payment-voucher/data-model.md#L83-L88), đã có [kiểm thử voucher](../../supabase/functions/_shared/payment-voucher.test.ts). Việc hoàn lượt đã dùng khi hủy nhóm vẫn thuộc T021.
+- Trong 10 mục P0 liên quan trực tiếp từ giữ chỗ đến đọc lịch, đã xử lý các phát hiện ở 041/T015, T017, T019, T021, T037, T040 và 060/T018, T045. Các ô này đã được tích trước khi sửa. 041/T035 còn thiếu hiệu ứng mở bảng xử lý xung đột theo đặc tả. 041/T042 đã có rollback trên Emulator khi trùng mã giữ khác của cùng người. Ca người chơi khác giữ ô giữa chuỗi mới kiểm tra bằng mock.
+
+---
+
+<a id="mp82"></a>
+## Mục 82. Hủy chuỗi, hoàn tiền thủ công và kiểm thử 041 → 050 → 060
+
+Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex để rà soát 18 task còn mở trên nhánh `fix/041-050-060-recurring-payment-p0` của PR #98, kiểm thử bằng điện thoại đã kết nối và giữ nguyên production. Nhóm đồng ý làm rõ quy định sandbox và yêu cầu PR riêng, chưa merge.
+
+### Các thay đổi
+
+- **041/T043** · Từ cấu hình tuần, người chơi có thể chọn sân thay thế trong BottomSheet. Chọn lại một buổi đã bỏ sẽ đưa buổi đó trở lại danh sách giữ chỗ và tổng tiền. Bổ sung ca 12 tuần, 24 slot có người khác giữ một slot tuần thứ sáu. Khi xung đột, cả giao dịch bị hủy và lượt giữ trước được bảo toàn.
+- **050/T059–T061** · Khi chủ sân từ chối, hủy hoặc quá hạn duyệt, máy chủ ghi khoản hoàn `PENDING` nếu đã nhận tiền. Không cộng ví. Chủ sân xem các khoản theo cơ sở và xác nhận sau khi chuyển trả. Xác nhận khoản chuyển sai số tiền không được chốt nhầm khoản hoàn do hủy. Đã đối chiếu form tài khoản nhận tiền có sẵn (5/5 ca `OwnerPayoutAccountTest` qua) và cập nhật spec 111, 112.
+- **050/T062–T065, T069** · Cập nhật [schema](../design/database/README.md), [wireframe](../../specs/050-payment-voucher/ui/README.md) và bỏ API xác nhận đơn cũ khỏi ứng dụng. Chỉ giữ bộ dựng dữ liệu cũ trong nguồn test. [PR #99](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/99) ở `8bccc98e` chỉ sửa Constitution VI phiên bản 1.2.1, chưa merge. Đã đối chiếu mục 45–51 của [AI_log_1](AI_log_1.md) về các đợt `/speckit-implement` của thành viên A. Lần này ghi riêng vào nhật ký của B.
+- **060/T021, T028, T037** · Mở danh sách từ chi tiết đơn, hủy riêng hoặc hủy các buổi còn đủ điều kiện. Máy chủ kiểm tra chủ đơn, tổng nhóm, tiền từng buổi, thời điểm và slot. Trong cùng transaction, ghi trạng thái hủy, nhả slot, lập khoản hoàn, trả lượt voucher đủ điều kiện và lưu biên nhận theo UID và mã yêu cầu. Hủy một phần hoặc từng có buổi hủy trễ không trả voucher chung.
+- **060/T042, T047** · Kiểm tra gửi lặp, tranh chấp với duyệt/check-in, mốc 240 phút và trước mốc 1 ms, buổi đã chơi, sai chủ slot, sai phân bổ, sai redemption và rollback. Trả đủ hủy trễ phạt 30% làm tròn xuống nghìn đồng, cọc trễ mất cọc. Check-in nhận cả `TRANSFER_DEPOSIT` và yêu cầu xác nhận thu phần còn lại. Đối chiếu luồng `complete-bookings` và chặn đánh giá `NO_SHOW` ở 070.
+
+### Bằng chứng tại máy
+
+- Firebase Auth/Firestore Emulator với dự án demo và Supabase Storage cục bộ biệt lập. Deno chạy với `--cached-only --no-lock --no-check` và giới hạn kết nối ở localhost, **929/929** qua. Chạy riêng `deno check` cho các handler và test đã sửa. Hai ca tạo chuỗi bốn buổi 120.000 đ, trả đủ 480.000 đ hoặc cọc 144.000 đ, mô phỏng thanh toán hai lần, duyệt một buổi, hủy cả nhóm rồi xác nhận từng khoản hoàn. Gọi lại không tạo khoản hoàn mới.
+- Vitest chạy toàn bộ trên Firestore Emulator, **373/373** qua, không bỏ qua ca nào. Trong đó có 20 ca Rules thanh toán, 7 ca giữ chuỗi, 12 ca thiết lập cơ sở và 13 ca đánh giá. Dùng cổng riêng cho Emulator để tránh ảnh hưởng dự án khác.
+- **050/T067** · Trước mỗi lần chạy Gradle kiểm tra CPU, RAM và swap. Giới hạn hai lõi, một worker, heap 1.800 MB và ưu tiên thấp. Chạy `:app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug`. Kết quả XML có **1.972/1.972** JVM qua, không bỏ qua, gồm 137 ca booking, 63 ca payment và 77 ca booking_management. Đã khai báo phụ thuộc của hai tác vụ Lint vào `prepareFeature120DeviceTests` khi dùng bộ nguồn kiểm thử cục bộ. Build thành công. Lint có **0 lỗi, 947 cảnh báo** toàn ứng dụng, kể cả cảnh báo về chuỗi hiển thị viết trực tiếp ở hai bảng mới.
+- **041/T043, 050/T060, T066, 060/T037** · Galaxy A54 (SM-A546E, Android 14), **5/5 ca qua hai lần liên tiếp** (9,427 giây và 8,904 giây). Dùng bản debug riêng với `-PadminLocalAppId=true -PadminFeature120Only=true -PadminTestRunner=com.example.booking_app.feature.admin.AdminLocalTestRunner`, Firebase demo và kho dữ liệu thử. Dùng init script cục bộ đặt `defaultConfig.testApplicationId` thành `com.example.booking_app.booking98.test` để tránh ghi đè gói test có chữ ký khác. Gói ứng dụng chính không thay đổi.
+  - `BookingRecurringFlowTest` chọn thứ Hai tuần tới, gặp xung đột buổi thứ hai, đổi sang sân B, giữ tám buổi rồi kiểm tra đồng hồ bắt đầu ở 05:00 hoặc 04:5x.
+  - `PaymentScreensTest` dựng ba màn thanh toán, chuyển khoản và phiếu ở 360/600 dp, sáng và tối. Kiểm tra nhãn QR và kích thước vùng chạm của các thành phần có ID. Đã sửa năm trường sao chép ở màn chuyển khoản có chiều cao dưới 48 dp. `MyBookingsScreensUiTest` kiểm tra các màn lịch và thao tác chính. Cấu hình 600 dp được mô phỏng trên điện thoại, chưa thử trên máy tính bảng thật.
+  - `CancellationSheetsTest` kiểm tra lý do bắt buộc, bỏ qua buổi đã check-in, gửi đúng mã nhóm, hiển thị chờ hoàn, yêu cầu xác nhận và tải lại danh sách sau khi chủ sân đánh dấu đã hoàn. Lần chạy đầu Espresso chọn nhầm cửa sổ. Đã chọn riêng hộp thoại và kích hoạt nút hiển thị qua `ACTION_CLICK` của Android. Hai ca này chưa kiểm tra thao tác chạm bằng tay hay TalkBack.
+
+### Phạm vi còn lại
+
+- 041 đạt 44/44, 050 đạt 67/69, 060 đạt 48/48 theo checklist triển khai. Đã xử lý thêm 16/18 mục, tổng 159/161. T063 được tính ở mức đã soạn và mở PR theo xác nhận của nhóm. [PR #99](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/99) có 3/3 job thành công cho thay đổi quy định, chưa merge. Mã thanh toán, kiểm thử và mục 82 thuộc [PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98). Các mục 78 và 79 thuộc đợt tài liệu riêng.
+- **050/T049** chờ phiên SePay Test mode của nhóm để đối chiếu webhook, mã thanh toán, secret, triển khai đồng bộ sáu function và chạy các kịch bản 2–4 trên cloud theo [quickstart](../../specs/050-payment-voucher/quickstart.md). Tên secret có sẵn chưa xác minh được cấu hình thực tế.
+- **050/T068** còn 10 kịch bản thủ công trên Android Emulator kết nối môi trường cloud với SePay Test mode. Các bài trên điện thoại dùng dữ liệu thử và các bài backend chạy riêng trên Emulator. Chưa kiểm chứng toàn tuyến từ điện thoại đến webhook. Không triển khai production, không chạy SePay Live hoặc chuyển tiền thật.
+
+---
+
+<a id="mp83"></a>
+## Mục 83. Lưới giữ chỗ 040 và đối chiếu DuBai V1 với V2.3
+
+Ngày 26/12/2026, Lê Quốc Hưng dùng OpenAI Codex trên nhánh `fix/041-050-060-recurring-payment-p0` để hoàn tất T041, T042 của 040 và kiểm tra các yêu cầu cũ của 023.
+
+### 040 · Chọn giờ và giữ chỗ
+
+- Bổ sung Espresso dùng màn hình và điều hướng thật, phiên và repository giả. Đoạn từ lưới sang đặt tuần chuyển đúng cơ sở. Hai cụm giờ cách nhau không còn hiển thị thành một khoảng bao gồm cả thời gian nghỉ. Đối chiếu giới hạn từng sân và cách xử lý khoảng nghỉ theo `0b9a41df` và `6136cd04`.
+- Giữ nguyên lựa chọn khách còn trống sau đăng nhập hoặc Back. Lọc lại ô đã qua giờ theo đồng hồ máy chủ, chặn chọn mới khi mất mạng, khóa thao tác trong lúc gửi và giữ nguyên báo giá đã gửi. Khi gặp timeout, dùng lại mã cũ cho cùng yêu cầu. Khi lựa chọn thay đổi, nút thử lại cũ không còn hiệu lực.
+- Transaction không gia hạn thêm 5 phút khi nhận lại yêu cầu đã giữ, không tạo lại một phần và không nhầm ID sân có dấu gạch dưới. Khi quay lại hoặc đổi giờ, nhả theo cơ sở, người giữ và mã giữ. Khi ứng dụng trở lại từ nền, tính lại thời gian còn lại.
+- [Biên bản 040](../../specs/040-booking-slot-grid/validation.md) đối chiếu 26 tình huống thuộc 5 story và Q1–Q13. Hoàn tất **48/48 dòng**, trong đó T042 xuất hiện hai lần, tương ứng **47 mã task riêng**.
+
+### 023 · Bảy task V1 có đủ bằng chứng
+
+- T031 kiểm tra tổng tiền 2 giờ theo 2 bảng giá. T046 kiểm tra quyền theo UID và biên ngày. T062 kiểm tra lỗi ghi, mã hóa, xóa và khởi động lại. T064 kiểm tra khóa đúng 5 phút và hạn mức. T071 kiểm tra thu hồi trước khi gửi, ngăn xử lý muộn và không hoàn sai lượt đã gửi.
+- T080 và T081 cập nhật quickstart, hợp đồng, tài liệu tính năng và [đối chiếu FR-001–033, SC-001–011](../../specs/023-ai-chatbot/validation.md#v23-023). Từ 47 lên **54/91** dòng, gồm 44/81 task gốc và 10/10 task bổ sung. Còn 37, chủ yếu là hành động từ thẻ cũ, báo cáo đơn theo kỳ, hủy/hoàn theo từng đơn, vòng đời và nghiệm thu.
+- 121 vẫn **50/52**. T051 còn 5 người mới, TalkBack, 4G và số bước. T052 cần hậu kiểm 022 và lượt sinh 023 trên v50. Lượt đọc hạn mức không đủ để kết luận.
+
+### Kiểm thử
+
+| Môi trường | Kết quả |
+|---|---|
+| Galaxy A54, Android 14, gói thử tách biệt | 040 **5/5**, lặp lại **5/5**. DuBai **7/7** ca lưu trữ, **2/2** ca ghi và đọc qua hai PID. Không thay bản app chính. |
+| Android debug | Hai APK build thành công. JVM **1.984/1.984**, không bỏ qua, gồm booking **147/147**, assistant **144/144**. Lint **0 lỗi, 940 cảnh báo**. |
+| Firestore Emulator | **50/50** ca của slots, bookings và assistant-bookings. 10 phiên tranh một ô chỉ 1 phiên giữ được. Hai yêu cầu chồng lấn không ghi dở dang. |
+| Deno | **77/77** ca về yêu cầu, phạm vi, hạn mức, ngân sách, cache và dọn dữ liệu. **9/9** ca DuBai của delete-account trên Auth và Firestore Emulator, Storage giả. |
+
+Đã kiểm tra CPU và RAM trước từng lượt Gradle. Dùng một worker, tối đa hai lõi, hạ mức ưu tiên và không chạy song song hai build. Lần cuối CPU rảnh 75–77%, RAM khả dụng khoảng 6,6 GB. Đã sửa lỗi Espresso trùng nhãn “Thử lại”, lỗi MockK khi đọc dữ liệu ghi và khi lấy UUID của hàm suspend. Kiểm tra cuối dùng kết quả chạy lại sau các sửa đổi này.
+
+Chưa đo độ trễ 4G hoặc độ trễ giữ chỗ với backend thật. Không tạo đơn, đăng nhập hay xóa tài khoản production, không gọi Gemini thật và không triển khai dịch vụ trong đợt này.
+
+
+---
+<a id="mp84"></a>
+## Mục 84. Triển khai tự động DuBai V1 · T003, T021 và T032–T061
+
+Ngày 26/12/2026, đã rà implementation hiện hữu và chạy targeted JVM tests trước khi cập nhật task. Chốt thêm T003, T032, T033, T035, T041 và T042 nhờ ports/action sealed, preselection guard, recurring revalidation, venue/court resolver và native navigation tests.
+
+Giữ mở T021, T030, T036, T039, T040, T044 và T045–T061 vì còn thiếu test epoch/guest Espresso, luồng search→chat→grid, query range/pagination, calculator báo cáo, policy quote/no-write hoặc bridge MyBookings. Không đánh dấu hoàn thành chỉ dựa trên class gần tên hoặc tài liệu.
+
+CPU trước Gradle: RAM khả dụng khoảng 5.3 GB, vmstat cho thấy CPU idle 58%, chạy một worker trên hai lõi với Gradle offline. Kết quả targeted test sẽ ghi bổ sung sau khi hoàn tất.
+
+### Kết quả targeted test T003/T032–T042
+
+`./gradlew --offline --no-daemon --max-workers=1 :app:testDebugUnitTest --tests AssistantNavigationReaderTest --tests AssistantGridProposalTest --tests DefaultAssistantNavigatorTest --tests AssistantViewModelGuideTest --continue` đạt `BUILD SUCCESSFUL` sau 4m36s. CPU/RAM được kiểm tra trước chạy, dùng một worker và hai lõi. Không có lỗi test trong nhóm navigation, proposal, recurring và guide.
+
+
+### Kết quả T021 và T030 · 26/12/2026
+
+- T021 bổ sung hai regression test: callback parser cũ bị loại sau `newConversation()` và `clearHistory()`, không ghi lịch sử, không để pending turn cũ. `AssistantViewModelGuideTest` đạt **toàn bộ test**, Gradle `BUILD SUCCESSFUL` trong 1m25s ở lần chạy cuối.
+- T030 bổ sung Espresso `guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` vào `AssistantScreensUiTest`. APK debug và APK androidTest build thành công. Lần chạy trước chưa xác nhận đúng gói. Xem kết quả ở mục 85.
+- T030 chưa chốt checkbox vì còn thiếu một ca end-to-end duy nhất bao gồm guest → FAQ → backstack → đổi mode. Không dùng ca layout đơn lẻ để tuyên bố đủ toàn bộ US1.
+- CPU/RAM được kiểm tra trước hai lần Gradle. Lần chạy AndroidTest cuối dùng một worker, hai lõi, RAM khả dụng khoảng 5 GB.
+
+<a id="mp85"></a>
+## Mục 85. DuBai T030 trên Galaxy A54 · 26/12/2026
+
+Kiểm tra CPU trước mỗi lần build, giới hạn Gradle một worker và hai lõi. Không tính lần chạy sai gói không thực thi ca nào.
+
+Trên Samsung Galaxy A54 (SM-A546E, API 34), ca Espresso đầu tiên phát hiện dòng FAQ của Guest còn trong cây giao diện khi ô nhập của phiên mới đã hiện. Khi đổi phiên, AssistantFragment gỡ adapter, hủy danh sách cũ và gắn lại trước khi hiển thị tin nhắn mới.
+
+Sau sửa, cả hai ca đều đạt trên gói `com.example.booking_app.adminlocal.test` với `AdminLocalTestRunner` và `-e assistantStorageChecks true`.
+
+- `AssistantGuideFlowTest#guestFaqBackstackAndModeSwitchEndToEnd` kiểm tra Guest không có ô nhập, bấm QR nhận đúng nội dung từ asset, Back giữ màn chi tiết, mở lại còn FAQ. Đăng nhập ở Player xóa câu trả lời Guest. Chuyển sang Owner đóng DuBai, Back về màn gốc. Không gọi parse và không ghi lịch sử.
+- `AssistantScreensUiTest#guestStateKeepsGuideSurfaceAndHidesRetryOrBusinessActions` kiểm tra Guest vẫn có hướng dẫn khi lỗi và không hiện nút thử lại hay thao tác nghiệp vụ.
+
+Dùng hộp thoại và ViewModel thật trong BookingTestActivity với hai Fragment kiểm tra Back. Phiên, bộ chuyển mode, API và lịch sử được mô phỏng. Không kiểm tra đăng nhập production, Gemini thật hay toàn bộ điểm mở DuBai trong lần này. Chỉ chốt T030 trong phạm vi MVP.
+
+<a id="mp86"></a>
+## Mục 86. DuBai V1 · T032–T044 · 26/12/2026
+
+- Rà lại nhóm US2 và chốt T036, T037, T039, T040, T044. Checklist tại máy đạt 67/91, bao gồm các thay đổi cục bộ từ trước.
+- Tách xử lý điều kiện tìm kiếm nhiều lượt, hủy công việc cũ khi đổi phiên hoặc xóa hội thoại. Kiểm tra hỗ trợ đặt tuần trước khi hiện nút và khi mở 041. Mang giới hạn giá từ thẻ sang lưới và so lại giá hiện hành.
+- Chờ dữ liệu realtime, kiểm tra cả khoảng giờ trước khi thay lựa chọn trong một lần. Xác nhận đổi sân và giá mới, cuộn tới cột sân và giờ tương ứng, giữ lưới cũ khi mở thẻ lần nữa. Khóa chuyển lưới khi đang giữ chỗ. Chỉ luồng 040 gốc mới tạo hold.
+- Đo CPU và RAM trước Gradle. Dùng một worker, hai lõi, heap 1.800 MB. Build cuối thành công trong 2 phút 15 giây. JVM đạt 192/192. Lần chạy đầu Espresso chọn nhầm cửa sổ nền ở hai ca. Đã giới hạn bộ chọn vào hộp thoại và chạy lại. Bản cuối trên Galaxy A54 API 34 đạt 14/14, không bỏ qua ca nào.
+- [Biên bản và giới hạn kiểm thử](../../specs/023-ai-chatbot/validation.md#us2-a54). Dùng dữ liệu mô phỏng, không gọi Gemini thật hoặc tạo giao dịch production. Chưa kiểm thử xoay vật lý hay mở màn chi tiết 030 với dữ liệu thật.
+
+<a id="mp87"></a>
+## Mục 87. DuBai V1 · Lịch đặt, báo cáo và chính sách · 26/12/2026
+
+- Chốt thêm 15 task của 023. T046 và T057 đã có từ trước. Checklist đạt 82/91, còn 9 task.
+- Thay cách tổng hợp từ từng tab bằng truy vấn ngày theo UID. Trả 50 đơn mỗi trang, giới hạn 200 buổi, xử lý dữ liệu thiếu và tiền chưa phân bổ. Sau invalidation, 060 nạp lại từ đầu và loại trùng theo mã đơn.
+- Báo giá đọc từ 060, kiểm tra lại quyền và trạng thái đơn trước khi mở chi tiết. Nếu nhiều đơn, yêu cầu chọn. Không tự hủy, hoàn tiền hay gửi tin.
+- Đã kiểm tra CPU và RAM trước Gradle, giới hạn một worker và hai lõi. Sửa xử lý mất mạng, ca cursor lặp và bộ chọn Espresso trùng nút chi tiết. Build cuối thành công sau 1 phút 55 giây. JVM đạt 236/236, Firestore Emulator đạt 5/5 trên cổng riêng vì 8080 đang được sử dụng, Galaxy A54 API 34 đạt 10/10.
+- [Biên bản, phạm vi và câu thử](../../specs/023-ai-chatbot/validation.md#us34-a54). Trên điện thoại dùng dữ liệu thử và báo giá mô phỏng. Chưa triển khai index, chưa gọi Gemini thật hoặc tạo giao dịch production.
+
+<a id="mp88"></a>
+## Mục 88. DuBai · Phiên, hạn mức, log và nghiệm thu · 26/12/2026
+
+- **T063, T069** · Bổ sung hook cục bộ dùng chung khóa theo UID, kể cả khi xóa tài khoản trong chế độ quản lý. Logout giữ lịch sử mã hóa, xóa tài khoản dọn file và khóa. Kiểm tra callback, lỗi và Flow cũ, chuyển tài khoản, mở lại, tạo lại Activity và đổi tiến trình.
+- **T070** · Phân biệt hết lượt, token và ngân sách dịch vụ. Giới hạn chờ đọc usage 9 giây. Giữ FAQ, thao tác cục bộ, kiểm tra UUID cũ và xác nhận chi phí trước khi gửi lại.
+- **T076** · Chỉ ghi mã kết quả cho phép, số đếm và thời gian. Loại trường động, mã hỗ trợ và chi tiết ngoại lệ khỏi log. Bổ sung số liệu dọn ledger, xóa tài khoản và ngắt model.
+- **T078** · Chủ dự án xác nhận free tier và không gắn thẻ. Gemini thật gemini-3.5-flash-lite qua 4/4 câu giả lập, 4 count và 4 generate. Đối chiếu schema, phiên bản, token và giới hạn thinking trong provider. Không triển khai production.
+- **T079** · Sửa lỗi ô nhập bị cắt ở 360dp khi timeout và chữ 150%. Galaxy A54 Android 14 qua 15/15 lượt trên .adminlocal. Đã lưu 16 ảnh mẫu sáng/tối trên 360dp và cấu hình 600dp. Chờ 5 người mới, TalkBack thật và 50 lượt 4G. T073, T074 vẫn thiếu nghiệm thu sao lưu và khôi phục.
+- **T077** · Kiểm tra CPU trước các lượt Gradle, giới hạn 1 worker và 2 CPU. Sau sửa fixture và giao diện, 2007/2007 JVM, assembleDebug thành công, lint 0 lỗi và 941 cảnh báo toàn dự án, gồm một cảnh báo NestedWeights mới. Firestore 381/381, Deno 241/241 với Auth và Firestore Emulator. Supabase Edge Runtime cục bộ qua HTTP tới provider giả, dùng fixture auth và DB riêng. Xem [biên bản 023](../../specs/023-ai-chatbot/validation.md).
+- **Tiến độ** · 88/91 task, còn T073, T074 và T079.
+
+<a id="mp89"></a>
+## Mục 89. DuBai · Sao lưu và khôi phục · 26/12/2026
+
+- PR #98 tại 48f9c4c7 có đủ ba workflow xanh. Các thay đổi dưới đây mới kiểm thử cục bộ.
+- Kiểm tra CPU và RAM trước Gradle. Dừng lượt build thiếu RAM, tạm dừng 4 container ứng dụng WikiCook thử cục bộ theo yêu cầu giải phóng tài nguyên, sau đó khởi động lại. Build APK lưu trữ và androidTest thành công trong 4 phút 20 giây với 1 worker. Không chạy đồng thời Gradle và AVD.
+- T073, T074 đã chốt. Loại riêng thư mục lịch sử khỏi các chính sách backup. 17/17 lượt trên Android 14 AVD tạm, gồm 9 ca lịch sử, 2 ca qua tiến trình và 6 bước cho hai chế độ LocalTransport. Sau gỡ/cài và khôi phục, chỉ tệp đối chứng trở lại, không có khóa, lịch sử hoặc phụ bản. Hành động cũ cần kiểm tra dữ liệu mới ở mỗi lần bấm. Không thử Google Drive hoặc chuyển giữa hai máy vật lý.
+- T079 bổ sung công cụ chấm CSV không cần PII cho SC-006 và SC-007. 18/18 kiểm thử Python đạt. Chưa có TalkBack, 50 lượt 4G và 5 người thật chưa được hướng dẫn. Xem [biên bản](../../specs/023-ai-chatbot/validation.md) và [hướng dẫn](../../specs/023-ai-chatbot/quickstart.md).
+- Spec 023 đạt 90/91. Không deploy hoặc chỉnh production.
+
+<a id="mp90"></a>
+## Mục 90. Tìm sân · Đối chiếu 35 task spec 020 · 26/12/2026
+
+- Chốt thêm 30 task, từ 79 lên 109/114. Giữ kết quả rà soát T005, T033, T104 có trước đợt này. [Biên bản và lệnh chạy lại](../../specs/020-court-search/validation.md).
+- Dùng lại luồng DuBai V2.3, tính giá theo khung, kiểm tra trống liên tục, khoảng cách, truyền ngày giờ sang chi tiết và gateway yêu thích. Bổ sung chuẩn từ khóa chung, dữ liệu khi tạo và đổi tên cơ sở, Rules, index, ẩn/hiện danh mục, truy vấn phân trang, đếm, cache 10 phút, số sân trống và giao diện màn rộng. Giữ truy vấn giới hạn riêng cho DuBai. Cờ `searchIndexed` mặc định tắt tới khi chuyển đổi dữ liệu cũ và xác minh index cloud.
+- Kiểm tra CPU và RAM trước Gradle. Bản debug cô lập và AndroidTest build thành công. Sửa kỳ vọng ảnh gốc của HomeVenueMapperTest, chạy lại đạt 2.021/2.021 unit test. Deno 17/17, Firestore Rules Emulator 382/382.
+- Lần chạy lint riêng đạt `:app:lintDebug` với 0 lỗi và 941 cảnh báo trên toàn app. Chưa chạy lint release và ktlint.
+- Galaxy A54 Android 14 với Firebase Emulator. T099 đạt 12/12 bộ kết quả có thứ tự. Với 181 cơ sở, truy vấn gần nhất giới hạn 150 trong 151 kết quả khớp, phân trang theo đánh giá trả đủ 151. T100 giữ chip và vị trí cuộn khi quay về từ chi tiết. T204 hiển thị 10 cơ sở demo, đổi sắp xếp, khách xem chi tiết và nhận lời mời đăng nhập, PLAYER thử mở lưới sân. Không tạo đơn.
+- T093 và T094 đạt kiểm tra bố cục sáng/tối trên điện thoại và bảng lọc trên AVD Android 14 sw800dp. Xem [12 ảnh](../../specs/020-court-search/ui/README.md).
+- Còn T095 TalkBack, T097 đo 120 lượt 4G, T098 triển khai thật, T101 toàn bộ quickstart và công cụ kiểm tra, T106 thử với 5 người. Giữ nguyên production.
+- Đã gỡ chuyển tiếp ADB của ca thử, tắt AVD riêng, khởi động lại 4 container WikiCook và xác nhận cả 4 healthy.
+
+<a id="mp91"></a>
+
+## Mục 91. Bản đồ · Rà soát 37 task spec 021 · 26/12/2026
+
+- [Checklist 021](../../specs/021-court-map/tasks.md) tăng từ 47 lên 80/84 ô đóng. Trong 37 mục đã rà có 18 mục hoàn thành theo thiết kế hiện hành, 15 yêu cầu được thay thế theo quyết định 18/11 và 4 mục còn mở. DuBai V2.3 dùng luồng tìm sân chung, không tự đáp ứng các yêu cầu bản đồ. Không deploy index geohash.
+- Dùng dữ liệu 020 cho bản đồ và sân gần bạn. Tiếp tục phân trang sau 20 sân, ổn định thứ tự gom cụm và xếp hạng khi bằng khoảng cách, căn vùng theo quận. Thống nhất thẻ giá, điểm và khoảng cách. Thêm nút trợ năng 48 dp cho marker và cụm. Ghi nhớ việc từng xin quyền, xóa vị trí hiển thị khi thu hồi quyền, kiểm tra tọa độ ở hai luồng của chủ sân.
+- [Biên bản kiểm thử](../../specs/021-court-map/validation.md). Đã kiểm tra CPU và RAM trước Gradle, dùng một worker. Hai test tọa độ lỗi ở lượt đầu đã đạt ở bản cuối. JVM 2.029/2.029, lint 0 lỗi và 943 cảnh báo, build debug cùng AndroidTest đạt. Rules 388/388, Deno 16/16, seed và reset trên Emulator đạt. Galaxy A54 và tablet sw800dp đều đạt kiểm tra thẻ, chọn sân, mở chi tiết và quay lại giữ camera.
+- [T078 và ảnh K3, K5, T1](../features/02-court-search/README.md). Đo đủ 6 × 20 lượt qua LTE giả lập với Firestore cục bộ. Tìm theo giờ chưa có cache chỉ đạt 17/20 lượt trong 3 giây, p95 3.157 ms. Sân gần bạn dùng 26 lượt đọc chung so với mục tiêu 15. Chưa kết luận đạt SC-001 trên 4G thật.
+- Còn T030 chờ Duy review seed, T076 TalkBack và Accessibility Scanner, T080 đủ 38 kịch bản và ảnh K17, N2, T084 đưa kết quả vào PR. Chưa commit, push hay thay đổi production.
+- Đã tắt AVD tạm, gỡ chuyển tiếp cổng 18744 và khởi động lại bốn container WikiCook đã tạm dừng. Kiểm tra sau khởi động xác nhận 4/4 healthy.
+
+<a id="mp92"></a>
+
+## Mục 92. Tìm bằng AI · Rà soát 38 task spec 022 · 27/12/2026
+
+- Đối chiếu [checklist 022](../../specs/022-ai-court-search/tasks.md) với nhánh PR #98 sau 5330fd0d. Từ 97 lên 124/135 ô đóng. Có 26 mục hoàn tất theo kiến trúc hiện tại và một mục thay thế (T012). Không mở quyền đọc trực tiếp hạn mức, cache và metrics cho app. 022 lấy lượt qua USAGE, độc lập hạn mức DuBai V2.3.
+- Sửa che liên hệ (32 vector Android và Deno), 200 code point, câu không dấu “bt sang cn”, mã ý định lạ, trường dư và giá sai. Bản cục bộ dùng court-search-rag-5. Lọc và báo lỗi ngay tại màn 020, mở bảng lọc thủ công khi mất mạng hoặc quá giờ, giữ câu đang gõ, loại kết quả muộn và tách bản nháp theo tài khoản. Bổ sung chọn buổi, trạng thái hết lượt, chính sách hủy, chuyển khoản và quyền riêng tư.
+- Đã kiểm tra CPU và RAM trước từng lệnh Gradle. Một worker, hai lõi, không dừng container có sẵn. Lượt đầu 2.039 JVM đạt. Lần build thêm test bị ngắt sau khi tạo APK, chạy riêng bộ JVM đạt 2.042/2.042 (100 test tìm sân). Galaxy A54 chạy AiSearchFlowTest qua USB đạt 1/1 luồng với 10 lần gọi API giả qua Hilt, Firebase Auth và Firestore Emulator. Thiết bị đã ngắt kết nối khi kiểm tra lại sau đó. Không dùng Gemini thật.
+- Rules đạt 12/12 ca liên quan 022 và 023. Probe HTTP local và exporter CSV/Markdown đạt. Supabase tạm xác nhận job ai-cache-cleanup active lúc 17:30 UTC. Kiểm thử dọn 301 cache, hạn sử dụng, chống xóa nhầm và chạy lặp trên Firestore Emulator đạt. Ba lỗi Storage do thiếu Supabase local đã chạy lại trong nhóm 5/5 đạt trên môi trường riêng, đã dừng sau khi thử. Không thay đổi production.
+- Deno đạt 944/944 ca qua các đợt chạy, đối chiếu 115 tệp không đếm lặp. Lần đầu bị ngắt tại register-drop-in/index.test.ts, đợt chạy bù đạt 289/289. deno check đạt. 8 tệp trong functions vừa thay đổi đạt lint và fmt. Toàn ai-search-parse và _shared còn 206 lỗi lint và 78 tệp chưa đúng định dạng.
+- [Biên bản và giới hạn](../../specs/022-ai-court-search/validation.md). Còn T032 kiểm tra toàn thư mục, T049 trần giá, T070/T080/T092 kịch bản trên app, T103 vận hành cron, T107/T108 thiết kế và trợ năng, T111 kiểm thử đủ kịch bản, T112 đo 4G, T113 thử với 5 người ngoài nhóm. Đã chuẩn bị [biểu mẫu](../reports/ai-eval/022-nghiem-thu.md). Không dùng số liệu DuBai 023 để thay cho nghiệm thu 022.
+
+<a id="mp93"></a>
+
+## Mục 93. Tìm bằng AI · Kiểm thử Edge Function và luồng hỏi lại · 27/12/2026
+
+- T032 đạt. Sửa lỗi lint, dùng chung các phiên bản assert và jose đã khóa, bỏ hàm rollback không dùng, giữ nguyên cơ chế xác thực và đường rollback đang hoạt động. Định dạng lại hai thư mục theo yêu cầu T032 nên diff bao gồm nhiều tệp dùng chung. Deno check đạt, lint 119 tệp và fmt 121 tệp đạt. SC-005 offline 4/4. Bộ backend chạy một lượt 944/944 trong 5 phút 29 giây trên 115 tệp, gồm Storage local. Firebase trả mã 0. Tiến trình bao ngoài bị ngắt khi dọn Supabase nên đã dừng riêng project thử và xác minh lại.
+- Thêm [script thử qua Supabase CLI](../../scripts/qa/search-ai-edge.sh) và lệnh trong [quickstart 022](../../specs/022-ai-court-search/quickstart.md). 5/5 ca curl đạt với token Auth Emulator, Firestore Emulator, Edge Runtime và mô hình giả lập. Cache hit không trừ thêm lượt. Đã dừng project tạm. Không gọi Gemini thật, không thay đổi production hoặc dừng container có sẵn.
+- Khắc phục trường hợp cả buổi sáng hoặc chiều dài hơn giới hạn đặt sân của 040. App gợi ý tối đa 4 giờ trên đúng ngày để người chơi chọn lại, không trừ lượt AI lần hai. Thêm liên kết điều khoản từ hộp thoại chính sách và kiểm thử Android qua handler cục bộ.
+- Kiểm tra CPU, RAM trước Gradle, một worker, tối đa hai lõi. Đã giới hạn và tạm dừng riêng build khi tải máy tăng. Lượt đầu bị ngắt trong khi biên dịch. Chạy lại riêng bằng systemd, build đạt và 101/101 JVM của feature.search xanh. Bản bổ sung chip lạc đề và kịch bản khóa tạo được cả hai APK, đã dừng phần JVM chạy chung khi máy còn dưới 1 GiB RAM. Sau đó chạy riêng bộ feature.search trên mã cuối, CPU rảnh 57%, RAM khả dụng 4.395 MiB lúc bắt đầu. Kết quả 101/101 đạt trong 21 lớp, không bỏ qua test. Chạy toàn bộ testDebugUnitTest trên mã cuối khi CPU rảnh 70% và RAM khả dụng 4.877 MiB. Đạt 2043/2043 kiểm thử trong 330 lớp, không có ca bị bỏ qua, thời gian build 1 phút 41 giây.
+- Hai lần chạy trên điện thoại phát hiện phiên Auth demo còn lưu và Espresso chọn cửa sổ nền ở K13. Đã tách ID Firebase của kiểm thử và chọn đúng hộp thoại. Galaxy A54 Android 14 đạt 3/3 lượt instrumentation với hai tài khoản thử. T070 K9–K12 và T080 K13–K19 đạt với handler thật, Firebase Emulator và mô hình giả. Không trừ lượt khi chọn chip hay trúng cache. Tài khoản thứ hai gửi sáu câu, bộ đếm ghi bốn lượt và bốn lần thử. Có khóa sau ba câu lạc đề liên tiếp, mở lại vẫn khóa và dùng được bộ lọc. Đã gỡ ADB reverse.
+- [Biên bản kiểm thử 022](../../specs/022-ai-court-search/validation.md). 127/135 ô đóng, tăng 30/38, trong đó T012 được thay thế. Tổng theo 8 checklist 020, 021, 022, 023, 040, 041, 060 và 121 là 596/616 ô đóng. Còn T049, T092, T103, T107, T108 và T111–T113. K21 mới giả lỗi mạng, chưa thay thế mất kết nối thật. Chưa triển khai lên môi trường nhóm.
+
+<a id="mp94"></a>
+
+## Mục 94. Rà soát 020–022 · Hạn mức AI, lỗi mạng và đăng nhập · 27/12/2026
+
+- [020 T101](../../specs/020-court-search/validation.md) bổ sung hồi quy bước 14. Firebase Auth và Firestore Emulator đạt 31/31 ca delete-account. Xác nhận xóa searchHistory và aiUsage của đúng UID, giữ nguyên dữ liệu cùng ID của người khác. Còn nghiệm thu trọn quickstart và kiểm tra lint, ktlint.
+- [021 T084](../../specs/021-court-map/validation.md) đóng theo bằng chứng đã ghi trong PR #98, ba job Actions đạt tại 6dfa9bb9 và chạy lại npm run check của seed thành công. Còn T030, T076, T080. Hai chỉ tiêu SC-001 chưa đạt ở lần đo trước vẫn giữ nguyên.
+- 022 hiển thị lời mời đăng nhập cho khách, trạng thái đếm ngược và nút Dùng bộ lọc khi hết lượt hoặc bị khóa. Kiểm tra giới hạn 200 ký tự Unicode trên toàn bộ nội dung trước khi cắt khoảng trắng, đồng bộ với bộ đếm. Bổ sung ca hồi quy 201 ký tự có khoảng trắng đầu.
+- [Cách chạy trên AVD tạm](../../specs/022-ai-court-search/quickstart.md). Dùng Auth, Firestore và handler 022 cục bộ, thay model bằng phản hồi xác định. Không dùng khóa Gemini, không ghi production, giữ nguyên các container. Kiểm tra CPU và RAM trước Gradle, giới hạn một worker, tạm dừng riêng build khi máy quá tải.
+- [022 T092](../../specs/022-ai-court-search/validation.md#t092) đạt K21–K26 và K29. Sau khi khắc phục hộp thoại System UI và đường mạng ảo của AVD, 8/8 lượt instrumentation đạt. Ngắt mạng rồi kết nối lại không trừ lượt, dừng dịch vụ không tạo aiUsage. Kiểm tra nhấn nhanh, đủ 10 lượt, khách đăng nhập lại và xoay khi đang gửi. Có [sáu ảnh T111](../features/02-court-search/README.md). T111 còn thiếu một số kịch bản, T107 chờ canvas theo xác nhận của Hưng.
+- Build debug và AndroidTest đạt sau khi sửa tham chiếu màu lỗi trong test sang AppCompat. Trước testDebugUnitTest CPU rảnh 83%, RAM khả dụng 5.437 MiB. Kết quả 2.043/2.043 ca trong 330 lớp, gồm 101 ca tìm sân, không bỏ qua. Deno check, lint của search-ai-device.ts, Bash và ShellCheck mức warning đạt.
+- Tổng hợp 8 checklist có 598/616 ô đã đóng, gồm cả các yêu cầu thay thế có ghi chú. 18 ô còn mở gồm 020 (5), 021 (3), 022 (7), 023 (1), 121 (2). Các spec 040, 041, 060 đã tích đủ.
+- K27 đạt ở mức HTTP local. [Probe](../../scripts/qa/search-ai-local.ts) kiểm tra đầu vào model được che, đổi định dạng số điện thoại vẫn trúng cache, đọc lại ba tài liệu aiMetrics không có UID, số thử hay trường query. Không thấy số thử trong đầu ra của probe.
+- Tablet API 34, 800×1280 mdpi, chế độ tối đạt thêm 8/8 lượt, tổng 16/16 trên hai cấu hình cuối. Đã lưu ảnh [K18](../features/02-court-search/screenshots/022-tablet-dark-K18.png). Gợi ý trong ô bị rút gọn trên cột hẹp. T108 vẫn cần TalkBack, kiểm tra vùng chạm và đối chiếu thiết kế. AVD đã tắt sau kiểm thử.
+
+<a id="mp95"></a>
+
+## Mục 95. Kiểm thử trên Galaxy A54 · Tìm sân, vị trí và trợ năng · 28/12/2026
+
+- Kiểm tra Galaxy A54 Android 14, màn hình 1080×2340, 450 dpi, chế độ tối. Thiết bị ban đầu chỉ có MTP, sau khi Hưng bật gỡ lỗi USB thì ADB nhận máy. Dùng gói adminlocal với Firebase Auth và Firestore Emulator, handler 022 tại máy và phản hồi AI cố định. Không dùng phiên tài khoản chính, không thay đổi production, giữ nguyên WikiCook.
+- Trước thay đổi giao diện, ba lượt search, policy và resume đã đạt trên điện thoại. Bổ sung xử lý định vị trả về muộn sau khi thu hồi quyền, khi cấp lại và khi Android ném SecurityException. Xóa khoảng cách khi mất quyền, thêm Tìm theo quận, chỉnh mức phóng của Xem tất cả trên bản đồ theo N4.
+- Trước Gradle build debug và unit test, CPU rảnh 79%, RAM khả dụng 4.716 MiB. Đạt 2.046/2.046 ca trong 330 lớp. Có 104 ca tìm sân và 13 ca CourtMapViewModelTest, gồm ba hồi quy mới. Lượt build AndroidTest bắt đầu khi CPU rảnh 72%, RAM khả dụng 5.054 MiB.
+- Galaxy A54 qua USB, `--ai-phone` đạt 7/7 lượt với handler 022 và Auth, Firestore Emulator. Xác minh cache khi đổi chữ hoa, khoảng trắng, chỉnh chip, chọn giờ và giá, quay lại sau đăng nhập, hạn mức, xoay màn hình. K28 nới từ 100.000 lên 120.000 đồng/giờ trả đúng một sân mà không trừ thêm lượt. K8 chỉ hủy lời mời cấp quyền. Không gọi Gemini, không dùng GPS hay micro thật, không suy ra độ trễ 4G.
+- Hai lần chạy bản đồ đầu phát hiện phiên đăng nhập demo còn lưu và lỗi vẽ ảnh phần cứng bằng Canvas. Tách phiên Firebase dùng cho test, đăng xuất trong gói demo và dùng PixelCopy chỉ lấy cửa sổ thử. CPU rảnh 57% và 68%, RAM khả dụng 4.509 và 4.933 MiB trước hai lượt build lại AndroidTest. Chạy lại `--map` đạt 2/2. Kiểm tra 10 thẻ trong 5 km theo thứ tự gần nhất, ba vòng mở chi tiết và quay lại, ẩn khi có từ khóa, tâm P1 ở mức 14 và 15, kích hoạt marker Nụ Cười qua trợ năng và xóa khoảng cách khi thu hồi quyền giả lập.
+- Ảnh sân trong seed gốc có thông tin liên hệ trên áp phích. Bổ sung bước bỏ ảnh quảng cáo trên bản sao Firestore Emulator khi chụp bằng chứng và tách bộ dữ liệu chỉ có 10 cơ sở để thử P2. Trước lượt build tiếp theo CPU rảnh 69%, RAM khả dụng 4.469 MiB. Mọi lượt Gradle dùng một worker và có giám sát tài nguyên.
+- [T095 của 020](../../specs/020-court-search/validation.md#t095) đã đạt. Hưng bật TalkBack và xác nhận nghe rõ chip, nút sắp xếp và thẻ sân đúng thứ tự, không lặp. Trên bản đồ, nghe đủ các nút và marker Nụ Cười 550 m, chạm hai lần mở đúng thẻ. Trên màn hỏi lại AI, nghe đủ nhãn và không lặp. Sau phiên nghe, ADB xác nhận TalkBack đã tắt. Không tự thay đổi cài đặt hệ thống.
+- Hai bài instrumentation của phiên nghe đều qua. Có lỗi thoát shell khi chỉnh script trong lúc đang chạy. Đã kiểm tra dọn cổng và chạy lại bản cuối ở chế độ kiểm tra chuyển bước, qua list, map, ai và thoát mã 0. Không tính thêm một lượt nghe. Một lần Activity thử bản đồ bị đóng sớm và một lượt home bị ngắt giữa chừng. Dọn tiến trình Emulator và cổng của riêng lượt thử bị ngắt, chạy lại từng nhóm với cùng APK.
+- [021](../../specs/021-court-map/validation.md) đạt 2/2 với --map và 1/1 với --nearby-empty. P2 không có sân trong bán kính 5 km, mở rộng thấy sân gần nhất. Đo thêm vùng chạm Tìm ở khu vực này, bấm bỏ lọc quận. Lưu ảnh N2 và K17, đủ 5/5 ảnh. 020 đạt 3/3 bộ cơ bản gồm 12 bộ ID đúng thứ tự, 1/1 --home đến lưới đặt sân và 1/1 --stress trả về 150/151 ID theo chế độ sắp xếp.
+- Tổng 599/616 ô đóng trên 8 checklist. 020 đạt 110/114. 021 T076 còn thiếu thử cụm sân và Accessibility Scanner, T080 còn thiếu đủ 38 ca thủ công. [022](../../specs/022-ai-court-search/validation.md) T108 còn chip ví dụ và đối chiếu bố cục tablet, T111 chưa đủ các ca giọng nói, cấp quyền và tìm sân. Không thay thế đo 4G hoặc thử với 5 người bằng kiểm thử USB.
+- Một lần chạy lại --ai-phone chỉ đạt 6/7. Espresso thực hiện replaceText ở ca quota khi ô aiInput đã VISIBLE nhưng kích thước còn 0 × 0. Thêm điều kiện đợi ô nhập đo xong và thực sự nằm trong vùng nhìn thấy, đợi bốn chip hỏi lại có kích thước trước khi đo. CPU rảnh 74%, RAM khả dụng 4.766 MiB trước khi build lại AndroidTest. Giữ nguyên hiệu ứng chuyển động trên điện thoại.
+- Sau khi thêm điều kiện chờ, --ai-phone đạt 7/7, gồm quota và xoay màn hình. Tổng các nhóm cuối trên Galaxy A54 là 15/15 lượt chức năng (020 có 5, 021 có 3, 022 có 7) và 2/2 lượt kiểm tra chuyển màn của --talkback. Không cộng các lượt chạy lại vào tổng. Không còn chuyển tiếp cổng ADB của phiên thử hoặc file cấu hình Emulator tạm. Bash, ShellCheck mức warning, Deno fmt, check, lint cho script AI và git diff --check đều đạt.
+
+<a id="mp96"></a>
+
+## Mục 96. Nghiệm thu bản đồ, tablet và nhập bằng giọng nói · 28/12/2026
+
+- Tiếp tục 021 T076, T080 và 022 T108, T111. Hưng bỏ yêu cầu cài và chạy Accessibility Scanner. Giữ kiểm tra nhãn, vùng chạm, hành động của cụm sân và ghi riêng bằng chứng nghe. Không ghi nhận Scanner đạt.
+- Galaxy A54 dùng ứng dụng adminlocal riêng. Chỉ người thử tự chọn micro và cấp quyền trên điện thoại. Android Emulator dùng bộ nhận dạng mô phỏng tách qua Hilt để lặp lại các trường hợp từ chối, im lặng, nhận câu và sửa trước khi gửi. Không gửi âm thanh đến dịch vụ của dự án.
+- T108 đưa ô tìm AI dùng chung vào hộp thoại 560 dp trên tablet hai cột. Một bộ điều khiển, một bản nháp, không nhân đôi ô nhập khi chuyển cửa sổ. CPU rảnh 66%, RAM khả dụng 4.517 MiB trước build debug và unit test. Giữ nguyên container WikiCook và production.
+- Build trước khi thử giọng nói qua 2.046/2.046 unit test. Lượt AndroidTest tiếp theo bắt đầu khi CPU rảnh 78%, RAM khả dụng 4.221 MiB. Trên Galaxy A54, Hưng tự cấp quyền và nói “tối mai sân quận mười dưới một trăm nghìn”. Chữ hiển thị đúng, chưa gửi. Bấm micro rồi im lặng thấy “Không nghe rõ…”. Cả hai thời điểm ứng dụng giữ 10/10, instrumentation xác nhận 0 lần gọi parse, 0 lượt dùng, 0 lần thử trên backend Emulator. Phiên --voice-phone đạt 1/1.
+- Bổ sung cho 021 thao tác vuốt thẻ di chuyển camera, từ chối truy vấn quá 15 km nửa đường chéo, báo offline, giữ vị trí bản đồ và ID sân trong trạng thái giao diện khi Android tạo lại màn hình. Không lưu quyền hoặc tọa độ từ provider. Bổ sung hành động thu nhỏ và xóa lọc khi kết quả rỗng. Kiểm tra CPU trước build tích hợp, rảnh 61%, RAM khả dụng 4.493 MiB.
+- Bản debug và AndroidTest có các thay đổi bản đồ được build với một worker khi CPU rảnh 61%, RAM khả dụng 4.493 MiB. Kết quả testDebugUnitTest đạt 2.049/2.049 trong 330 lớp, có 107 ca tìm sân, gồm 16 ca CourtMapViewModelTest. Ba hồi quy mới kiểm tra thứ tự thẻ và camera, vùng quá rộng và khôi phục bản đồ không kèm vị trí GPS.
+- [T076](../../specs/021-court-map/validation.md#t076) được Hưng duyệt sau phiên nghe TalkBack trên Galaxy A54. Cụm 8 sân có nhãn và vùng chạm ít nhất 48 dp. Kích hoạt ACTION_CLICK trên node làm tăng mức phóng và tách marker. Không tính lần dừng chờ nghe cụm bị hủy là một lần kiểm thử đạt.
+- [T108](../../specs/022-ai-court-search/validation.md) đạt trên AVD API 34 sw800dp chế độ tối. Xác minh [hộp thoại rộng 560 dp](../features/02-court-search/screenshots/022-K30.png), nút đóng, micro, bốn lựa chọn, bản nháp khi mở lại và bộ lọc sau khi chọn Tối mai. Đối chiếu với lần nghe bộ đếm, số lượt và các lựa chọn trên Galaxy A54.
+- Lượt đầu, bài thử K15 kỳ vọng sai số sân sau khi xóa bộ lọc. Theo 020 FR-009 phải giữ quận, sau đó bỏ quận riêng. Dải sân N7 trên AVD điện thoại hết thời gian chờ khi xóa từ khóa. Tách các bước đợi tìm xong và đợi hiển thị danh sách. Nhóm AI đạt 10/12 trên AVD điện thoại, gồm K20 mở danh sách vãng lai Quận 3, thứ Bảy buổi tối. Hai lượt bấm micro lỗi ở Espresso. Giới hạn chọn biểu tượng trong ô AI đang hiển thị. Bổ sung K8 với vị trí giả lập và K27 đối chiếu từ ô nhập tới HTTP và aiMetrics. CPU rảnh 71%, RAM khả dụng 4.642 MiB trước khi build lại AndroidTest.
+- [022 T111](../../specs/022-ai-court-search/validation.md#t111-avd) đã đối chiếu K1–K30 và V1–V5 theo giao diện hiện tại. Chạy lại nhóm AI trên điện thoại AVD đạt 12/12, tablet tối 1/1. Có đủ sáu ảnh yêu cầu và K30. Hộp thoại quyền Android thật trên AVD, bộ nhận dạng mô phỏng. K8 dùng vị trí P1 từ Hilt, K6 dùng chiều mai và xác nhận bốn giờ. K22 không có bản ghi lượt, K27 không thấy số mẫu trong log và 37 bản ghi aiMetrics. Cảnh báo ColorBuffer lúc tắt máy ảo sau khi xuất ảnh.
+- Lệnh chạy chung vẫn báo lỗi 021 K1 do kiểm tra tâm và chuỗi thông báo hết thời gian, trong khi quan sát cả hai màn hình thấy banner đúng. Tách hai phép kiểm tra, dùng khoảng cách đến tâm theo vùng hiển thị. Lượt build AndroidTest tiếp theo bắt đầu khi CPU rảnh 72%, RAM khả dụng 4.823 MiB. Không chạy Gradle đồng thời với AVD.
+- 021 bản đồ tablet tối đạt 2/2, điện thoại AVD đạt 2/2 ở nhóm bản đồ chính và 1/1 cho P2. Xác nhận tâm mặc định, thu nhỏ và xóa lọc khi không có kết quả, so giá bản đồ với danh sách, ngày giờ gửi tới 030 và tìm cơ sở không tọa độ. N8 không thêm dòng MapReads của tiến trình thử sau ba vòng chi tiết. N7 đạt sau khi tách chờ dữ liệu và giao diện.
+- Nhóm hệ thống đạt các bước K22 xoay màn hình và đổi chế độ tối, K7 chạm vùng trống và K16 từ chối quyền vị trí. Dừng ở K20 do thiếu thông báo mất mạng dù còn marker. Sửa callback để theo dõi mạng mặc định từ onAvailable, onCapabilitiesChanged và onLost, tránh đọc lại activeNetwork khi dữ liệu có thể còn trễ. CPU rảnh 70%, RAM khả dụng 4.673 MiB trước khi build và kiểm thử lại.
+- Bản sửa K20 đạt 107/107 unit test tìm sân, nhóm hệ thống qua 1/1 trên AVD mới. Máy bay giữ marker và hiện banner, bấm tìm lại có Thử lại. Đổi sáng/tối và quay dọc giữ q10-1. Khi tạm ẩn q10-1 bằng Firestore Emulator, mở thẻ cũ thấy [Sân tạm ngừng hoạt động](../features/02-court-search/screenshots/021/K26.png). Trả trạng thái ACTIVE ngay sau khi kiểm tra.
+- Tự kiểm tra trên AVD với dữ liệu demo. Đổi danh sách và bản đồ giữ Quận 10. Kéo 62 giây, MapReads không phát sinh dòng mới. Tìm lại thấy q3-3 trong năm sân Quận 3. Kéo từ Quận 12 sang Gò Vấp, tìm lại thấy Sơn Tạ. [K14](../features/02-court-search/screenshots/021/K14.png) hiện yêu cầu phóng gần, giữ quận và không đọc thêm. Đã kết thúc điểm dừng thử thủ công.
+- Chỉ chạm vào ô tìm kiếm vẫn thấy dải Sân gần bạn. Sửa giao diện N7 và thêm kiểm tra chạm trước khi gõ. Bổ sung K19, K21 trên AVD mới và K24 cho tablet hai cột. CPU rảnh 78%, RAM khả dụng 4.960 MiB trước khi chạy Gradle.
+- Bản kế tiếp đạt 107/107 unit test và 1/1 AI tablet. K24 của bản đồ xác nhận từ ô 022 đến danh sách và marker demo022-q3. Trên điện thoại AVD, K21 mất 5.442 ms để báo không tải được bản đồ và về danh sách còn 9 kết quả Quận 10. K19 dùng AndroidLocationProvider với dịch vụ vị trí tắt, chỉ cấp quyền gần đúng trong AVD tạm, trong 10 giây trả trạng thái không lấy được vị trí. N7 chưa đạt khi chỉ chạm lần đầu. Bổ sung xử lý thay đổi tiêu điểm, chuyển tiếp listener gốc của ô nhập.
+- Chuẩn bị kiểm tra K23 với một bản sao tạm chỉ chứa mã nguồn và cấu hình demo. CPU rảnh 76%, RAM khả dụng 5.729 MiB trước khi chạy Gradle. Bản cô lập dành cho Espresso không có launcher và mất Hilt khi dừng tiến trình. Dùng launcher tạm cho phép Android khôi phục NavHost, cùng mã nguồn tìm kiếm và chỉ dùng Firebase Emulator.
+- Bản sao demo build thành công trong 6 phút 11 giây. Đã đối chiếu mã feature/search với nhánh hiện tại. K23 đưa ứng dụng xuống nền rồi dừng tiến trình và mở lại từ Đa nhiệm. PID đổi từ 2352 sang 2605. [Bản đồ](../features/02-court-search/screenshots/021/K23.png) khôi phục đúng vùng, mức phóng và thẻ q10-1. Có một lần tải trang đầu, số lượt đọc tăng từ 25 lên 26.
+- K17 chọn quyền gần đúng trên hộp thoại Android, có chấm vị trí và khoảng cách. N6 thu hồi quyền trên AVD, mở lại thì khoảng cách biến mất, còn Bật vị trí và Tìm theo quận. Với vị trí chính xác giả lập P1, Nụ Cười cách 550 m. K18 theo T018 chỉ cập nhật khi bấm định vị. Đổi sang P3 không tự di chuyển hay truy vấn. Bấm định vị sau khi có tọa độ mới thì bản đồ về Quận 10.
+- N7 đã kiểm tra trên bản demo cả trước và sau khi cấp quyền gần đúng. Chạm lần đầu ẩn dải Sân gần bạn, gõ Minh rồi xóa thì dải hiện lại. Tại lần kiểm tra ADB cuối, gói thử adminlocal trên Galaxy A54 vẫn còn quyền micro người thử đã cấp. Không tự thay đổi quyền trên điện thoại.
+- Lượt build cuối sau khi sửa N7 bắt đầu khi CPU rảnh 76%, RAM khả dụng 5.450 MiB. Dùng một worker, assembleDebug, assembleDebugAndroidTest và 107/107 unit test tìm sân đạt sau 3 phút 57 giây. Kiểm tra cú pháp Bash, ShellCheck mức cảnh báo và Deno fmt, check, lint cho các script QA đều đạt.
+- Trên AVD điện thoại API 34 sạch, chạy map-avd.sh --audit đạt 5/5 lượt instrumentation. Gồm mở bản đồ lần đầu khi mất mạng, định dạng thẻ, bản đồ và sân gần bạn (cả N7), vùng không có sân và nhóm hệ thống. Bốn phiên Firebase Emulator đều trả mã 0. AVD đã dừng. Các ca AI dùng backend demo, không gọi Gemini thật.
+- [T080](../../specs/021-court-map/device-review.md) có đủ 5/5 ảnh và đối chiếu 38/38 ca. Có 19 ca thao tác thiết bị, 16 ca tự động, K18 theo T018, T3 được duyệt và T4 miễn Scanner. Giữ T080 mở do chưa xác nhận dùng 16 ca tự động thay kiểm tra thủ công. Tổng 602/616 ô đóng trên tám checklist, trong đó 020 đạt 110/114, 021 đạt 82/84 và 022 đạt 130/135.
+
+<a id="mp97"></a>
+
+## Mục 97. Nghiệm thu T080 và đối chiếu 13 task còn mở · 28/12/2026
+
+- Hưng chấp nhận 16 ca tự động thay cho thao tác thủ công tương ứng. Đã đóng [021 T080](../../specs/021-court-map/device-review.md) theo biên bản 38 ca và 5 ảnh của mục 96. Giữ nguyên phân loại 19 ca trên thiết bị, 16 ca tự động, K18 theo T018, T3 được duyệt và T4 miễn Scanner.
+- Đếm lại tám checklist sau khi đóng T080. Tổng cộng 603/616 ô đã đóng, gồm các yêu cầu đã được thay thế. Spec 021 đạt 83/84. Spec 040, 041 và 060 đã đóng toàn bộ.
+- Còn 13 task ở năm spec. [020](../../specs/020-court-search/tasks.md) còn T097, T098, T101, T106. [021](../../specs/021-court-map/tasks.md) còn T030. [022](../../specs/022-ai-court-search/tasks.md) còn T049, T103, T107, T112, T113. [023](../../specs/023-ai-chatbot/tasks.md) còn T079. [121](../../specs/121-dubai-ai-v2/tasks.md) còn T051, T052.
+- Chỉ cập nhật hồ sơ nghiệm thu. Kiểm tra mã kịch bản, ảnh minh chứng và số ô trên bản chuẩn bị commit. Không chạy lại Gradle, Emulator hay thay đổi production.
+
+<a id="mp98"></a>
+
+## Mục 98. Rà 5 task còn mở, sửa Android Lint và hậu kiểm DuBai v50 · 28/12/2026
+
+- [021 T030](../../specs/021-court-map/validation.md). Đã kiểm tra PR #98, review, bình luận và commit 5330fd0d. Seed đạt 14/14 vector ở chế độ dry run. Chưa có review T022 của Duy.
+- [022 T049 và T103](../../specs/022-ai-court-search/validation.md). Deno đạt 4/4 ca tìm kiếm và 1/1 ca kiểm tra secret dọn dữ liệu. Cả hai hàm kiểm tra giá của chủ sân nhận 2.002.000 đồng, bộ phân tích AI loại mức này. Cần D chốt trần giá. Chỉ đọc cấu hình dự án nhóm, thấy tên secret và Vault, thiếu index aiUsage.expiresAt theo nhóm collection, hàm ai-cache-cleanup, migration và lịch chạy. Không triển khai hay dọn production.
+- [020 T101](../../specs/020-court-search/validation.md). CPU rảnh 79%, RAM khả dụng 6.163 MiB trước lần Gradle đầu. Khi [CI ae12c7c7](https://github.com/ThanhDu14/Mobile-Project-Booking/actions/runs/52157079241) báo MissingDefaultResource, đã dừng riêng lượt build cũ và chuyển khung hộp thoại AI sang layout mặc định, giữ nguyên XML và điều kiện mở trên tablet. Chạy lại lint, testDebugUnitTest, assembleDebug với CPU rảnh 73%, RAM khả dụng 6.425 MiB, một worker và hai lõi CPU. Đối chiếu kết quả theo [checks của PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98/checks). ktlint 1.7.1 mặc định báo 2.921 vi phạm trong 73 tệp dùng chung. Quickstart còn thiếu biên bản, phép đo mạng và 5 người dùng.
+- [121 T052](../../specs/121-dubai-ai-v2/validation.md#t052-2812). Ngày 27/12 có 7 sự kiện 023 trên v50, gồm một SEARCH sinh mới trong 1.446 ms với COUNT 1 và GENERATE 1. Cổng ghi 11 POST HTTP 200. request_id có thể lặp giữa các sự kiện hàm, chỉ một USAGE ghép được duy nhất trong khoảng kiểm tra. Thêm [công cụ đối chiếu chỉ đọc](../../scripts/qa/dubai_postrelease.py) và 7 ca hồi quy. Không lưu log thô. Chưa có aiMetrics 022, kết quả đọc trên ứng dụng hoặc SC-007. Không kết luận phục hồi.
+- Kiểm tra SHA-256 của 150 câu đạt. Python đạt 25/25. Deno SC-005 đạt 4/4. Lần đầu thiếu quyền đọc fixture, sau khi cấp quyền đọc đúng hai thư mục dữ liệu thử và hướng dẫn, bốn nhóm Deno đạt 126/126. Không gọi Gemini, không dùng điện thoại hoặc Emulator tại máy, giữ nguyên WikiCook. Năm task chưa đủ điều kiện đóng. Tám checklist giữ 603/616 ô đã đóng.
+
+<a id="mp99"></a>
+
+## Mục 99. Sửa hai lỗi Nhựt review trên PR #98 · 28/12/2026
+
+- **P1 · Hủy buổi cũ.** Trước khi sửa, hai đơn trả tại sân giống nhau cho kết quả khác nhau. Slot mang mã buổi hủy được, slot mang mã nhóm trả 409. [player-cancel-booking](../../supabase/functions/player-cancel-booking/handler.ts) kiểm tra quyền sở hữu duy nhất của slot từ các buổi cùng transaction. Với mã nhóm cũ, kiểm tra thêm slotIds, items nếu có, người giữ, sân, ngày và khoảng thời gian. Dữ liệu mâu thuẫn bị từ chối trước khi commit.
+- [12 ca hồi quy](../../supabase/functions/player-cancel-booking/legacy-recurring.test.ts) gồm đối chứng cũ và mới, hủy riêng, gửi lại, hủy phần còn lại và các trường hợp phải từ chối. Trước sửa trượt một ca, sau sửa đạt đủ 12. Chạy cùng các ca hủy và thanh toán trên Auth và Firestore Emulator đạt 77/77. Cả trả đủ và đặt cọc qua 041 → 050 → 060 đều thử nhóm bốn buổi có một buổi dùng mã nhóm, xác minh nhả slot và hoàn đúng tiền một lần.
+- **P2 · Tên sân dài.** Tái hiện tên trong review bị cắt ở victor. Ca Deno mới trượt trước sửa. [Quy ước 020](../../specs/020-court-search/contracts/keyword-normalization.md) giữ tối đa 60 phần tử. Nếu vượt, Kotlin, Deno và seed dùng 59 tiền tố cùng dấu ~. Bộ lọc trên máy đối chiếu đủ các từ. Mặc định không loại tên theo mảng cũ, có thể tăng lượt đọc. Cờ searchKeywordOverflow chỉ dành cho dữ liệu và các nguồn ghi đã chuyển đổi.
+- Deno đạt 3/3 ca từ khóa, kiểm tra kiểu và lint đạt. Dry run seed đạt 14 vector geohash và 183 sân stress. Trước Gradle kiểm tra CPU rảnh 79%, RAM khả dụng 6.347 MiB. Dùng hai lõi và một worker với searchIndexed và searchKeywordOverflow bật.
+- Build debug và AndroidTest thành công, 112/112 ca JVM đạt gồm 109 ca tìm sân và 3 ca chuẩn hóa từ khóa. AVD 800 dp qua bộ 183 sân, 12 truy vấn mẫu trên bộ 30 sân và kiểm tra bố cục. SearchFlowTest dừng ở bước chờ mở chi tiết vì trên hai cột, chạm thẻ chọn marker. Chuyển cấu hình chạy kịch bản điều hướng một cột sang AVD 480 dp. Giữ nguyên thao tác và điều kiện kiểm tra, không đổi hành vi tablet.
+- AVD API 34 một cột và Firestore Emulator đạt 4/4 lượt instrumentation với `bash scripts/qa/map-avd.sh --search`. Tìm Victory loại đúng Victorian ở cả ba kiểu sắp xếp. Stress có 150 ứng viên gần nhất và 151 kết quả theo đánh giá. Bộ 30 sân đạt đủ 12 truy vấn, kiểm tra bố cục và quay lại từ chi tiết. Kiểm tra tương thích với mảng chưa có dấu ở JVM. Không dùng điện thoại, không deploy hay sửa dữ liệu production. Mục 99 chỉ xử lý P1 và P2 của [PR #98](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/98).

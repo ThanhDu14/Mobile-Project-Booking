@@ -1,10 +1,14 @@
-import { handleAssistantAdmin, type AdminDeps } from "./assistant-admin.ts";
-import { handleAssistant, type AssistantDeps } from "./assistant-handler.ts";
-import { handleAssistantOperations, type AssistantOperationsDeps } from "./assistant-operations.ts";
+import { type AdminDeps, handleAssistantAdmin } from "./assistant-admin.ts";
+import { type AssistantDeps, handleAssistant } from "./assistant-handler.ts";
+import {
+  type AssistantOperationsDeps,
+  handleAssistantOperations,
+} from "./assistant-operations.ts";
 import { HttpError, requireUser, toErrorResponse } from "../_shared/auth.ts";
 import * as firestore from "../_shared/firestore.ts";
 import {
   addDays,
+  containsPii,
   isPreference,
   maskQuery,
   object,
@@ -56,7 +60,20 @@ function isUnlimited(uid: string): boolean {
 /** RECOMMEND does not use the LLM or AI turns, but each call reads up to ~330 Firestore documents. */
 export const recommendLimit = 20;
 const minuteMs = 60_000;
-export const version = "court-search-rag-4"; // bump when parse rules change: invalidates aiSearchCache
+export const version = "court-search-rag-5"; // bump when parse rules change: invalidates aiSearchCache
+
+export function validateQuery(value: unknown): string | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text && [...text].length <= 200 ? text : null;
+}
+
+export function cacheKey(masked: string, day: string) {
+  const normalized = masked.normalize("NFC").toLowerCase().trim().replace(
+    /\s+/g,
+    " ",
+  );
+  return digest(`${version}|${day}|${normalized}`);
+}
 
 function usageOf(doc: Doc | null): Usage {
   const count = Math.max(0, Number(doc?.count) || 0);
@@ -396,11 +413,21 @@ export async function handleAiSearch(
   try {
     const body = object(await req.json().catch(() => null));
     if (body.warmup === true) return new Response(null, { status: 204 });
-    if (body.action === "ASSISTANT_OPERATIONS" || body.action === "ASSISTANT_OPEN") {
-      return await handleAssistantOperations(req, body, deps.assistantOperations);
+    if (
+      body.action === "ASSISTANT_OPERATIONS" || body.action === "ASSISTANT_OPEN"
+    ) {
+      return await handleAssistantOperations(
+        req,
+        body,
+        deps.assistantOperations,
+      );
     }
-    if (body.action === "ASSISTANT_ADMIN") return await handleAssistantAdmin(req, body, deps.assistantAdmin);
-    if (body.action === "ASSISTANT_PARSE" || body.action === "ASSISTANT_USAGE") return await handleAssistant(req, body, deps.assistant);
+    if (body.action === "ASSISTANT_ADMIN") {
+      return await handleAssistantAdmin(req, body, deps.assistantAdmin);
+    }
+    if (
+      body.action === "ASSISTANT_PARSE" || body.action === "ASSISTANT_USAGE"
+    ) return await handleAssistant(req, body, deps.assistant);
     const user = await deps.authenticate(req);
     action = typeof body.action === "string" ? body.action : "PARSE";
     const now = deps.now();
@@ -487,10 +514,8 @@ export async function handleAiSearch(
         return Response.json({ claims });
       }
       case "PARSE": {
-        const original = typeof body.query === "string"
-          ? body.query.trim()
-          : "";
-        if (!original || [...original].length > 200) {
+        const original = validateQuery(body.query);
+        if (!original) {
           throw new HttpError(
             400,
             "INVALID_QUERY",
@@ -508,11 +533,7 @@ export async function handleAiSearch(
             )
             : original,
         );
-        const key = await digest(
-          `${version}|${day}|${
-            masked.normalize("NFC").toLowerCase().replace(/\s+/g, " ")
-          }`,
-        );
+        const key = await cacheKey(masked, day);
         const cachePath = `aiSearchCache/${key}`;
         const [{ locked }, cache] = await Promise.all([
           readUsage(deps.db.get, user.uid, day, now),
@@ -543,6 +564,7 @@ export async function handleAiSearch(
           });
         }
         const activeCatalog = await catalog(deps);
+        const llmStart = performance.now();
         const generated = await generate(
           user.uid,
           parsePrompt(activeCatalog, now),
@@ -550,6 +572,7 @@ export async function handleAiSearch(
           parseSchema,
           deps,
         );
+        const llmLatencyMs = Math.round(performance.now() - llmStart);
         const result = parseResult(generated.value, masked, activeCatalog, now);
         const usage = await finish(user.uid, generated.day, deps, {
           result,
@@ -558,6 +581,9 @@ export async function handleAiSearch(
         await metric(deps, {
           action,
           outcome: "PARSED",
+          llmLatencyMs,
+          schemaValid: !result.dropped.includes("SCHEMA_INVALID"),
+          piiDetected: containsPii(original),
           intent: result.intent,
           dropped: result.dropped,
           provider: generated.provider,

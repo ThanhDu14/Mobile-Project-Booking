@@ -25,6 +25,7 @@ import com.example.booking_app.R
 import com.example.booking_app.core.assistant.AssistantAction
 import com.example.booking_app.core.assistant.AssistantActionKind
 import com.example.booking_app.core.assistant.AssistantNavigator
+import com.example.booking_app.feature.booking.ui.BookingSlotGridFragment
 import com.example.booking_app.core.session.AuthNavigator
 import com.example.booking_app.databinding.FragmentAssistantBinding
 import com.example.booking_app.feature.assistant.domain.AssistantPhase
@@ -42,6 +43,7 @@ class AssistantFragment : DialogFragment() {
     @Inject lateinit var authNavigator: AuthNavigator
     private var lastMessageId: String? = null
     private var clearConfirmation: androidx.appcompat.app.AlertDialog? = null
+    private var gridConfirmation: androidx.appcompat.app.AlertDialog? = null
     private var renderedSession = -1L
     override fun onCreateDialog(savedInstanceState: Bundle?) = Dialog(requireContext(), R.style.Theme_Bookingapp).apply {
         window?.let { WindowCompat.setDecorFitsSystemWindows(it, false) }
@@ -53,10 +55,35 @@ class AssistantFragment : DialogFragment() {
         dialog?.window?.apply { setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     }
     private fun controller() = (requireActivity().supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController
+    private fun activeGrid(): BookingSlotGridFragment? {
+        val host = requireActivity().supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment
+        return host?.childFragmentManager?.primaryNavigationFragment as? BookingSlotGridFragment
+    }
+
+    private fun openCard(action: AssistantAction) {
+        val grid = activeGrid()
+        if (grid == null || action.kind != AssistantActionKind.OPEN_BOOKING_GRID) {
+            vm.open(action)
+            return
+        }
+        if (grid.holdInProgress()) {
+            Toast.makeText(requireContext(), R.string.assistant_grid_hold, Toast.LENGTH_LONG).show()
+            return
+        }
+        val generation = vm.uiState.value.sessionGeneration
+        gridConfirmation = MaterialAlertDialogBuilder(requireContext())
+            .setMessage(R.string.assistant_grid_keep)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.assistant_booking_grid) { _, _ ->
+                if (vm.uiState.value.sessionGeneration == generation && activeGrid() === grid && !grid.holdInProgress())
+                    vm.open(action)
+            }.show()
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val b = requireNotNull(binding)
         b.bindAssistantComposer(vm::send)
-        val adapter = AssistantMessageAdapter(vm::open)
+        val adapter = AssistantMessageAdapter(::openCard)
         b.messages.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
         b.messages.adapter = adapter
         val guideCount = b.topics.childCount
@@ -125,7 +152,15 @@ class AssistantFragment : DialogFragment() {
                     vm.uiState.collect { state ->
                         if (state.initialized && !state.available) { dismissAllowingStateLoss(); return@collect }
                         if (state.sessionGeneration != renderedSession) {
+                            // Drop previous-session rows immediately, including pending list diffs and exit animations.
+                            if (renderedSession != -1L) {
+                                b.messages.adapter = null
+                                adapter.submitList(null)
+                                b.messages.adapter = adapter
+                                lastMessageId = null
+                            }
                             clearConfirmation?.dismiss(); clearConfirmation = null
+                            gridConfirmation?.dismiss(); gridConfirmation = null
                             b.input.text?.clear(); renderedSession = state.sessionGeneration
                         }
                         b.empty.isVisible = state.messages.isEmpty()
@@ -139,6 +174,9 @@ class AssistantFragment : DialogFragment() {
                             !unlocked -> getString(R.string.assistant_locked_time, android.text.format.DateFormat.getTimeFormat(requireContext()).format(java.util.Date(until)))
                             !state.usageKnown && state.usageUnavailable -> getString(R.string.assistant_usage_unknown)
                             !state.usageKnown -> getString(R.string.assistant_usage_loading)
+                            state.usage.tokensUsed.toLong() + state.usage.reservedTokens >= state.usage.tokenLimit ->
+                                getString(R.string.assistant_token_limit)
+                            state.usage.remaining == 0 -> getString(R.string.assistant_personal_limit)
                             state.usage.serviceAvailable -> getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit)
                             else -> getString(R.string.assistant_unavailable)
                         }
@@ -156,6 +194,10 @@ class AssistantFragment : DialogFragment() {
                     vm.effects.collect { effect ->
                         viewLifecycleOwner.lifecycle.withResumed {
                             if (vm.accepts(effect)) {
+                                if (effect.action.kind == AssistantActionKind.OPEN_BOOKING_GRID && activeGrid()?.holdInProgress() == true) {
+                                    Toast.makeText(requireContext(), R.string.assistant_grid_hold, Toast.LENGTH_LONG).show()
+                                    return@withResumed
+                                }
                                 val nav = controller(); dismiss()
                                 runCatching { navigator.open(nav, effect.action) }.onFailure { Toast.makeText(requireContext().applicationContext, R.string.assistant_navigation_error, Toast.LENGTH_SHORT).show() }
                             }
@@ -169,6 +211,7 @@ class AssistantFragment : DialogFragment() {
     }
     override fun onDestroyView() {
         clearConfirmation?.dismiss(); clearConfirmation = null
+        gridConfirmation?.dismiss(); gridConfirmation = null
         binding?.messages?.adapter = null
         binding = null; super.onDestroyView()
     }

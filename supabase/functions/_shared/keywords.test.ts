@@ -1,10 +1,12 @@
 // Test thuần cho `nameKeywords` (không cần Emulator): cd supabase/functions && deno test -A _shared/keywords.test.ts
-import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { assert, assertEquals } from "./asserts.ts";
 import { nameKeywords } from "./keywords.ts";
 
 Deno.test("CLB Cầu Lông Q7 có đủ từ và tiền tố", () => {
   const k = nameKeywords("CLB Cầu Lông Q7");
-  for (const w of ["cau", "long", "q7", "clb", "c", "ca", "cl", "l", "lo", "q"]) assert(k.includes(w), `thiếu ${w}`);
+  for (
+    const w of ["cau", "long", "q7", "clb", "c", "ca", "cl", "l", "lo", "q"]
+  ) assert(k.includes(w), `thiếu ${w}`);
   assert(!k.includes("cầu"), "phải bỏ dấu");
 });
 

@@ -43,7 +43,8 @@ export function scope(
 ): { kind: "GUIDE" | "OFF_TOPIC" | "UNCLEAR" | "TASK"; topic?: string } {
   const n = normalize(appPart(text));
   if (restricted.test(n) || unrelated.test(n)) return { kind: "OFF_TOPIC" };
-  const strong = task.test(n) || shortSearch.test(n) || /\b(tuan nay|da dat)\b/.test(n);
+  const strong = task.test(n) || shortSearch.test(n) ||
+    /\b(tuan nay|da dat)\b/.test(n);
   if (
     /^(?:(?:ban|toi|minh|hay|giup|dubai|smashnow)\s+)*(?:viet (?:code|bai|tho|ham|chuong trinh)|lap trinh|giai (?:bai|toan))\b/
       .test(n)
@@ -64,13 +65,19 @@ export function scope(
   if (/\bqr (?:chuyen khoan|thanh toan)\b/.test(n)) {
     return { kind: "GUIDE", topic: "PAYMENT" };
   }
-  if (/\b(?:quen pass(?:word)?|khong (?:vao|dang nhap) duoc tai khoan)\b/.test(n)) {
+  if (
+    /\b(?:quen pass(?:word)?|khong (?:vao|dang nhap) duoc tai khoan)\b/.test(n)
+  ) {
     return { kind: "GUIDE", topic: "LOGIN" };
   }
-  if (/\b(?:bo|huy) (?:don )?dat san\b.*\b(?:duoc khong|the nao|o dau)\b/.test(n)) {
+  if (
+    /\b(?:bo|huy) (?:don )?dat san\b.*\b(?:duoc khong|the nao|o dau)\b/.test(n)
+  ) {
     return { kind: "GUIDE", topic: "CANCEL" };
   }
-  const asksHow = /\b(?:cach|huong dan|lam sao|the nao|ra sao|o dau|tai sao|sao toi|sao minh)\b/.test(n);
+  const asksHow =
+    /\b(?:cach|huong dan|lam sao|the nao|ra sao|o dau|tai sao|sao toi|sao minh)\b/
+      .test(n);
   if (asksHow && !/\b(?:tim|kiem|goi y) san\b/.test(n)) {
     if (/\bdat lai san\b/.test(n)) return { kind: "GUIDE", topic: "REBOOK" };
     if (/\bdat san (?:co dinh|hang tuan|theo tuan)\b/.test(n)) {
@@ -289,17 +296,29 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
   stripped = stripped
     .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{4})?\b/g, " ")
     .replace(/\bsan\s+(?:so\s+)?\d{1,3}\b(?!\s*(?:phut|tieng|gio)\b)/g, " ")
-    .replace(/\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g, " ")
-    .replace(/\b(?:giu nguyen|van|nhu)\s+(?:khung\s+)?gio(?:\s+(?:cu|do|nay))?\b/g, " ")
+    .replace(
+      /\b(?:tieng\s+(?:viet|anh|nhat|han|trung|phap)|noi\s+tieng|tieng\s+tam)\b/g,
+      " ",
+    )
+    .replace(
+      /\b(?:giu nguyen|van|nhu)\s+(?:khung\s+)?gio(?:\s+(?:cu|do|nay))?\b/g,
+      " ",
+    )
     .replace(/\s+/g, " ")
     .trim();
 
   // Convert standalone minute durations, leaving "hai tiếng 30 phút" intact.
   stripped = stripped.replace(/\b(\d+)\s*phut\b/g, (match, digits, index) => {
     if (/\b(?:tieng|gio)\s*$/.test(stripped.slice(0, index))) return match;
-    return Number(digits) % 30 === 0 ? String(Number(digits) / 60) + " tieng" : match;
+    return Number(digits) % 30 === 0
+      ? String(Number(digits) / 60) + " tieng"
+      : match;
   });
-  if (/\b\d+\s*phut\b/.test(stripped.replace(/\b(?:tieng|gio)\s*30\s*phut\b/g, ""))) {
+  if (
+    /\b\d+\s*phut\b/.test(
+      stripped.replace(/\b(?:tieng|gio)\s*30\s*phut\b/g, ""),
+    )
+  ) {
     return { kind: "MISSING_TIME" };
   }
   const hasTimeSignal =
@@ -357,7 +376,11 @@ export function analyzeVietnameseTimeWindow(text: string): TimeWindowAnalysis {
     .trim();
 
   // Inequalities cannot be represented by a single exact window.
-  if (new RegExp(`\\b(?:truoc|sau)(?:\\s+luc)?\\s+${timeAtomPattern}`).test(withoutDur)) {
+  if (
+    new RegExp(`\\b(?:truoc|sau)(?:\\s+luc)?\\s+${timeAtomPattern}`).test(
+      withoutDur,
+    )
+  ) {
     return { kind: "MISSING_TIME" };
   }
 
@@ -537,7 +560,9 @@ export function canonicalize(
   // Keep only time phrases from the public vocabulary. Preserve word order and repetitions.
   const timeWords =
     /\b(?:sang|trua|chieu|toi|hom nay|ngay mai|mai|tu|luc|den|xong|ket|thuc|bat|dau|truoc|nua|khong|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|ruoi|tieng|gio|phut|\d{1,2}(?=\s*(?:tieng|gio|h\b|phut)))\b/g;
-  if (/\b(?:tieng|ruoi|gio|ket thuc|bat dau|xong)\b/.test(withoutNonTimeTieng)) {
+  if (
+    /\b(?:tieng|ruoi|gio|ket thuc|bat dau|xong)\b/.test(withoutNonTimeTieng)
+  ) {
     terms.push(
       "time_words=" +
         (withoutNonTimeTieng.match(timeWords) ?? []).slice(0, 24).join(" "),
@@ -567,8 +592,14 @@ export function canonicalize(
   }
   if (rejectsRating(text)) {
     terms.push("khong can xep hang");
-    n = n.replace(/\b(?:danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao|nhan xet tich cuc)\b/g, " ");
-  } else if (/\b(?:nhan xet tich cuc|nhieu sao|duoc khen nhieu|danh gia (?:cao|tot))\b/.test(n)) {
+    n = n.replace(
+      /\b(?:danh gia (?:cao|tot)|duoc khen nhieu|nhieu sao|nhan xet tich cuc)\b/g,
+      " ",
+    );
+  } else if (
+    /\b(?:nhan xet tich cuc|nhieu sao|duoc khen nhieu|danh gia (?:cao|tot))\b/
+      .test(n)
+  ) {
     terms.push("danh gia tot");
   }
   if (/\b(?:nay|toi nay|hom nay) (?:di )?danh (?:cau )?(?:o )?dau\b/.test(n)) {
@@ -668,7 +699,9 @@ export function canonicalize(
       const suffix = priceClean.slice(match.index! + match[0].length);
       if (op && /^\s*(?:\/\s*)?(?:moi |mot )?(?:h|gio)\b/.test(suffix)) {
         terms.push("hourly_" + relation[op] + "=" + vnd + "dong");
-        if (op === "duoi" && vnd > 0) terms.push(`suggested_priceMax=${vnd - 1}`);
+        if (op === "duoi" && vnd > 0) {
+          terms.push(`suggested_priceMax=${vnd - 1}`);
+        }
         if (op === "toi da") terms.push(`suggested_priceMax=${vnd}`);
         if (op === "tren") terms.push(`suggested_priceMin=${vnd + 1}`);
         if (op === "tu") terms.push(`suggested_priceMin=${vnd}`);
@@ -719,7 +752,8 @@ export function defaultRecommendation(text: string): Parsed | null {
     "goi y vai san cho minh",
     "co cho nao danh cau long khong",
   ];
-  const counted = /^(?:goi+ y|de xuat|chon|recommend)(?: (?:giup|ho|cho) (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui))?$/;
+  const counted =
+    /^(?:goi+ y|de xuat|chon|recommend)(?: (?:giup|ho|cho) (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui))?$/;
   return phrases.includes(basic) || counted.test(basic)
     ? { intent: "SEARCH", patch: { sort: "RATING" } }
     : null;
@@ -753,7 +787,10 @@ export function simpleRanking(text: string, context: Doc): boolean {
   if (rankingOnly(text)) return true;
   const n = normalize(text).replace(/[.,!?]+/g, " ").replace(/\s+/g, " ")
     .trim();
-  if (/^(?:tu van|tim|goi y|de xuat) san (?:ma )?(?:nguoi choi(?: truoc)? )?nhan xet tich cuc$/.test(n)) return true;
+  if (
+    /^(?:tu van|tim|goi y|de xuat) san (?:ma )?(?:nguoi choi(?: truoc)? )?nhan xet tich cuc$/
+      .test(n)
+  ) return true;
   return /^(?:(?:hom nay|nay) )?(?:danh dau(?: cho vui)?|tim san|kiem san|goi y san)(?: uu tien)?(?: cho| san)?(?: duoc)? (?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)$/
     .test(n);
 }

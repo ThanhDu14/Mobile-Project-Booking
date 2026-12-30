@@ -4,36 +4,19 @@
 
 ## 1. Rules
 
-```text
-// Trong match /users/{uid} (đã có, của A):
-match /aiUsage/{day} {
-  allow read: if isSelf(uid) || isAdmin();
-  allow write: if false;                 // chỉ Edge Function (service account bỏ qua Rules)
-}
-
-match /aiSearchCache/{hash} {
-  allow read, write: if false;
-}
-
-match /aiMetrics/{id} {
-  allow read: if isAdmin();
-  allow write: if false;
-}
-```
-
-`isSelf(uid)` và `isAdmin()` là hàm đã có trong `firestore.rules` (của 010).
+Theo [plan hiện hành](../plan.md), app lấy hạn mức qua action USAGE sau xác thực. Firestore mặc định từ chối toàn bộ đọc và ghi trực tiếp vào aiUsage, aiSearchCache và aiMetrics, kể cả chủ tài khoản và admin trên app. Chỉ backend dùng service account. Bảng dưới thay kỳ vọng AI-1 và AI-7 của thiết kế cũ.
 
 ## 2. Test Rules (Emulator)
 
 | # | Kịch bản | Mong đợi |
 |---|---|---|
-| AI-1 | Người chơi A đọc `users/A/aiUsage/20261005` | Cho phép |
+| AI-1 | Người chơi A đọc `users/A/aiUsage/20261005` | Từ chối |
 | AI-2 | Người chơi A đọc `users/B/aiUsage/20261005` | Từ chối |
 | AI-3 | Khách (không auth) đọc `users/A/aiUsage/…` | Từ chối |
 | AI-4 | Người chơi A tạo/sửa `users/A/aiUsage/…` (`count: 0`) | Từ chối (SC-005: không tự đặt lại lượt) |
 | AI-5 | Người chơi đọc / ghi `aiSearchCache/x` | Từ chối |
 | AI-6 | Người chơi đọc / ghi `aiMetrics/x` | Từ chối |
-| AI-7 | Admin đọc `aiMetrics/x` và `users/A/aiUsage/…` | Cho phép |
+| AI-7 | Admin đọc `aiMetrics/x` và `users/A/aiUsage/…` | Từ chối |
 | AI-8 | Admin ghi `aiMetrics/x` | Từ chối |
 
 ## 3. TTL

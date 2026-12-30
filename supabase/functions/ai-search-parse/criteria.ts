@@ -52,9 +52,13 @@ export function maskQuery(value: string): string {
     "[email]",
   )
     .replace(
-      /(?<![\p{L}\p{N}])(?:\+?84|0)(?:[\s.()-]*[0-9]){8,10}(?![0-9])/gu,
+      /(?<![\p{L}\p{N}])(?:(?:0084|\+?84|0)(?:[\s.()-]*[0-9]){8,10}|[0-9]{9,})(?![0-9])/gu,
       "[phone]",
     );
+}
+
+export function containsPii(text: string): boolean {
+  return maskQuery(text) !== text;
 }
 
 export function vnTime(now: Date): { day: string; minute: number } {
@@ -134,6 +138,10 @@ export function partOfDayFromQuery(query: string): PartOfDay | null {
   const found = (Object.keys(partWords) as PartOfDay[]).filter((part) =>
     new RegExp(`(?<!\\p{L})${partWords[part]}(?!\\p{L})`, "u").test(text)
   );
+  if (
+    !found.length &&
+    /\bsang (?:mai|nay|cn|chu nhat|thu [2-7]|t[2-7])\b/.test(normalize(text))
+  ) return "MORNING";
   return found.length === 1 ? found[0] : null;
 }
 
@@ -385,7 +393,36 @@ export function parseResult(
     faqTopic: null,
     dropped: [],
   };
-  if (!intent) result.dropped.push("SCHEMA_INVALID");
+  if (!intent) {
+    result.dropped.push("SCHEMA_INVALID");
+    return result;
+  }
+  for (const [key, field] of Object.entries(raw)) {
+    if (!Object.hasOwn(parseSchema.properties, key)) {
+      if (!result.dropped.includes("UNKNOWN_FIELD")) {
+        result.dropped.push("UNKNOWN_FIELD");
+      }
+    } else if (field !== null) {
+      const schema =
+        parseSchema.properties[key as keyof typeof parseSchema.properties];
+      const kind = Array.isArray(field)
+        ? "array"
+        : typeof field === "number" && Number.isInteger(field)
+        ? "integer"
+        : typeof field;
+      const types: readonly string[] = typeof schema.type === "string"
+        ? [schema.type]
+        : schema.type;
+      if (
+        !types.includes(kind) &&
+        !(kind === "integer" && types.includes("number"))
+      ) {
+        if (!result.dropped.includes("SCHEMA_INVALID")) {
+          result.dropped.push("SCHEMA_INVALID");
+        }
+      }
+    }
+  }
   if (intent === "faq") {
     result.faqTopic = enumValue(
       raw.faqTopic,

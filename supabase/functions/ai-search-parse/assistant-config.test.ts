@@ -1,4 +1,4 @@
-import { assertEquals, assertNotEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertNotEquals } from "../_shared/asserts.ts";
 import { effectiveConfig } from "../_shared/assistant-config.ts";
 const env = { AI_CHAT_ENABLED: "true", AI_CHAT_MODEL: "fake-model" };
 const doc = {

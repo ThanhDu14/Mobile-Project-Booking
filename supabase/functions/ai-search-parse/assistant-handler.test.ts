@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { type AssistantDeps, handleAssistant } from "./assistant-handler.ts";
 import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";
 import { AssistantError } from "../_shared/assistant-models.ts";
@@ -13,20 +13,22 @@ function setup() {
     env: fixtureEnv,
     secret: "fixture-secret-32-bytes-never-production-key",
     now: () => new Date("2026-12-05T03:00:00Z"),
-    authenticate: async () => ({ uid: "a", authScope: "PLAYER" }),
+    authenticate: () => Promise.resolve({ uid: "a", authScope: "PLAYER" }),
     provider: () => ({
-      count: async () => {
-        count++;
-        return 100;
-      },
-      generate: async () => {
-        generate++;
-        return {
-          output: { intent: "SEARCH", patch: { districtId: "q10" } },
-          usage: 120,
-          finishReason: "STOP",
-        };
-      },
+      count: () =>
+        Promise.try(() => {
+          count++;
+          return 100;
+        }),
+      generate: () =>
+        Promise.try(() => {
+          generate++;
+          return {
+            output: { intent: "SEARCH", patch: { districtId: "q10" } },
+            usage: 120,
+            finishReason: "STOP",
+          };
+        }),
     }),
   };
   const send = (body: unknown) =>
@@ -67,9 +69,8 @@ Deno.test("assistant handler: semantic cache hit is rebound to new correlation",
 });
 Deno.test("assistant handler: unauthenticated and transcript requests cannot call model", async () => {
   const h = setup();
-  h.deps.authenticate = async () => {
-    throw new HttpError(401, "UNAUTHENTICATED", "no");
-  };
+  h.deps.authenticate = () =>
+    Promise.reject(new HttpError(401, "UNAUTHENTICATED", "no"));
   const a = await h.send(message());
   assertEquals(a.status, 401);
   await a.body?.cancel();
@@ -86,12 +87,9 @@ Deno.test("assistant handler: unauthenticated and transcript requests cannot cal
 Deno.test("assistant handler: count failure refunds reservation and performs no fallback", async () => {
   const h = setup();
   h.deps.provider = () => ({
-    count: async () => {
-      throw new Error("fixture-key must never be returned");
-    },
-    generate: async () => {
-      throw new Error("must not run");
-    },
+    count: () =>
+      Promise.reject(new Error("fixture-key must never be returned")),
+    generate: () => Promise.reject(new Error("must not run")),
   });
   const result = await h.send(message());
   const text = await result.text();
@@ -120,17 +118,19 @@ Deno.test("assistant handler: frozen payload and config kill between count and d
   const h = setup();
   let generation = 0;
   h.deps.provider = () => ({
-    count: async (payload) => {
-      assert(Object.isFrozen(payload));
-      assert(Object.isFrozen(payload.contents));
-      const config = h.fake.read("assistantRuntime/config")!;
-      h.fake.seed("assistantRuntime/config", { ...config, enabled: false });
-      return 100;
-    },
-    generate: async () => {
-      generation++;
-      throw new Error("must not dispatch");
-    },
+    count: (payload) =>
+      Promise.try(() => {
+        assert(Object.isFrozen(payload));
+        assert(Object.isFrozen(payload.contents));
+        const config = h.fake.read("assistantRuntime/config")!;
+        h.fake.seed("assistantRuntime/config", { ...config, enabled: false });
+        return 100;
+      }),
+    generate: () =>
+      Promise.try(() => {
+        generation++;
+        throw new Error("must not dispatch");
+      }),
   });
   const result = await h.send(message());
   assertEquals(result.status, 503);
@@ -146,12 +146,13 @@ Deno.test("assistant handler: parser output cannot inject prose business IDs or 
   ) {
     const h = setup();
     h.deps.provider = () => ({
-      count: async () => 100,
-      generate: async () => ({
-        output: { intent: "SEARCH", patch },
-        usage: 120,
-        finishReason: "STOP",
-      }),
+      count: () => Promise.resolve(100),
+      generate: () =>
+        Promise.resolve({
+          output: { intent: "SEARCH", patch },
+          usage: 120,
+          finishReason: "STOP",
+        }),
     });
     const result = await h.send(message());
     assertEquals(result.status, 502);
@@ -176,14 +177,11 @@ Deno.test("assistant handler: additive router never enters legacy providers for 
     }),
     {
       assistant: h.deps,
-      authenticate: async () => {
-        throw new Error("legacy authentication must not run");
-      },
+      authenticate: () =>
+        Promise.reject(new Error("legacy authentication must not run")),
       db: {
         ...h.deps.db,
-        commit: async () => {
-          throw new Error("legacy write");
-        },
+        commit: () => Promise.reject(new Error("legacy write")),
       },
       providers: [],
       now: h.deps.now,
@@ -197,12 +195,8 @@ Deno.test("assistant handler: additive router never enters legacy providers for 
 Deno.test("assistant handler: provider HTTP failures stay bounded and preserve model-unavailable semantics", async () => {
   const h = setup();
   h.deps.provider = () => ({
-    count: async () => {
-      throw new AssistantError("MODEL_HTTP_429", 503);
-    },
-    generate: async () => {
-      throw Error("must not generate");
-    },
+    count: () => Promise.reject(new AssistantError("MODEL_HTTP_429", 503)),
+    generate: () => Promise.reject(Error("must not generate")),
   });
   const response = await h.send(message());
   assertEquals(response.status, 503);
@@ -287,15 +281,16 @@ Deno.test("v2 only verified permanent failures stop 023, and private metadata st
       metric = trace;
     };
     h.deps.provider = () => ({
-      count: async () => 123,
-      generate: async () => {
-        throw new ProviderFailure(
-          "GENERATE",
-          diagnostic,
-          diagnostic === "PROVIDER_AUTH" ? 403 : 429,
-          30,
-        );
-      },
+      count: () => Promise.resolve(123),
+      generate: () =>
+        Promise.reject(
+          new ProviderFailure(
+            "GENERATE",
+            diagnostic,
+            diagnostic === "PROVIDER_AUTH" ? 403 : 429,
+            30,
+          ),
+        ),
     });
     const response = await handleAssistant(
       new Request("http://local", {
@@ -325,12 +320,13 @@ Deno.test("rated search retains an explicit district and ranking omitted by the 
   const h = setup();
   h.fake.seed("districts/area12", { name: "Quận 12" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: { intent: "SEARCH", patch: {} },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: { intent: "SEARCH", patch: {} },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const reply = await h.send({
     ...message(),
@@ -347,14 +343,16 @@ Deno.test("8s deadline prevents generation after count and releases held tokens"
   let clock = 0, calls = 0;
   h.deps.monotonicMs = () => clock;
   h.deps.provider = () => ({
-    count: async () => {
-      clock = 8000;
-      return 100;
-    },
-    generate: async () => {
-      calls++;
-      throw Error("unexpected generation");
-    },
+    count: () =>
+      Promise.try(() => {
+        clock = 8000;
+        return 100;
+      }),
+    generate: () =>
+      Promise.try(() => {
+        calls++;
+        throw Error("unexpected generation");
+      }),
   });
   assertEquals(
     (await (await h.send(message())).json()).error.code,
@@ -371,12 +369,13 @@ Deno.test("a dispatched timeout is settled once even on replay", async () => {
   let clock = 0, calls = 0;
   h.deps.monotonicMs = () => clock;
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => {
-      clock = 8001;
-      calls++;
-      throw new AssistantError("MODEL_TIMEOUT", 504);
-    },
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.try(() => {
+        clock = 8001;
+        calls++;
+        throw new AssistantError("MODEL_TIMEOUT", 504);
+      }),
   });
   const request = message();
   for (let i = 0; i < 2; i++) {
@@ -413,9 +412,8 @@ Deno.test("traces distinguish configuration and authentication failures without 
     const { fake, deps, calls } = setup();
     const cfg = fake.read("assistantRuntime/config")!;
     if (diagnostic === "AUTH") {
-      deps.authenticate = async () => {
-        throw new HttpError(401, "UNAUTHENTICATED", "private");
-      };
+      deps.authenticate = () =>
+        Promise.reject(new HttpError(401, "UNAUTHENTICATED", "private"));
     }
     if (diagnostic === "CONFIG_OFF") {
       fake.seed("assistantRuntime/config", { ...cfg, enabled: false });
@@ -505,13 +503,13 @@ Deno.test("incomplete token metadata never disables a verified model", async () 
     new AssistantProvider(
       cfg,
       "dummy",
-      async (url) =>
-        Response.json(
+      (url) =>
+        Promise.resolve(Response.json(
           String(url).endsWith(":countTokens") ? { totalTokens: 100 } : {
             modelVersion: cfg.modelVersion,
             usageMetadata: { promptTokenCount: 100 },
           },
-        ),
+        )),
     );
   const result = await (await h.send(message())).json();
   assertEquals(result.error.code, "INVALID_MODEL_RESULT");
@@ -523,22 +521,23 @@ Deno.test("ranking-only district questions cannot acquire a venue, price or amen
   h.fake.seed("districts/q12", { name: "Quận 12" });
   h.fake.seed("amenities/parking", { name: "Gửi xe" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: {
-          venueQuery: "Cơ sở A",
-          districtId: "q10",
-          amenityIds: ["parking"],
-          priceMax: 50000,
-          priceUnit: "HOUR",
-          sort: "PRICE_ASC",
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: {
+            venueQuery: "Cơ sở A",
+            districtId: "q10",
+            amenityIds: ["parking"],
+            priceMax: 50000,
+            priceUnit: "HOUR",
+            sort: "PRICE_ASC",
+          },
         },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const text = "Muon danh cau o Quan 12, cho nao duoc danh gia tot nhi?";
   const first = await h.send({ ...message(), text });
@@ -563,15 +562,16 @@ Deno.test("unmentioned amenities hallucinated by model are stripped while explic
   h.fake.seed("amenities/parking", { name: "Gửi xe" });
   h.fake.seed("amenities/shower", { name: "Phòng tắm" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { districtId: "tb", amenityIds: ["parking", "shower"] },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { districtId: "tb", amenityIds: ["parking", "shower"] },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const stripped = await (await h.send({
     ...message(),
@@ -580,12 +580,13 @@ Deno.test("unmentioned amenities hallucinated by model are stripped while explic
   assertEquals(stripped.patch, { districtId: "tb" });
 
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: { intent: "SEARCH", patch: { districtId: "q12" } },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: { intent: "SEARCH", patch: { districtId: "q12" } },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const ranged = await (await h.send({
     ...message(),
@@ -602,12 +603,13 @@ Deno.test("unmentioned amenities hallucinated by model are stripped while explic
 Deno.test("cheapest price preference is recovered when omitted by model unless negated", async () => {
   const h = setup();
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: { intent: "SEARCH", patch: { districtId: "q10" } },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: { intent: "SEARCH", patch: { districtId: "q10" } },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const cheap = await h.send({
     ...message(),
@@ -619,15 +621,16 @@ Deno.test("cheapest price preference is recovered when omitted by model unless n
   });
 
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { districtId: "q10", sort: "PRICE_ASC" },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { districtId: "q10", sort: "PRICE_ASC" },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const negated = await h.send({
     ...message(),
@@ -643,15 +646,16 @@ Deno.test("duration plus end-time window is recovered and guessed incomplete win
   const h = setup();
   h.fake.seed("districts/q12", { name: "Quận 12" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { districtId: "q12", startTime: "2100" },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { districtId: "q12", startTime: "2100" },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const fixed = await (await h.send({
     ...message(),
@@ -666,15 +670,16 @@ Deno.test("duration plus end-time window is recovered and guessed incomplete win
   assertEquals(fixed.missingField ?? null, null);
 
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { districtId: "q12", startTime: "1800", endTime: "2000" },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { districtId: "q12", startTime: "1800", endTime: "2000" },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const incomplete = await (await h.send({
     ...message(),
@@ -685,16 +690,17 @@ Deno.test("duration plus end-time window is recovered and guessed incomplete win
 
   h.fake.seed("districts/q10", { name: "Quận 10" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { districtId: "q10", startTime: "1830", endTime: "2030" },
-        missingField: "date",
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { districtId: "q10", startTime: "1830", endTime: "2030" },
+          missingField: "date",
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const tomorrowFixed = await (await h.send({
     ...message(),
@@ -714,12 +720,13 @@ Deno.test("other-venue follow-up cannot hallucinate a different district when no
   h.fake.seed("districts/q12", { name: "Quận 12" });
   h.fake.seed("districts/odd", { name: "Khu (A+" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: { intent: "SEARCH", patch: { districtId: "q10" } },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: { intent: "SEARCH", patch: { districtId: "q10" } },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const reply = await (await h.send({
     ...message(),
@@ -727,11 +734,13 @@ Deno.test("other-venue follow-up cannot hallucinate a different district when no
     context: { intent: "SEARCH", districtId: "q12", priceMax: 99999 },
   })).json();
   assertEquals(reply.patch.districtId, "q12");
-  for (const [text, expected] of [
-    ["Tìm sân khác, giữ nguyên 10 giờ", "q12"],
-    ["Tìm sân khác ở Q12", "q12"],
-    ["Tìm sân khác ở Q.10", "q10"],
-  ]) {
+  for (
+    const [text, expected] of [
+      ["Tìm sân khác, giữ nguyên 10 giờ", "q12"],
+      ["Tìm sân khác ở Q12", "q12"],
+      ["Tìm sân khác ở Q.10", "q10"],
+    ]
+  ) {
     const next = await (await h.send({
       ...message(),
       text,
@@ -744,21 +753,24 @@ Deno.test("other-venue follow-up cannot hallucinate a different district when no
 Deno.test("complete time availability searches without a named venue promote to SEARCH and price-only turns drop spurious missingField time", async () => {
   const h = setup();
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "PREPARE_BOOKING",
-        patch: { date: "2026-12-06", startTime: "1900", endTime: "2000" },
-        missingField: "venue",
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "PREPARE_BOOKING",
+          patch: { date: "2026-12-06", startTime: "1900", endTime: "2000" },
+          missingField: "venue",
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
-  for (const text of [
-    "Mai còn sân trốg từ 19h đến 20h không?",
-    "Mai còn sân trốg từ 19h đến 20h không, tìm giúp mình nhé?",
-  ]) {
+  for (
+    const text of [
+      "Mai còn sân trốg từ 19h đến 20h không?",
+      "Mai còn sân trốg từ 19h đến 20h không, tìm giúp mình nhé?",
+    ]
+  ) {
     const avail = await (await h.send({ ...message(), text })).json();
     assertEquals(avail.intent, "SEARCH");
     assertEquals(avail.missingField ?? null, null);
@@ -770,16 +782,17 @@ Deno.test("complete time availability searches without a named venue promote to 
   }
 
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { priceMax: 79999, priceUnit: "HOUR" },
-        missingField: "time",
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { priceMax: 79999, priceUnit: "HOUR" },
+          missingField: "time",
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const cheap = await (await h.send({
     ...message(),
@@ -793,12 +806,13 @@ Deno.test("complete time availability searches without a named venue promote to 
 Deno.test("personal landmark queries ask for location instead of silently sorting nearest GPS", async () => {
   const h = setup();
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: { intent: "SEARCH", patch: { sort: "NEAREST" } },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: { intent: "SEARCH", patch: { sort: "NEAREST" } },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const reply = await (await h.send({
     ...message(),
@@ -810,21 +824,24 @@ Deno.test("personal landmark queries ask for location instead of silently sortin
 });
 
 Deno.test("90 minutes before 9pm tomorrow and ambiguous nine o'clock stay distinct", async () => {
-  for (const [text, expected] of [
-    ["Mai đánh 90 phút, xong lúc 9h tối.", "window"],
-    ["Tôi muốn đánh hai tiếng, xong lúc chín giờ.", "clarify"],
-  ]) {
+  for (
+    const [text, expected] of [
+      ["Mai đánh 90 phút, xong lúc 9h tối.", "window"],
+      ["Tôi muốn đánh hai tiếng, xong lúc chín giờ.", "clarify"],
+    ]
+  ) {
     const h = setup();
     h.deps.provider = () => ({
-      count: async () => 100,
-      generate: async () => ({
-        output: {
-          intent: "SEARCH",
-          patch: { startTime: "2100", endTime: "2300" },
-        },
-        usage: 120,
-        finishReason: "STOP",
-      }),
+      count: () => Promise.resolve(100),
+      generate: () =>
+        Promise.resolve({
+          output: {
+            intent: "SEARCH",
+            patch: { startTime: "2100", endTime: "2300" },
+          },
+          usage: 120,
+          finishReason: "STOP",
+        }),
     });
     const result = await (await h.send({ ...message(), text })).json();
     assertEquals(result.intent, "SEARCH");
@@ -850,22 +867,26 @@ Deno.test("023 measures count and generation separately, including timeout, with
     h.deps.monotonicMs = () => ms;
     h.deps.metric = (_, _duration, _calls, event) => trace = { ...event };
     h.deps.provider = () => ({
-      count: async () => {
-        ms += 137;
-        if (failure === "COUNT") throw new ProviderFailure("COUNT", "TIMEOUT");
-        return 100;
-      },
-      generate: async () => {
-        ms += 1234;
-        if (failure === "GENERATE") {
-          throw new ProviderFailure("GENERATE", "TIMEOUT");
-        }
-        return {
-          output: { intent: "SEARCH", patch: { districtId: "q10" } },
-          usage: 120,
-          finishReason: "STOP",
-        };
-      },
+      count: () =>
+        Promise.try(() => {
+          ms += 137;
+          if (failure === "COUNT") {
+            throw new ProviderFailure("COUNT", "TIMEOUT");
+          }
+          return 100;
+        }),
+      generate: () =>
+        Promise.try(() => {
+          ms += 1234;
+          if (failure === "GENERATE") {
+            throw new ProviderFailure("GENERATE", "TIMEOUT");
+          }
+          return {
+            output: { intent: "SEARCH", patch: { districtId: "q10" } },
+            usage: 120,
+            finishReason: "STOP",
+          };
+        }),
     });
     const response = await handleAssistant(
       new Request("http://local", {
@@ -892,10 +913,11 @@ Deno.test("023 charges connection preparation to the same deadline and never pre
     h.deps.monotonicMs = () => ms;
     h.deps.provider = (cfg) => ({
       ...make(cfg),
-      prepareConnection: async () => {
-        prepared++;
-        ms += elapsed;
-      },
+      prepareConnection: () =>
+        Promise.try(() => {
+          prepared++;
+          ms += elapsed;
+        }),
     });
     const fixed = await h.send({ ...message(), text: "Cách đăng nhập" });
     await fixed.body?.cancel();
@@ -905,10 +927,17 @@ Deno.test("023 charges connection preparation to the same deadline and never pre
     if (elapsed === 8000) {
       assertEquals(result.error.code, "MODEL_TIMEOUT");
       assertEquals(h.calls(), { count: 0, generate: 0 });
-      assertEquals(h.fake.read("users/a/assistantUsage/20261205")?.reservedTokens, 0);
+      assertEquals(
+        h.fake.read("users/a/assistantUsage/20261205")?.reservedTokens,
+        0,
+      );
     } else {
       assertEquals(result.intent, "SEARCH");
-      const cached = await h.send({ ...first, requestId: crypto.randomUUID(), contextRevision: 2 });
+      const cached = await h.send({
+        ...first,
+        requestId: crypto.randomUUID(),
+        contextRevision: 2,
+      });
       assertEquals((await cached.json()).intent, "SEARCH");
       assertEquals(h.calls(), { count: 1, generate: 1 });
     }
@@ -958,21 +987,21 @@ Deno.test("023 restricted text with a landmark stays off topic and counts exactl
 Deno.test("023 negated ranking does not force RATING or remove filters", async () => {
   const h = setup();
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { sort: "RATING", districtId: "q10" },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { sort: "RATING", districtId: "q10" },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
-  const reply =
-    await (await h.send({
-      ...message(),
-      text: "tìm sân Q10 không cần đánh giá tốt",
-    })).json();
+  const reply = await (await h.send({
+    ...message(),
+    text: "tìm sân Q10 không cần đánh giá tốt",
+  })).json();
   assertEquals(reply.patch, { districtId: "q10" });
 });
 
@@ -982,7 +1011,7 @@ Deno.test("023 polling during and after generation never starts a second turn", 
   const release = Promise.withResolvers<void>();
   let calls = 0;
   h.deps.provider = () => ({
-    count: async () => 100,
+    count: () => Promise.resolve(100),
     generate: async () => {
       calls++;
       started.resolve();
@@ -1024,15 +1053,16 @@ Deno.test("023 giữ xe is a grounded parking filter alongside a budget", async 
   const h = setup();
   h.fake.seed("amenities/parking", { name: "Gửi xe" });
   h.deps.provider = () => ({
-    count: async () => 100,
-    generate: async () => ({
-      output: {
-        intent: "SEARCH",
-        patch: { districtId: "q10", amenityIds: ["parking"] },
-      },
-      usage: 120,
-      finishReason: "STOP",
-    }),
+    count: () => Promise.resolve(100),
+    generate: () =>
+      Promise.resolve({
+        output: {
+          intent: "SEARCH",
+          patch: { districtId: "q10", amenityIds: ["parking"] },
+        },
+        usage: 120,
+        finishReason: "STOP",
+      }),
   });
   const reply = await (await h.send({
     ...message(),
@@ -1074,13 +1104,12 @@ Deno.test("023 insufficient time to dispatch releases the counted reservation an
   let now = 0;
   h.deps.monotonicMs = () => now;
   h.deps.provider = () => ({
-    count: async () => {
-      now = 7310;
-      return 80;
-    },
-    generate: async () => {
-      throw Error("must never dispatch");
-    },
+    count: () =>
+      Promise.try(() => {
+        now = 7310;
+        return 80;
+      }),
+    generate: () => Promise.reject(Error("must never dispatch")),
   });
   const reply = await (await h.send(message())).json();
   assertEquals(reply.error.code, "MODEL_TIMEOUT");
@@ -1095,18 +1124,20 @@ Deno.test("023 ranking keeps ISO calendar dates across Vietnam midnight and uses
   h.deps.now = () => new Date("2026-12-05T17:02:00Z");
   const seen: string[] = [];
   h.deps.provider = () => ({
-    count: async (p) => {
-      seen.push(JSON.stringify(p));
-      return 100;
-    },
-    generate: async (p) => {
-      assertEquals(JSON.stringify(p), seen[0]);
-      return {
-        output: { intent: "SEARCH", patch: { sort: "RATING" } },
-        usage: 120,
-        finishReason: "STOP",
-      };
-    },
+    count: (p) =>
+      Promise.try(() => {
+        seen.push(JSON.stringify(p));
+        return 100;
+      }),
+    generate: (p) =>
+      Promise.try(() => {
+        assertEquals(JSON.stringify(p), seen[0]);
+        return {
+          output: { intent: "SEARCH", patch: { sort: "RATING" } },
+          usage: 120,
+          finishReason: "STOP",
+        };
+      }),
   });
   const result = await (await h.send({
     ...message(),
@@ -1122,21 +1153,48 @@ Deno.test("023 ranking keeps ISO calendar dates across Vietnam midnight and uses
 Deno.test("V2.3 resolves complete, unambiguous requests before reserving Gemini", async () => {
   const rows = [
     ["Tìm sâan ở Quận 10", { districtId: "q10" }],
-    ["Mình mới dùng SmashNow lần đầu, giải thích bằng tiếng Việt. Tìm sân Quận 10 dưới 100k/giờ.",
-      { districtId: "q10", priceMax: 99999, priceUnit: "HOUR" }],
+    [
+      "Mình mới dùng SmashNow lần đầu, giải thích bằng tiếng Việt. Tìm sân Quận 10 dưới 100k/giờ.",
+      { districtId: "q10", priceMax: 99999, priceUnit: "HOUR" },
+    ],
     ["Gợi ý hai sân cho mình", { sort: "RATING" }],
-    ["San nao duoi 250k cho ca buoi?", { priceUnit: "TOTAL", priceMax: 249999 }],
-    ["Q10 nay 18h-19h còn sân ko?", { districtId: "q10", date: "2026-12-05", startTime: "1800", endTime: "1900" }],
-    ["Tìm sân trống từ 18h đến 20h", { startTime: "1800", endTime: "2000" }, "date"],
-    ["Mai còn sân trốg từ 19h đến 20h không?", { date: "2026-12-06", startTime: "1900", endTime: "2000" }],
-    ["Giữ nguyên khu vực, dưới 90k/h", { priceMax: 89999, priceUnit: "HOUR" }, null, { intent: "SEARCH", districtId: "q10" }],
+    ["San nao duoi 250k cho ca buoi?", {
+      priceUnit: "TOTAL",
+      priceMax: 249999,
+    }],
+    ["Q10 nay 18h-19h còn sân ko?", {
+      districtId: "q10",
+      date: "2026-12-05",
+      startTime: "1800",
+      endTime: "1900",
+    }],
+    [
+      "Tìm sân trống từ 18h đến 20h",
+      { startTime: "1800", endTime: "2000" },
+      "date",
+    ],
+    ["Mai còn sân trốg từ 19h đến 20h không?", {
+      date: "2026-12-06",
+      startTime: "1900",
+      endTime: "2000",
+    }],
+    [
+      "Giữ nguyên khu vực, dưới 90k/h",
+      { priceMax: 89999, priceUnit: "HOUR" },
+      null,
+      { intent: "SEARCH", districtId: "q10" },
+    ],
     ["Hnay mình có lịch ko?", { date: "2026-12-05" }, null, {}, "MY_BOOKINGS"],
   ] as const;
   for (const [text, patch, missing, context, intent] of rows) {
     const h = setup();
     const response = await handleAssistant(
-      new Request("http://local", { method: "POST", headers: { "X-Assistant-Version": "2" } }),
-      { ...message(), text, context: context ?? {} }, h.deps,
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      { ...message(), text, context: context ?? {} },
+      h.deps,
     );
     const result = await response.json();
     assertEquals(result.source, "FIXED", text);
@@ -1171,25 +1229,44 @@ Deno.test("V2.3 keeps the complete model path for uncertain districts, constrain
   const { directTask } = await import("./assistant-direct.ts");
   const area = { id: "q10", name: "Quận 10" };
   const now = new Date("2026-12-05T17:30:00Z");
-  for (const text of [
-    "Tìm sân ở Q10 dưới 100k",
-    "Tìm sân ở Q10 dưới -100k/h",
-    "Tìm sân ở Q10 dưới 70,5k/h",
-    "Tìm sân ở Q10 dưới 100k/h có gửi xe",
-    "Tìm sân trống từ 6h đến 7h",
-    "Tìm sân trống 18h-18h30",
-    "Tìm sân trống 13h-18h",
-    "Tìm sân trống từ 18h đến 20h mai hoặc ngày kia",
-    "Giữ location, dưới 90k/h",
-    "Mình mới dùng app ở Q3. Tìm sân ở Q10 dưới 75k/h",
-  ]) assertEquals(directTask(text, {}, [area], now), null, text);
+  for (
+    const text of [
+      "Tìm sân ở Q10 dưới 100k",
+      "Tìm sân ở Q10 dưới -100k/h",
+      "Tìm sân ở Q10 dưới 70,5k/h",
+      "Tìm sân ở Q10 dưới 100k/h có gửi xe",
+      "Tìm sân trống từ 6h đến 7h",
+      "Tìm sân trống 18h-18h30",
+      "Tìm sân trống 13h-18h",
+      "Tìm sân trống từ 18h đến 20h mai hoặc ngày kia",
+      "Giữ location, dưới 90k/h",
+      "Mình mới dùng app ở Q3. Tìm sân ở Q10 dưới 75k/h",
+    ]
+  ) assertEquals(directTask(text, {}, [area], now), null, text);
   const query = "Tìm sân ở Q10 dưới 75k/h";
   assertEquals(directTask(query, {}, [], now), null);
-  assertEquals(directTask(query, {}, [area, { id: "alt", name: "Q.10" }], now), null);
-  assertEquals(directTask("Tìm sân trống 18h-20h", { intent: "SEARCH", date: "2026-12-07" }, [], now), null);
-  assertEquals(directTask("Mai còn sân trống 18h-20h?", {}, [], now)?.patch.date, "2026-12-07");
+  assertEquals(
+    directTask(query, {}, [area, { id: "alt", name: "Q.10" }], now),
+    null,
+  );
+  assertEquals(
+    directTask(
+      "Tìm sân trống 18h-20h",
+      { intent: "SEARCH", date: "2026-12-07" },
+      [],
+      now,
+    ),
+    null,
+  );
+  assertEquals(
+    directTask("Mai còn sân trống 18h-20h?", {}, [], now)?.patch.date,
+    "2026-12-07",
+  );
   const h = setup();
-  const response = await h.send({ ...message(), text: "Gợi ý hai sân cho mình có chỗ gửi xe" });
+  const response = await h.send({
+    ...message(),
+    text: "Gợi ý hai sân cho mình có chỗ gửi xe",
+  });
   await response.json();
   assertEquals(h.calls(), { count: 1, generate: 1 });
 });
@@ -1214,12 +1291,18 @@ Deno.test("V2.3 disabled config during warmup releases reservation before any pa
 Deno.test("V2.3 explicit slot and own upcoming bookings match Android without paid calls", async () => {
   const h = setup();
   const slot = await (await h.send({
-    ...message(), text: "Check slot sân ngày mai 19h đến 20h",
+    ...message(),
+    text: "Check slot sân ngày mai 19h đến 20h",
   })).json();
   assertEquals(slot.intent, "SEARCH");
-  assertEquals(slot.patch, { date: "2026-12-06", startTime: "1900", endTime: "2000" });
+  assertEquals(slot.patch, {
+    date: "2026-12-06",
+    startTime: "1900",
+    endTime: "2000",
+  });
   const upcoming = await (await h.send({
-    ...message(), text: "Tôi mới dùng app. Đơn đặt sân nào của tôi sắp đến giờ nhất?",
+    ...message(),
+    text: "Tôi mới dùng app. Đơn đặt sân nào của tôi sắp đến giờ nhất?",
   })).json();
   assertEquals(upcoming.intent, "MY_BOOKINGS");
   assertEquals(upcoming.patch, { period: "UPCOMING" });
@@ -1228,60 +1311,97 @@ Deno.test("V2.3 explicit slot and own upcoming bookings match Android without pa
 
 Deno.test("V2.3 slot and booking shortcuts never discard a qualifier", async () => {
   const { directTask } = await import("./assistant-direct.ts");
-  for (const text of [
-    "Check slot sân mai 6h-8h",
-    "Check slot sân 18h-20h ở Quận 1",
-    "Check slot sân mai 19h-20h có chỗ gửi xe",
-    "Đơn nào của bạn tôi sắp đến giờ nhất?",
-    "Đơn đặt sân nào của tôi sắp đến giờ nhất vào tuần sau?",
-    "Tôi mới dùng app ở Q10. Đơn nào của tôi sắp đến giờ nhất?",
-  ]) assertEquals(directTask(text, {}, [], new Date()), null, text);
+  for (
+    const text of [
+      "Check slot sân mai 6h-8h",
+      "Check slot sân 18h-20h ở Quận 1",
+      "Check slot sân mai 19h-20h có chỗ gửi xe",
+      "Đơn nào của bạn tôi sắp đến giờ nhất?",
+      "Đơn đặt sân nào của tôi sắp đến giờ nhất vào tuần sau?",
+      "Tôi mới dùng app ở Q10. Đơn nào của tôi sắp đến giờ nhất?",
+    ]
+  ) assertEquals(directTask(text, {}, [], new Date()), null, text);
 });
 
 Deno.test("explicit day and district survive model omissions and conflicts on playing windows", async () => {
-  for (const [text, expected] of [
-    ["Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối", ["q12", "2026-12-06", "1900", "2100"]],
-    ["Hôm nay chơi cầu lông tại Q.3 từ 15h đến 16h30", ["q3", "2026-12-05", "1500", "1630"]],
-  ] as const) {
+  for (
+    const [text, expected] of [
+      ["Mai muốn đánh cầu ở Quận 12 hai tiếng, xong lúc chín giờ tối", [
+        "q12",
+        "2026-12-06",
+        "1900",
+        "2100",
+      ]],
+      ["Hôm nay chơi cầu lông tại Q.3 từ 15h đến 16h30", [
+        "q3",
+        "2026-12-05",
+        "1500",
+        "1630",
+      ]],
+    ] as const
+  ) {
     const h = setup();
     h.fake.seed("districts/q12", { name: "Quận 12" });
     h.fake.seed("districts/q3", { name: "Quận 3" });
     h.deps.provider = () => ({
-      count: async () => 100,
-      generate: async () => ({
-        output: { intent: "SEARCH", patch: {
-          districtId: "q10", date: "2026-12-07", startTime: "1800", endTime: "1900",
-        }, missingField: "location" },
-        usage: 120,
-        finishReason: "STOP",
-      }),
+      count: () => Promise.resolve(100),
+      generate: () =>
+        Promise.resolve({
+          output: {
+            intent: "SEARCH",
+            patch: {
+              districtId: "q10",
+              date: "2026-12-07",
+              startTime: "1800",
+              endTime: "1900",
+            },
+            missingField: "location",
+          },
+          usage: 120,
+          finishReason: "STOP",
+        }),
     });
     const r = await (await handleAssistant(
-      new Request("http://local", { method: "POST", headers: { "X-Assistant-Version": "2" } }),
-      { ...message(), text }, h.deps,
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      { ...message(), text },
+      h.deps,
     )).json();
     assertEquals(r.source, "GENERATED");
     assertEquals(r.missingField ?? null, null);
-    assertEquals([r.patch.districtId, r.patch.date, r.patch.startTime, r.patch.endTime], expected);
+    assertEquals([
+      r.patch.districtId,
+      r.patch.date,
+      r.patch.startTime,
+      r.patch.endTime,
+    ], expected);
   }
 });
 
 Deno.test("a negative, alternative area or another day cannot force a district or date", async () => {
-  for (const text of [
-    "Mai muốn đánh cầu ở Quận 12 hoặc Quận 10 từ 15h đến 17h",
-    "Mai muốn đánh cầu ở Quận 12 hoặc Tân Bình từ 15h đến 17h",
-    "Mai muốn đánh cầu ở Quận 12 hoặc ngày kia từ 15h đến 17h",
-    "Mai muốn đánh cầu nhưng không ở Quận 12 từ 15h đến 17h",
-  ]) {
+  for (
+    const text of [
+      "Mai muốn đánh cầu ở Quận 12 hoặc Quận 10 từ 15h đến 17h",
+      "Mai muốn đánh cầu ở Quận 12 hoặc Tân Bình từ 15h đến 17h",
+      "Mai muốn đánh cầu ở Quận 12 hoặc ngày kia từ 15h đến 17h",
+      "Mai muốn đánh cầu nhưng không ở Quận 12 từ 15h đến 17h",
+    ]
+  ) {
     const h = setup();
     h.fake.seed("districts/q12", { name: "Quận 12" });
     h.deps.provider = () => ({
-      count: async () => 100,
-      generate: async () => ({
-        output: { intent: "SEARCH", patch: { districtId: "q10", date: "2026-12-07" } },
-        usage: 120,
-        finishReason: "STOP",
-      }),
+      count: () => Promise.resolve(100),
+      generate: () =>
+        Promise.resolve({
+          output: {
+            intent: "SEARCH",
+            patch: { districtId: "q10", date: "2026-12-07" },
+          },
+          usage: 120,
+          finishReason: "STOP",
+        }),
     });
     const r = await (await h.send({ ...message(), text })).json();
     assertEquals(r.patch.districtId, "q10", text);
@@ -1291,26 +1411,41 @@ Deno.test("a negative, alternative area or another day cannot force a district o
 
 Deno.test("another venue retains a known area without asking for location again", async () => {
   const text = "Cũng tiêu chí đó nhưng đổi chỗ khác giúp mình";
-  for (const [question, district, retain] of [
-    [text, "q12", true],
-    ["Giữ nguyên tiêu chí, tìm sân khác", "q12", true],
-    [text, undefined, false],
-    [text, "archived", false],
-    [text + " gần nhà", "q12", false],
-  ] as const) {
+  for (
+    const [question, district, retain] of [
+      [text, "q12", true],
+      ["Giữ nguyên tiêu chí, tìm sân khác", "q12", true],
+      [text, undefined, false],
+      [text, "archived", false],
+      [text + " gần nhà", "q12", false],
+    ] as const
+  ) {
     const h = setup();
     h.fake.seed("districts/q12", { name: "Quận 12" });
     h.deps.provider = () => ({
-      count: async () => 100,
-      generate: async () => ({
-        output: { intent: "SEARCH", patch: {}, missingField: "location" },
-        usage: 120,
-        finishReason: "STOP",
-      }),
+      count: () => Promise.resolve(100),
+      generate: () =>
+        Promise.resolve({
+          output: { intent: "SEARCH", patch: {}, missingField: "location" },
+          usage: 120,
+          finishReason: "STOP",
+        }),
     });
     const response = await handleAssistant(
-      new Request("http://local", { method: "POST", headers: { "X-Assistant-Version": "2" } }),
-      { ...message(), text: question, context: { intent: "SEARCH", ...(district ? { districtId: district } : {}), priceMax: 99999 } }, h.deps,
+      new Request("http://local", {
+        method: "POST",
+        headers: { "X-Assistant-Version": "2" },
+      }),
+      {
+        ...message(),
+        text: question,
+        context: {
+          intent: "SEARCH",
+          ...(district ? { districtId: district } : {}),
+          priceMax: 99999,
+        },
+      },
+      h.deps,
     );
     const r = await response.json();
     if (retain) {
@@ -1324,15 +1459,19 @@ Deno.test("another venue retains a known area without asking for location again"
 Deno.test("a plain single suggestion after an introduction is free of invented filters", async () => {
   const h = setup();
   const r = await (await h.send({
-    ...message(), text: "Mình mới dùng SmashNow lần đầu. Chọn giúp mình một sân cầu lông để tham khảo.",
+    ...message(),
+    text:
+      "Mình mới dùng SmashNow lần đầu. Chọn giúp mình một sân cầu lông để tham khảo.",
   })).json();
   assertEquals(r.intent, "SEARCH");
   assertEquals(r.patch, {});
   assertEquals(h.calls(), { count: 0, generate: 0 });
   const { directTask } = await import("./assistant-direct.ts");
-  for (const text of [
-    "Chọn giúp mình một sân cầu lông rẻ nhất",
-    "Chọn giúp mình một sân cầu lông để tham khảo ở Q12",
-    "Chọn giúp mình một sân cầu lông để tham khảo nhưng cần gần đây",
-  ]) assertEquals(directTask(text, {}, [], new Date()), null);
+  for (
+    const text of [
+      "Chọn giúp mình một sân cầu lông rẻ nhất",
+      "Chọn giúp mình một sân cầu lông để tham khảo ở Q12",
+      "Chọn giúp mình một sân cầu lông để tham khảo nhưng cần gần đây",
+    ]
+  ) assertEquals(directTask(text, {}, [], new Date()), null);
 });
