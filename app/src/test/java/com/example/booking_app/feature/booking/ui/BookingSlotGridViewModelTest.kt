@@ -579,4 +579,42 @@ class BookingSlotGridViewModelTest {
             assertTrue(vm.uiState.value.selectedSlotIds.contains(row2Slot.slotId))
         }
     }
+
+    @Test
+    fun separateBlocksOnOneCourt_areListedAndPricedSeparately() = runTest {
+        sessionManager.sessionState.value = SessionState.SignedIn(
+            uid = "u1",
+            appRole = com.example.booking_app.core.session.AppRole.PLAYER,
+            emailVerified = true
+        )
+        coEvery {
+            repository.holdSlotsAtomic(any(), any(), any(), any(), any(), any())
+        } returns Result.success(HoldResult.Success("b1", System.currentTimeMillis() + 300_000L))
+        val vm = createViewModel()
+        testScheduler.advanceUntilIdle()
+        vm.selectDate(vm.uiState.value.dates[1])
+        testScheduler.advanceUntilIdle()
+
+        fun click(court: Int, vararg times: String) = times.forEach { time ->
+            vm.onSlotClicked(vm.uiState.value.matrixRows.first { it.timeRaw == time }.slots[court])
+        }
+        // Khối đầu vắt qua mốc đổi giá 18:00: 40.000 + 2 x 65.000
+        click(0, "1730", "1800", "1830", "2030", "2100")
+        click(1, "1800", "1830")
+
+        val lines = vm.uiState.value.selectionDetailSummary.lines()
+        assertEquals(3, lines.size)
+        assertTrue(lines[0].startsWith("Sân 1 · ") && lines[0].endsWith(" · 17:30 – 19:00 · 1.5 giờ"))
+        assertTrue(lines[1].startsWith("Sân 1 · ") && lines[1].endsWith(" · 20:30 – 21:30 · 1 giờ"))
+        assertTrue(lines[2].startsWith("Sân 2 · ") && lines[2].endsWith(" · 18:00 – 19:00 · 1 giờ"))
+
+        vm.uiEffect.test {
+            vm.onProceedClicked()
+            testScheduler.advanceUntilIdle()
+            val details = (awaitItem() as BookingSlotUiEffect.NavigateToBookingSummary).args.courtDetails.map { it.split("|") }
+            assertEquals(listOf("S1", "S1", "S2"), details.map { it[0] })
+            assertEquals(listOf("17:30 – 19:00", "20:30 – 21:30", "18:00 – 19:00"), details.map { it[4] })
+            assertEquals(listOf("170000", "130000", "130000"), details.map { it[5] })
+        }
+    }
 }

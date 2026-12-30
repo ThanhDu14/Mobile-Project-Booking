@@ -111,6 +111,29 @@ class BookingConfirmSliceTest {
     }
 
     @Test
+    fun `build doc keeps court name and total when one court has two separate blocks`() {
+        val args = sampleGiaHanArgs().copy(
+            slotIds = arrayOf(
+                "court4_20261109_1800", "court4_20261109_1830",
+                "court4_20261109_2030", "court4_20261109_2100",
+                "court5_20261109_1800", "court5_20261109_1830",
+            ),
+            courtDetails = arrayOf(
+                "S1|Sân 4|PU|T2, 09/11|18:00 – 19:00|60000",
+                "S1|Sân 4|PU|T2, 09/11|20:30 – 21:30|70000",
+                "S2|Sân 5||T2, 09/11|18:00 – 19:00|50000",
+            ),
+        )
+        val nowMillis = ZonedDateTime.of(2026, 11, 9, 16, 45, 0, 0, zoneVietnam).toInstant().toEpochMilli()
+
+        val docData = BookingDocumentBuilder.build(args, "AT_VENUE", "player-du-01", nowMillis, useServerTimestamp = false)
+
+        val items = BookingManagementMapper.map(args.bookingId, docData, "player-du-01").items
+        assertEquals(mapOf("court4" to "Sân 4 · PU", "court5" to "Sân 5"), items.associate { it.courtId to it.courtName })
+        assertEquals(mapOf("court4" to 130_000L, "court5" to 50_000L), items.groupBy { it.courtId }.mapValues { (_, v) -> v.sumOf { it.price } })
+    }
+
+    @Test
     fun `build doc for DEPOSIT payment calculates 30 percent deposit and DEPOSITED status`() {
         val args = sampleGiaHanArgs()
         val userId = "player-du-01"

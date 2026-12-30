@@ -5,13 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.booking_app.core.navigation.HoldToPaymentArgs
 import com.example.booking_app.core.session.SessionManager
-import com.example.booking_app.feature.booking.data.cache.VenueMetadataCache
 import com.example.booking_app.feature.booking.domain.model.Court
 import com.example.booking_app.feature.booking.domain.model.PriceRule
 import com.example.booking_app.feature.booking.domain.model.RecurringConfig
 import com.example.booking_app.feature.booking.domain.model.RecurringHoldResult
 import com.example.booking_app.feature.booking.domain.model.RecurringSession
 import com.example.booking_app.feature.booking.domain.model.RecurringSessionStatus
+import com.example.booking_app.feature.booking.domain.repository.BookingRepository
 import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
 import com.example.booking_app.feature.booking.domain.usecase.CalculateRecurringPriceUseCase
 import com.example.booking_app.feature.booking.domain.usecase.CheckRecurringAvailabilityUseCase
@@ -48,7 +48,7 @@ class BookingRecurringViewModel @Inject constructor(
     private val calculateRecurringPriceUseCase: CalculateRecurringPriceUseCase,
     private val createRecurringHoldTransactionUseCase: CreateRecurringHoldTransactionUseCase,
     private val releaseRecurringHoldUseCase: ReleaseRecurringHoldUseCase,
-    private val venueMetadataCache: VenueMetadataCache? = null
+    private val bookingRepository: BookingRepository,
 ) : ViewModel() {
 
     val venueId: String = savedStateHandle["venueId"] ?: ""
@@ -90,11 +90,13 @@ class BookingRecurringViewModel @Inject constructor(
             val isAcceptedDeferred = async { repository.isRecurringAccepted(venueId, forceRefresh) }
             val courtsDeferred = async { repository.getActiveCourts(venueId, forceRefresh) }
             val priceRulesDeferred = async { repository.getPriceRules(venueId, forceRefresh) }
+            // Đọc cache trước, chưa có (mở thẳng từ DuBai, cache hết hạn) thì tải từ server.
+            val venueInfoDeferred = async { bookingRepository.getVenueInfo(venueId, forceRefresh) }
 
             val isAcceptedResult = isAcceptedDeferred.await()
             val courtsResult = courtsDeferred.await()
             val priceRulesResult = priceRulesDeferred.await()
-            val venueName = venueMetadataCache?.getVenueInfo(venueId, forceRefresh)?.name.orEmpty()
+            val venueName = venueInfoDeferred.await().getOrNull()?.name.orEmpty()
 
             // 1. Kiểm tra cơ sở có chấp nhận đặt cố định không (Hợp đồng Feature 111)
             val isAccepted = isAcceptedResult.getOrDefault(true)

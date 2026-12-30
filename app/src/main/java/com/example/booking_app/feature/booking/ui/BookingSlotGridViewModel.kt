@@ -9,6 +9,7 @@ import com.example.booking_app.core.di.DefaultDispatcher
 import com.example.booking_app.core.navigation.HoldToPaymentArgs
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.feature.booking.data.time.ServerTimeOffsetProvider
+import com.example.booking_app.feature.booking.domain.contiguousBlocks
 import com.example.booking_app.feature.booking.domain.model.BusySlotsUpdate
 import com.example.booking_app.feature.booking.domain.model.Court
 import com.example.booking_app.feature.booking.domain.model.HoldResult
@@ -1178,49 +1179,31 @@ class BookingSlotGridViewModel @Inject constructor(
         return "Giờ cao điểm $startFormatted–$endFormatted · <b>$priceFormatted đ/giờ</b>"
     }
 
-    private fun formatSelectionSummary(slots: List<TimeSlot>): String {
-        if (slots.isEmpty()) return ""
-        val courtGroups = slots.groupBy { it.courtId }
-        val parts = mutableListOf<String>()
-
-        for ((courtId, courtSlots) in courtGroups) {
+    /** Mỗi khối liên tục một dòng; hai khối rời trên cùng sân không gộp thành một khoảng. */
+    private fun formatSelectionSummary(slots: List<TimeSlot>): String =
+        slots.groupBy { it.courtId }.flatMap { (courtId, courtSlots) ->
             val courtName = activeCourts.find { it.id == courtId }?.name ?: "Sân"
-            val times = courtSlots.map { it.startTime }.sorted()
-            if (times.isNotEmpty()) {
-                val start = formatHourMinute(times.first())
-                val end = add30Minutes(times.last())
-                val hours = courtSlots.size * 0.5
+            contiguousBlocks(courtSlots).map { block ->
+                val hours = block.size * 0.5
                 val hoursText = if (hours % 1.0 == 0.0) "${hours.toInt()} giờ" else "$hours giờ"
-                val date = courtSlots.first().date
-                val dateText = formatDateForSummary(date)
-                parts.add("$courtName · $dateText · $start – $end · $hoursText")
+                "$courtName · ${formatDateForSummary(block.first().date)} · ${formatBlockRange(block)} · $hoursText"
+            }
+        }.joinToString("\n")
+
+    /** Một sân có nhiều khối thì có nhiều dòng cùng nhãn `S1`, tiền tính riêng từng khối. */
+    private fun buildCourtDetailsForConfirm(slots: List<TimeSlot>): List<String> =
+        slots.groupBy { it.courtId }.entries.flatMapIndexed { index, (courtId, courtSlots) ->
+            val court = activeCourts.find { it.id == courtId }
+            val courtName = court?.name ?: "Sân ${index + 1}"
+            val surfaceType = court?.surfaceType.orEmpty()
+            contiguousBlocks(courtSlots).map { block ->
+                val dateText = formatDateForSummary(block.first().date)
+                "S${index + 1}|$courtName|$surfaceType|$dateText|${formatBlockRange(block)}|${block.sumOf { it.price }}"
             }
         }
-        return parts.joinToString("\n")
-    }
 
-    private fun buildCourtDetailsForConfirm(slots: List<TimeSlot>): List<String> {
-        val courtGroups = slots.groupBy { it.courtId }
-        val result = mutableListOf<String>()
-        var courtIndex = 1
-
-        for ((courtId, courtSlots) in courtGroups) {
-            val court = activeCourts.find { it.id == courtId }
-            val courtBadge = "S$courtIndex"
-            val courtName = court?.name ?: "Sân $courtIndex"
-            val surfaceType = court?.surfaceType.orEmpty()
-            val times = courtSlots.map { it.startTime }.sorted()
-            val start = if (times.isNotEmpty()) formatHourMinute(times.first()) else ""
-            val end = if (times.isNotEmpty()) add30Minutes(times.last()) else ""
-            val dateText = if (courtSlots.isNotEmpty()) formatDateForSummary(courtSlots.first().date) else ""
-            val timeRangeText = "$start – $end"
-            val subtotal = courtSlots.sumOf { it.price }
-
-            result.add("$courtBadge|$courtName|$surfaceType|$dateText|$timeRangeText|$subtotal")
-            courtIndex++
-        }
-        return result
-    }
+    private fun formatBlockRange(block: List<TimeSlot>): String =
+        "${formatHourMinute(block.first().startTime)} – ${add30Minutes(block.last().startTime)}"
 
     private fun formatDateForSummary(dateStr: String): String {
         return try {

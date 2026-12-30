@@ -41,14 +41,15 @@ object BookingDocumentBuilder {
         // Parse courtDetails to map courtId/badge -> (courtName, courtSubtotal)
         // Format: "$courtBadge|$courtName|$surfaceType|$dateText|$timeRangeText|$subtotal"
         data class CourtDetailInfo(val courtName: String, val subtotal: Long)
-        val courtDetailMap = mutableListOf<CourtDetailInfo>()
-        for (detail in args.courtDetails) {
-            val parts = detail.split("|")
-            val rawName = if (parts.size > 1) parts[1] else "Sân"
-            val surface = if (parts.size > 2) parts[2] else ""
-            val name = if (surface.isNotEmpty()) "$rawName · $surface" else rawName
-            val subtotal = if (parts.size > 5) parts[5].toLongOrNull() ?: 0L else 0L
-            courtDetailMap.add(CourtDetailInfo(name, subtotal))
+        // Một sân có nhiều khối giờ rời thì có nhiều dòng cùng badge: cộng lại thành một mục cho mỗi sân.
+        val courtDetailMap = args.courtDetails.map { it.split("|") }.groupBy { it[0] }.values.map { lines ->
+            val parts = lines.first()
+            val rawName = parts.getOrElse(1) { "Sân" }
+            val surface = parts.getOrElse(2) { "" }
+            CourtDetailInfo(
+                courtName = if (surface.isNotEmpty()) "$rawName · $surface" else rawName,
+                subtotal = lines.sumOf { it.getOrNull(5)?.toLongOrNull() ?: 0L },
+            )
         }
 
         // Group slots by courtId (first part of slotId: {courtId}_{date}_{startTime})

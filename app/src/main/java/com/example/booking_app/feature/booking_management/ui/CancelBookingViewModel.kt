@@ -21,7 +21,8 @@ data class CancelBookingUiState(
     val otherReasonText: String = "",
     val isConfirmEnabled: Boolean = false,
     val isLoading: Boolean = false,
-    val resultMessage: String? = null,
+    /** Số tiền server cho biết sẽ hoàn, có sau khi hủy xong. */
+    val refundedAmount: Long? = null,
     val errorMessage: String? = null,
     val isSuccess: Boolean = false
 )
@@ -129,7 +130,7 @@ class CancelBookingViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         isSuccess = true,
-                        resultMessage = "Hủy đơn thành công. Đã hoàn ${result.refundAmount} đ vào ví giả lập."
+                        refundedAmount = result.refundAmount
                     )
                 }
             } catch (e: UnsupportedOperationException) {

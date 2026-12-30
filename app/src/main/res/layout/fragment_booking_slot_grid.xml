@@ -89,7 +89,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingBottom="16dp">
+                android:paddingBottom="@dimen/assistant_dock_clearance">
 
                 <!-- Section: Dải chọn ngày (Horizontal) -->
                 <androidx.recyclerview.widget.RecyclerView

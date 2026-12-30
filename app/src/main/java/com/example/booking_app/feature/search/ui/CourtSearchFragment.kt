@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.booking_app.R
+import com.example.booking_app.core.assistant.AssistantDockAnchor
 import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
 import com.example.booking_app.core.schedule.TimeOfDay
@@ -95,7 +96,10 @@ private const val LIST_PANE_PERCENT = 0.4f
 private val VOICE_NOTICES = setOf(SearchNotice.VOICE_NO_MATCH, SearchNotice.VOICE_NETWORK)
 
 @AndroidEntryPoint
-class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
+class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantDockAnchor {
+    /** Nút "Bản đồ"/"Danh sách" ở đáy: nút DuBai mở rộng (hoặc màn ngang) không được đè lên. */
+    override var assistantDockAnchor: View? = null
+        private set
     private val viewModel: CourtSearchViewModel by viewModels()
     private var aiExpanded = false
     @Inject lateinit var avatarSource: AccountAvatarSource
@@ -136,6 +140,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         micPulse = null
         micListening = false
         aiFieldIdle = null
+        assistantDockAnchor = null
         mapController = null
         mapCards = null
         venueCards = null
@@ -151,6 +156,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentCourtSearchBinding.bind(view)
+        assistantDockAnchor = binding.mapToggle
         val manager = LinearLayoutManager(requireContext())
         binding.results.layoutManager = manager
         val controls = ViewCourtSearchControlsBinding.inflate(layoutInflater, binding.results, false)

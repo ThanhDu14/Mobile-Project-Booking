@@ -558,7 +558,7 @@
 
                 <Space
                     android:layout_width="match_parent"
-                    android:layout_height="@dimen/space_6" />
+                    android:layout_height="@dimen/assistant_dock_clearance" />
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

@@ -92,7 +92,7 @@ class CancelBookingFragment : Fragment(R.layout.fragment_cancel_booking_060) {
                     if (state.isSuccess && !successDialogShown && isAdded) {
                         successDialogShown = true
                         successDialog = cancellationNotice(requireContext(), R.string.my_bookings_060_cancel_success_title)
-                            .setMessage(state.resultMessage ?: getString(R.string.my_bookings_060_cancel_success_message))
+                            .setMessage(cancelledMessage(state.refundedAmount ?: 0L))
                             .setPositiveButton(R.string.my_bookings_060_close) { _, _ -> returnToBookings() }
                             .setOnCancelListener { returnToBookings() }
                             .create()
@@ -101,6 +101,13 @@ class CancelBookingFragment : Fragment(R.layout.fragment_cancel_booking_060) {
                 }
             }
         }
+    }
+
+    /** Chủ sân hoàn thủ công (spec 050) nên chỉ nói "sẽ hoàn", và chỉ khi có tiền để hoàn. */
+    private fun cancelledMessage(refund: Long): String = if (refund > 0) {
+        getString(R.string.my_bookings_060_cancel_success_refund, MoneyFormat.vnd(refund))
+    } else {
+        getString(R.string.my_bookings_060_cancel_success_message)
     }
 
     private fun returnToBookings() {
@@ -162,16 +169,22 @@ class CancelBookingFragment : Fragment(R.layout.fragment_cancel_booking_060) {
         }
         binding.textCancelBookingSummary.text = "$courtsStr • $paymentMethodStr"
 
+        binding.textCancelPolicy.text =
+            BookingPresentation.cancellationPolicy(booking) { timeFormat.format(Date(it)) }
+
         if (quote != null) {
-            binding.textRefundAmount.text = "Bạn được hoàn ${MoneyFormat.vnd(quote.refundAmount)}"
-            val hoursLeft = (booking.startAtMillis - System.currentTimeMillis()) / 3600_000L
-            val daysLeft = (hoursLeft / 24).toInt()
-            val timeRemainingStr = if (daysLeft > 0) "Còn $daysLeft ngày tới giờ chơi" else "Còn $hoursLeft giờ tới giờ chơi"
-            binding.textRefundExplanation.text = if (quote.isEarlyCancel) {
-                "$timeRemainingStr, hủy từ 4 giờ trở lên được hoàn 100% tiền cọc vào ví giả lập. Khung giờ được mở lại cho người khác ngay."
+            binding.textRefundAmount.text = if (quote.refundAmount > 0) {
+                getString(R.string.my_bookings_060_refund_amount, MoneyFormat.vnd(quote.refundAmount))
             } else {
-                "Hủy trong vòng 4 tiếng áp dụng phạt 30% phí hủy trễ theo quy định và hoàn 70% vào ví giả lập."
+                getString(R.string.my_bookings_060_refund_none)
             }
+            val hoursLeft = quote.minutesUntilStart / 60
+            val timeLeft = when {
+                !quote.isEarlyCancel -> null
+                hoursLeft >= 24 -> getString(R.string.my_bookings_060_days_left, hoursLeft / 24)
+                else -> getString(R.string.my_bookings_060_hours_left, hoursLeft)
+            }
+            binding.textRefundExplanation.text = listOfNotNull(timeLeft, quote.policyExplanation).joinToString(" ")
         } else {
             binding.textRefundAmount.text = "Đang ước tính..."
             binding.textRefundExplanation.text = "Số tiền hoàn thực tế do máy chủ quyết định theo mốc giờ thực tế nhận yêu cầu."

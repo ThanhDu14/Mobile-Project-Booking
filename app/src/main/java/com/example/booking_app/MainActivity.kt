@@ -1,8 +1,10 @@
 package com.example.booking_app
 
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
+import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -23,6 +25,8 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavDeepLinkRequest
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.navOptions
+import com.example.booking_app.core.assistant.AssistantDockAnchor
+import com.example.booking_app.core.assistant.AssistantDockPlacement
 import com.example.booking_app.core.assistant.AssistantHost
 import com.example.booking_app.core.assistant.AssistantVisibilityPolicy
 import com.example.booking_app.core.chat.UnreadChatsReader
@@ -164,6 +168,26 @@ class MainActivity : AppCompatActivity() {
         }
         navController.addOnDestinationChangedListener(assistantDestinationListener)
         updateAssistantDock()
+        // Chạy sau mỗi lần layout nên theo kịp khi đổi màn, thanh dưới đổi chiều cao hoặc nút mở rộng.
+        binding.root.viewTreeObserver.addOnGlobalLayoutListener(::liftAssistantDock)
+    }
+
+    /** Đặt nút DuBai phía trên thanh hành động của màn đang mở (spec 023: không che nút đặt/thanh toán). */
+    private fun liftAssistantDock() {
+        val dock = binding.assistantDock
+        if (!dock.isVisible) return
+        val host = dock.parent as ViewGroup
+        val screen = supportFragmentManager.findFragmentById(R.id.nav_host_fragment)
+            ?.childFragmentManager?.primaryNavigationFragment
+        val bar = (screen as? AssistantDockAnchor)?.assistantDockAnchor
+            ?.takeIf { view -> view.isShown && view.height > 0 && generateSequence(view.parent) { it.parent }.any { it === host } }
+        val lift = if (bar == null) 0 else {
+            // Tọa độ layout, không gồm dịch chuyển/thu phóng của hiệu ứng chuyển màn.
+            val rect = Rect(0, 0, bar.width, bar.height)
+            host.offsetDescendantRectToMyCoords(bar, rect)
+            AssistantDockPlacement.lift(host.height, dock.left, dock.top, dock.right, rect.left, rect.top, rect.right)
+        }
+        dock.translationY = -lift.toFloat()
     }
 
     private fun applyChatBadge() {

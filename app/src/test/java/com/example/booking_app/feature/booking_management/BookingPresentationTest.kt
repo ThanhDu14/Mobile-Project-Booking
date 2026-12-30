@@ -80,6 +80,25 @@ class BookingPresentationTest {
     }
 
     @Test
+    fun cardShowsMoneyActuallyPaidNotTheDepositDue() {
+        fun finance(method: RefundPolicy.PaymentMethod, deposit: Long, paid: Long, status: PaymentStatus) =
+            BookingFinance(240_000, 0, 240_000, deposit, paid, 240_000 - paid, method, status)
+
+        // Server ghi depositAmount = số phải trả ngay khi tạo mã chuyển khoản
+        assertEquals("Chưa thanh toán", BookingPresentation.paymentSummary(
+            finance(RefundPolicy.PaymentMethod.TRANSFER_DEPOSIT, 72_000, 0, PaymentStatus.AWAITING_TRANSFER)))
+        assertEquals("Đã đặt cọc 30% (chuyển khoản) 72.000 đ • Còn 168.000 đ", BookingPresentation.paymentSummary(
+            finance(RefundPolicy.PaymentMethod.TRANSFER_DEPOSIT, 72_000, 72_000, PaymentStatus.DEPOSITED)))
+        assertEquals("Đã thanh toán (chuyển khoản) 240.000 đ", BookingPresentation.paymentSummary(
+            finance(RefundPolicy.PaymentMethod.TRANSFER_FULL, 0, 240_000, PaymentStatus.PAID)))
+        // Chủ sân thu nốt lúc check-in
+        assertEquals("Đã thanh toán 240.000 đ", BookingPresentation.paymentSummary(
+            finance(RefundPolicy.PaymentMethod.TRANSFER_DEPOSIT, 72_000, 240_000, PaymentStatus.PAID)))
+        assertEquals("Đã thanh toán 240.000 đ", BookingPresentation.paymentSummary(
+            finance(RefundPolicy.PaymentMethod.AT_VENUE, 0, 240_000, PaymentStatus.PAID)))
+    }
+
+    @Test
     fun cancellationPolicyMatchesThePaymentMethod() {
         val atVenue = BookingPresentation.cancellationPolicy(booking(RefundPolicy.Status.CONFIRMED), time)
         assertFalse("đơn trả tại sân không có tiền cọc", atVenue.contains("cọc"))

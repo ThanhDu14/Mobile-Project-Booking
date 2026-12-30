@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
@@ -19,6 +20,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.booking_app.R
+import com.example.booking_app.core.assistant.AssistantDockAnchor
 import com.example.booking_app.core.model.VenueSummary
 import com.example.booking_app.databinding.FragmentBookingSlotGridBinding
 import com.example.booking_app.databinding.ItemCourtColumnHeaderBinding
@@ -38,10 +40,12 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 @AndroidEntryPoint
-class BookingSlotGridFragment : Fragment() {
+class BookingSlotGridFragment : Fragment(), AssistantDockAnchor {
 
     private var _binding: FragmentBookingSlotGridBinding? = null
     private val binding get() = _binding!!
+
+    override val assistantDockAnchor: View? get() = _binding?.bottomSummary?.root
 
     private val viewModel: BookingSlotGridViewModel by viewModels()
 
@@ -199,25 +203,15 @@ class BookingSlotGridFragment : Fragment() {
         }
 
         // Q13: Nút điều hướng sang Feature 041 "Đặt cố định theo tuần"
+        binding.btnRecurringBooking.isEnabled = viewModel.venueId.isNotEmpty()
         binding.btnRecurringBooking.setOnClickListener {
-            try {
-                // Kiểm tra xem destination hoặc action của 041 có tồn tại trong nav graph không
-                val recurringActionId = resources.getIdentifier("action_bookingSlotGrid_to_recurringBooking", "id", requireContext().packageName)
-                if (recurringActionId != 0) {
-                    findNavController().navigate(recurringActionId)
-                } else {
-                    Snackbar.make(
-                        binding.root,
-                        "Chức năng Đặt cố định theo tuần (Feature 041 - đang phát triển)",
-                        Snackbar.LENGTH_LONG
-                    ).show()
-                }
-            } catch (e: Exception) {
-                Snackbar.make(
-                    binding.root,
-                    "Chức năng Đặt cố định theo tuần (Feature 041 - đang phát triển)",
-                    Snackbar.LENGTH_LONG
-                ).show()
+            val nav = findNavController()
+            // Bấm đúp: lần thứ hai đã rời lưới, action không còn hợp lệ.
+            if (nav.currentDestination?.id == R.id.bookingSlotGridFragment) {
+                nav.navigate(
+                    R.id.action_bookingSlotGrid_to_recurringBooking,
+                    bundleOf("venueId" to viewModel.venueId),
+                )
             }
         }
     }

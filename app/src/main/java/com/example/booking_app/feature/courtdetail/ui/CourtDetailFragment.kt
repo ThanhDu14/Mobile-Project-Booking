@@ -25,6 +25,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.viewpager2.widget.ViewPager2
 import com.example.booking_app.R
+import com.example.booking_app.core.assistant.AssistantDockAnchor
 import com.example.booking_app.core.catalog.Amenity
 import com.example.booking_app.core.network.AppError
 import com.example.booking_app.core.session.AuthNavigator
@@ -48,7 +49,7 @@ import javax.inject.Inject
  * [CourtDetailViewModel].
  */
 @AndroidEntryPoint
-class CourtDetailFragment : Fragment() {
+class CourtDetailFragment : Fragment(), AssistantDockAnchor {
 
     @Inject lateinit var authNavigator: AuthNavigator
 
@@ -56,6 +57,8 @@ class CourtDetailFragment : Fragment() {
 
     private var _binding: FragmentCourtDetailBinding? = null
     private val binding get() = _binding!!
+
+    override val assistantDockAnchor: View? get() = _binding?.bottomBar
 
     private lateinit var galleryAdapter: PhotoGalleryAdapter
     private val priceAdapter = PriceTableAdapter()
