@@ -18,6 +18,7 @@ class AssistantBookingPeriodTest {
     private val monday = Instant.parse("2026-12-13T17:00:00Z").toEpochMilli()
     private val clock = mockk<AppClock> { every { now() } returns monday }
     private fun reader() = DomainAssistantReader(mockk(), repo, mockk(), session, clock, mockk(), mockk())
+    private fun page(rows: List<BookingDetail>, next: String?) = BookingRangePage(rows.map(::BookingRangeRow), next)
     private fun order(id: String, offset: Long, account: String = "player") = BookingDetail(
         id, account, "venue", VenueSnapshot("Sân $id", "", null), emptyList(),
         monday + offset, monday + offset + 3600000, RefundPolicy.Status.CONFIRMED,
@@ -25,11 +26,10 @@ class AssistantBookingPeriodTest {
         createdAtMillis = monday, updatedAtMillis = monday
     )
     @Test fun vietnamWeekAndSecondPageExcludeOtherAccountsAndDuplicates() = runTest {
-        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(emptyList(), null)
         val first = order("monday", 0)
-        coEvery { repo.getPage(BookingTab.UPCOMING, null, 10) } returns BookingPage(
+        coEvery { repo.getRangePage(any(), null) } returns page(
             listOf(first, order("previous", -1), order("foreign", 1000, "other")), "p2")
-        coEvery { repo.getPage(BookingTab.UPCOMING, "p2", 10) } returns BookingPage(
+        coEvery { repo.getRangePage(any(), "p2") } returns page(
             listOf(first, order("sunday", 604799999), order("next", 604800000)), null)
         val result = reader().myBookings("THIS_WEEK")
         assertEquals(setOf("monday", "sunday"), result.cards.map { it.action?.bookingId }.toSet())
@@ -38,7 +38,7 @@ class AssistantBookingPeriodTest {
         assertFalse(result.text.contains("foreign"))
     }
     @Test fun upcomingShowsNearestFirstAndKeepsLinkToTheRest() = runTest {
-        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
+        coEvery { repo.getRangePage(any(), null) } returns page(
             listOf(order("late", 20000), order("first", 0), order("past", -2),
                 order("third", 4000), order("second", 2000)), null)
         val result = reader().myBookings("UPCOMING")
@@ -46,24 +46,23 @@ class AssistantBookingPeriodTest {
         assertTrue(result.actions.any { it.kind.name == "OPEN_MY_BOOKINGS" })
     }
     @Test fun cursorLoopIsBoundedAndReportedAsPartial() = runTest {
-        coEvery { repo.getPage(any(), any(), 10) } returns BookingPage(listOf(order("visible", 200)), "repeat")
+        coEvery { repo.getRangePage(any(), any()) } returns page(listOf(order("visible", 200)), "repeat")
         val result = reader().myBookings("TODAY")
         assertFalse(result.complete)
         assertEquals(1, result.cards.size)
-        coVerify(atMost = 2) { repo.getPage(BookingTab.UPCOMING, any(), 10) }
+        coVerify(atMost = 2) { repo.getRangePage(any(), any()) }
     }
     @Test fun changingSessionDuringReadNeverReturnsCards() = runTest {
-        coEvery { repo.getPage(any(), null, 10) } answers {
+        coEvery { repo.getRangePage(any(), null) } answers {
             uid = "other"
-            BookingPage(listOf(order("private", 0)), null)
+            page(listOf(order("private", 0)), null)
         }
         assertTrue(runCatching { reader().myBookings("TODAY") }.isFailure)
     }
 
     @Test fun dayPartsUseVietnamStartTimesAndExcludeCancelledSessions() = runTest {
-        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(emptyList(), null)
         val hour = 3600000L
-        coEvery { repo.getPage(BookingTab.UPCOMING, null, 10) } returns BookingPage(
+        coEvery { repo.getRangePage(any(), null) } returns page(
             listOf(order("am", 12*hour-1), order("pm", 12*hour), order("night", 18*hour),
                 order("tomorrow", 24*hour), order("cancelled", 19*hour).copy(status = RefundPolicy.Status.CANCELLED)), null)
         for ((period, id) in mapOf("TODAY_MORNING" to "am", "TODAY_AFTERNOON" to "pm",
@@ -73,7 +72,7 @@ class AssistantBookingPeriodTest {
     }
 
     @Test fun exactDateUsesVietnamMidnight() = runTest {
-        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
+        coEvery { repo.getRangePage(any(), null) } returns page(
             listOf(order("before", 86399999), order("day", 86400000), order("after", 172800000)), null)
         val result = reader().myBookings("2026-12-15")
         assertEquals("day", result.cards.single().action?.bookingId)
@@ -81,14 +80,14 @@ class AssistantBookingPeriodTest {
     }
 
     @Test fun recentUsesCreationTimeAndReturnsOnlyOneOrder() = runTest {
-        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(
+        coEvery { repo.getRangePage(any(), null) } returns page(
             listOf(order("far", 99999), order("recent", 10000).copy(createdAtMillis = monday + 1)), null)
         assertEquals("recent", reader().myBookings("RECENT").cards.single().action?.bookingId)
     }
 
     @Test fun statusAndWeekBoundariesAreIndependentOfTab() = runTest {
         val day = 86400000L
-        coEvery { repo.getPage(any(), null, 10) } returns BookingPage(listOf(
+        coEvery { repo.getRangePage(any(), null) } returns page(listOf(
             order("fri", 5*day-1), order("sat", 5*day).copy(status = RefundPolicy.Status.PENDING),
             order("sun", 7*day-1), order("next", 7*day),
             order("later", 14*day).copy(status = RefundPolicy.Status.CANCELLED)), null)

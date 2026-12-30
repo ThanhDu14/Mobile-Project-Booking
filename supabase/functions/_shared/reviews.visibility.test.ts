@@ -1,11 +1,15 @@
 // T072 (spec 070, dùng cho spec 120): `applyReviewVisibility` ẩn/hiện đánh giá và cộng/trừ tổng điểm cơ sở
 // trong transaction của người gọi. Cần Firebase Emulator (xem review/create.test.ts).
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assertEquals } from "./asserts.ts";
 import { commit, createWrite, get, runTransaction } from "./firestore.ts";
 import { applyReviewVisibility } from "./reviews.ts";
 import { clearEmulators } from "./testing.ts";
 
-const review = (ratings: Record<string, number>, overall: number, status = "VISIBLE") => ({
+const review = (
+  ratings: Record<string, number>,
+  overall: number,
+  status = "VISIBLE",
+) => ({
   venueId: "venueA",
   userId: "player1",
   ratings,
@@ -23,8 +27,14 @@ async function seed() {
       ratingCount: 2,
       ratingAvg: 2.5,
     }),
-    createWrite("reviews/r1", review({ court: 5, cleanliness: 4, service: 3 }, 4.0)),
-    createWrite("reviews/r2", review({ court: 1, cleanliness: 1, service: 1 }, 1.0)),
+    createWrite(
+      "reviews/r1",
+      review({ court: 5, cleanliness: 4, service: 3 }, 4.0),
+    ),
+    createWrite(
+      "reviews/r2",
+      review({ court: 1, cleanliness: 1, service: 1 }, 1.0),
+    ),
   ]);
 }
 
@@ -39,7 +49,12 @@ Deno.test("ẩn đánh giá VISIBLE: status = HIDDEN, ratingCount −1, ratingSu
   assertEquals(await setVisible("r1", false), 2);
   assertEquals((await get("reviews/r1"))?.status, "HIDDEN");
   const venue = await get("venues/venueA");
-  assertEquals(venue?.ratingSums, { court: 1, cleanliness: 1, service: 1, overall10: 10 });
+  assertEquals(venue?.ratingSums, {
+    court: 1,
+    cleanliness: 1,
+    service: 1,
+    overall10: 10,
+  });
   assertEquals([venue?.ratingCount, venue?.ratingAvg], [1, 1]);
 });
 
@@ -49,7 +64,12 @@ Deno.test("hiện lại đánh giá HIDDEN: ratingCount +1, ratingSums + điểm
   assertEquals(await setVisible("r1", true), 2);
   assertEquals((await get("reviews/r1"))?.status, "VISIBLE");
   const venue = await get("venues/venueA");
-  assertEquals(venue?.ratingSums, { court: 6, cleanliness: 5, service: 4, overall10: 50 });
+  assertEquals(venue?.ratingSums, {
+    court: 6,
+    cleanliness: 5,
+    service: 4,
+    overall10: 50,
+  });
   assertEquals([venue?.ratingCount, venue?.ratingAvg], [2, 2.5]);
 });
 
@@ -66,5 +86,10 @@ Deno.test("ẩn đánh giá cuối cùng → ratingCount 0, ratingAvg 0", async 
   await setVisible("r2", false);
   const venue = await get("venues/venueA");
   assertEquals([venue?.ratingCount, venue?.ratingAvg], [0, 0]);
-  assertEquals(venue?.ratingSums, { court: 0, cleanliness: 0, service: 0, overall10: 0 });
+  assertEquals(venue?.ratingSums, {
+    court: 0,
+    cleanliness: 0,
+    service: 0,
+    overall10: 0,
+  });
 });

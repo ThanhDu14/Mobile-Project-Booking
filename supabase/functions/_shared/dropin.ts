@@ -5,20 +5,44 @@
 // Các hàm `...InTx` chạy BÊN TRONG transaction của người gọi: chỉ đọc bằng `tx.get` và gom ghi bằng `tx.write`,
 // không tự commit. Mọi thao tác đọc nằm trước mọi thao tác ghi (transaction của `_shared/firestore.ts` không cho
 // đọc sau khi đã ghi).
-import { type QueryDocument, type QueryFilter, type QueryOptions, updateWrite, type Write } from "./firestore.ts";
-import { promoteFromWaitlist, type PromoteResult, type WaitlistTx } from "./waitlist.ts";
+import {
+  type QueryDocument,
+  type QueryFilter,
+  type QueryOptions,
+  updateWrite,
+  type Write,
+} from "./firestore.ts";
+import {
+  promoteFromWaitlist,
+  type PromoteResult,
+  type WaitlistTx,
+} from "./waitlist.ts";
 
 // ---------- Kiểu dữ liệu (data-model.md mục 1, 2) ----------
 
 export type TimeSlot = "MORNING" | "NOON" | "AFTERNOON" | "EVENING";
 export type SessionStatus = "OPEN" | "FULL" | "CANCELLED" | "COMPLETED";
-export type RegistrationStatus = "REGISTERED" | "WAITLISTED" | "CANCELLED" | "CHECKED_IN";
+export type RegistrationStatus =
+  | "REGISTERED"
+  | "WAITLISTED"
+  | "CANCELLED"
+  | "CHECKED_IN";
 export type PaymentMethod = "MOCK_PAY" | "AT_VENUE";
 export type PaymentStatus = "PAID" | "UNPAID" | "REFUNDED";
 export type CancelledBy = "USER" | "OWNER" | "SYSTEM";
-export type RefundReason = "EARLY" | "LATE" | "SESSION_CHANGED" | "AT_VENUE" | "PROMOTED_GRACE" | "WAITLIST_LEAVE";
+export type RefundReason =
+  | "EARLY"
+  | "LATE"
+  | "SESSION_CHANGED"
+  | "AT_VENUE"
+  | "PROMOTED_GRACE"
+  | "WAITLIST_LEAVE";
 /** Vì sao lượt chờ kết thúc mà không được nhận (spec 081 research R6). */
-export type WaitlistEndReason = "LEFT" | "AUTO_LEFT_OVERLAP" | "CLOSED" | "SESSION_CANCELLED";
+export type WaitlistEndReason =
+  | "LEFT"
+  | "AUTO_LEFT_OVERLAP"
+  | "CLOSED"
+  | "SESSION_CANCELLED";
 
 /**
  * Document đọc từ Firestore là `Record<string, unknown>`; các kiểu dưới đây có index signature để nhận thẳng
@@ -109,17 +133,27 @@ export interface DropInTx {
    * Truy vấn trong transaction. Có thì `afterSpotsReleased` đẩy người chờ lên (spec 081); không có (transaction
    * của người gọi không hỗ trợ) thì bỏ qua việc đẩy.
    */
-  query?(collectionId: string, filters: QueryFilter[], opts?: QueryOptions): Promise<QueryDocument[]>;
+  query?(
+    collectionId: string,
+    filters: QueryFilter[],
+    opts?: QueryOptions,
+  ): Promise<QueryDocument[]>;
 }
 
 export const sessionPath = (sessionId: string) => `dropInSessions/${sessionId}`;
-export const registrationPath = (sessionId: string, uid: string) => `dropInSessions/${sessionId}/registrations/${uid}`;
+export const registrationPath = (sessionId: string, uid: string) =>
+  `dropInSessions/${sessionId}/registrations/${uid}`;
 
 /** Đăng ký đang giữ chỗ (được tính vào `registeredCount`). */
 export const ACTIVE_STATUSES: readonly string[] = ["REGISTERED", "CHECKED_IN"];
 
-const asDate = (v: unknown): Date | null => (v instanceof Date && !Number.isNaN(v.getTime()) ? v : null);
-const asNumber = (v: unknown, fallback = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const asDate = (
+  v: unknown,
+): Date | null => (v instanceof Date && !Number.isNaN(v.getTime()) ? v : null);
+const asNumber = (
+  v: unknown,
+  fallback = 0,
+): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 // ---------- Trường suy ra của buổi (FR-003; D gọi khi tạo/sửa buổi) ----------
 
@@ -131,7 +165,9 @@ const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
  * Giờ ngoài 05:00–23:00 (không nên có) được xếp vào khung gần nhất: trước 05:00 → MORNING, từ 23:00 → EVENING.
  * `date` là `yyyyMMdd` theo giờ Việt Nam.
  */
-export function deriveSessionFields(input: { startAt: Date; venue: VenueDoc; districtName: string }): {
+export function deriveSessionFields(
+  input: { startAt: Date; venue: VenueDoc; districtName: string },
+): {
   timeSlot: TimeSlot;
   date: string;
   venueSnapshot: VenueSnapshot;
@@ -145,15 +181,17 @@ export function deriveSessionFields(input: { startAt: Date; venue: VenueDoc; dis
     : minutes < 18 * 60
     ? "AFTERNOON"
     : "EVENING";
-  const date = `${local.getUTCFullYear()}${String(local.getUTCMonth() + 1).padStart(2, "0")}${
-    String(local.getUTCDate()).padStart(2, "0")
-  }`;
+  const date = `${local.getUTCFullYear()}${
+    String(local.getUTCMonth() + 1).padStart(2, "0")
+  }${String(local.getUTCDate()).padStart(2, "0")}`;
   return {
     timeSlot,
     date,
     venueSnapshot: {
       name: typeof input.venue.name === "string" ? input.venue.name : "",
-      address: typeof input.venue.address === "string" ? input.venue.address : "",
+      address: typeof input.venue.address === "string"
+        ? input.venue.address
+        : "",
       districtName: input.districtName,
     },
   };
@@ -183,20 +221,28 @@ export function computeRefund(
   session: SessionDoc,
   serverNow: Date,
 ): { refundAmount: number; reason: RefundReason } {
-  if (reg.paymentStatus !== "PAID") return { refundAmount: 0, reason: "AT_VENUE" };
+  if (reg.paymentStatus !== "PAID") {
+    return { refundAmount: 0, reason: "AT_VENUE" };
+  }
   const amount = registrationAmount(reg);
-  if (reg.sessionChanged === true) return { refundAmount: amount, reason: "SESSION_CHANGED" };
+  if (reg.sessionChanged === true) {
+    return { refundAmount: amount, reason: "SESSION_CHANGED" };
+  }
   const startAt = asDate(session.startAt) ?? asDate(reg.sessionStartAt);
   // Spec 081 FR-011: được đẩy lên từ hàng chờ sát giờ (dưới 240 phút) thì hủy trong 30 phút đầu vẫn hoàn 100%.
   const promotedAt = asDate(reg.promotedAt);
   if (
     promotedAt && startAt &&
     startAt.getTime() - promotedAt.getTime() < FREE_CANCEL_MINUTES * 60_000 &&
-    serverNow.getTime() - promotedAt.getTime() <= PROMOTED_GRACE_MINUTES * 60_000
+    serverNow.getTime() - promotedAt.getTime() <=
+      PROMOTED_GRACE_MINUTES * 60_000
   ) {
     return { refundAmount: amount, reason: "PROMOTED_GRACE" };
   }
-  if (startAt && startAt.getTime() - serverNow.getTime() >= FREE_CANCEL_MINUTES * 60_000) {
+  if (
+    startAt &&
+    startAt.getTime() - serverNow.getTime() >= FREE_CANCEL_MINUTES * 60_000
+  ) {
     return { refundAmount: amount, reason: "EARLY" };
   }
   return { refundAmount: 0, reason: "LATE" };
@@ -245,7 +291,9 @@ export async function cancelRegistrationInTx(
   const now = opts.now ?? new Date();
   const regPath = registrationPath(sessionId, uid);
   const reg = await tx.get(regPath) as RegistrationDoc | null;
-  if (!reg || !ACTIVE_STATUSES.includes(String(reg.status))) return { refundAmount: 0 };
+  if (!reg || !ACTIVE_STATUSES.includes(String(reg.status))) {
+    return { refundAmount: 0 };
+  }
   const sessionDoc = await tx.get(sessionPath(sessionId)) as SessionDoc | null;
   const session: SessionDoc = sessionDoc ?? {};
 
@@ -262,7 +310,9 @@ export async function cancelRegistrationInTx(
     registeredCount: Math.max(0, asNumber(session.registeredCount) - partySize),
     status: session.status === "FULL" ? "OPEN" : session.status,
   };
-  const promotion = liveSession ? await afterSpotsReleased(tx, released, now) : undefined;
+  const promotion = liveSession
+    ? await afterSpotsReleased(tx, released, now)
+    : undefined;
 
   tx.write(updateWrite(regPath, {
     status: "CANCELLED",
@@ -286,7 +336,12 @@ export async function cancelRegistrationInTx(
       updatedAt: now,
     }));
   }
-  return { refundAmount, reason: quote.reason, session: released, promoted: promotion?.promoted ?? [] };
+  return {
+    refundAmount,
+    reason: quote.reason,
+    session: released,
+    promoted: promotion?.promoted ?? [],
+  };
 }
 
 /**
@@ -294,7 +349,11 @@ export async function cancelRegistrationInTx(
  * Sửa `session.registeredCount`/`session.status`/`session.waitlist*` tại chỗ, ghi đăng ký được đẩy lên bằng
  * `tx.write`; người gọi ghi buổi theo `sessionPatch` trả về. Transaction không có `query` thì không đẩy ai.
  */
-export async function afterSpotsReleased(tx: DropInTx, session: SessionDoc, serverNow: Date): Promise<PromoteResult> {
+export async function afterSpotsReleased(
+  tx: DropInTx,
+  session: SessionDoc,
+  serverNow: Date,
+): Promise<PromoteResult> {
   if (!tx.query) return { promoted: [], sessionPatch: {} };
   return await promoteFromWaitlist(tx as WaitlistTx, session, serverNow);
 }

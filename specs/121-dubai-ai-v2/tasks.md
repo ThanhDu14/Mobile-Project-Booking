@@ -153,3 +153,7 @@ SC-005 đã đạt 80/80, 30/30, 40/40 và 10/10 bắt buộc qua Gemini theo l�
 
 - **Đã xong phần rà soát trước phát hành.** [SC-004 đạt 50/50](evidence/v23/a54/README.md) với 20/20 câu qua Gemini thật trong đợt 2. Đã rà 150 câu, các mốc SC-001–007, điều kiện dừng và phục hồi, ghi trạng thái review và merge vào [biên bản](validation.md#t052-a54-v23).
 - **Chờ bằng chứng.** SC-007 thuộc T051 cần số liệu 5 người mới. T051 còn TalkBack, 4G và số bước. T052 còn đối chiếu sau khi có review, merge và phát hành được phép. Chưa xác nhận phục hồi production. Giữ 50/52 mục.
+
+### T052 sau khi phát hành v50 ngày 25/12/2026
+
+[PR #96](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/96) đã được duyệt và merge vào `main`. [Hậu kiểm v50](validation.md#t052-v50) xác minh mã tải lại và 195/195 ca trên Emulator. Production có một lượt 023 đọc hạn mức, chưa có lượt sinh hoặc lượt 022 để đối chiếu. **T052 giữ mở**, 50/52 mục đã tích. T051 còn SC-007, TalkBack, 4G và số bước.

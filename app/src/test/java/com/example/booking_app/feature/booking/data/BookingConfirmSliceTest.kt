@@ -1,20 +1,12 @@
 package com.example.booking_app.feature.booking.data
 
 import com.example.booking_app.feature.booking.data.mapper.BookingDocumentBuilder
-import com.example.booking_app.feature.booking.domain.model.ConfirmBookingResult
-import com.example.booking_app.feature.booking.domain.repository.BookingRepository
-import com.example.booking_app.feature.booking.domain.usecase.ConfirmHoldToBookingUseCase
 import com.example.booking_app.core.navigation.HoldToPaymentArgs
 import com.example.booking_app.feature.booking_management.data.BookingManagementMapper
 import com.example.booking_app.feature.booking_management.domain.PaymentStatus
 import com.example.booking_app.feature.booking_management.domain.RefundPolicy
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.mockk
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -152,30 +144,5 @@ class BookingConfirmSliceTest {
         assertEquals(0L, booking.finance.remainingAmount)
         assertEquals(RefundPolicy.PaymentMethod.TRANSFER_FULL, booking.finance.paymentMethod)
         assertEquals(PaymentStatus.PAID, booking.finance.paymentStatus)
-    }
-
-    @Test
-    fun `confirmHoldToBookingUseCase delegates to repository and handles expired hold`() = runTest {
-        val repository: BookingRepository = mockk()
-        val useCase = ConfirmHoldToBookingUseCase(repository)
-        val args = sampleGiaHanArgs()
-
-        // 1. Expired hold returns ConfirmBookingResult.Expired
-        coEvery { repository.confirmHoldToBooking(args, "AT_VENUE", "player-du-01") } returns ConfirmBookingResult.Expired
-
-        val expiredResult = useCase(args, "AT_VENUE", "player-du-01")
-        assertTrue(expiredResult is ConfirmBookingResult.Expired)
-
-        // 2. Idempotent confirm: second call succeeds with same bookingId
-        coEvery { repository.confirmHoldToBooking(args, "AT_VENUE", "player-du-01") } returns ConfirmBookingResult.Success(args.bookingId)
-
-        val successResult1 = useCase(args, "AT_VENUE", "player-du-01")
-        val successResult2 = useCase(args, "AT_VENUE", "player-du-01")
-        assertTrue(successResult1 is ConfirmBookingResult.Success)
-        assertTrue(successResult2 is ConfirmBookingResult.Success)
-        assertEquals(args.bookingId, (successResult1 as ConfirmBookingResult.Success).bookingId)
-        assertEquals(args.bookingId, (successResult2 as ConfirmBookingResult.Success).bookingId)
-
-        coVerify(exactly = 3) { repository.confirmHoldToBooking(args, "AT_VENUE", "player-du-01") }
     }
 }

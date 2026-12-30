@@ -30,6 +30,47 @@ afterAll(async () => {
 });
 
 describe('T042: Recurring Hold Transaction End-to-End on Firestore Emulator', () => {
+  for (const holder of [null, 'player1', 'player2']) {
+    const conflict = holder !== null;
+    it(`12 weeks, 24 slots, ${holder ?? 'free'} · ${conflict ? 'active hold in week 6 rolls back all writes' : 'atomic success'}`, async () => {
+      const fs = player();
+      const holdExpiresAt = Timestamp.fromMillis(Date.now() + 240_000);
+      const group = doc(fs, 'recurringGroups/chain');
+      const dates = Array.from({ length: 12 }, (_, i) =>
+        new Date(Date.UTC(2030, 0, 4 + 7 * i)).toISOString().slice(0, 10).replaceAll('-', ''));
+      const rows = dates.map(date => ({
+        date, booking: doc(fs, `bookings/chain-${date}-1800`),
+        slots: ['1800', '1830'].map(time => doc(fs, `slots/court_01_${date}_${time}`)),
+      }));
+      const hold = { status: 'HELD', holdBy: 'player1', holdExpiresAt, bookingId: group.id };
+      const busy = rows[5].slots[1];
+      if (holder) await setDoc(doc(otherPlayer(holder), busy.path), { ...hold, holdBy: holder, bookingId: 'another-group' });
+
+      const create = runTransaction(fs, async tx => {
+        tx.set(group, { userId: 'player1', venueId: 'demo-venue-01', status: 'HOLD', totalSessions: 12, holdExpiresAt });
+        for (const row of rows) {
+          tx.set(row.booking, {
+            userId: 'player1', venueId: 'demo-venue-01', status: 'HOLD', recurringGroupId: group.id,
+            date: row.date, slotIds: row.slots.map(slot => slot.id), price: 120_000, depositAmount: 36_000,
+          });
+          for (const slot of row.slots) tx.set(slot, hold);
+        }
+      });
+      if (conflict) await assertFails(create);
+      else await assertSucceeds(create);
+      expect((await getDoc(group)).exists()).toBe(!conflict);
+      for (const row of rows) {
+        expect((await getDoc(row.booking)).exists()).toBe(!conflict);
+        for (const slot of row.slots) {
+          const expected = conflict ? (slot.id === busy.id ? 'another-group' : undefined) : group.id;
+          const data = (await getDoc(slot)).data();
+          expect(data?.bookingId).toBe(expected);
+          if (holder && slot.id === busy.id) expect(data?.holdBy).toBe(holder);
+        }
+      }
+    });
+  }
+
   it('player executes 041 hold transaction: recurringGroup + bookings + slots succeed in 1 transaction', async () => {
     const fs = player('player1');
     const holdExpiresAt = Timestamp.fromMillis(Date.now() + 4 * 60 * 1000);

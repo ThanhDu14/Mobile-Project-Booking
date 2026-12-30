@@ -71,7 +71,7 @@ class AssistantFallbackParityTest {
     private fun bookings(): BookingManagementRepository {
         val orders = data.getValue("orders").jsonArray.map { element ->
             val row = element.jsonObject
-            val time = clock.now() + 3_600_000L * (3 - row.field("page").toInt())
+            val time = clock.now() - 3_600_000L * row.field("page").toInt()
             BookingDetail(row.field("id"), row.field("owner"), "a", VenueSnapshot("A", "", null), emptyList(),
                 time, time + 3_600_000L, RefundPolicy.Status.valueOf(row.field("status")),
                 BookingFinance(100000, 0, 100000, 0, 0, 100000, RefundPolicy.PaymentMethod.AT_VENUE, PaymentStatus.UNPAID),
@@ -87,6 +87,7 @@ class AssistantFallbackParityTest {
                 }
             }, null)
         }
+        coEvery { repo.getRangePage(any(), null) } returns BookingRangePage(orders.map(::BookingRangeRow), null)
         return repo
     }
 

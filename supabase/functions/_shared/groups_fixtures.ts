@@ -1,6 +1,6 @@
 // Dữ liệu và công cụ dùng chung cho test Deno của spec 090 (chỉ dùng trong test, cần Firebase Emulator trừ
 // FakeStorage và các bộ ghi lại). Không dùng trong function.
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assertEquals } from "./asserts.ts";
 import { requireUser } from "./auth.ts";
 import * as firestore from "./firestore.ts";
 import { commit, createWrite, type Write } from "./firestore.ts";
@@ -42,7 +42,9 @@ export async function ensureUsers(uids: string[]): Promise<void> {
 }
 
 async function commitChunks(writes: Write[], size = 400): Promise<void> {
-  for (let i = 0; i < writes.length; i += size) await commit(writes.slice(i, i + size));
+  for (let i = 0; i < writes.length; i += size) {
+    await commit(writes.slice(i, i + size));
+  }
 }
 
 const snapshotOf = async (uid: string) => {
@@ -83,7 +85,13 @@ export async function seedGroup(opts: SeedGroupOptions): Promise<string> {
   const members = opts.members ?? [];
   const pending = opts.pending ?? [];
   const removed = opts.removed ?? [];
-  await ensureUsers([opts.owner, ...admins, ...members, ...pending, ...removed]);
+  await ensureUsers([
+    opts.owner,
+    ...admins,
+    ...members,
+    ...pending,
+    ...removed,
+  ]);
 
   const roster: [string, "OWNER" | "ADMIN" | "MEMBER"][] = [
     [opts.owner, "OWNER"],
@@ -127,7 +135,13 @@ export async function seedGroup(opts: SeedGroupOptions): Promise<string> {
     }));
   }
   for (const uid of removed) {
-    writes.push(createWrite(removalPath(id, uid), { userId: uid, removedBy: opts.owner, removedAt: SEED_TIME }));
+    writes.push(
+      createWrite(removalPath(id, uid), {
+        userId: uid,
+        removedBy: opts.owner,
+        removedAt: SEED_TIME,
+      }),
+    );
   }
   await commitChunks(writes);
   return id;
@@ -150,7 +164,10 @@ export interface SeedPostOptions {
 }
 
 /** Ghi `groups/{groupId}/posts/{id}` và `attendees`; trả `id`. `hiddenBy` có giá trị thì `status` mặc định `HIDDEN`. */
-export async function seedPost(groupId: string, opts: SeedPostOptions): Promise<string> {
+export async function seedPost(
+  groupId: string,
+  opts: SeedPostOptions,
+): Promise<string> {
   const id = opts.id ?? crypto.randomUUID();
   const type = opts.type ?? "POST";
   const attendees = type === "EVENT" ? opts.attendees ?? [] : [];
@@ -206,19 +223,33 @@ export async function assertGroupInvariant(groupId: string): Promise<void> {
   const parent = groupPath(groupId);
 
   const members = await firestore.query("members", [], { parent });
-  assertEquals(group.memberCount, members.length, "memberCount != số document members");
+  assertEquals(
+    group.memberCount,
+    members.length,
+    "memberCount != số document members",
+  );
   const owners = members.filter((m) => m.data.role === "OWNER");
   assertEquals(owners.length, 1, "phải có đúng một OWNER");
   assertEquals(owners[0].id, group.ownerId, "OWNER không trùng groups.ownerId");
 
   const requests = await firestore.query("joinRequests", [], { parent });
-  assertEquals(group.pendingRequestCount ?? 0, requests.length, "pendingRequestCount != số joinRequests");
+  assertEquals(
+    group.pendingRequestCount ?? 0,
+    requests.length,
+    "pendingRequestCount != số joinRequests",
+  );
 
   const posts = await firestore.query("posts", [], { parent });
   for (const post of posts) {
     if (post.data.type !== "EVENT") continue;
-    const attendees = await firestore.query("attendees", [], { parent: post.path });
-    assertEquals(post.data.attendeeCount, attendees.length, `attendeeCount của bài ${post.id} != số attendees`);
+    const attendees = await firestore.query("attendees", [], {
+      parent: post.path,
+    });
+    assertEquals(
+      post.data.attendeeCount,
+      attendees.length,
+      `attendeeCount của bài ${post.id} != số attendees`,
+    );
   }
 }
 
@@ -235,15 +266,26 @@ export class NotificationRecorder {
     return Promise.resolve();
   };
   async capture(groupId: string): Promise<void> {
-    const fanouts = await firestore.query("notificationFanouts", [{ field: "groupId", op: "EQUAL", value: groupId }]);
+    const fanouts = await firestore.query("notificationFanouts", [{
+      field: "groupId",
+      op: "EQUAL",
+      value: groupId,
+    }]);
     for (const fanout of fanouts) {
       if (this.captured.has(fanout.id)) continue;
-      const content = fanout.data.content as Pick<GroupNotification, "type" | "data">;
+      const content = fanout.data.content as Pick<
+        GroupNotification,
+        "type" | "data"
+      >;
       if (content.type !== "GROUP_ACTIVITY") continue;
       assertEquals(fanout.data.mode, "SNAPSHOT");
-      const pages = await firestore.query("recipients", [], { parent: fanout.path });
+      const pages = await firestore.query("recipients", [], {
+        parent: fanout.path,
+      });
       for (const page of pages) {
-        for (const recipientUid of page.data.uids as string[]) this.sent.push({ ...content, recipientUid });
+        for (const recipientUid of page.data.uids as string[]) {
+          this.sent.push({ ...content, recipientUid });
+        }
       }
       this.captured.add(fanout.id);
     }
@@ -251,7 +293,9 @@ export class NotificationRecorder {
   }
   /** Người nhận của các thông báo có `data.event` đã cho. */
   recipients(event: string): string[] {
-    return this.sent.filter((n) => n.data.event === event).map((n) => n.recipientUid);
+    return this.sent.filter((n) => n.data.event === event).map((n) =>
+      n.recipientUid
+    );
   }
   reset(): void {
     this.sent.length = 0;
@@ -260,14 +304,24 @@ export class NotificationRecorder {
 
 /** Các lần `onMembershipChanged` được gọi (thay `deps.onMembershipChanged`). */
 export class MembershipHookRecorder {
-  readonly calls: { groupId: string; change: MembershipChange; inTransaction: boolean }[] = [];
+  readonly calls: {
+    groupId: string;
+    change: MembershipChange;
+    inTransaction: boolean;
+  }[] = [];
   readonly hook: GroupDeps["onMembershipChanged"] = (tx, groupId, change) => {
-    this.calls.push({ groupId, change, inTransaction: tx !== undefined && tx !== null });
+    this.calls.push({
+      groupId,
+      change,
+      inTransaction: tx !== undefined && tx !== null,
+    });
     return Promise.resolve();
   };
   /** Mọi uid đã được thêm vào nhóm `groupId` qua hook. */
   added(groupId: string): string[] {
-    return this.calls.filter((c) => c.groupId === groupId).flatMap((c) => c.change.added ?? []);
+    return this.calls.filter((c) => c.groupId === groupId).flatMap((c) =>
+      c.change.added ?? []
+    );
   }
   reset(): void {
     this.calls.length = 0;
@@ -298,7 +352,9 @@ export class FakeStorage implements GroupStorage {
   list(bucket: string, prefix: string): Promise<string[]> {
     const start = this.key(bucket, prefix.replace(/\/+$/, "") + "/");
     return Promise.resolve(
-      [...this.objects].filter((k) => k.startsWith(start) && !k.substring(start.length).includes("/"))
+      [...this.objects].filter((k) =>
+        k.startsWith(start) && !k.substring(start.length).includes("/")
+      )
         .map((k) => k.substring(bucket.length + 1)),
     );
   }
@@ -323,9 +379,15 @@ export class FakeStorage implements GroupStorage {
     });
   }
 
-  createSignedUrls(bucket: string, paths: string[], _expiresInSeconds: number): Promise<Record<string, string>> {
+  createSignedUrls(
+    bucket: string,
+    paths: string[],
+    _expiresInSeconds: number,
+  ): Promise<Record<string, string>> {
     return Promise.resolve(Object.fromEntries(
-      paths.filter((p) => this.has(bucket, p)).map((p) => [p, `http://storage.test/${bucket}/${p}?token=dl`]),
+      paths.filter((p) => this.has(bucket, p)).map((
+        p,
+      ) => [p, `http://storage.test/${bucket}/${p}?token=dl`]),
     ));
   }
 

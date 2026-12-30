@@ -88,7 +88,10 @@ export function directTask(
   const query = introduction.test(n)
     ? n.replace(introduction, "").replace(explanation, "").replace(steps, "")
     : n;
-  if (/^(?:chon|goi y|de xuat) (?:giup |cho )?(?:minh |toi |tui )?(?:mot|1) san(?: cau long)? de tham khao$/.test(query)) {
+  if (
+    /^(?:chon|goi y|de xuat) (?:giup |cho )?(?:minh |toi |tui )?(?:mot|1) san(?: cau long)? de tham khao$/
+      .test(query)
+  ) {
     return { intent: "SEARCH", patch: {} };
   }
   if (upcoming.test(query)) {

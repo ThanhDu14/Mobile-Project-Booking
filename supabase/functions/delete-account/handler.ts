@@ -76,8 +76,8 @@ async function confirm(req: Request, body: Record<string, unknown>, deps: Deleti
       if (e instanceof ImpactChangedError) throw impactChanged(e.impact, now, deps);
       // Lần gọi song song đã chốt trước: đi tiếp phần dọn dẹp.
       if (!(e instanceof FirestoreError && e.code === "ALREADY_EXISTS")) {
-        if (e instanceof HelperMissingError) console.error(`[delete-account] thiếu helper ${e.helper}`);
-        else console.error("[delete-account] transaction chốt lỗi", e instanceof Error ? e.name : e);
+        if (e instanceof HelperMissingError) console.error("[delete-account] thiếu helper");
+        else console.error("[delete-account] transaction chốt lỗi");
         throw internal();
       }
     }

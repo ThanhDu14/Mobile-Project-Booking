@@ -83,3 +83,7 @@ Sự kiện một lần đi qua `Channel` (constitution I), Fragment thu bằng 
 | `search_history_past_date` | Ngày đã qua, vui lòng chọn lại |
 | `search_capped` | Có nhiều sân, hãy chọn quận để kết quả đầy đủ hơn |
 | `search_catalog_error` | Không tải được danh mục |
+
+## Tích hợp bản đồ (cho spec 021)
+
+`CourtSearchFragment` có nút nổi để chuyển danh sách và bản đồ. Ở tablet, danh sách một cột bên cạnh bản đồ. Chạm một thẻ để chọn, rồi chạm thẻ tóm tắt để mở chi tiết. `VenueCardFormatter` định dạng giá và điểm cho cả ba kiểu thẻ. Quyền vị trí dùng `LocationPermissionHelper`. Khi mất tile kéo dài, quay về danh sách.

@@ -151,7 +151,7 @@ export async function handleCheckinBooking(
     const collected=booking.paymentStatus === "PAID" ? total : booking.paymentStatus === "DEPOSITED" ? money(booking.depositAmount) : 0;
     if(collected==null || collected>total) throw new HttpError(409,"INVALID_PAYMENT_DATA","Số tiền đặt cọc không hợp lệ");
     const remaining=Math.max(total-collected,0);
-    if(remaining>0 && !["AT_VENUE","DEPOSIT"].includes(String(booking.paymentMethod))) throw new HttpError(409,"BOOKING_UNPAID","Đơn chưa được thanh toán");
+    if(remaining>0 && booking.paymentMethod!=="AT_VENUE" && !(booking.paymentStatus==="DEPOSITED" && ["DEPOSIT","TRANSFER_DEPOSIT"].includes(String(booking.paymentMethod)))) throw new HttpError(409,"BOOKING_UNPAID","Đơn chưa được thanh toán");
     const items=Array.isArray(booking.items)?booking.items:[];
     const courtNames=Array.isArray(booking.courtNames)?booking.courtNames.filter(name=>typeof name === "string"):
       [...new Set(items.map(item=>item?.courtName).filter(name=>typeof name === "string"))];

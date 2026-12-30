@@ -1,5 +1,6 @@
 package com.example.booking_app.feature.booking.data
 
+import com.example.booking_app.core.network.AppError
 import com.example.booking_app.feature.booking.data.datasource.FirestoreRecurringBookingRemoteDataSource
 import com.example.booking_app.feature.booking.data.model.BookingSessionDto
 import com.example.booking_app.feature.booking.data.model.RecurringGroupDto
@@ -32,7 +33,7 @@ import java.util.Date
  *    và slots ghi status = "HELD" với holdExpiresAt trong vòng 5 phút.
  * 2. Rollback All-or-Nothing khi có 1 slot bất kỳ trong chu kỳ bị người khác giữ trước hoặc đã đặt.
  * 3. Xử lý khi cơ sở không chấp nhận đặt cố định (acceptsRecurring = false).
- * 4. Hủy giữ chỗ nhả slots về AVAILABLE và đổi trạng thái group sang CANCELLED.
+ * 4. Chỉ nhả slot thuộc đúng nhóm chưa chuyển sang chờ thanh toán.
  */
 class RecurringHoldTransactionTest {
 
@@ -256,6 +257,75 @@ class RecurringHoldTransactionTest {
         }
     }
 
+    private fun mockHold(paymentStatus: String = "PENDING"): DocumentSnapshot {
+        val ref = mockk<DocumentReference>()
+        val group = mockk<DocumentSnapshot>()
+        every { groupsCollection.document("group-123") } returns ref
+        every { transaction.get(ref) } returns group
+        every { group.exists() } returns true
+        every { group.getString("status") } returns "HOLD"
+        every { group.getString("userId") } returns userId
+        every { group.getString("venueId") } returns venueId
+        every { group.getString("paymentStatus") } returns paymentStatus
+        every { group.getLong("totalSessions") } returns 1L
+        return group
+    }
+
+    @Test
+    fun staleReleaseCannotFreeNewGroupOrTransfer() = runTest {
+        val ref = mockk<DocumentReference>()
+        val snap = mockk<DocumentSnapshot>()
+        every { slotsCollection.document("slot") } returns ref
+        every { transaction.get(ref) } returns snap
+        every { snap.exists() } returns true
+        every { snap.getString("status") } returns "HELD"
+        every { snap.getString("holdBy") } returns userId
+        every { snap.getString("bookingId") } returns "other"
+        mockHold()
+        dataSource.releaseRecurringHold("group-123", listOf("slot"), userId)
+        mockHold("AWAITING_TRANSFER")
+        every { snap.getString("bookingId") } returns "group-123"
+        dataSource.releaseRecurringHold("group-123", listOf("slot"), userId)
+        io.mockk.verify(exactly = 0) { transaction.update(ref, any<Map<String, Any?>>()) }
+    }
+
+    @Test
+    fun replayChecksOriginalExpiryAndSlotOwnershipWithoutWrites() = runTest {
+        val group = mockHold()
+        val expiry = Timestamp(Date(serverTimeOffsetProvider.now() + 12_000L))
+        every { group.getTimestamp("holdExpiresAt") } returns expiry
+        val booking = mockk<DocumentSnapshot>()
+        val bookingRef = mockk<DocumentReference>()
+        every { bookingsCollection.document("booking") } returns bookingRef
+        every { transaction.get(bookingRef) } returns booking
+        every { booking.getString("recurringGroupId") } returns "group-123"
+        every { booking.getString("userId") } returns userId
+        every { booking.getString("status") } returns "HOLD"
+        every { booking.get("slotIds") } returns listOf("slot")
+        val ref = mockk<DocumentReference>()
+        val snap = mockk<DocumentSnapshot>()
+        every { slotsCollection.document("slot") } returns ref
+        every { transaction.get(ref) } returns snap
+        every { snap.getString("status") } returns "HELD"
+        every { snap.getString("holdBy") } returns userId
+        every { snap.getString("bookingId") } returns "group-123"
+        every { snap.getTimestamp("holdExpiresAt") } returns expiry
+        suspend fun retry() = dataSource.holdRecurringBookingTransaction(
+            venueId, RecurringGroupDto(id = "group-123"),
+            listOf(BookingSessionDto(id = "booking", slotIds = listOf("slot"))), listOf("slot"), userId
+        )
+        assertEquals(expiry.toDate().time, (retry() as RecurringHoldResult.Success).holdExpiresAtMillis)
+        every { snap.getString("bookingId") } returns "other"
+        assertEquals(AppError.Conflict, runCatching { retry() }.exceptionOrNull())
+        every { snap.getString("bookingId") } returns "group-123"
+        every { snap.getString("status") } returns "AVAILABLE"
+        assertEquals(AppError.Conflict, runCatching { retry() }.exceptionOrNull())
+        every { snap.getString("status") } returns "HELD"
+        every { serverTimeOffsetProvider.now() } returns expiry.toDate().time
+        assertEquals(AppError.Conflict, runCatching { retry() }.exceptionOrNull())
+        io.mockk.verify(exactly = 0) { transaction.set(any<DocumentReference>(), any()) }
+    }
+
     @Test
     fun releaseRecurringHold_neverReleasesABookedSlot() = runTest {
         val slotId = "${courtId}_20261110_1800"
@@ -269,6 +339,7 @@ class RecurringHoldTransactionTest {
         every { slotSnap.getString("status") } returns "BOOKED"
         every { slotSnap.getString("holdBy") } returns userId
 
+        mockHold()
         dataSource.releaseRecurringHold(recurringGroupId = "group-123", slotIds = listOf(slotId), userId = userId)
 
         io.mockk.verify(exactly = 0) { transaction.update(slotRef, any<Map<String, Any?>>()) }
@@ -286,6 +357,8 @@ class RecurringHoldTransactionTest {
         every { slotSnap.getString("status") } returns "HELD"
         every { slotSnap.getString("holdBy") } returns userId
 
+        mockHold()
+        every { slotSnap.getString("bookingId") } returns "group-123"
         dataSource.releaseRecurringHold(
             recurringGroupId = "group-123",
             slotIds = listOf(slotId),

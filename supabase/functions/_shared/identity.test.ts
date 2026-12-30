@@ -1,6 +1,12 @@
 // T022: chạy trên Auth Emulator (quickstart §2).
-import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.19";
-import { deleteUser, getCustomClaims, mergeClaims, setCustomClaims, setUserDisabled } from "./identity.ts";
+import { assertEquals, assertRejects } from "./asserts.ts";
+import {
+  deleteUser,
+  getCustomClaims,
+  mergeClaims,
+  setCustomClaims,
+  setUserDisabled,
+} from "./identity.ts";
 import { clearEmulators, signInEmail, signUpEmail } from "./testing.ts";
 
 Deno.test("getCustomClaims: người dùng mới chưa có claim → {}", async () => {
@@ -13,7 +19,10 @@ Deno.test("setCustomClaims rồi getCustomClaims đọc lại đúng", async () 
   await clearEmulators();
   const { uid } = await signUpEmail("claims@example.com");
   await setCustomClaims(uid, { role: "authenticated", appRole: "PLAYER" });
-  assertEquals(await getCustomClaims(uid), { role: "authenticated", appRole: "PLAYER" });
+  assertEquals(await getCustomClaims(uid), {
+    role: "authenticated",
+    appRole: "PLAYER",
+  });
 });
 
 Deno.test("mergeClaims giữ nguyên role đã có", async () => {
@@ -21,14 +30,20 @@ Deno.test("mergeClaims giữ nguyên role đã có", async () => {
   const { uid } = await signUpEmail("merge@example.com");
   await setCustomClaims(uid, { role: "authenticated", appRole: "PLAYER" });
   await mergeClaims(uid, { appRole: "OWNER" });
-  assertEquals(await getCustomClaims(uid), { role: "authenticated", appRole: "OWNER" });
+  assertEquals(await getCustomClaims(uid), {
+    role: "authenticated",
+    appRole: "OWNER",
+  });
 });
 
 Deno.test("claim JSON từ 1000 byte trở lên bị từ chối, claim cũ giữ nguyên", async () => {
   await clearEmulators();
   const { uid } = await signUpEmail("big@example.com");
   await setCustomClaims(uid, { appRole: "PLAYER" });
-  await assertRejects(() => setCustomClaims(uid, { appRole: "PLAYER", pad: "x".repeat(1000) }), RangeError);
+  await assertRejects(
+    () => setCustomClaims(uid, { appRole: "PLAYER", pad: "x".repeat(1000) }),
+    RangeError,
+  );
   assertEquals(await getCustomClaims(uid), { appRole: "PLAYER" });
 });
 

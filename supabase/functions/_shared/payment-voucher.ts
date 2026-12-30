@@ -3,7 +3,13 @@
 //   userUsage/{uid}      { userId, count }   tính cả lượt RESERVED
 //   redemptions/{key}    { userId, status: RESERVED | USED, reservedAt, usedAt? }   key = bookingId hoặc recurringGroupId
 // Bộ đếm dùng field transform `increment` nên nhả voucher (expire-holds) không cần đọc lại voucher.
-import { createWrite, deleteWrite, documentName, type FirestoreTransaction, type Write } from "./firestore.ts";
+import {
+  createWrite,
+  deleteWrite,
+  documentName,
+  type FirestoreTransaction,
+  type Write,
+} from "./firestore.ts";
 import type { VoucherTerms } from "./payment-calc.ts";
 
 export type VoucherScope = "VENUE" | "SYSTEM";
@@ -28,7 +34,12 @@ export interface LoadedVoucher extends VoucherRef, VoucherTerms {
   isActive: boolean;
 }
 
-export type VoucherRejectReason = "NOT_FOUND" | "EXPIRED" | "MIN_ORDER" | "OUT_OF_USES" | "PER_USER_LIMIT";
+export type VoucherRejectReason =
+  | "NOT_FOUND"
+  | "EXPIRED"
+  | "MIN_ORDER"
+  | "OUT_OF_USES"
+  | "PER_USER_LIMIT";
 
 export type VoucherCheckResult =
   | { ok: true }
@@ -47,11 +58,17 @@ export function normalizeVoucherCode(code: string): string {
 }
 
 export function voucherPath(ref: VoucherRef): string {
-  return ref.scope === "VENUE" ? `venues/${ref.venueId}/vouchers/${ref.code}` : `systemVouchers/${ref.code}`;
+  return ref.scope === "VENUE"
+    ? `venues/${ref.venueId}/vouchers/${ref.code}`
+    : `systemVouchers/${ref.code}`;
 }
 
 /** Tìm voucher cơ sở trước, không có mới tìm voucher hệ thống. */
-export async function loadVoucher(tx: TxReader, venueId: string, rawCode: string): Promise<LoadedVoucher | null> {
+export async function loadVoucher(
+  tx: TxReader,
+  venueId: string,
+  rawCode: string,
+): Promise<LoadedVoucher | null> {
   const code = normalizeVoucherCode(rawCode);
   if (!code) return null;
   for (const scope of ["VENUE", "SYSTEM"] as const) {
@@ -62,15 +79,27 @@ export async function loadVoucher(tx: TxReader, venueId: string, rawCode: string
   return null;
 }
 
-export async function loadUserUsageCount(tx: TxReader, ref: VoucherRef, uid: string): Promise<number> {
+export async function loadUserUsageCount(
+  tx: TxReader,
+  ref: VoucherRef,
+  uid: string,
+): Promise<number> {
   const doc = await tx.get(`${voucherPath(ref)}/userUsage/${uid}`);
   return toInt(doc?.count) ?? 0;
 }
 
-export async function loadRedemption(tx: TxReader, ref: VoucherRef, key: string): Promise<Redemption | null> {
+export async function loadRedemption(
+  tx: TxReader,
+  ref: VoucherRef,
+  key: string,
+): Promise<Redemption | null> {
   const doc = await tx.get(`${voucherPath(ref)}/redemptions/${key}`);
   if (!doc) return null;
-  const status = doc.status === "USED" ? "USED" : doc.status === "RESERVED" ? "RESERVED" : null;
+  const status = doc.status === "USED"
+    ? "USED"
+    : doc.status === "RESERVED"
+    ? "RESERVED"
+    : null;
   return status ? { userId: String(doc.userId ?? ""), status } : null;
 }
 
@@ -93,9 +122,19 @@ export function checkVoucher(
   ) {
     return { ok: false, reason: "EXPIRED" };
   }
-  if (subtotal < voucher.minOrderTotal) return { ok: false, reason: "MIN_ORDER", minOrderTotal: voucher.minOrderTotal };
-  if (voucher.usageLimit != null && voucher.usedCount >= voucher.usageLimit) return { ok: false, reason: "OUT_OF_USES" };
-  if (voucher.perUserLimit != null && userUsage >= voucher.perUserLimit) return { ok: false, reason: "PER_USER_LIMIT" };
+  if (subtotal < voucher.minOrderTotal) {
+    return {
+      ok: false,
+      reason: "MIN_ORDER",
+      minOrderTotal: voucher.minOrderTotal,
+    };
+  }
+  if (voucher.usageLimit != null && voucher.usedCount >= voucher.usageLimit) {
+    return { ok: false, reason: "OUT_OF_USES" };
+  }
+  if (voucher.perUserLimit != null && userUsage >= voucher.perUserLimit) {
+    return { ok: false, reason: "PER_USER_LIMIT" };
+  }
   return { ok: true };
 }
 
@@ -113,7 +152,9 @@ export function reserveWrites(
   const base = voucherPath(ref);
   return [
     incrementWrite(base, "usedCount", 1, true),
-    incrementWrite(`${base}/userUsage/${uid}`, "count", 1, false, { userId: uid }),
+    incrementWrite(`${base}/userUsage/${uid}`, "count", 1, false, {
+      userId: uid,
+    }),
     createWrite(
       `${base}/redemptions/${key}`,
       { userId: uid, status },
@@ -123,19 +164,52 @@ export function reserveWrites(
 }
 
 /** Chốt lượt đang giữ (`RESERVED → USED`). Đã `USED` hoặc không có redemption thì không ghi gì. */
-export function commitWrites(ref: VoucherRef, key: string, redemption: Redemption | null): Write[] {
+export function commitWrites(
+  ref: VoucherRef,
+  key: string,
+  redemption: Redemption | null,
+): Write[] {
   if (redemption?.status !== "RESERVED") return [];
   return [{
-    update: { name: documentName(`${voucherPath(ref)}/redemptions/${key}`), fields: { status: { stringValue: "USED" } } },
+    update: {
+      name: documentName(`${voucherPath(ref)}/redemptions/${key}`),
+      fields: { status: { stringValue: "USED" } },
+    },
     updateMask: { fieldPaths: ["status"] },
-    updateTransforms: [{ fieldPath: "usedAt", setToServerValue: "REQUEST_TIME" }],
+    updateTransforms: [{
+      fieldPath: "usedAt",
+      setToServerValue: "REQUEST_TIME",
+    }],
     currentDocument: { exists: true },
   }];
 }
 
 /** Nhả lượt đang giữ: giảm hai bộ đếm, xóa redemption. Chỉ nhả `RESERVED`; lượt `USED` giữ nguyên. */
-export function releaseWrites(ref: VoucherRef, key: string, redemption: Redemption | null): Write[] {
-  if (redemption?.status !== "RESERVED") return [];
+export function releaseWrites(
+  ref: VoucherRef,
+  key: string,
+  redemption: Redemption | null,
+): Write[] {
+  return redemption?.status === "RESERVED"
+    ? removeRedemption(ref, key, redemption)
+    : [];
+}
+
+export function returnUsedWrites(
+  ref: VoucherRef,
+  key: string,
+  redemption: Redemption,
+): Write[] {
+  return redemption.status === "USED"
+    ? removeRedemption(ref, key, redemption)
+    : [];
+}
+
+function removeRedemption(
+  ref: VoucherRef,
+  key: string,
+  redemption: Redemption,
+): Write[] {
   const base = voucherPath(ref);
   return [
     incrementWrite(base, "usedCount", -1, true),
@@ -154,16 +228,26 @@ function incrementWrite(
   return {
     update: {
       name: documentName(path),
-      fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }])),
+      fields: Object.fromEntries(
+        Object.entries(data).map(([k, v]) => [k, { stringValue: v }]),
+      ),
     },
     updateMask: { fieldPaths: Object.keys(data) },
-    updateTransforms: [{ fieldPath: field, increment: { integerValue: String(by) } }],
+    updateTransforms: [{
+      fieldPath: field,
+      increment: { integerValue: String(by) },
+    }],
     ...(mustExist ? { currentDocument: { exists: true } } : {}),
   };
 }
 
-function toLoadedVoucher(ref: VoucherRef, doc: Record<string, unknown>): LoadedVoucher {
-  const type = String(doc.type ?? "").toUpperCase() === "FIXED" ? "FIXED" : "PERCENT";
+function toLoadedVoucher(
+  ref: VoucherRef,
+  doc: Record<string, unknown>,
+): LoadedVoucher {
+  const type = String(doc.type ?? "").toUpperCase() === "FIXED"
+    ? "FIXED"
+    : "PERCENT";
   return {
     ...ref,
     type,

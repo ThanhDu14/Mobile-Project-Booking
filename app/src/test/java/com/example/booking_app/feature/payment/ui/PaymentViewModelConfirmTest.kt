@@ -105,11 +105,12 @@ class PaymentViewModelConfirmTest {
     private fun TestScope.viewModel(
         holdArgs: HoldToPaymentArgs = args(),
         account: PayoutAccount? = payout,
+        saved: Map<String, Any> = emptyMap(),
     ): PaymentViewModel {
         val clock = FakeClock { now }
         val vouchers = FakeVouchers(listOf(sale20))
         return PaymentViewModel(
-            SavedStateHandle(mapOf(PaymentViewModel.ARG_KEY to holdArgs)),
+            SavedStateHandle(saved + (PaymentViewModel.ARG_KEY to holdArgs)),
             PreviewVoucherUseCase(vouchers, clock),
             vouchers,
             FakePayout(account),
@@ -333,5 +334,27 @@ class PaymentViewModelConfirmTest {
         }
         assertFalse(vm.uiState.value.transferSupported)
         assertEquals(PaymentOption.AT_VENUE, vm.uiState.value.selected)
+    }
+
+    @Test
+    fun resumeGroupKeepsReservedVoucherAndMethodAndRejectsDifferentQrAmount() = runTest {
+        val vm = viewModel(args(480_000L, true), saved = mapOf(
+            PaymentViewModel.RESUME_METHOD to "TRANSFER_DEPOSIT",
+            PaymentViewModel.RESUME_CODE to "SALE20",
+            PaymentViewModel.RESUME_SCOPE to "SYSTEM",
+            PaymentViewModel.RESUME_DISCOUNT to 30_000L
+        ))
+        advanceUntilIdle()
+        assertEquals(135_000L, vm.uiState.value.breakdown?.depositAmount)
+        payments.transferResults += Result.success(instruction.copy(amountDue = 450_000L))
+        vm.effects.test {
+            vm.confirm()
+            assertTrue(awaitItem() is PaymentEffect.ShowMessage)
+        }
+        val (req, option) = payments.transfers.single()
+        assertEquals("req-1", req.recurringGroupId)
+        assertEquals(450_000L, req.expectedTotal)
+        assertEquals("SALE20", req.voucherCode)
+        assertEquals(PaymentOption.TRANSFER_DEPOSIT, option)
     }
 }

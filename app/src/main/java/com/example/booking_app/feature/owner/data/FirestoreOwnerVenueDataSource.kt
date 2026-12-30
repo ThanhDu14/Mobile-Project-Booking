@@ -151,7 +151,8 @@ class FirestoreOwnerVenueDataSource @Inject constructor(
     )
 
     private fun VenueEditableFields.toMap() = mapOf(
-        "name" to name, "address" to address, "districtId" to districtId,
+        "name" to name, "nameKeywords" to com.example.booking_app.core.text.KeywordGenerator.generate(name),
+        "address" to address, "districtId" to districtId,
         "location" to location, "openTime" to openTime, "closeTime" to closeTime,
         "phone" to phone, "amenityIds" to amenityIds, "photoPaths" to photoPaths,
         "acceptsRecurring" to acceptsRecurring, "status" to status

@@ -1,4 +1,17 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
+import type { runTransaction } from "../_shared/firestore.ts";
+
+function transactionStub(get: (path: string) => Promise<Record<string, unknown> | null>, commit: (writes: Write[]) => void) {
+  const run: typeof runTransaction = async <T>(operation: Parameters<typeof runTransaction<T>>[0]) => {
+    const result = await operation({ get, query: async () => [], write() { throw new Error("unexpected side effect"); } });
+    if (result && typeof result === "object" && "writes" in result && "result" in result) {
+      if (result.writes.length) commit(result.writes);
+      return result.result;
+    }
+    throw new Error("Expected atomic writes");
+  };
+  return { runTransaction: run };
+}
 import { handlePlayerCancelBooking } from "./handler.ts";
 
 Deno.env.set("FIREBASE_PROJECT_ID", "demo-smashnow");
@@ -27,13 +40,7 @@ Deno.test("player-cancel-booking: rejects invalid token before reading", async (
     body: JSON.stringify({ bookingId: "b1" }),
   });
   const response = await handlePlayerCancelBooking(req, {
-    firestore: {
-      get: async () => {
-        reads++;
-        return null;
-      },
-      commit: async () => {},
-    },
+    firestore: { runTransaction: async () => { reads++; throw new Error("unexpected read"); } },
   });
   assertEquals(response.status, 401);
   assertEquals(reads, 0);
@@ -63,8 +70,8 @@ Deno.test("player-cancel-booking: successfully cancels PENDING booking and relea
 
   const res = await handlePlayerCancelBooking(req, {
     verifyToken: async () => fakeToken,
-    firestore: {
-      get: async (path: string) => {
+    firestore: transactionStub(async (path: string) => {
+        if (path.startsWith("slots/")) return { venueId: "venue-1", bookingId: "b-pending", status: "BOOKED" };
         if (path === "bookings/b-pending") {
           return {
             userId: "user-1",
@@ -78,10 +85,7 @@ Deno.test("player-cancel-booking: successfully cancels PENDING booking and relea
         }
         return null;
       },
-      commit: async (writes: any[]) => {
-        committedWrites.push(...writes);
-      },
-    },
+      writes => committedWrites.push(...writes)),
   });
 
   assertEquals(res.status, 200);
@@ -147,14 +151,9 @@ async function runCancel(booking: Record<string, unknown>) {
   let commits = 0;
   const res = await handlePlayerCancelBooking(cancelRequest(), {
     verifyToken: () => Promise.resolve(PLAYER),
-    firestore: {
-      get: (path: string) => Promise.resolve(path === "bookings/b1" ? booking : null),
-      commit: (ws: Write[]) => {
-        commits++;
-        writes.push(...ws);
-        return Promise.resolve();
-      },
-    },
+    firestore: transactionStub(async path => path === "bookings/b1" ? booking :
+      path.startsWith("slots/") ? { venueId: "v1", bookingId: "b1", status: "BOOKED" } : null,
+      ws => { commits++; writes.push(...ws); }),
   });
   const prefix = documentName("");
   const byPath = new Map<string, Write>();
@@ -263,4 +262,17 @@ Deno.test("T058: gọi lại khi đơn đã do người chơi hủy → 200 cùn
   assertEquals(r.status, 200);
   assertEquals([r.body.refundAmount, r.body.penaltyAmount, r.body.cancelledAt], [57000, 0, "2026-11-23T04:00:00.000Z"]);
   assertEquals(r.commits, 0);
+});
+
+Deno.test("060 rejects an invalid or ambiguous target before opening a transaction", async () => {
+  for (const target of [{ bookingId: "b/c" }, { recurringGroupId: "g", bookingId: "b" }, {}, { bookingId: "b", requestId: "" }]) {
+    const response = await handlePlayerCancelBooking(new Request("http://localhost", {
+      method: "POST", body: JSON.stringify({ reason: "Bận", requestId: "r", ...target }),
+    }), {
+      verifyToken: async () => PLAYER,
+      firestore: { runTransaction: async () => { throw new Error("unexpected transaction"); } },
+    });
+    assertEquals(response.status, 400);
+    await response.body?.cancel();
+  }
 });

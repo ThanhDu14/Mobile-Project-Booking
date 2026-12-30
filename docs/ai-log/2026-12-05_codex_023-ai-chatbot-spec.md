@@ -182,3 +182,10 @@ TDD missing navigation reader trước code; sau cập nhật27unit tests qua v�
 Người dùng phản hồi dải nền chữ nhật che ảnh. Đã sửa tận gốc: navhost trongFrameLayout, launcher wrap-content nền trong suốt nổi bottom-end; nút56dp/corner28dp mặc định chỉ cóavatar, chạm lần đầu hiện nhãn DuBai/caption, lần hai mởchat, đổi màn/đóng chat trở vềtròn. Thay yêu cầu cũ về reserved dock bằng chỉ dẫn mới của người dùng. Builddebug qua, install-r giữlogin; xác nhận trênA54 circle158×158px, không códải đen, firsttap label/secondtapchat đều đúng. Không chạy lại toàn suite/lint cho thay đổi layout nhỏ.
 
 Người dùng muốn LLM/RAG hiểu app và chọn Gemini trênserver. Đã giải thích bảncũ chỉintentparser/FAQ, chưaanswerRAG. CLI secretslist xác nhận GEMINI_API_KEY có sẵn, chỉ inname khônggiátrị, không yêu cầu key mới. Thêm retrieval module/corpus publicapp vàtest đỏ missingmodule→xanh1test, chưa nối handler/provider hoặc bậtAI. rag-amendment.md ghi schemaanswer/citation, sourcecurrentuid, scope/PII/budget/cache và các bước cònthiếu. Không tuyênbố LLM/RAG đãhoàn tất; khôngdeploy/gọi modelthật.
+
+## Ngày 26/12/2026 · Đối chiếu V1 với DuBai V2.3
+
+Lê Quốc Hưng dùng Codex kiểm tra lại 44 dòng mở theo [task gốc](../../specs/023-ai-chatbot/tasks.md). Đã thêm kiểm thử giá tổng buổi, quyền đọc lịch, ghi lịch sử thất bại, khóa lạc đề và quyết toán yêu cầu đến muộn. Cập nhật quickstart, hợp đồng và hướng dẫn theo V2.3. [Biên bản FR-001–033 và SC-001–011](../../specs/023-ai-chatbot/validation.md#v23-023) ghi lý do giữ lại từng nhóm task.
+
+- Đạt 144/144 ca JVM trong `feature.assistant`, 7/7 ca lưu trữ và 2/2 ca khởi động lại trên Galaxy A54, 4/4 ca quyền đọc đơn, 77/77 Deno và 9/9 ca DuBai khi dọn dữ liệu hoặc xóa tài khoản trên Emulator.
+- Chốt thêm T031, T046, T062, T064, T071, T080 và T081. Tổng 54/91, còn 37. Không gọi Gemini thật, không thay đổi production. Chưa đủ bằng chứng đóng toàn bộ 023 hoặc 121/T051, T052.

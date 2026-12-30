@@ -68,3 +68,11 @@ Deno.test("gọi lại khi đã DONE trả kết quả cũ, không ghi thêm", a
   assert(res.json.bookingPaymentStatus === "REFUNDED");
   assertEquals(env.fs.commits, commits);
 });
+
+Deno.test("xác nhận khoản chuyển dư không được chốt luôn khoản hoàn do hủy đơn", async () => {
+  const env = setup({ reason: "AMOUNT_MISMATCH", sepayTransactionId: 542 });
+  const result = await call(env, "owner1");
+  assertEquals(result.json.bookingPaymentStatus, null);
+  assertEquals(env.fs.read("bookings/b1")!.paymentStatus, "REFUND_PENDING");
+  assertEquals(env.fs.read("refunds/refund_b1")!.status, "DONE");
+});

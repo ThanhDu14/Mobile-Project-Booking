@@ -5,22 +5,36 @@
 // `tx.write`, không tự commit. Mọi thao tác đọc nằm trước mọi thao tác ghi: transaction của `_shared/firestore.ts`
 // không cho đọc sau khi đã ghi, nên mỗi hàm đọc hết rồi mới ghi một lượt ở cuối.
 import { HttpError } from "./auth.ts";
-import { activeRecipient, prepareNotification } from "./notification-enqueue.ts";
-import { createWrite, updateWrite, type QueryDocument, type QueryFilter, type QueryOptions, type Write } from "./firestore.ts";
+import {
+  activeRecipient,
+  prepareNotification,
+} from "./notification-enqueue.ts";
+import {
+  createWrite,
+  type QueryDocument,
+  type QueryFilter,
+  type QueryOptions,
+  updateWrite,
+  type Write,
+} from "./firestore.ts";
 import {
   type CancelledBy,
   type DropInTx,
   newQrToken,
   newTicketCode,
-  registrationPath,
   type RegistrationDoc,
+  registrationPath,
   type SessionDoc,
   sessionPath,
 } from "./dropin.ts";
 
 /** Transaction có truy vấn trong transaction (`FirestoreTransaction`, `DeletionTx` đều khớp). */
 export interface WaitlistTx extends DropInTx {
-  query(collectionId: string, filters: QueryFilter[], opts?: QueryOptions): Promise<QueryDocument[]>;
+  query(
+    collectionId: string,
+    filters: QueryFilter[],
+    opts?: QueryOptions,
+  ): Promise<QueryDocument[]>;
 }
 
 /** Hàng chờ đóng khi còn không quá bấy nhiêu phút nữa tới giờ bắt đầu (FR-014). */
@@ -41,38 +55,80 @@ export interface PromoteResult {
 export type WaitlistLeaveReason = "LEFT" | "AUTO_LEFT_OVERLAP";
 export type WaitlistCloseReason = "CLOSED" | "SESSION_CANCELLED";
 
-const asDate = (v: unknown): Date | null => (v instanceof Date && !Number.isNaN(v.getTime()) ? v : null);
-const asNumber = (v: unknown, fallback = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const asDate = (
+  v: unknown,
+): Date | null => (v instanceof Date && !Number.isNaN(v.getTime()) ? v : null);
+const asNumber = (
+  v: unknown,
+  fallback = 0,
+): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const ticketsOf = (s: SessionDoc): number[] =>
-  Array.isArray(s.waitlistTickets) ? s.waitlistTickets.filter((n): n is number => typeof n === "number") : [];
+  Array.isArray(s.waitlistTickets)
+    ? s.waitlistTickets.filter((n): n is number => typeof n === "number")
+    : [];
 
 function sessionIdOf(session: SessionDoc): string {
-  if (typeof session.id !== "string" || !session.id) throw new Error("session.id là bắt buộc (hàng chờ tìm lượt theo buổi)");
+  if (typeof session.id !== "string" || !session.id) {
+    throw new Error("session.id là bắt buộc (hàng chờ tìm lượt theo buổi)");
+  }
   return session.id;
 }
 
 /** Hàng chờ còn mở tại `serverNow`: còn hơn 30 phút nữa mới tới giờ bắt đầu. */
 export function isWaitlistOpen(session: SessionDoc, serverNow: Date): boolean {
   const startAt = asDate(session.startAt);
-  return startAt != null && serverNow.getTime() < startAt.getTime() - WAITLIST_CLOSE_MS;
+  return startAt != null &&
+    serverNow.getTime() < startAt.getTime() - WAITLIST_CLOSE_MS;
 }
 
 const byTicket = (a: QueryDocument, b: QueryDocument) =>
-  asNumber(a.data.waitlistTicket, Number.MAX_SAFE_INTEGER) - asNumber(b.data.waitlistTicket, Number.MAX_SAFE_INTEGER);
+  asNumber(a.data.waitlistTicket, Number.MAX_SAFE_INTEGER) -
+  asNumber(b.data.waitlistTicket, Number.MAX_SAFE_INTEGER);
 
 // Persist the inbox entry with the state change; callers may deliver push after commit.
-async function inboxWrites(tx: WaitlistTx, uid: string, sessionId: string, ticket: unknown, type: "DROPIN_SPOT_OPENED" | "DROPIN_WAITLIST_CLOSED", data: Record<string, unknown>, now: Date): Promise<Write[]> {
+async function inboxWrites(
+  tx: WaitlistTx,
+  uid: string,
+  sessionId: string,
+  ticket: unknown,
+  type: "DROPIN_SPOT_OPENED" | "DROPIN_WAITLIST_CLOSED",
+  data: Record<string, unknown>,
+  now: Date,
+): Promise<Write[]> {
   const content = {
-    type, title: type === "DROPIN_SPOT_OPENED" ? "Bạn đã được nhận vào buổi" : "Hàng chờ đã đóng",
-    body: type === "DROPIN_SPOT_OPENED" ? "Mở vé để xem thông tin buổi chơi." : "Lượt chờ của bạn đã kết thúc.",
+    type,
+    title: type === "DROPIN_SPOT_OPENED"
+      ? "Bạn đã được nhận vào buổi"
+      : "Hàng chờ đã đóng",
+    body: type === "DROPIN_SPOT_OPENED"
+      ? "Mở vé để xem thông tin buổi chơi."
+      : "Lượt chờ của bạn đã kết thúc.",
     data: { sessionId, ...data },
   };
   const id = crypto.randomUUID();
-  if (typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 0) return await prepareNotification(
-    tx, "waitlist", JSON.stringify([sessionId, uid, ticket, type]), uid, id, content, now);
+  if (
+    typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 0
+  ) {
+    return await prepareNotification(
+      tx,
+      "waitlist",
+      JSON.stringify([sessionId, uid, ticket, type]),
+      uid,
+      id,
+      content,
+      now,
+    );
+  }
   // Legacy registration without a ticket: preserve inbox, never guess a delivery generation.
   return activeRecipient(await tx.get(`users/${uid}`))
-    ? [createWrite(`users/${uid}/notifications/${id}`, { ...content, isRead: false, createdAt: now })] : [];
+    ? [
+      createWrite(`users/${uid}/notifications/${id}`, {
+        ...content,
+        isRead: false,
+        createdAt: now,
+      }),
+    ]
+    : [];
 }
 
 /**
@@ -88,7 +144,11 @@ async function inboxWrites(tx: WaitlistTx, uid: string, sessionId: string, ticke
  * - Người được đẩy lên tự rời hàng chờ các buổi trùng giờ khác của chính họ (R5). Nhiều người cùng rời một buổi X
  *   thì gộp thành MỘT lần ghi document buổi X.
  */
-export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, serverNow: Date): Promise<PromoteResult> {
+export async function promoteFromWaitlist(
+  tx: WaitlistTx,
+  session: SessionDoc,
+  serverNow: Date,
+): Promise<PromoteResult> {
   const sessionId = sessionIdOf(session);
   const capacity = asNumber(session.capacity);
   const live = session.status === "OPEN" || session.status === "FULL";
@@ -99,8 +159,14 @@ export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, s
   let free = capacity - registeredCount;
 
   const chosen: QueryDocument[] = [];
-  if (live && isWaitlistOpen(session, serverNow) && free > 0 && tickets.length > 0) {
-    const candidates = await tx.query("registrations", [{ field: "status", op: "EQUAL", value: "WAITLISTED" }], {
+  if (
+    live && isWaitlistOpen(session, serverNow) && free > 0 && tickets.length > 0
+  ) {
+    const candidates = await tx.query("registrations", [{
+      field: "status",
+      op: "EQUAL",
+      value: "WAITLISTED",
+    }], {
       parent: sessionPath(sessionId),
       orderBy: [{ field: "waitlistTicket" }],
     });
@@ -127,7 +193,8 @@ export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, s
       ], { allDescendants: true });
       const mine = found.filter((d) => {
         const end = asDate(d.data.sessionEndAt);
-        return d.path !== c.path && d.data.sessionId !== sessionId && end != null && end.getTime() > startAt.getTime();
+        return d.path !== c.path && d.data.sessionId !== sessionId &&
+          end != null && end.getTime() > startAt.getTime();
       });
       overlaps.set(c.id, mine);
       for (const d of mine) {
@@ -137,11 +204,29 @@ export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, s
     }
   }
   const otherSessions = new Map<string, SessionDoc | null>();
-  for (const x of leavingBySession.keys()) otherSessions.set(x, await tx.get(sessionPath(x)) as SessionDoc | null);
+  for (const x of leavingBySession.keys()) {
+    otherSessions.set(x, await tx.get(sessionPath(x)) as SessionDoc | null);
+  }
 
   const notifications = new Map<string, Write[]>();
-  for (const c of chosen) notifications.set(c.id, await inboxWrites(tx, c.id, sessionId, c.data.waitlistTicket,
-    "DROPIN_SPOT_OPENED", { autoLeftSessionIds: (overlaps.get(c.id) ?? []).map(d => String(d.data.sessionId ?? d.path.split("/")[1])) }, serverNow));
+  for (const c of chosen) {
+    notifications.set(
+      c.id,
+      await inboxWrites(
+        tx,
+        c.id,
+        sessionId,
+        c.data.waitlistTicket,
+        "DROPIN_SPOT_OPENED",
+        {
+          autoLeftSessionIds: (overlaps.get(c.id) ?? []).map((d) =>
+            String(d.data.sessionId ?? d.path.split("/")[1])
+          ),
+        },
+        serverNow,
+      ),
+    );
+  }
   // ---- Ghi ----
   const promoted: PromoteResult["promoted"] = [];
   for (const c of chosen) {
@@ -168,7 +253,9 @@ export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, s
         updatedAt: serverNow,
       }));
     }
-    const autoLeftSessionIds = left.map((d) => String(d.data.sessionId ?? d.path.split("/")[1]));
+    const autoLeftSessionIds = left.map((d) =>
+      String(d.data.sessionId ?? d.path.split("/")[1])
+    );
     for (const write of notifications.get(c.id) ?? []) tx.write(write);
     promoted.push({ uid: c.id, autoLeftSessionIds });
   }
@@ -177,7 +264,13 @@ export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, s
     if (!doc || !Array.isArray(doc.waitlistTickets)) continue;
     const gone = new Set(docs.map((d) => asNumber(d.data.waitlistTicket, -1)));
     const remaining = ticketsOf(doc).filter((t) => !gone.has(t));
-    tx.write(updateWrite(sessionPath(x), { waitlistTickets: remaining, waitlistCount: remaining.length, updatedAt: serverNow }));
+    tx.write(
+      updateWrite(sessionPath(x), {
+        waitlistTickets: remaining,
+        waitlistCount: remaining.length,
+        updatedAt: serverNow,
+      }),
+    );
   }
 
   session.registeredCount = registeredCount;
@@ -187,7 +280,9 @@ export async function promoteFromWaitlist(tx: WaitlistTx, session: SessionDoc, s
     ...(session.status !== undefined ? { status: session.status } : {}),
   };
   if (chosen.length > 0) {
-    const gone = new Set(chosen.map((c) => asNumber(c.data.waitlistTicket, -1)));
+    const gone = new Set(
+      chosen.map((c) => asNumber(c.data.waitlistTicket, -1)),
+    );
     const remaining = tickets.filter((t) => !gone.has(t));
     session.waitlistTickets = remaining;
     session.waitlistCount = remaining.length;
@@ -211,15 +306,32 @@ export async function closeWaitlistInTx(
 ): Promise<{ closed: string[] }> {
   const sessionId = sessionIdOf(session);
   const now = opts.now ?? new Date();
-  const docs = await tx.query("registrations", [{ field: "status", op: "EQUAL", value: "WAITLISTED" }], {
+  const docs = await tx.query("registrations", [{
+    field: "status",
+    op: "EQUAL",
+    value: "WAITLISTED",
+  }], {
     parent: sessionPath(sessionId),
   });
-  const stale = ticketsOf(session).length > 0 || asNumber(session.waitlistCount) !== 0;
+  const stale = ticketsOf(session).length > 0 ||
+    asNumber(session.waitlistCount) !== 0;
   if (docs.length === 0 && !stale) return { closed: [] };
   const cancelledBy: CancelledBy = reason === "CLOSED" ? "SYSTEM" : "OWNER";
   const notifications = new Map<string, Write[]>();
-  for (const d of docs) notifications.set(d.id, await inboxWrites(tx, d.id, sessionId, d.data.waitlistTicket,
-    "DROPIN_WAITLIST_CLOSED", { reason }, now));
+  for (const d of docs) {
+    notifications.set(
+      d.id,
+      await inboxWrites(
+        tx,
+        d.id,
+        sessionId,
+        d.data.waitlistTicket,
+        "DROPIN_WAITLIST_CLOSED",
+        { reason },
+        now,
+      ),
+    );
+  }
   for (const d of docs) {
     tx.write(updateWrite(d.path, {
       status: "CANCELLED",
@@ -230,7 +342,13 @@ export async function closeWaitlistInTx(
     }));
     for (const write of notifications.get(d.id) ?? []) tx.write(write);
   }
-  tx.write(updateWrite(sessionPath(sessionId), { waitlistTickets: [], waitlistCount: 0, updatedAt: now }));
+  tx.write(
+    updateWrite(sessionPath(sessionId), {
+      waitlistTickets: [],
+      waitlistCount: 0,
+      updatedAt: now,
+    }),
+  );
   session.waitlistTickets = [];
   session.waitlistCount = 0;
   return { closed: docs.map((d) => d.id) };
@@ -270,8 +388,16 @@ export async function leaveWaitlistInTx(
     updatedAt: now,
   })];
   if (session && Array.isArray(session.waitlistTickets)) {
-    const remaining = ticketsOf(session).filter((t) => t !== reg.waitlistTicket);
-    writes.push(updateWrite(sessionPath(sessionId), { waitlistTickets: remaining, waitlistCount: remaining.length, updatedAt: now }));
+    const remaining = ticketsOf(session).filter((t) =>
+      t !== reg.waitlistTicket
+    );
+    writes.push(
+      updateWrite(sessionPath(sessionId), {
+        waitlistTickets: remaining,
+        waitlistCount: remaining.length,
+        updatedAt: now,
+      }),
+    );
   }
   for (const w of writes) tx.write(w);
 }

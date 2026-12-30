@@ -1,0 +1,3 @@
+<resources>
+    <integer name="search_grid_span">2</integer>
+</resources>

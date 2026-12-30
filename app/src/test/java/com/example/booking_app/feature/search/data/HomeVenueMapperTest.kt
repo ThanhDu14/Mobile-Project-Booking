@@ -18,11 +18,13 @@ class HomeVenueMapperTest {
     fun `doc du truong, anh dau tien qua resolver, ten quan tu danh muc`() {
         val data = mapOf(
             "name" to "CLB 909", "districtId" to "tan-phu", "photoPaths" to listOf("", "v1/a.jpg", "v1/b.jpg"),
+            "address" to "909 Trường Chinh",
             "minPricePerHour" to 60_000L, "ratingAvg" to 4.6, "ratingCount" to 128L,
         )
         assertEquals(
             HomeVenue(
                 id = "v1", name = "CLB 909", districtName = "Tân Phú",
+                photoPath = "v1/a.jpg", address = "909 Trường Chinh",
                 photoUrl = "https://x.supabase.co/storage/v1/object/public/venue-photos/v1/a.jpg",
                 minPricePerHour = 60_000L, ratingAvg = 4.6, ratingCount = 128,
             ),

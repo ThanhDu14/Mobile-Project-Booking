@@ -1,12 +1,5 @@
 package com.example.booking_app.feature.booking.data.datasource
 
-import com.example.booking_app.core.navigation.HoldToPaymentArgs
-import com.example.booking_app.core.network.AppError
-import com.example.booking_app.core.network.DEFAULT_TIMEOUT_MS
-import com.example.booking_app.core.network.FunctionErrors
-import com.example.booking_app.core.network.FunctionHttpException
-import com.example.booking_app.core.network.parseFunctionErrorCode
-import com.example.booking_app.feature.booking.data.mapper.BookingDocumentBuilder
 import com.example.booking_app.feature.booking.data.model.BusySlotsUpdateDto
 import com.example.booking_app.feature.booking.data.model.CourtDto
 import com.example.booking_app.feature.booking.data.model.PriceRuleDto
@@ -15,26 +8,14 @@ import com.example.booking_app.feature.booking.data.model.SlotChangeTypeDto
 import com.example.booking_app.feature.booking.data.model.SlotDto
 import com.example.booking_app.feature.booking.data.time.ServerTimeOffsetProvider
 import com.example.booking_app.feature.booking.domain.model.HoldResult
-import com.example.booking_app.feature.booking.domain.model.ConfirmBookingResult
 import com.example.booking_app.feature.booking.domain.model.VenueInfo
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentChange
-import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.functions.functions
-import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Date
@@ -44,8 +25,6 @@ import javax.inject.Inject
 class FirestoreBookingRemoteDataSource @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val serverTimeOffsetProvider: ServerTimeOffsetProvider,
-    private val supabase: SupabaseClient,
-    private val functionErrors: FunctionErrors,
 ) : BookingRemoteDataSource {
 
     override suspend fun getVenueOperatingHours(venueId: String): Pair<String, String> {
@@ -184,28 +163,33 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
         userId: String,
         requestId: String
     ): HoldResult {
+        require(slotIds.isNotEmpty() && slotIds.distinct().size == slotIds.size && requestId.isNotBlank())
+        // Court identifiers may themselves contain underscores.
+        val slots = slotIds.associateWith { id ->
+            val prefix = id.substringBeforeLast('_')
+            val court = prefix.substringBeforeLast('_')
+            val start = id.substringAfterLast('_')
+            require(court.isNotBlank() && prefix.substringAfterLast('_') == date && start.length == 4)
+            require(courtId.isEmpty() || courtId == court)
+            court to start
+        }
         serverTimeOffsetProvider.ensureSynced()
         return firestore.runTransaction { transaction ->
             // --- Phase 1: ALL READS ---
             val nowMillis = serverTimeOffsetProvider.now()
             val now = Timestamp(Date(nowMillis))
-            val snapshots = mutableMapOf<String, DocumentSnapshot>()
+            val previousHolds = mutableMapOf<String, Long>()
             val conflicts = mutableListOf<String>()
 
-            for (slotId in slotIds) {
-                // Kiểm tra slot quá khứ so với giờ máy chủ (Q11)
-                val parts = slotId.split("_")
-                val slotDate = if (parts.size >= 2) parts[1] else date
-                val slotStartTime = if (parts.size >= 3) parts[2].padStart(4, '0') else "0000"
-                val slotStartMillis = calculateSlotStartMillis(slotDate, slotStartTime)
-                if (slotStartMillis > 0L && slotStartMillis <= nowMillis) {
+            for ((slotId, slot) in slots) {
+                val slotStartMillis = calculateSlotStartMillis(date, slot.second)
+                if (slotStartMillis <= nowMillis) {
                     conflicts.add(slotId)
                     continue
                 }
 
                 val docRef = firestore.collection(COLLECTION_SLOTS).document(slotId)
                 val snapshot = transaction.get(docRef)
-                snapshots[slotId] = snapshot
 
                 if (snapshot.exists()) {
                     val status = snapshot.getString("status")
@@ -220,7 +204,13 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
                         "HELD" -> {
                             val isStillValidHold = holdExpiresAt != null && holdExpiresAt > now
                             val isSameUserAndRequest = holdBy == userId && bookingId == requestId
-                            if (isStillValidHold && !isSameUserAndRequest) {
+                            if (isSameUserAndRequest) {
+                                if (!isStillValidHold || snapshot.getString("venueId") != venueId) {
+                                    conflicts.add(slotId)
+                                } else {
+                                    previousHolds[slotId] = requireNotNull(holdExpiresAt).toDate().time
+                                }
+                            } else if (isStillValidHold) {
                                 conflicts.add(slotId)
                             }
                         }
@@ -232,16 +222,22 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
                 return@runTransaction HoldResult.Conflict(conflictedSlotIds = conflicts.distinct())
             }
 
+            // A lost response must not start another five-minute clock or rebuild a partial hold.
+            if (previousHolds.isNotEmpty()) {
+                val expiry = previousHolds.values.distinct().singleOrNull()
+                if (expiry == null || previousHolds.size != slotIds.size) {
+                    return@runTransaction HoldResult.Conflict(slotIds)
+                }
+                return@runTransaction HoldResult.Success(requestId, expiry)
+            }
+
             // --- Phase 2: ALL WRITES ---
             val holdExpiresAtMillis = serverTimeOffsetProvider.now() + HOLD_DURATION_MILLIS
             val holdExpiresAtTimestamp = Timestamp(Date(holdExpiresAtMillis))
 
-            for (slotId in slotIds) {
+            for ((slotId, slot) in slots) {
                 val docRef = firestore.collection(COLLECTION_SLOTS).document(slotId)
-                val parts = slotId.split("_")
-                val itemCourtId = if (parts.isNotEmpty() && parts[0].isNotEmpty()) parts[0] else courtId
-                val itemDate = if (parts.size >= 2) parts[1] else date
-                val startTime = if (parts.size >= 3) parts[2].padStart(4, '0') else "0000"
+                val (itemCourtId, startTime) = slot
                 val startMinutes = (startTime.substring(0, 2).toIntOrNull() ?: 0) * 60 +
                         (startTime.substring(2, 4).toIntOrNull() ?: 0)
                 val endMinutes = startMinutes + 30
@@ -250,7 +246,7 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
                 val data = hashMapOf<String, Any?>(
                     "venueId" to venueId,
                     "courtId" to itemCourtId,
-                    "date" to itemDate,
+                    "date" to date,
                     "startTime" to startTime,
                     "endTime" to endTime,
                     "status" to "HELD",
@@ -271,7 +267,8 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
     override suspend fun releaseHoldSlots(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     ) {
         firestore.runTransaction { transaction ->
             // Phase 1: ALL READS
@@ -283,7 +280,9 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
                 // trả nó về AVAILABLE sẽ mở đường đặt trùng (Rules cũng chặn).
                 if (snapshot.exists() &&
                     snapshot.getString("status") == "HELD" &&
-                    snapshot.getString("holdBy") == userId
+                    snapshot.getString("holdBy") == userId &&
+                    snapshot.getString("venueId") == venueId &&
+                    snapshot.getString("bookingId") == bookingId
                 ) {
                     validSlotRefs.add(docRef)
                 }
@@ -302,43 +301,6 @@ class FirestoreBookingRemoteDataSource @Inject constructor(
         }.await()
     }
 
-    override suspend fun confirmHoldToBooking(
-        args: HoldToPaymentArgs,
-        paymentMethod: String,
-        userId: String,
-    ): ConfirmBookingResult {
-        if (userId.isBlank() || paymentMethod != "AT_VENUE") {
-            return ConfirmBookingResult.Error("Không thể xác nhận phương thức thanh toán")
-        }
-        return try {
-            BookingDocumentBuilder.validateSlotGaps(args.slotIds)
-            val body = buildJsonObject {
-                put("requestId", args.bookingId)
-                put("venueId", args.venueId)
-                put("slotIds", JsonArray(args.slotIds.map { JsonPrimitive(it) }))
-                put("expectedTotal", args.subtotalAmount)
-            }
-            functionErrors.invokeWithAuthRetry {
-                try {
-                    withTimeout(DEFAULT_TIMEOUT_MS) {
-                        supabase.functions.invoke("booking-payment-confirm", body = body).bodyAsText()
-                    }
-                } catch (_: TimeoutCancellationException) {
-                    throw AppError.Timeout
-                }
-            }
-            ConfirmBookingResult.Success(args.bookingId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val failure = (e as? AppError.Unknown)?.cause as? FunctionHttpException
-            if (parseFunctionErrorCode(failure?.body) == "HOLD_EXPIRED") ConfirmBookingResult.Expired
-            else ConfirmBookingResult.Error(
-                failure?.message ?: e.message ?: "Lỗi xác nhận đặt sân",
-                isPermissionDenied = failure?.status == 403,
-            )
-        }
-    }
 
     private fun parseDistrictFromAddress(address: String): String? {
         val parts = address.split(",")

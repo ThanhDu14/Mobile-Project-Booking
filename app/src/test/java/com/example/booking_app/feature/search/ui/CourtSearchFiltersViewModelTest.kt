@@ -18,6 +18,10 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import com.example.booking_app.core.schedule.TimeOfDay
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
@@ -36,6 +40,11 @@ class CourtSearchFiltersViewModelTest {
 
     /** Repository giả ghi lại tiêu chí và vị trí của mỗi lần tìm. */
     private class RecordingRepository : CourtSearchRepository {
+        var counts = 0
+        override suspend fun count(criteria: CourtSearchCriteria): Int? {
+            counts++
+            return if (criteria.amenityIds.isEmpty()) 7 else null
+        }
         val searches = mutableListOf<Pair<CourtSearchCriteria, GeoPoint?>>()
         override fun search(criteria: CourtSearchCriteria, origin: GeoPoint?) =
             flowOf(CourtSearchPage(emptyList(), complete = true, capped = false)).also { searches += criteria to origin }
@@ -51,6 +60,28 @@ class CourtSearchFiltersViewModelTest {
             FakeSessionManager(SessionState.SignedOut(null)),
             FakeClock { Instant.parse("2026-11-18T03:00:00Z").toEpochMilli() },
             MemoryAiQueryHistory(), FakeSearchHistory(), FakeVoiceInput())
+    }
+
+    @Test fun pagesWaitForScrollOrMap() = runTest {
+        val venues = (1..45).map {
+            com.example.booking_app.feature.search.domain.model.HomeVenue("v$it", "Sân $it", null, null, null, 0.0, 0)
+        }
+        val vm = viewModel(object : CourtSearchRepository {
+            override fun search(criteria: CourtSearchCriteria, origin: GeoPoint?) = kotlinx.coroutines.flow.flow {
+                emit(CourtSearchPage(venues.take(20), false, false))
+                emit(CourtSearchPage(venues.take(40), false, false))
+                emit(CourtSearchPage(venues, true, false))
+            }
+        })
+        runCurrent()
+        assertEquals(20, vm.state.value.venues.size)
+        vm.loadMore()
+        runCurrent()
+        assertEquals(40, vm.state.value.venues.size)
+        vm.showMap(true)
+        runCurrent()
+        assertEquals(45, vm.state.value.venues.size)
+        assertTrue(vm.state.value.complete)
     }
 
     @Test
@@ -139,5 +170,34 @@ class CourtSearchFiltersViewModelTest {
         runCurrent()
         assertEquals(SearchNotice.LOCATION_UNAVAILABLE, other.state.value.notice)
         assertEquals(CourtSearchSort.RATING, other.state.value.criteria.sort)
+    }
+
+    @Test fun dateTimeAndPricesRespectWindowBounds() = runTest {
+        val vm = viewModel(RecordingRepository())
+        val today = vm.today()
+        assertEquals(TimeOfDay(630), vm.timeChoices(today, null).first())
+        assertEquals(TimeOfDay(690), vm.timeChoices(today, TimeOfDay(630)).first())
+        assertTrue(vm.timeChoices(today.minusDays(1), null).isEmpty())
+        assertTrue(vm.timeChoices(today.plusDays(30), null).isNotEmpty())
+        assertTrue(vm.timeChoices(today.plusDays(31), null).isEmpty())
+        assertFalse(vm.applyFilters(null, 90000, 80000, emptySet(), null))
+        assertNull(filterCeiling(200000f))
+        assertEquals(190000L, filterCeiling(190000f))
+    }
+
+    @Test fun previewWaits400msAndCancelledDraftDoesNotQuery() = runTest {
+        val repo = RecordingRepository()
+        val vm = viewModel(repo)
+        val replaced = async { vm.previewCount(CourtSearchCriteria()) }
+        advanceTimeBy(399)
+        replaced.cancel()
+        val latest = async { vm.previewCount(CourtSearchCriteria()) }
+        advanceTimeBy(399)
+        assertEquals(0, repo.counts)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(7, latest.await())
+        assertEquals(1, repo.counts)
+        assertNull(vm.previewCount(CourtSearchCriteria(amenityIds = setOf("parking"))))
     }
 }

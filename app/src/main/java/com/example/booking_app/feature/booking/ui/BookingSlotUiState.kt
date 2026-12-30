@@ -34,6 +34,7 @@ data class BookingSlotUiState(
     val isClosed: Boolean = false,
     val isFullyBooked: Boolean = false,
     val peakHourBannerText: String? = null,
+    val availabilityReceived: Boolean = false,
     val selectionDetailSummary: String = ""
 ) {
     val totalAmount: Long get() = totalPrice

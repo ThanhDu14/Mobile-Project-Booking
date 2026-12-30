@@ -1,6 +1,10 @@
 package com.example.booking_app.feature.booking.ui.adapter
 
 import android.view.LayoutInflater
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -60,8 +64,8 @@ class ConflictResolutionAdapter(
             } else {
                 binding.layoutConflictActions.visibility = View.VISIBLE
                 binding.tvMustSkipNotice.visibility = View.GONE
-                binding.tvConflictSubtitle.text = "${suggestedCourt.name} (cùng mặt thảm) còn trống cùng giờ, cùng giá."
-                binding.btnChangeCourt.text = "Đổi sang ${suggestedCourt.name}"
+                binding.tvConflictSubtitle.text = "${suggestedCourt.name} còn trống cùng giờ."
+                binding.btnChangeCourt.text = "Chọn sân khác"
 
                 val isExcluded = session.isExcluded || session.status == RecurringSessionStatus.EXCLUDED
                 val isChanged = session.courtId == suggestedCourt.id
@@ -84,14 +88,24 @@ class ConflictResolutionAdapter(
                 }
 
                 binding.btnChangeCourt.setOnClickListener {
-                    onActionChanged(
-                        session,
-                        ConflictAction.ChangeCourt(
-                            newCourtId = suggestedCourt.id,
-                            newCourtName = suggestedCourt.name,
-                            newSurfaceType = suggestedCourt.surfaceType
-                        )
-                    )
+                    val sheet = BottomSheetDialog(context)
+                    val options = LinearLayout(sheet.context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        val gap = (16 * resources.displayMetrics.density).toInt()
+                        setPadding(gap, gap, gap, gap)
+                    }
+                    session.suggestedCourts.forEach { court ->
+                        options.addView(MaterialButton(sheet.context).apply {
+                            text = "Đổi sang ${court.name} · ${court.surfaceType}"
+                            minHeight = (48 * resources.displayMetrics.density).toInt()
+                            setOnClickListener {
+                                sheet.dismiss()
+                                onActionChanged(session, ConflictAction.ChangeCourt(court.id, court.name, court.surfaceType))
+                            }
+                        })
+                    }
+                    sheet.setContentView(ScrollView(sheet.context).apply { addView(options) })
+                    sheet.show()
                 }
 
                 binding.btnSkipSession.setOnClickListener {

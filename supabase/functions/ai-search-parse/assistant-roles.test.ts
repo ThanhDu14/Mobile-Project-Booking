@@ -1,7 +1,6 @@
 // Exercise the shared HTTP router with Auth Emulator sign-ins and real Firestore
 // transactions. No production credentials, provider calls or global database reset.
-// deno-lint-ignore no-import-prefix
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import * as db from "../_shared/firestore.ts";
 import { requireUser } from "../_shared/auth.ts";
 import { deleteUser, setCustomClaims } from "../_shared/identity.ts";

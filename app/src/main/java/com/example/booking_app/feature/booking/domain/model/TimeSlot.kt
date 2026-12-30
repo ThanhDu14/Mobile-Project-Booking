@@ -9,5 +9,6 @@ data class TimeSlot(
     val price: Long,
     val status: SlotStatus,
     val blockReason: String? = null,
-    val holdExpiresAtMillis: Long? = null
+    val holdExpiresAtMillis: Long? = null,
+    val holdRequestId: String? = null
 )

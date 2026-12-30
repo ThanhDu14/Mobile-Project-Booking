@@ -91,6 +91,10 @@ Phần server (2A–2D) **làm được ngay**, không chờ 020.
 
 ---
 
+## Đối chiếu 28/12/2026
+
+**130/135 ô đã đóng.** Đợt này xử lý 33/38 mục, gồm 32 mục theo triển khai hiện hành và T012 đã thay thế. Xem [kết quả, phạm vi test và khác biệt với thiết kế gốc](validation.md). Giữ mô tả gốc và ghi chú lịch sử để truy vết. Các ô đã đóng dùng theo [plan tích hợp](plan.md). T012 được thay thế bởi từ chối truy cập trực tiếp cho cả admin và chủ tài khoản, hạn mức qua USAGE. Không mở quyền đọc dữ liệu thô. Các ca kiểm thử dùng provider giả không thay thế nghiệm thu thật hoặc số đo 4G.
+
 ## Đối chiếu với code ngày 2026-11-18
 
 Code gom Trợ lý AI vào **màn tìm kiếm của 020** thay cho `AiAssistantFragment`/`AiEntryCardFragment` riêng, và gom Edge Function vào ít file hơn. Task có chức năng tương ứng được đánh dấu xong kèm ghi chú "Làm khác"; "Không áp dụng" là task không còn hợp với kiến trúc; còn lại là việc thật sự chưa làm. Phase 8 (US6) đã đồng bộ ở lần trước.
@@ -136,7 +140,7 @@ Code gom Trợ lý AI vào **màn tìm kiếm của 020** thay cho `AiAssistantF
 
 ### 2A. `_shared/firestore.ts`: transaction và query (PR riêng, cần B review)
 
-- [ ] T008 [ĐỘC LẬP] Viết `FN/_shared/firestore.test.ts` (Deno test, Firestore Emulator, dùng `clearEmulators` của `FN/_shared/testing.ts`), phải fail trước T009:
+- [x] T008 [ĐỘC LẬP] Viết `FN/_shared/firestore.test.ts` (Deno test, Firestore Emulator, dùng `clearEmulators` của `FN/_shared/testing.ts`), phải fail trước T009:
   > Đối chiếu 2026-11-18: Chưa có `FN/_shared/firestore.test.ts` riêng.
   - `runTransaction` đọc rồi ghi; hai `runTransaction` song song tăng cùng một bộ đếm 10 lần mỗi bên → kết quả đúng 20 (có `ABORTED` và thử lại);
   - `batchGet` trả `null` cho document không có, đúng thứ tự `paths`;
@@ -145,7 +149,7 @@ Code gom Trợ lý AI vào **màn tìm kiếm của 020** thay cho `AiAssistantF
   - `runQuery("districts", [isActive == true])`;
   - `setWrite` tạo mới và ghi đè; `deleteWrite`.
 - [x] T009 [ĐỘC LẬP] Bổ sung `FN/_shared/firestore.ts` đúng chữ ký ở [contract §3.2](contracts/edge-function-ai-search-parse.md#32-bổ-sung-_sharedfirestorets): `beginTransaction`, `batchGet(paths, transaction?)`, `commit(writes, transaction?)` (thêm tham số tùy chọn, không đổi hành vi cũ), `rollback`, `runTransaction(fn, maxAttempts = 5)` (thử lại khi `FirestoreError.code == "ABORTED"`, có lùi thời gian ngắn), `runQuery(collection, where, limit?)`, `setWrite`, `deleteWrite`. Giữ nguyên các hàm cũ và ghi chú `TODO(B)` ở đầu file; thêm dòng ghi chú chữ ký đã thống nhất với B. T008 xanh; `deno test FN/on-signup/` vẫn xanh. **[BLOCKED: B]** review chữ ký trước khi merge (plan, mục Phối hợp). Phương án tạm: nếu B chưa review, giữ PR ở draft nhưng vẫn tiếp tục 2C trên nhánh này
-- [ ] T010 [P] [ĐỘC LẬP] Tạo `TD/pii-vectors.json`: mảng `{ "input", "masked" }` với ít nhất 24 ca ([research R10](research.md#r10-che-pii-fr-004-sc-007)):
+- [x] T010 [P] [ĐỘC LẬP] Tạo `TD/pii-vectors.json`: mảng `{ "input", "masked" }` với ít nhất 24 ca ([research R10](research.md#r10-che-pii-fr-004-sc-007)):
   > Đối chiếu 2026-11-18: Chưa có `pii-vectors.json`; ca che email và số điện thoại nằm trong `AIFN/handler.test.ts`.
   - **phải che**: email thường và có `+`/`.`; `0912345678`, `0912 345 678`, `0912.345.678`, `0912-345-678`, `+84 912 345 678`, `+84912345678`, `84912345678`, `0084912345678`, số bàn `028 3823 4567`, `02838234567`; dãy ≥ 9 chữ số sai định dạng `123456789`;
   - **không được che**: `100k`, `100.000`, `1 trăm`, `19:00`, `7h30`, `7h-9h`, `06/10`, `06/10/2026`, `q10`, `quận 10`, `dưới 120000`;
@@ -155,20 +159,20 @@ Code gom Trợ lý AI vào **màn tìm kiếm của 020** thay cho `AiAssistantF
 
 ### 2B. Security Rules
 
-- [ ] T011 [P] [ĐỘC LẬP] Viết `FT/ai.test.ts` (Vitest + `@firebase/rules-unit-testing`, cùng `FT/setup.ts`) theo bảng AI-1…AI-8 ở [contracts/rules-and-tests.md §2](contracts/rules-and-tests.md#2-test-rules-emulator). Phải fail trước T012
+- [x] T011 [P] [ĐỘC LẬP] Viết `FT/ai.test.ts` (Vitest + `@firebase/rules-unit-testing`, cùng `FT/setup.ts`) theo bảng AI-1…AI-8 ở [contracts/rules-and-tests.md §2](contracts/rules-and-tests.md#2-test-rules-emulator). Phải fail trước T012
   > Đối chiếu 2026-11-18: Chưa có test Rules cho `aiUsage`.
-- [ ] T012 [ĐỘC LẬP] Thêm vào `firestore.rules` đúng [contract §1](contracts/rules-and-tests.md#1-rules): `match /aiUsage/{day}` **bên trong** `match /users/{uid}` (`allow read: if isSelf(uid) || isAdmin(); allow write: if false;`), `match /aiSearchCache/{hash}` (`allow read, write: if false;`), `match /aiMetrics/{id}` (`allow read: if isAdmin(); allow write: if false;`). Dùng hàm `isSelf`, `isAdmin` đã có. T011 xanh; `npm test` trong `firestore-tests` không làm đỏ test cũ
+- [x] T012 [THAY THẾ] [ĐỘC LẬP] Thêm vào `firestore.rules` đúng [contract §1](contracts/rules-and-tests.md#1-rules): `match /aiUsage/{day}` **bên trong** `match /users/{uid}` (`allow read: if isSelf(uid) || isAdmin(); allow write: if false;`), `match /aiSearchCache/{hash}` (`allow read, write: if false;`), `match /aiMetrics/{id}` (`allow read: if isAdmin(); allow write: if false;`). Dùng hàm `isSelf`, `isAdmin` đã có. T011 xanh; `npm test` trong `firestore-tests` không làm đỏ test cũ
   > Đối chiếu 2026-11-18: Không có `match` cho `aiUsage`: app không đọc trực tiếp (lượt lấy qua function), mặc định bị từ chối là đủ. Chú thích trong Rules đã sửa cho đúng ngày 2026-11-18 (`e1e3576`).
 
 ### 2C. Edge Function `ai-search-parse` (phục vụ mọi story)
 
 Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc file theo [contract §3.1](contracts/edge-function-ai-search-parse.md#31-cấu-trúc-file). Hằng số đặt ở `AIFN/constants.ts`: `DAILY_LIMIT = 10`, `OFF_TOPIC_LIMIT = 3`, `LOCK_MINUTES = 5`, `MAX_QUERY = 200`, `LLM_TIMEOUT_MS = 6000`, `FALLBACK_TIMEOUT_MS = 3000`, `MAX_OUTPUT_TOKENS = 200`, `ADVANCE_DAYS = 30`, `PRICE_CEILING = 2_000_000`, `CATALOG_TTL_MS = 600_000`.
 
-- [ ] T013 [P] [ĐỘC LẬP] Viết `AIFN/query.test.ts`: `validateQuery` (thiếu, không phải chuỗi, rỗng, chỉ khoảng trắng → lỗi; đúng 200 code point qua; 201 lỗi; emoji đếm 1); `normalize` (NFC, chữ thường, gộp khoảng trắng, `trim`, **không** bỏ dấu: "Tối  MAI" = "tối mai", "toi mai" ≠ "tối mai"); `sha256Hex` vector cố định; `cacheKey(text, "20261005")` ≠ `cacheKey(text, "20261006")`; `vnDay(now)` đổi ngày đúng lúc 00:00 giờ Việt Nam (17:00 UTC)
+- [x] T013 [P] [ĐỘC LẬP] Viết `AIFN/query.test.ts`: `validateQuery` (thiếu, không phải chuỗi, rỗng, chỉ khoảng trắng → lỗi; đúng 200 code point qua; 201 lỗi; emoji đếm 1); `normalize` (NFC, chữ thường, gộp khoảng trắng, `trim`, **không** bỏ dấu: "Tối  MAI" = "tối mai", "toi mai" ≠ "tối mai"); `sha256Hex` vector cố định; `cacheKey(text, "20261005")` ≠ `cacheKey(text, "20261006")`; `vnDay(now)` đổi ngày đúng lúc 00:00 giờ Việt Nam (17:00 UTC)
   > Đối chiếu 2026-11-18: Chưa có test riêng cho kiểm tra câu nhập.
 - [x] T014 [ĐỘC LẬP] Cài đặt `AIFN/query.ts` và `AIFN/constants.ts` (SHA-256 bằng `crypto.subtle`). T013 xanh
   > Đối chiếu 2026-11-18: Làm khác: kiểm tra câu nhập trong `AIFN/handler.ts`.
-- [ ] T015 [P] [ĐỘC LẬP] Viết `AIFN/pii.test.ts` đọc `TD/pii-vectors.json` (đường dẫn tương đối từ file test); mỗi ca `maskPii(input) == masked`; thêm hàm `containsPii(text)` cho metrics
+- [x] T015 [P] [ĐỘC LẬP] Viết `AIFN/pii.test.ts` đọc `TD/pii-vectors.json` (đường dẫn tương đối từ file test); mỗi ca `maskPii(input) == masked`; thêm hàm `containsPii(text)` cho metrics
   > Đối chiếu 2026-11-18: Một phần: một ca che email/sđt trong `handler.test.ts`, chưa đủ 24 ca.
 - [x] T016 [ĐỘC LẬP] Cài đặt `AIFN/pii.ts` theo luật ở [research R10](research.md#r10-che-pii-fr-004-sc-007) (email → `[email]`, số VN → `[sđt]`, dãy ≥ 9 chữ số → `[sđt]`, theo thứ tự đó). T015 xanh
   > Đối chiếu 2026-11-18: Làm khác: `maskQuery` trong `AIFN/criteria.ts`.
@@ -176,7 +180,7 @@ Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc fil
   > Đối chiếu 2026-11-18: Làm khác: các test parse ngày, giờ, quận, buổi trong `AIFN/handler.test.ts`.
 - [x] T018 [ĐỘC LẬP] Cài đặt `AIFN/normalize.ts`: `resolveDay`, `resolveTime` (đổi 12/24 giờ theo bảng, mặc định buổi tối cho 1–9 giờ không có buổi, làm tròn `start` xuống, `end` lên mốc 30 phút, chỉ có `start` thì `end = start + 2h`, chỉ có buổi thì mốc 05–11/11–13/13–18/18–22, hôm nay đã vào buổi thì cắt lên mốc 30 phút kế tiếp), `resolveDistrict`, `resolveAmenities`, `checkVenueName`, `checkSort`; bảng `BIDANH_QUAN` cho 24 quận của `catalog.json`; dùng chung một hàm `stripDiacritics` (đ → d). T017 xanh
   > Đối chiếu 2026-11-18: Làm khác: `AIFN/criteria.ts`.
-- [ ] T019 [P] [ĐỘC LẬP] Viết `AIFN/validate.test.ts` theo [llm-prompt-and-schema.md §3, §4.3, §4.4](contracts/llm-prompt-and-schema.md#3-kiểm-tra-schema-ở-server-validatets-bước-12-của-r5): JSON hỏng → `unclear`, `SCHEMA_INVALID`, `schemaValid = false`; `intent` lạ → như trên; trường lạ (`"sql": "..."`) bị bỏ, `dropped` có `UNKNOWN_FIELD`, metrics có `UNKNOWN_FIELD:sql`; trường sai kiểu → `null` + `SCHEMA_INVALID`; `intent != search` → `filter` rỗng (giữ `faqTopic` khi `faq`); giá `≤ 0`, `> 2_000_000` hoặc `min > max` → bỏ cả khoảng, `INVALID_PRICE`; ngày quá khứ → `PAST_DATE`; > 30 ngày → `DATE_OUT_OF_RANGE`; `search` không còn điều kiện nào → hạ `unclear`, `searchValid = false`; `faqTopic` sai → `null`; response chỉ có các khóa ở [contract §2.1](contracts/edge-function-ai-search-parse.md#21-200-ok)
+- [x] T019 [P] [ĐỘC LẬP] Viết `AIFN/validate.test.ts` theo [llm-prompt-and-schema.md §3, §4.3, §4.4](contracts/llm-prompt-and-schema.md#3-kiểm-tra-schema-ở-server-validatets-bước-12-của-r5): JSON hỏng → `unclear`, `SCHEMA_INVALID`, `schemaValid = false`; `intent` lạ → như trên; trường lạ (`"sql": "..."`) bị bỏ, `dropped` có `UNKNOWN_FIELD`, metrics có `UNKNOWN_FIELD:sql`; trường sai kiểu → `null` + `SCHEMA_INVALID`; `intent != search` → `filter` rỗng (giữ `faqTopic` khi `faq`); giá `≤ 0`, `> 2_000_000` hoặc `min > max` → bỏ cả khoảng, `INVALID_PRICE`; ngày quá khứ → `PAST_DATE`; > 30 ngày → `DATE_OUT_OF_RANGE`; `search` không còn điều kiện nào → hạ `unclear`, `searchValid = false`; `faqTopic` sai → `null`; response chỉ có các khóa ở [contract §2.1](contracts/edge-function-ai-search-parse.md#21-200-ok)
   > Đối chiếu 2026-11-18: Chưa có test schema riêng.
 - [x] T020 [ĐỘC LẬP] Cài đặt `AIFN/schema.ts` (JSON Schema ở [§2](contracts/llm-prompt-and-schema.md#2-json-schema-đầu-ra), mọi trường trong `required`, `additionalProperties: false`, kiểu TS tương ứng) và `AIFN/validate.ts` (`validateAndNormalize(raw, maskedQuery, now, catalog)` trả `{ result, schemaValid, searchValid, llmIntent, droppedForMetrics }`, gọi `normalize.ts`). Tự viết kiểm tra kiểu, không thêm `ajv`. T019 xanh
   > Đối chiếu 2026-11-18: Làm khác: `parseSchema`, `parseResult` trong `AIFN/criteria.ts`.
@@ -200,7 +204,7 @@ Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc fil
   > Đối chiếu 2026-11-18: Làm khác: `aiSearchCache`, `aiMetrics` trong `AIFN/handler.ts`.
 - [x] T030 [ĐỘC LẬP] Viết `AIFN/handler.test.ts` (Firebase Emulator + `FakeLlmClient`, `clock` giả, token bằng `signUpEmail`/`emulatorToken` của `FN/_shared/testing.ts`, seed danh mục từ `scripts/seed/catalog.json`) cho **E1–E18** ở [contract §5](contracts/edge-function-ai-search-parse.md#5-bảo-đảm-cần-test). E4, E5 chứng minh SC-005 và SC-008. E5: đặt `count = 5`, gửi 10 yêu cầu khác nhau bằng `Promise.all` → đúng 5 `PARSED`, 5 `QUOTA_EXCEEDED`, `FakeLlmClient` được gọi đúng 5 lần, `count == 10`. E13: câu "tối mai q10, mail a.b@x.com sđt 0912 345 678" → không `LlmInput` nào chứa `a.b@x.com`, `0912`, `345 678`; `aiMetrics` cũng vậy. Phải fail trước T031
 - [x] T031 [ĐỘC LẬP] Cài đặt `AIFN/handler.ts` theo luồng ở [contract §3](contracts/edge-function-ai-search-parse.md#3-luồng-xử-lý) (`deps`: `firestore`, `llm`, `catalog`, `clock`, `env`, `auth` mặc định `requireUser`) và `AIFN/index.ts` mỏng (`Deno.serve`). `warmup: true` → `204` trước khi xác thực. Hết lượt/khóa trả **200** với `outcome` (không phải 429, vì `FunctionErrors` của app gộp mọi 429). Lỗi LLM → hoàn lượt trong transaction rồi trả 502/504; ghi hoàn lượt lỗi → `aiMetrics.refundFailed = true`. Commit cuối gộp streak + `aiSearchCache` + `aiMetrics` trong cùng transaction T2. T030 xanh
-- [ ] T032 [ĐỘC LẬP] Chạy toàn bộ `deno test --allow-env --allow-net --allow-read FN/`, `deno lint`, `deno fmt --check` cho `AIFN/` và `FN/_shared/`. Chạy thử local: `supabase functions serve ai-search-parse --env-file supabase/functions/.env` + Emulator, gọi bằng `curl` với token Emulator: một câu tìm sân, một câu lạc đề, `warmup`. Ghi lệnh vào `quickstart.md` §0 nếu khác
+- [x] T032 [ĐỘC LẬP] Chạy toàn bộ `deno test --allow-env --allow-net --allow-read FN/`, `deno lint`, `deno fmt --check` cho `AIFN/` và `FN/_shared/`. Chạy thử local: `supabase functions serve ai-search-parse --env-file supabase/functions/.env` + Emulator, gọi bằng `curl` với token Emulator: một câu tìm sân, một câu lạc đề, `warmup`. Ghi lệnh vào `quickstart.md` §0 nếu khác
   > Đối chiếu 2026-11-18: Chưa chạy `deno lint`, `deno fmt --check`; CI chạy `deno test` trên Emulator.
 
 ### 2D. Bộ câu mẫu (FR-024), làm trước màn hình để sửa prompt sớm
@@ -210,12 +214,12 @@ Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc fil
 - [x] T034 [ĐỘC LẬP] Cài đặt `EVAL/run-eval.ts` (Deno): import `handleAiSearchParse` từ `AIFN/handler.ts`; `deps.firestore` = bản giả trong bộ nhớ (cài `get`, `batchGet`, `runTransaction`, `commit`, `runQuery` trên `Map`); `deps.catalog` đọc `scripts/seed/catalog.json`; `deps.clock` theo `today`/`now` của từng câu; `deps.auth` trả một uid giả **mới cho mỗi câu** (không bao giờ chạm giới hạn 10 lượt; `index.ts` không đổi, vẫn luôn `requireUser`); `deps.llm` = `failover.ts` thật bọc thêm bộ ghi `LlmInput`. Câu 201 ký tự phải ra `400 INVALID_QUERY`. Tính các chỉ số ở [eval-suite §4](contracts/eval-suite.md#4-chấm-điểm-và-báo-cáo), in bảng câu sai kèm trường lệch, ghi `docs/reports/ai-eval/<yyyyMMdd>-<PROMPT_VERSION>.md` và `.json`. Tham số `--cases`, `--out`, `--only <id>`
 - [x] T035 [ĐỘC LẬP] Chạy `EVAL/run-eval.ts` với Gemini thật. **Mục tiêu**: nhóm tìm sân đúng ý định ≥ 95% và đúng toàn bộ điều kiện ≥ 85% (SC-001); nhóm ngoại lệ đúng nhánh 100%, 0 văn bản tự do (SC-002); 0 PII lọt (SC-007). Chưa đạt thì sửa system prompt / ví dụ / bảng bí danh trong `AIFN/prompt.ts`, `AIFN/normalize.ts`, tăng `PROMPT_VERSION`, chạy lại. **Không** sửa `cases.json` để cho đạt (chỉ sửa khi đáp án tính sai, ghi lý do trong báo cáo). Lưu mọi lần chạy trong `docs/reports/ai-eval/`. Chạy thêm một lần với `LLM_PROVIDER=groq` để biết chất lượng dự phòng
   > Đối chiếu 2026-11-18: Bản `court-search-rag-4` ngày 2026-11-17: đúng ý định 96,2%, đúng đủ điều kiện 96,2%, đúng nhánh ngoại lệ 100% (`docs/reports/ai-eval/`).
-- [ ] T036 [P] [ĐỘC LẬP] Cài đặt `EVAL/export-metrics.mjs` (Node 20 + `firebase-admin`, Application Default Credentials) theo [eval-suite §5](contracts/eval-suite.md#5-xuất-số-liệu-thật-export-metricsmjs): đọc `aiMetrics` theo `day` trong `[--from, --to]`, xuất CSV và bảng tóm tắt Markdown vào `--out`. Có `--emulator` để thử với Firestore Emulator. Dùng `package.json` riêng trong `EVAL/` hoặc chung `scripts/seed/package.json` (đã có `firebase-admin`), không thêm phụ thuộc mới vào app
+- [x] T036 [P] [ĐỘC LẬP] Cài đặt `EVAL/export-metrics.mjs` (Node 20 + `firebase-admin`, Application Default Credentials) theo [eval-suite §5](contracts/eval-suite.md#5-xuất-số-liệu-thật-export-metricsmjs): đọc `aiMetrics` theo `day` trong `[--from, --to]`, xuất CSV và bảng tóm tắt Markdown vào `--out`. Có `--emulator` để thử với Firestore Emulator. Dùng `package.json` riêng trong `EVAL/` hoặc chung `scripts/seed/package.json` (đã có `firebase-admin`), không thêm phụ thuộc mới vào app
   > Đối chiếu 2026-11-18: Chưa làm.
 
 ### 2E. Sửa tài liệu 020 (A tự làm, PR tài liệu riêng)
 
-- [ ] T037 [ĐỘC LẬP] Sửa tài liệu 020 theo [research R1](research.md#r1-thứ-tự-làm-và-phụ-thuộc-vào-020-021-080), không đổi code:
+- [x] T037 [ĐỘC LẬP] Sửa tài liệu 020 theo [research R1](research.md#r1-thứ-tự-làm-và-phụ-thuộc-vào-020-021-080), không đổi code:
   > Đối chiếu 2026-11-18: Chưa xác nhận.
   - [contracts/search-criteria.md](../020-court-search/contracts/search-criteria.md) §3: `suspend fun applyExternal(criteria, source): SanitizeResult`, không tự hiện snackbar khi `source == AI`; §4: thêm `countVariants(variants: List<SearchCriteria>, limit: Int = 20): List<Int>` (một query ứng viên rộng nhất, một lượt `slots` cho khung hợp, `VenueStaticCache`, chạy `VenueMatcher` + `AvailabilityEvaluator` từng biến thể) ([R13](research.md#r13-gợi-ý-nới-điều-kiện-fr-022));
   - [tasks 020](../020-court-search/tasks.md): **T030** `nav_search.xml` thêm `aiAssistantFragment` (argument `startVoice: Boolean = false`, `prefill: String? = null`) và dialog `aiPolicyBottomSheet` (argument `topic`); **T051** micro trong ô tìm kiếm là lối vào 022 (ẩn với khách và khi máy không hỗ trợ); **T052** trạng thái rỗng chừa vùng `@+id/ai_relaxations_container`; **T088** đổi kiểu trả `applyExternal`; thêm task mới sau **T065** cho `countVariants` + test.
@@ -224,7 +228,7 @@ Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc fil
 
 ### 2F. Nền phía app
 
-- [ ] T038 [P] [ĐỘC LẬP] Viết `TEST/feature/search/domain/ai/PiiMaskerTest.kt`: đọc `File("../scripts/testdata/ai/pii-vectors.json")` (Gradle chạy unit test với thư mục làm việc `app/`), parse bằng kotlinx-serialization, mỗi ca `PiiMasker.mask(input) == masked`. Phải fail trước T039
+- [x] T038 [P] [ĐỘC LẬP] Viết `TEST/feature/search/domain/ai/PiiMaskerTest.kt`: đọc `File("../scripts/testdata/ai/pii-vectors.json")` (Gradle chạy unit test với thư mục làm việc `app/`), parse bằng kotlinx-serialization, mỗi ca `PiiMasker.mask(input) == masked`. Phải fail trước T039
   > Đối chiếu 2026-11-18: Chưa có `PiiMaskerTest` phía app.
 - [x] T039 [ĐỘC LẬP] Cài đặt `SEARCH/domain/ai/PiiMasker.kt` (`object`, cùng luật và thứ tự với `AIFN/pii.ts`). T038 xanh
   > Đối chiếu 2026-11-18: Làm khác: lịch sử câu AI che liên hệ (`AiQueryHistory`, test `aiHistoryMasksContactsDedupesAndKeepsFiveNewest`).
@@ -234,11 +238,11 @@ Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc fil
   > Đối chiếu 2026-11-18: Làm khác: model trong `SEARCH/domain/CourtAiApi.kt`.
 - [x] T042 [P] Tạo interface `SEARCH/domain/ai/AiSearchApi.kt`, `AiUsageRepository.kt`, `VoiceInput.kt` đúng [contract app §1](contracts/app-ai-search.md#1-data). **Phụ thuộc: T041**
   > Đối chiếu 2026-11-18: Làm khác: `CourtAiApi.kt`, `VoiceInput.kt`; lượt dùng lấy qua `CourtAiApi.usage()`.
-- [ ] T043 [P] Viết `TEST/feature/search/data/ai/SupabaseAiSearchApiTest.kt` (MockK `SupabaseClient`/`FunctionErrors` hoặc tách `AiSearchHttp` để giả): parse đủ 3 `outcome`; `filter` đầy đủ; enum lạ → `UNCLEAR`; HTTP 502/504 → `AiUnavailable`; quá 10 giây → `AppError.Timeout`; 403 `ACCOUNT_LOCKED` → `AppError.Locked` (qua `FunctionErrors`); `warmUp` nuốt mọi lỗi. Phải fail trước T044
+- [x] T043 [P] Viết `TEST/feature/search/data/ai/SupabaseAiSearchApiTest.kt` (MockK `SupabaseClient`/`FunctionErrors` hoặc tách `AiSearchHttp` để giả): parse đủ 3 `outcome`; `filter` đầy đủ; enum lạ → `UNCLEAR`; HTTP 502/504 → `AiUnavailable`; quá 10 giây → `AppError.Timeout`; 403 `ACCOUNT_LOCKED` → `AppError.Locked` (qua `FunctionErrors`); `warmUp` nuốt mọi lỗi. Phải fail trước T044
   > Đối chiếu 2026-11-18: Chưa có test cho `SupabaseCourtAiApi`.
 - [x] T044 Cài đặt `SEARCH/data/ai/dto/AiSearchDto.kt` (`@Serializable`, `ignoreUnknownKeys`) và `SEARCH/data/ai/SupabaseAiSearchApi.kt` theo mẫu `feature/auth/data/OnSignupApi.kt`: `functionErrors.invokeWithAuthRetry { withTimeout(AI_TIMEOUT_MS = 10_000) { supabase.functions.invoke("ai-search-parse", body) } }`. T043 xanh
   > Đối chiếu 2026-11-18: Làm khác: `SEARCH/data/SupabaseCourtAiApi.kt`.
-- [ ] T045 [P] Viết `TEST/feature/search/data/ai/AiUsageDayTest.kt` rồi cài đặt `SEARCH/data/ai/AiUsageDay.kt` (`yyyyMMdd` theo `Asia/Ho_Chi_Minh` từ `AppClock`, thời điểm 00:00 kế tiếp) và `SEARCH/data/ai/FirestoreAiUsageRepository.kt`: `callbackFlow` trên `users/{uid}/aiUsage/{day}` (uid qua `SessionManager`), `awaitClose { remove() }`, đổi document khi qua 00:00 (`flatMapLatest` trên luồng ngày), document chưa có → `AiUsage(used = 0)`, khách → flow rỗng
+- [x] T045 [USAGE] [P] Viết `TEST/feature/search/data/ai/AiUsageDayTest.kt` rồi cài đặt `SEARCH/data/ai/AiUsageDay.kt` (`yyyyMMdd` theo `Asia/Ho_Chi_Minh` từ `AppClock`, thời điểm 00:00 kế tiếp) và `SEARCH/data/ai/FirestoreAiUsageRepository.kt`: `callbackFlow` trên `users/{uid}/aiUsage/{day}` (uid qua `SessionManager`), `awaitClose { remove() }`, đổi document khi qua 00:00 (`flatMapLatest` trên luồng ngày), document chưa có → `AiUsage(used = 0)`, khách → flow rỗng
   > Đối chiếu 2026-11-18: Không áp dụng: lượt dùng do server trả về, app không tự tính ngày.
 - [x] T046 Tạo `SEARCH/di/AiSearchModule.kt`: bind `AiSearchApi`, `AiUsageRepository`; `VoiceInput` bind ở T090. Chạy `./gradlew testDebugUnitTest`
   > Đối chiếu 2026-11-18: Làm khác: bind trong `SEARCH/di/SearchModule.kt`.
@@ -266,13 +270,13 @@ Hàm thuần trước (test trước), rồi LLM, rồi handler. Cấu trúc fil
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T050 [P] [US1] Viết `TEST/feature/search/domain/ai/AiFilterMapperTest.kt`: `ParsedFilter` → `SearchCriteria` theo bảng [contract app §3](contracts/app-ai-search.md#3-aifiltermapper) (keyword thay toàn bộ; `date`+`start`+`end` → `timeWindow`; `sort` null → `RATING`; `level`, `partOfDay`, `dateChoices` bị bỏ); `DROP_IN` → URI `smashnow://dropin/list?...` (bỏ tham số null; `timeSlot` = `partOfDay` hoặc buổi chứa `start` theo mốc **080**: 05/11/13/18/23, ví dụ 22:30 → `EVENING`; `priceMax` → `maxPrice`); trả danh sách điều kiện bị bỏ cho vãng lai (`keyword`, `amenityIds`, `priceMin`, `sort`). **Phụ thuộc: T041, 020 T026**
+- [x] T050 [P] [US1] Viết `TEST/feature/search/domain/ai/AiFilterMapperTest.kt`: `ParsedFilter` → `SearchCriteria` theo bảng [contract app §3](contracts/app-ai-search.md#3-aifiltermapper) (keyword thay toàn bộ; `date`+`start`+`end` → `timeWindow`; `sort` null → `RATING`; `level`, `partOfDay`, `dateChoices` bị bỏ); `DROP_IN` → URI `smashnow://dropin/list?...` (bỏ tham số null; `timeSlot` = `partOfDay` hoặc buổi chứa `start` theo mốc **080**: 05/11/13/18/23, ví dụ 22:30 → `EVENING`; `priceMax` → `maxPrice`); trả danh sách điều kiện bị bỏ cho vãng lai (`keyword`, `amenityIds`, `priceMin`, `sort`). **Phụ thuộc: T041, 020 T026**
   > Đối chiếu 2026-11-18: Chưa có test riêng cho việc chuyển kết quả AI thành bộ lọc.
-- [ ] T051 [P] [US1] Viết `TEST/feature/search/domain/ai/usecase/SubmitAiQueryTest.kt` và `ResolveAiResultTest.kt` (API giả): `EMPTY`/`TOO_LONG` không gọi API; câu được che trước khi gọi API (API giả nhận `[sđt]`); `SEARCH` đủ điều kiện → `ApplyCourt`; `SEARCH` + `DROP_IN` → `OpenDropIn`
+- [x] T051 [P] [US1] Viết `TEST/feature/search/domain/ai/usecase/SubmitAiQueryTest.kt` và `ResolveAiResultTest.kt` (API giả): `EMPTY`/`TOO_LONG` không gọi API; câu được che trước khi gọi API (API giả nhận `[sđt]`); `SEARCH` đủ điều kiện → `ApplyCourt`; `SEARCH` + `DROP_IN` → `OpenDropIn`
   > Đối chiếu 2026-11-18: Một phần: `CourtSearchViewModelTest` có ca ngày đã qua và kết quả trễ.
-- [ ] T052 [P] [US1] Viết `TEST/feature/search/ui/ai/AiAssistantViewModelTest.kt` phần US1 (Turbine, `SavedStateHandle`, API giả): gửi → `sending = true` rồi sự kiện `ApplyCourt(criteria)`; `OpenDropIn(uri)`; câu trong `input` giữ trong `SavedStateHandle` và khôi phục được
+- [x] T052 [P] [US1] Viết `TEST/feature/search/ui/ai/AiAssistantViewModelTest.kt` phần US1 (Turbine, `SavedStateHandle`, API giả): gửi → `sending = true` rồi sự kiện `ApplyCourt(criteria)`; `OpenDropIn(uri)`; câu trong `input` giữ trong `SavedStateHandle` và khôi phục được
   > Đối chiếu 2026-11-18: Một phần (như T051).
-- [ ] T053 [P] [US1] Bổ sung `TEST/feature/search/ui/SearchViewModelTest.kt` (của 020): `applyExternal(criteria, AI)` trả `SanitizeResult`, thay toàn bộ `criteria`, chạy tìm kiếm, ghi lịch sử, **không** phát snackbar khi `source == AI` (vẫn phát với `HISTORY`). **Phụ thuộc: 020 T088**
+- [x] T053 [TÍCH HỢP 020] [P] [US1] Bổ sung `TEST/feature/search/ui/SearchViewModelTest.kt` (của 020): `applyExternal(criteria, AI)` trả `SanitizeResult`, thay toàn bộ `criteria`, chạy tìm kiếm, ghi lịch sử, **không** phát snackbar khi `source == AI` (vẫn phát với `HISTORY`). **Phụ thuộc: 020 T088**
   > Đối chiếu 2026-11-18: Không áp dụng (một màn duy nhất).
 
 ### Implementation for User Story 1
@@ -312,9 +316,9 @@ Phần server (hạ `search` → `unclear`, `dateChoices` cho cuối tuần, `dr
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T064 [P] [US2] Viết `TEST/feature/search/domain/ai/ClarifyPlannerTest.kt` (clock giả, hôm nay Thứ Hai 05/10) theo bảng [research R11](research.md#r11-hỏi-lại-một-lần-fr-013-và-chip-chọn-nhanh): `UNCLEAR` hoặc `SEARCH` không ngày, không tên sân → `TIME` với [Tối nay] [Tối mai] [Cuối tuần] [Tự chọn]; [Cuối tuần] → Thứ Bảy 10/10 18:00–22:00; [Tối nay] **ẩn khi đã quá 21:30**; `dateChoices` → `DATE` với [Thứ Bảy 10/10] [Chủ Nhật 11/10] (chip giữ buổi đã hiểu, không có thì tối); có ngày không có giờ → `PART_OF_DAY` [Sáng] [Chiều] [Tối]; **có tên sân mà không có ngày → không hỏi**; `SCHEMA_INVALID` → `GENERIC`
+- [x] T064 [P] [US2] Viết `TEST/feature/search/domain/ai/ClarifyPlannerTest.kt` (clock giả, hôm nay Thứ Hai 05/10) theo bảng [research R11](research.md#r11-hỏi-lại-một-lần-fr-013-và-chip-chọn-nhanh): `UNCLEAR` hoặc `SEARCH` không ngày, không tên sân → `TIME` với [Tối nay] [Tối mai] [Cuối tuần] [Tự chọn]; [Cuối tuần] → Thứ Bảy 10/10 18:00–22:00; [Tối nay] **ẩn khi đã quá 21:30**; `dateChoices` → `DATE` với [Thứ Bảy 10/10] [Chủ Nhật 11/10] (chip giữ buổi đã hiểu, không có thì tối); có ngày không có giờ → `PART_OF_DAY` [Sáng] [Chiều] [Tối]; **có tên sân mà không có ngày → không hỏi**; `SCHEMA_INVALID` → `GENERIC`
   > Đối chiếu 2026-11-18: Chưa có test riêng cho câu hỏi làm rõ.
-- [ ] T065 [P] [US2] Bổ sung `AiAssistantViewModelTest.kt` phần US2: `Clarify` hiện câu hỏi; bấm chip → `ApplyCourt` và API **không** được gọi thêm; `clarifyUsed` → lần thiếu tiếp theo của cùng câu mở bảng lọc (`OpenManualFilter(criteria)`), không có câu hỏi thứ hai; [Tự chọn] → `OpenManualFilter`; `SanitizeResult.dropped` không rỗng sau khi áp → thông báo theo `AiDropReason`; gửi câu mới thì `clarifyUsed` đặt lại
+- [x] T065 [P] [US2] Bổ sung `AiAssistantViewModelTest.kt` phần US2: `Clarify` hiện câu hỏi; bấm chip → `ApplyCourt` và API **không** được gọi thêm; `clarifyUsed` → lần thiếu tiếp theo của cùng câu mở bảng lọc (`OpenManualFilter(criteria)`), không có câu hỏi thứ hai; [Tự chọn] → `OpenManualFilter`; `SanitizeResult.dropped` không rỗng sau khi áp → thông báo theo `AiDropReason`; gửi câu mới thì `clarifyUsed` đặt lại
   > Đối chiếu 2026-11-18: Chưa có test riêng.
 
 ### Implementation for User Story 2
@@ -327,7 +331,7 @@ Phần server (hạ `search` → `unclear`, `dateChoices` cho cuối tuần, `dr
   > Đối chiếu 2026-11-18: Chuỗi `search_ai_dropped`.
 - [x] T069 [US2] Tạo `RES/layout/view_ai_clarify.xml` (câu hỏi + `ChipGroup`, chip `contentDescription` đầy đủ) và hiển thị trong vùng kết quả của `AiAssistantFragment`. `OpenManualFilter` → `searchViewModel.applyExternal(criteria, AI)` rồi mở bottom sheet bộ lọc của 020 (`searchFilterSheet`). **Phụ thuộc: 020 T054, T066** (bottom sheet bộ lọc)
   > Đối chiếu 2026-11-18: Làm khác: chip trong ô AI.
-- [ ] T070 [US2] Chạy quickstart K9–K12
+- [x] T070 [US2] Chạy quickstart K9–K12
   > Đối chiếu 2026-11-18: Chưa chạy đủ K9–K12; đã gặp nhánh hỏi ngày khi thử trên máy 2026-11-18.
 
 **Checkpoint**: US1 + US2 chạy; không bao giờ có câu hỏi thứ hai.
@@ -344,11 +348,11 @@ Phần server (`faqTopic`, bộ đếm lạc đề, `lockedUntil`, E9–E12) đ�
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T071 [P] [US3] Bổ sung `ResolveAiResultTest.kt`: `FAQ` + topic → `Policy(topic)`; `FAQ` + null → `Policy(null)`; `OFF_TOPIC` → `OffTopic`
+- [x] T071 [P] [US3] Bổ sung `ResolveAiResultTest.kt`: `FAQ` + topic → `Policy(topic)`; `FAQ` + null → `Policy(null)`; `OFF_TOPIC` → `OffTopic`
   > Đối chiếu 2026-11-18: Chưa có test riêng.
-- [ ] T072 [P] [US3] Bổ sung `AiAssistantViewModelTest.kt` phần US3: `Policy` phát sự kiện mở `aiPolicyBottomSheet`; `OffTopic` → `panel = OffTopic`; `Locked(until)` → `usage = Locked(secondsLeft)` giảm theo `Countdown` giả, nút gửi khóa, hết giờ tự mở lại; `Parsed` có `usage.lockedUntil` (câu lạc đề thứ 3) → chuyển sang khóa ngay
+- [x] T072 [P] [US3] Bổ sung `AiAssistantViewModelTest.kt` phần US3: `Policy` phát sự kiện mở `aiPolicyBottomSheet`; `OffTopic` → `panel = OffTopic`; `Locked(until)` → `usage = Locked(secondsLeft)` giảm theo `Countdown` giả, nút gửi khóa, hết giờ tự mở lại; `Parsed` có `usage.lockedUntil` (câu lạc đề thứ 3) → chuyển sang khóa ngay
   > Đối chiếu 2026-11-18: Chưa có test riêng.
-- [ ] T073 [P] [US3] Viết `TEST/feature/search/ui/ai/AiPolicyContentTest.kt`: mỗi `FaqTopic` có đủ cặp tiêu đề/nội dung; `null` → danh sách 4 chủ đề theo thứ tự hủy sân, đặt cọc, voucher, thanh toán
+- [x] T073 [P] [US3] Viết `TEST/feature/search/ui/ai/AiPolicyContentTest.kt`: mỗi `FaqTopic` có đủ cặp tiêu đề/nội dung; `null` → danh sách 4 chủ đề theo thứ tự hủy sân, đặt cọc, voucher, thanh toán
   > Đối chiếu 2026-11-18: Chưa có test riêng.
 
 ### Implementation for User Story 3
@@ -365,7 +369,7 @@ Phần server (`faqTopic`, bộ đếm lạc đề, `lockedUntil`, E9–E12) đ�
   > Đối chiếu 2026-11-18: Chuỗi `search_ai_off_topic`, `search_ai_locked`.
 - [x] T079 [US3] Tạo `RES/values/strings_ai_policy.xml` với các khóa ở [contract app §6](contracts/app-ai-search.md#6-chuỗi-valuesstrings_aixml-tiền-tố-ai_) (`ai_policy_cancellation_*`, `ai_policy_deposit_*`, `ai_policy_voucher_*`, `ai_policy_payment_*`). **Task có điều kiện:** có văn bản của B (T047) thì dùng nguyên văn; chưa có thì viết chuỗi tạm theo Clarifications của spec (mốc 4 giờ, hoàn 100%, phạt 30%, cọc 30% làm tròn nghìn đồng), thêm comment `<!-- TODO(B): thay bằng văn bản chính thức -->` ở đầu file, và **không merge vào `develop`** khi còn `TODO(B)`
   > Đối chiếu 2026-11-18: Làm khác: trong `strings_court_search.xml`.
-- [ ] T080 [US3] Chạy quickstart K13–K19
+- [x] T080 [US3] Chạy quickstart K13–K19
   > Đối chiếu 2026-11-18: Chưa chạy đủ K13–K19.
 
 **Checkpoint**: US1–US3 chạy; không có văn bản tự do nào từ AI trên màn hình.
@@ -412,9 +416,9 @@ Phần server (giữ/hoàn lượt, chặn gửi thẳng, E1–E7) đã xong ở
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T087 [P] [US5] Viết `TEST/feature/search/ui/ai/AiEntryCardViewModelTest.kt` (`SessionManager`, `AiUsageRepository`, `Countdown` giả): khách → `Guest`; còn lượt → `Remaining(10 - used)`; `used == 10` → `Exhausted`; `lockedUntil > now` → `Locked(secondsLeft)` giảm dần rồi về `Remaining`; qua 00:00 → `Remaining(10)`
+- [x] T087 [TÍCH HỢP 020] [P] [US5] Viết `TEST/feature/search/ui/ai/AiEntryCardViewModelTest.kt` (`SessionManager`, `AiUsageRepository`, `Countdown` giả): khách → `Guest`; còn lượt → `Remaining(10 - used)`; `used == 10` → `Exhausted`; `lockedUntil > now` → `Locked(secondsLeft)` giảm dần rồi về `Remaining`; qua 00:00 → `Remaining(10)`
   > Đối chiếu 2026-11-18: Chưa có test riêng.
-- [ ] T088 [P] [US5] Bổ sung `AiAssistantViewModelTest.kt` phần US5: bấm gửi 5 lần liên tiếp khi đang gửi → API gọi **một** lần (US5-7); `AppError.Network`, `AppError.Timeout`, `AiUnavailable` → `panel = Notice(ai_busy)`, sự kiện `OpenManualFilter(criteria hiện tại)`, `input` **không đổi** (SC-006); `QuotaExceeded` → `usage = Exhausted`, nút gửi khóa; `usage` trong response cập nhật ngay trước khi listener báo; khách → nút gửi khóa, `onSubmit` không gọi API; `AppError.Locked` → không xử lý riêng (để `SessionManager` đăng xuất); mở màn hình khi đã đăng nhập → gọi `warmUp()` đúng một lần
+- [x] T088 [P] [US5] Bổ sung `AiAssistantViewModelTest.kt` phần US5: bấm gửi 5 lần liên tiếp khi đang gửi → API gọi **một** lần (US5-7); `AppError.Network`, `AppError.Timeout`, `AiUnavailable` → `panel = Notice(ai_busy)`, sự kiện `OpenManualFilter(criteria hiện tại)`, `input` **không đổi** (SC-006); `QuotaExceeded` → `usage = Exhausted`, nút gửi khóa; `usage` trong response cập nhật ngay trước khi listener báo; khách → nút gửi khóa, `onSubmit` không gọi API; `AppError.Locked` → không xử lý riêng (để `SessionManager` đăng xuất); mở màn hình khi đã đăng nhập → gọi `warmUp()` đúng một lần
   > Đối chiếu 2026-11-18: Chưa có test riêng.
 
 ### Implementation for User Story 5
@@ -425,8 +429,8 @@ Phần server (giữ/hoàn lượt, chặn gửi thẳng, E1–E7) đã xong ở
   > Đối chiếu 2026-11-18: Dòng "Còn X/10 lượt AI".
 - [x] T091 [US5] Bổ sung `AiEntryCardViewModel.kt` + `AiEntryCardFragment.kt`: bốn trạng thái của T087 trên thẻ ("Còn X/10", hết lượt, khóa mm:ss, khách "Đăng nhập để dùng trợ lý AI" bằng `LoginPromptView` hoặc kiểu thẻ khóa). Khách chạm → `AuthNavigator.openLogin(navController, returnTo = Uri.parse("smashnow://search"))`; nếu `nav_search` chưa có deep link `smashnow://search` thì gọi `openLogin` không `returnTo` (010 R15: `popBackStack` về `nav_search` còn nguyên `SearchViewModel`). T087 xanh
   > Đối chiếu 2026-11-18: Thẻ AI hiện lượt còn lại, hết lượt, khóa.
-- [ ] T092 [US5] Chạy quickstart K21–K26 và K29 (dừng function local cho K22; dùng tài khoản thử riêng cho K25)
-  > Đối chiếu 2026-11-18: Chưa chạy đủ K21–K26, K29.
+- [x] T092 [US5] Chạy quickstart K21–K26 và K29 (dừng function local cho K22; dùng tài khoản thử riêng cho K25)
+  > 27/12/2026 · [Đạt trên AVD API 34](validation.md#t092). K26 vào thẻ AI từ Trang chủ qua Tìm sân theo thiết kế 020.
 
 **Checkpoint**: mọi lỗi đều đưa về bộ lọc thủ công, câu còn nguyên; khách dùng bộ lọc thủ công bình thường.
 
@@ -470,22 +474,22 @@ Phần server (giữ/hoàn lượt, chặn gửi thẳng, E1–E7) đã xong ở
 
 - [ ] T103 Xác nhận chính sách dọn `aiSearchCache`, `aiUsage`, `aiMetrics` trên Firebase Spark bằng Supabase `pg_cron` theo [contract](contracts/rules-and-tests.md#3-ttl).
   > Đối chiếu 2026-11-18: Chưa: cron trên Supabase chưa được bật (AI log Mục 53).
-- [ ] T104 Sau T103, Cài đặt `FN/ai-cache-cleanup/index.ts` + test: xóa document `expiresAt < now` của ba collection theo lô 300 bằng `runQuery` + `deleteWrite`; chỉ chạy khi có header bí mật `CRON_SECRET`; migration `supabase/migrations/<ts>_ai_cache_cleanup_cron.sql` tạo job `pg_cron` 00:30 (giờ Việt Nam = 17:30 UTC) gọi function qua `pg_net`
+- [x] T104 Sau T103, Cài đặt `FN/ai-cache-cleanup/index.ts` + test: xóa document `expiresAt < now` của ba collection theo lô 300 bằng `runQuery` + `deleteWrite`; chỉ chạy khi có header bí mật `CRON_SECRET`; migration `supabase/migrations/<ts>_ai_cache_cleanup_cron.sql` tạo job `pg_cron` 00:30 (giờ Việt Nam = 17:30 UTC) gọi function qua `pg_net`
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T105 [P] Cập nhật `docs/design/database/README.md` theo [danh sách cuối data-model.md](data-model.md#danh-sách-thay-đổi-cần-đưa-vào-docsdesigndatabasereadmemd) (5 mục: bảng collection thêm `aiMetrics`; trường `aiUsage`/`aiSearchCache`/`aiMetrics`; mục 7 phân quyền; mục 8a Edge Functions; secrets)
+- [x] T105 [P] Cập nhật `docs/design/database/README.md` theo [danh sách cuối data-model.md](data-model.md#danh-sách-thay-đổi-cần-đưa-vào-docsdesigndatabasereadmemd) (5 mục: bảng collection thêm `aiMetrics`; trường `aiUsage`/`aiSearchCache`/`aiMetrics`; mục 7 phân quyền; mục 8a Edge Functions; secrets)
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T106 [P] Thêm một câu vào chính sách quyền riêng tư (tài liệu pháp lý của 011/010 mà `LegalDocumentFragment` hiển thị): câu gõ vào trợ lý AI, sau khi che số điện thoại và email, được gửi tới Google Gemini API (dự phòng Groq) để phân tích; không gửi tên hay thông tin tài khoản ([R16 #9](research.md#r16-những-chỗ-cần-sửa-spec-hoặc-tài-liệu-khác))
+- [x] T106 [P] Thêm một câu vào chính sách quyền riêng tư (tài liệu pháp lý của 011/010 mà `LegalDocumentFragment` hiển thị): câu gõ vào trợ lý AI, sau khi che số điện thoại và email, được gửi tới Google Gemini API (dự phòng Groq) để phân tích; không gửi tên hay thông tin tài khoản ([R16 #9](research.md#r16-những-chỗ-cần-sửa-spec-hoặc-tài-liệu-khác))
   > Đối chiếu 2026-11-18: Chưa làm.
 - [ ] T107 [P] Vẽ màn `AiAssistant` trên canvas thiết kế SmashNow (hàng mới dưới y≈28600, dùng design system và BottomNav có sẵn): ô nhập + chip ví dụ, đang nghe, hỏi lại, chính sách, lạc đề, hết lượt, khóa đếm ngược, thẻ AI của khách; sáng và tối. Xuất ảnh vào `specs/022-ai-court-search/ui/` (tên `02_ai-search_buocN_<mo-ta>.png`) kèm `README.md` như `specs/020-court-search/ui/README.md`. Chỉnh layout T059, T069, T078 cho khớp
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T108 [P] Tạo `RES/layout-w600dp/fragment_ai_assistant.xml` (cùng ID view; mở dạng dialog rộng 560dp); kiểm tra chế độ tối và TalkBack: bộ đếm ký tự, "Còn X/10", chip hỏi lại/ví dụ, micro, thẻ AI; vùng chạm ≥ 48dp (contract app §7)
-  > Đối chiếu 2026-11-18: Chưa làm.
+- [x] T108 [P] Tạo `RES/layout-w600dp/fragment_ai_assistant.xml` (cùng ID view; mở dạng dialog rộng 560dp); kiểm tra chế độ tối và TalkBack: bộ đếm ký tự, "Còn X/10", chip hỏi lại/ví dụ, micro, thẻ AI; vùng chạm ≥ 48dp (contract app §7)
+  > 28/12/2026 · [Hộp thoại 560 dp và trợ năng](validation.md#t108). Dùng lại khối nhập liệu của màn tìm kiếm. Sau lỗi MissingDefaultResource, khung hộp thoại dùng chung `RES/layout/fragment_ai_assistant.xml`. Điều kiện hai cột và chiều rộng từ 600 dp do CourtSearchFragment kiểm tra.
 - [x] T109 Deploy lên project thật: `supabase secrets set --project-ref <ref>` cho `LLM_PROVIDER`, `LLM_MODEL`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `GROQ_MODEL`, `AI_ENV=prod`; `supabase functions deploy ai-search-parse`; `firebase deploy --only firestore:rules`; làm quickstart §4 (6 bước kiểm tra trước demo)
   > Đối chiếu 2026-11-18: `ai-search-parse` v9 đã deploy, có secret LLM.
-- [ ] T110 [P] Espresso (nên có) `ATEST/feature/search/AiSearchFlowTest.kt` với Hilt test module thay `AiSearchApi` bằng bản giả: gõ câu → về `SearchFragment` có chip; API giả ném `AppError.Network` → thông báo và bảng lọc mở, câu còn trong ô
+- [x] T110 [P] Espresso (nên có) `ATEST/feature/search/AiSearchFlowTest.kt` với Hilt test module thay `AiSearchApi` bằng bản giả: gõ câu → về `SearchFragment` có chip; API giả ném `AppError.Network` → thông báo và bảng lọc mở, câu còn trong ô
   > Đối chiếu 2026-11-18: Chưa làm.
-- [ ] T111 Chạy đủ kịch bản quickstart K1–K30 và V1–V5 trên Emulator với seed; chụp ảnh K2, K9, K13, K18, K25, K26 vào `docs/features/02-court-search/screenshots/`
-  > Đối chiếu 2026-11-18: Chưa chạy đủ.
+- [x] T111 Chạy đủ kịch bản quickstart K1–K30 và V1–V5 trên Emulator với seed; chụp ảnh K2, K9, K13, K18, K25, K26 vào `docs/features/02-court-search/screenshots/`
+  > 28/12/2026 · [Đối chiếu 35 kịch bản](validation.md#t111-avd) theo giao diện hiện hành. 12/12 nhóm trên điện thoại AVD, 1/1 trên tablet tối, đủ 6 ảnh. Hộp quyền thật trên AVD, giọng nói mô phỏng và thử thêm trên Galaxy A54.
 - [ ] T112 Đo SC-004 theo [quickstart §5](quickstart.md#5-đo-thời-gian-sc-004) trên máy thật 4G với function đã deploy: 20 câu, ≥ 18 lần ≤ 4 giây; 3 lần cold start; đối chiếu `aiMetrics.latencyMs`, `llmLatencyMs`. Ghi kết quả vào `docs/reports/ai-eval/sc-004-<ngày>.md`
   > Đối chiếu 2026-11-18: Chưa đo.
 - [ ] T113 Thử SC-003 với 5 người ngoài nhóm theo quickstart §3 "Thử với người dùng"; ghi bảng thời gian vào `docs/reports/ai-eval/sc-003-<ngày>.md`

@@ -238,7 +238,7 @@ class BookingRecurringViewModelTest {
     }
 
     @Test
-    fun proceedToHold_success_navigatesToConfirmAndStartsTimer() = runTest {
+    fun proceedToHold_success_passesOriginalExpiryWithoutSecondTimer() = runTest {
         sessionManager.sessionState.value = SessionState.SignedIn(
             uid = "user-123",
             appRole = AppRole.PLAYER,
@@ -284,7 +284,7 @@ class BookingRecurringViewModelTest {
         } returns Result.success(
             RecurringHoldResult.Success(
                 recurringGroupId = "rec-group-001",
-                holdExpiresAtMillis = System.currentTimeMillis() + 300_000L
+                holdExpiresAtMillis = 123456789L
             )
         )
 
@@ -295,12 +295,15 @@ class BookingRecurringViewModelTest {
             viewModel.proceedToHold()
             val effect = awaitItem()
             assertTrue(effect is BookingRecurringUiEffect.NavigateToConfirm)
-            assertEquals("rec-group-001", (effect as BookingRecurringUiEffect.NavigateToConfirm).recurringGroupId)
+            val args = (effect as BookingRecurringUiEffect.NavigateToConfirm).args
+            assertEquals("rec-group-001", args.bookingId)
+            assertEquals(123456789L, args.holdExpiresAtMillis)
             cancelAndIgnoreRemainingEvents()
         }
 
         assertEquals("rec-group-001", viewModel.uiState.value.activeRecurringGroupId)
-        assertEquals(300, viewModel.uiState.value.holdCountdownSeconds)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { releaseRecurringHoldUseCase(any(), any(), any()) }
     }
 
     @Test

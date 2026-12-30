@@ -20,6 +20,10 @@ for (const decision of ["APPROVE", "REJECT"]) {
       // Cơ sở mới ẩn với người chơi tới khi chủ sân tạo đủ 3 sân đã khai, thêm bảng giá và tài khoản nhận tiền.
       const venue = records.get("venues/addition") as Record<string, unknown>;
       assertEquals(venue.status, "SETUP");
+      assertEquals(venue.nameKeywords, generateKeywords("New venue"));
+      assertEquals(venue.ratingCount, 0);
+      assertEquals(venue.ratingAvg, 0);
+      assertEquals(venue.minPricePerHour, null);
       assertEquals(venue.courtCount, 0);
       assertEquals(venue.declaredCourtCount, 3);
     }
@@ -169,4 +173,11 @@ Deno.test("admin-review-application: geohash encodes coordinates correctly", () 
   const hash = geohash(10.7769, 106.7009);
   assertEquals(typeof hash, "string");
   assertEquals(hash.length, 10);
+});
+
+Deno.test("021 approval and seed encode the same ten-character geohashes", async () => {
+  const path = new URL("../../../scripts/seed/geohash.vectors.json", import.meta.url);
+  const vectors = JSON.parse(await Deno.readTextFile(path));
+  assertEquals(vectors.length, 14);
+  for (const row of vectors) assertEquals(geohash(row.lat, row.lng), row.geohash);
 });

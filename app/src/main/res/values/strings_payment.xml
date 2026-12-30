@@ -117,4 +117,6 @@
     <string name="payment_voucher_valid_to">HSD %1$s</string>
     <string name="payment_voucher_not_eligible">Chưa đủ điều kiện</string>
     <string name="payment_voucher_use">Dùng</string>
+    <string name="transfer_qr_loading">Mã QR chuyển khoản</string>
+    <string name="pending_refunds">Cần hoàn tiền</string>
 </resources>

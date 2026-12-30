@@ -1,8 +1,8 @@
 # DuBai V2.3 · Biên bản T051 và T052 ngày 25/12/2026
 
-**Cập nhật sau thử điện thoại.** [SC-004 đã đạt trên A54](a54/README.md). T051 cần số liệu người dùng và thiết bị thực tế còn thiếu. T052 đã hoàn tất rà soát trước phát hành, còn chờ nghiệm thu SC-007, review, merge và hậu kiểm.
+**Cập nhật sau phát hành.** [SC-004 đã đạt trên A54](a54/README.md). PR #96 đã được duyệt và merge vào `main`. [Hậu kiểm v50](../../validation.md#t052-v50) ghi nhận 023 đọc hạn mức, còn thiếu lượt sinh và tuyến 022. T051 còn SC-007, TalkBack, 4G và số bước.
 
-Nhánh `feature/023-dubai-v2.3`, gốc `a4dda8f8`. Bản đang kiểm thử cục bộ, chưa review hoặc merge thay đổi V2.3, chưa phát hành. [Quy trình](../../quickstart.md#8-kiểm-tra-giao-diện) · [Kiểm chứng trước đây](../v22/acceptance.md)
+Nhánh `feature/023-dubai-v2.3`, gốc `a4dda8f8`. Các phép đo bên dưới được thực hiện trước khi phát hành backend. [Quy trình](../../quickstart.md#8-kiểm-tra-giao-diện) · [Kiểm chứng trước đây](../v22/acceptance.md)
 
 ## T051 · Thử với người mới
 
@@ -133,4 +133,4 @@ Bản debug thông thường cũng đạt 1.964/1.964 ca JVM, đã kiểm tra ch
 
 - Khi gặp 503 riêng lẻ, ghi bước lỗi, kiểm tra dự phòng và không tự gửi lại. Không đổi khóa, không nới hạn mức. Dừng phép đo nếu lỗi xác thực, giới hạn lượt hoặc số lần gọi bất thường. Không dùng kết quả thành công mới để phủ nhận lần trượt trước.
 - Nếu xác nhận lỗi cấu hình, người có quyền dừng riêng 023, kiểm tra 022 và dùng CHECK_ONLY sau khi sửa. Chỉ dùng CHECK_ENABLE khi được phép. Không dùng phép thử quản trị thay thế bốn câu qua ứng dụng.
-- Chưa đóng T051 hoặc T052. Sau khi có review, merge và phát hành được phép, đối chiếu dấu vết hoạt động thông thường theo [mục 4](../../quickstart.md#4-đối-chiếu-sự-cố-đang-vận-hành). Ghi giờ Việt Nam và UTC, bản ứng dụng, hàm, model, mã đối chiếu, bước lỗi và trạng thái 022/023. Giữ riêng kết luận kỹ thuật và kết luận sự cố. Chưa có căn cứ công bố dịch vụ production đã phục hồi.
+- Chưa đóng T051 hoặc T052. Tiếp tục đối chiếu các lượt thông thường khi có dữ liệu 022 và 023 trên v50 theo [mục 4](../../quickstart.md#4-đối-chiếu-sự-cố-đang-vận-hành). Ghi giờ Việt Nam và UTC, bản ứng dụng, hàm, model, mã đối chiếu, bước lỗi và trạng thái 022/023. Giữ riêng kết luận kỹ thuật và kết luận sự cố. Chưa có căn cứ công bố dịch vụ production đã phục hồi.

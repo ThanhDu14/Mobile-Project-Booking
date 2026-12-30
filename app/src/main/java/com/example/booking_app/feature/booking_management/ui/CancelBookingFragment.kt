@@ -163,15 +163,9 @@ class CancelBookingFragment : Fragment(R.layout.fragment_cancel_booking_060) {
         binding.textCancelBookingSummary.text = "$courtsStr • $paymentMethodStr"
 
         if (quote != null) {
-            binding.textRefundAmount.text = "Bạn được hoàn ${MoneyFormat.vnd(quote.refundAmount)}"
-            val hoursLeft = (booking.startAtMillis - System.currentTimeMillis()) / 3600_000L
-            val daysLeft = (hoursLeft / 24).toInt()
-            val timeRemainingStr = if (daysLeft > 0) "Còn $daysLeft ngày tới giờ chơi" else "Còn $hoursLeft giờ tới giờ chơi"
-            binding.textRefundExplanation.text = if (quote.isEarlyCancel) {
-                "$timeRemainingStr, hủy từ 4 giờ trở lên được hoàn 100% tiền cọc vào ví giả lập. Khung giờ được mở lại cho người khác ngay."
-            } else {
-                "Hủy trong vòng 4 tiếng áp dụng phạt 30% phí hủy trễ theo quy định và hoàn 70% vào ví giả lập."
-            }
+            binding.textRefundAmount.text = "Dự kiến hoàn ${MoneyFormat.vnd(quote.refundAmount)}"
+            binding.textRefundExplanation.text = quote.policyExplanation +
+                if (quote.refundAmount > 0) " Chủ sân sẽ chuyển trả sau khi xác nhận hủy." else ""
         } else {
             binding.textRefundAmount.text = "Đang ước tính..."
             binding.textRefundExplanation.text = "Số tiền hoàn thực tế do máy chủ quyết định theo mốc giờ thực tế nhận yêu cầu."

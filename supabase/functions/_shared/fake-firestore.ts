@@ -51,7 +51,9 @@ export class FakeFirestore {
   children(collectionPath: string): { id: string; data: Doc }[] {
     const prefix = `${collectionPath}/`;
     return [...this.docs.entries()]
-      .filter(([p]) => p.startsWith(prefix) && !p.substring(prefix.length).includes("/"))
+      .filter(([p]) =>
+        p.startsWith(prefix) && !p.substring(prefix.length).includes("/")
+      )
       .map(([p, data]) => ({
         id: p.substring(prefix.length),
         data: structuredClone(data),
@@ -67,22 +69,39 @@ export class FakeFirestore {
     const matches = (f: QueryFilter, v: unknown): boolean => {
       const [a, b] = [v as number, f.value as number];
       switch (f.op) {
-        case "IN": return (f.value as unknown[]).includes(v);
-        case "LESS_THAN": return v != null && a < b;
-        case "LESS_THAN_OR_EQUAL": return v != null && a <= b;
-        case "GREATER_THAN": return v != null && a > b;
-        case "GREATER_THAN_OR_EQUAL": return v != null && a >= b;
-        default: return v === f.value;
+        case "IN":
+          return (f.value as unknown[]).includes(v);
+        case "LESS_THAN":
+          return v != null && a < b;
+        case "LESS_THAN_OR_EQUAL":
+          return v != null && a <= b;
+        case "GREATER_THAN":
+          return v != null && a > b;
+        case "GREATER_THAN_OR_EQUAL":
+          return v != null && a >= b;
+        default:
+          return v === f.value;
       }
     };
     // Collection group: every collection named collectionId at any depth.
     const docs = opts.allDescendants
       ? [...this.docs.entries()].filter(([p]) => {
         const parts = p.split("/");
-        return parts.length % 2 === 0 && parts[parts.length - 2] === collectionId;
-      }).map(([path, data]) => ({ path, id: path.split("/").pop()!, data: structuredClone(data) }))
-      : this.children(base).map(({ id, data }) => ({ path: `${base}/${id}`, id, data }));
-    const rows = docs.filter(({ data }) => filters.every((f) => matches(f, data[f.field])));
+        return parts.length % 2 === 0 &&
+          parts[parts.length - 2] === collectionId;
+      }).map(([path, data]) => ({
+        path,
+        id: path.split("/").pop()!,
+        data: structuredClone(data),
+      }))
+      : this.children(base).map(({ id, data }) => ({
+        path: `${base}/${id}`,
+        id,
+        data,
+      }));
+    const rows = docs.filter(({ data }) =>
+      filters.every((f) => matches(f, data[f.field]))
+    );
     return rows.slice(0, opts.limit ?? rows.length);
   }
 
@@ -129,13 +148,16 @@ export class FakeFirestore {
     ) => Promise<T | { result: T; writes: Write[] }>,
     maxAttempts = 5,
   ): Promise<T> => {
-    if (this.options.optimistic) return this.runOptimistic(operation, maxAttempts);
+    if (this.options.optimistic) {
+      return this.runOptimistic(operation, maxAttempts);
+    }
     const run = async (): Promise<T> => {
       this.transactions++;
       const writes: Write[] = [];
       const tx: FirestoreTransaction = {
         get: (path) => Promise.resolve(this.read(path)),
-        query: (collectionId, filters, opts) => Promise.resolve(this.query(collectionId, filters, opts)),
+        query: (collectionId, filters, opts) =>
+          Promise.resolve(this.query(collectionId, filters, opts)),
         write: (w) => void writes.push(w),
       };
       const out = await operation(tx);
@@ -147,7 +169,9 @@ export class FakeFirestore {
   };
 
   private async runOptimistic<T>(
-    operation: (tx: FirestoreTransaction) => Promise<T | { result: T; writes: Write[] }>,
+    operation: (
+      tx: FirestoreTransaction,
+    ) => Promise<T | { result: T; writes: Write[] }>,
     maxAttempts: number,
   ): Promise<T> {
     for (let attempt = 1;; attempt++) {
@@ -157,7 +181,8 @@ export class FakeFirestore {
         if (!seen.has(path)) seen.set(path, this.versions.get(path) ?? 0);
       };
       // Nhường lượt trước mỗi lần đọc để các transaction đồng thời thật sự xen nhau.
-      const yieldTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const yieldTurn = () =>
+        new Promise<void>((resolve) => setTimeout(resolve, 0));
       const writes: Write[] = [];
       const tx: FirestoreTransaction = {
         get: async (path) => {
@@ -174,15 +199,23 @@ export class FakeFirestore {
         write: (w) => void writes.push(w),
       };
       const out = await operation(tx);
-      const conflict = [...seen].some(([path, version]) => (this.versions.get(path) ?? 0) !== version);
+      const conflict = [...seen].some(([path, version]) =>
+        (this.versions.get(path) ?? 0) !== version
+      );
       if (!conflict) return this.finish(out, writes);
       this.aborts++;
-      if (attempt >= maxAttempts) throw new FirestoreError("ABORTED", 409, "Transaction bị tranh chấp");
+      if (attempt >= maxAttempts) {
+        throw new FirestoreError("ABORTED", 409, "Transaction bị tranh chấp");
+      }
     }
   }
 
-  private finish<T>(out: T | { result: T; writes: Write[] }, writes: Write[]): T {
-    const wrapped = out !== null && typeof out === "object" && "writes" in (out as object);
+  private finish<T>(
+    out: T | { result: T; writes: Write[] },
+    writes: Write[],
+  ): T {
+    const wrapped = out !== null && typeof out === "object" &&
+      "writes" in (out as object);
     this.apply(wrapped ? (out as { writes: Write[] }).writes : writes);
     return wrapped ? (out as { result: T }).result : out as T;
   }

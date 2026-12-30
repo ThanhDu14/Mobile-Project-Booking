@@ -17,6 +17,7 @@ interface AssistantReader {
     suspend fun activeDistrictId(number: String): String? = null
     suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions = AssistantSearchOptions()): AssistantPresentation
     suspend fun myBookings(period: String?): AssistantPresentation
+    suspend fun quote(bookingId: String): AssistantPresentation = throw UnsupportedOperationException("Quote unavailable")
     suspend fun validateAction(action: AssistantAction): Boolean
 }
 

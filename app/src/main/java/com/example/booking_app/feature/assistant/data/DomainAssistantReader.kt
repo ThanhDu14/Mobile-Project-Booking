@@ -8,20 +8,15 @@ import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.booking_management.domain.*
-import com.example.booking_app.feature.booking.domain.repository.BookingRepository
+import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
 import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
-import java.time.DayOfWeek
 import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 
@@ -32,7 +27,7 @@ class DomainAssistantReader @Inject constructor(
     private val venues: VenueDetailRepository,
     private val session: SessionManager,
     private val clock: AppClock,
-    private val booking: BookingRepository,
+    private val recurring: RecurringBookingRepository,
     private val districts: DistrictRepository,
 ) : AssistantReader {
     override suspend fun namedDistrictId(name: String): String? =
@@ -45,7 +40,19 @@ class DomainAssistantReader @Inject constructor(
             it.isActive && AssistantSearchHints.normalize(it.name) in setOf("quan $number", "q$number", "q $number")
         }?.id
 
-    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
+    private suspend fun supportsRecurring(id: String): Boolean = try {
+        recurring.isRecurringAccepted(id, forceRefresh = true).getOrNull() == true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    override suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation =
+        searchVenues(SearchConversationUseCase.normalize(patch), options)
+
+    private suspend fun searchVenues(patch: AssistantPatch, options: AssistantSearchOptions): AssistantPresentation = withTimeout(5_000) {
+        val series = patch.bookingMode == AssistantBookingMode.RECURRING
         val totalBudget = patch.priceUnit == AssistantPriceUnit.TOTAL
         if ((patch.priceMin != null || patch.priceMax != null) && patch.priceUnit != AssistantPriceUnit.HOUR &&
             (!totalBudget || patch.date == null || patch.startTime == null || patch.endTime == null)) {
@@ -99,10 +106,15 @@ class DomainAssistantReader @Inject constructor(
         }
         val cards = selected.map { venue ->
             val action = when {
-                patch.bookingMode == AssistantBookingMode.RECURRING -> AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
+                series -> if (page.complete && !page.capped &&
+                    page.venues.count { normalizedSearchText(it.name) == normalizedSearchText(venue.name) } == 1 &&
+                    supportsRecurring(venue.id)) AssistantAction(AssistantActionKind.OPEN_RECURRING_BOOKING, venueId = venue.id)
+                    else null
                 patch.venueQuery != null && window != null -> AssistantAction(AssistantActionKind.OPEN_BOOKING_GRID, venueId = venue.id,
                     date = date, startTime = patch.startTime, endTime = patch.endTime,
-                    courtId = venue.matchedCourtId, matchedCourtName = patch.courtLabel,
+                    priceConstraint = patch.priceUnit?.takeIf { patch.priceMax != null || patch.priceMin != null }
+                        ?.let { AssistantPriceConstraint(it.name, patch.priceMin, patch.priceMax) },
+                    courtId = venue.matchedCourtId.takeIf { patch.courtLabel != null }, matchedCourtName = patch.courtLabel,
                     matchedVenueName = venue.name, quotedHourly = venue.windowPricePerHour)
                 else -> AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id,
                     date = window?.dateKey(), startTime = window?.start?.toHhmm(), endTime = window?.end?.toHhmm())
@@ -114,12 +126,16 @@ class DomainAssistantReader @Inject constructor(
                 "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
             AssistantCard(venue.name, (venue.districtName ?: "") + price + total + rating +
                 (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
-                (if (dayLabel != null) "\nChưa kiểm tra chỗ trống ngày $dayLabel."
+                (if (series) {
+                    if (action == null) "\nChưa xác minh được hỗ trợ đặt định kỳ."
+                    else "\nChọn lịch định kỳ trên trang đặt sân. Chưa giữ chỗ."
+                } else if (dayLabel != null) "\nChưa kiểm tra chỗ trống ngày $dayLabel."
                 else if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
                 else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
         }
         AssistantPresentation.create(
-            if (nearest) {
+            if (series) "Kết quả tìm cơ sở. Chỉ cơ sở đã xác minh hỗ trợ mới có nút đặt định kỳ."
+            else if (nearest) {
                 val summary = if (cards.isEmpty()) "Chưa thấy sân phù hợp trong phần đã kiểm tra."
                     else "Có ${cards.size} gợi ý theo bộ lọc, chưa xếp theo khoảng cách."
                 "$summary Nút Tìm sân gần tôi mở tìm kiếm riêng theo vị trí, bạn cần chọn lại bộ lọc."
@@ -132,31 +148,17 @@ class DomainAssistantReader @Inject constructor(
             cards = cards, actions = if (nearest) listOf(nearby) else if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
             checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
     }
-    /** A partial summary must stay bounded, even if a cursor repeats during a status change. */
-    private suspend fun readTab(uid: String, tab: BookingTab): BookingPage {
-        val rows = mutableListOf<BookingDetail>()
-        val visited = mutableSetOf<String>()
-        var cursor: String? = null
-        repeat(3) {
-            check(session.currentUid() == uid)
-            val page = bookings.getPage(tab, cursor, 10)
-            check(session.currentUid() == uid)
-            rows += page.bookings.filter { it.userId == uid }
-            val next = page.nextCursor ?: return BookingPage(rows, null)
-            if (page.bookings.isEmpty() || !visited.add(next)) return BookingPage(rows, next)
-            cursor = next
-        }
-        return BookingPage(rows, cursor)
-    }
-
-    override suspend fun myBookings(period: String?): AssistantPresentation = withTimeout(5_000) {
-        val uid = session.currentUid() ?: throw AssistantFailure("UNAUTHENTICATED")
-        val pages = coroutineScope { BookingTab.entries.map { tab -> async { readTab(uid, tab) } }.awaitAll() }
-        check(session.currentUid() == uid)
+    override suspend fun myBookings(period: String?): AssistantPresentation {
         val now = clock.now()
-        val zone = ZoneId.of("Asia/Ho_Chi_Minh")
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val exactDay = period?.takeIf { '-' in it }?.let { java.time.LocalDate.parse(it) }
+        val zone = BookingWindow.ZONE
+        val more = AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)
+        val dates = try {
+            MyBookingsAssistantUseCase.range(period, now)
+        } catch (_: RuntimeException) {
+            return AssistantPresentation.create("Hãy chọn khoảng ngày hợp lệ tối đa 366 ngày hoặc chia nhỏ báo cáo.",
+                actions = listOf(more), checkedAtMillis = now, sourceVersion = "060", complete = true)
+        }
+        val report = DomainAssistantMyBookingsReader(bookings, session, clock).read(dates)
         val part = when (period?.substringAfter('_')) {
             "MORNING" -> 0..11 to "buổi sáng (00:00–12:00)"
             "AFTERNOON" -> 12..17 to "buổi chiều (12:00–18:00)"
@@ -165,7 +167,7 @@ class DomainAssistantReader @Inject constructor(
         }
         val range = if (part == null) period else period?.substringBefore('_')
         val active = setOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED)
-        val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
         val requestedStatus = when (range) {
             "CANCELLED" -> RefundPolicy.Status.CANCELLED to "đã hủy"
             "PENDING" -> RefundPolicy.Status.PENDING to "chờ xác nhận"
@@ -173,19 +175,12 @@ class DomainAssistantReader @Inject constructor(
             "COMPLETED" -> RefundPolicy.Status.COMPLETED to "đã hoàn thành"
             else -> null
         }
-        val loaded = pages.flatMap { it.bookings }.groupBy { it.bookingId }.values.map { versions -> versions.maxBy { it.updatedAtMillis } }.filter { booking ->
+        val loaded = report.rows.filter { booking ->
             val start = Instant.ofEpochMilli(booking.startAtMillis).atZone(zone)
-            if (part != null && (start.hour !in part.first || booking.status !in active)) return@filter false
-            val day = start.toLocalDate()
-            if (requestedStatus != null) return@filter booking.status == requestedStatus.first
-            if (exactDay != null) return@filter day == exactDay
-            when (range) {
-                "TODAY" -> day == today
-                "TOMORROW" -> day == today.plusDays(1)
-                "NEXT_WEEK" -> day >= week.plusDays(7) && day < week.plusDays(14)
-                "THIS_WEEKEND" -> day >= week.plusDays(5) && day < week.plusDays(7)
-                "THIS_WEEK" -> day >= week && day < week.plusDays(7)
-                "UPCOMING" -> booking.startAtMillis >= now && booking.status in active
+            when {
+                part != null -> start.hour in part.first && booking.status in active
+                requestedStatus != null -> booking.status == requestedStatus.first
+                range == "UPCOMING" -> booking.status in active
                 else -> true
             }
         }.let { rows ->
@@ -195,28 +190,35 @@ class DomainAssistantReader @Inject constructor(
                 else -> rows.sortedByDescending { it.startAtMillis }
             }
         }
-        val scope = if (exactDay != null) "ngày " + exactDay.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
-            else (part?.let { "chờ xác nhận hoặc đã xác nhận, bắt đầu vào ${it.second} " } ?: "") + when (range) {
-            "RECENT" -> "được tạo gần nhất"
-            "TODAY" -> "hôm nay"
-            "TOMORROW" -> "ngày mai"
-            "THIS_WEEK" -> "tuần này"
-            "NEXT_WEEK" -> "tuần sau"
-            "THIS_WEEKEND" -> "thứ Bảy và Chủ nhật tuần này"
-            "UPCOMING" -> "sắp tới"
-            else -> requestedStatus?.second ?: "phù hợp"
+        val scope = "${AssistantDisplay.time(dates.from)} – ${AssistantDisplay.time(dates.until - 1)} (VN)"
+        val cards = loaded.take(3).mapIndexed { index, booking ->
+            AssistantCard("${index + 1}. ${booking.venueName}",
+                "${AssistantDisplay.time(booking.startAtMillis)} · ${status(booking.status)}\n" +
+                    "${BookingReportCalculator.payment(booking.paymentStatus)} · ${booking.finance?.total?.let(AssistantDisplay::money) ?: "Chưa rõ giá"}",
+                AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = booking.bookingId))
         }
-        val complete = pages.all { it.nextCursor == null }
-        val cards = loaded.take(3).map { booking -> AssistantCard(
-            booking.venueSnapshot.name,
-            "${AssistantDisplay.time(booking.startAtMillis)} · ${status(booking.status)}\nTổng tiền đơn: ${AssistantDisplay.money(booking.finance.total)}",
-            AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = booking.bookingId)) }
-        AssistantPresentation.create(
-            if (loaded.isEmpty()) "Không có đơn $scope trong phần đã tải. Mở Lịch đặt để xem đầy đủ các nhóm trạng thái."
-            else "Có ${loaded.size} đơn $scope trong phần đã tải${if (complete) "." else "; chưa bao phủ toàn bộ lịch sử."} Dưới đây là ${cards.size} đơn. Trạng thái có thể thay đổi sau khi tải.",
-            cards = cards, actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)),
-            checkedAtMillis = now, sourceVersion = "Lịch đặt 060", complete = complete)
+        val summary = buildString {
+            appendLine("${report.source} · $scope")
+            if (!report.complete) appendLine("Kết quả đang hiển thị (phần đã tải)")
+            if (loaded.isEmpty()) {
+                append(if (report.complete) "Không có đơn trong khoảng này." else "Chưa thấy đơn phù hợp trong phần đã tải.")
+            } else {
+                val venues = loaded.groupBy { it.venueId }
+                appendLine("${venues.size} cơ sở · ${loaded.size} buổi")
+                appendLine(loaded.groupingBy { it.status }.eachCount().entries.joinToString(", ") { "${status(it.key)} ${it.value}" })
+                appendLine(loaded.groupingBy { it.paymentStatus }.eachCount().entries.joinToString(", ") { "${BookingReportCalculator.payment(it.key)} ${it.value}" })
+                appendLine(BookingReportCalculator.money(loaded))
+                appendLine(venues.values.take(3).joinToString(", ") { "${it.first().venueName.take(25)} (${it.size})" })
+            }
+            if (period == null || period == "LAST_30_DAYS") append(" Gõ “Lịch sắp tới” để xem các buổi tiếp theo.")
+        }
+        return AssistantPresentation.create(AssistantInput.truncate(summary, 490), cards = cards,
+            actions = listOf(more), checkedAtMillis = report.checkedAt, sourceVersion = report.source, complete = report.complete)
     }
+
+    override suspend fun quote(bookingId: String) =
+        DomainAssistantPolicyReader(bookings, session, clock).quote(bookingId)
+
     override suspend fun validateAction(action: AssistantAction): Boolean = withTimeout(5_000) {
         when (action.kind) {
             AssistantActionKind.OPEN_SEARCH, AssistantActionKind.OPEN_MY_BOOKINGS -> true
@@ -224,7 +226,7 @@ class DomainAssistantReader @Inject constructor(
                 val id = action.venueId?.takeIf { validId(it) } ?: return@withTimeout false
                 if (venues.fetchStatusFromServer(id) != VenueAvailability.ACTIVE) return@withTimeout false
                 if (action.kind == AssistantActionKind.OPEN_RECURRING_BOOKING)
-                    return@withTimeout booking.getVenueInfo(id, forceRefresh = true).getOrNull()?.acceptsRecurring == true
+                    return@withTimeout supportsRecurring(id)
                 if (action.kind == AssistantActionKind.OPEN_BOOKING_GRID) {
                     val uid = session.currentUid() ?: return@withTimeout false
                     val window = BookingSearchWindow.parse(action.date, action.startTime, action.endTime) ?: return@withTimeout false
@@ -236,11 +238,22 @@ class DomainAssistantReader @Inject constructor(
                     val name = action.matchedVenueName.orEmpty()
                     val query = CourtSearchCriteria(keyword = name, requestedCourt = action.matchedCourtName,
                         boundedCandidates = true, window = window)
-                    val results = searches.search(query, null).first { it.complete }.venues
+                    val page = searches.search(query, null).first { it.complete }
+                    if (page.capped && court != null) return@withTimeout false
+                    val results = page.venues
                     val fresh = results.singleOrNull { it.id == id } ?: return@withTimeout false
                     if (name.isNotBlank() && normalizedSearchText(fresh.name) != normalizedSearchText(name)) return@withTimeout false
                     if (court != null && (fresh.matchedCourtId != court ||
                             results.count { normalizedSearchText(it.name) == normalizedSearchText(name) } > 1)) return@withTimeout false
+                    action.priceConstraint?.let { price ->
+                        val amount = when (price.unit) {
+                            "TOTAL" -> fresh.windowTotal
+                            "HOUR" -> fresh.windowPricePerHour
+                            else -> null
+                        } ?: return@withTimeout false
+                        if (price.minVnd?.let { amount < it } == true || price.maxVnd?.let { amount > it } == true)
+                            return@withTimeout false
+                    }
                     if (fresh.window != window || fresh.windowPricePerHour == null || session.currentUid() != uid) return@withTimeout false
                 }
                 true
@@ -249,7 +262,7 @@ class DomainAssistantReader @Inject constructor(
                 val uid = session.currentUid() ?: return@withTimeout false
                 val id = action.bookingId?.takeIf { validId(it) } ?: return@withTimeout false
                 val booking = bookings.getBookingFromServer(id)
-                session.currentUid() == uid && booking?.userId == uid
+                session.currentUid() == uid && booking?.userId == uid && booking.bookingId == id
             }
             else -> false
         }

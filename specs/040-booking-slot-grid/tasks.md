@@ -9,7 +9,7 @@ description: "Danh sách task triển khai spec 040 – Lưới khung giờ đ�
 **Tests & Architecture Guidelines**:
 - **Constitution I (Clean Architecture)**: Tầng `domain` hoàn toàn thuần Kotlin, tuyệt đối không import Android SDK (`Context`, `View`, `Bundle`) hay Firebase SDK (`Timestamp`, `DocumentSnapshot`). UseCases độc lập, có thể unit test 100% bằng JUnit4 + MockK + Turbine.
 - **Constitution II & III (Money & Atomic Transaction)**: Mọi số tiền (`pricePerHour`, `subtotalAmount`, `depositAmount`) bắt buộc dùng kiểu `Long` (VND, cấm âm, cấm `Double`/`Float`). Giao dịch Firestore Transaction giữ chỗ 5 phút tuân thủ nghiêm ngặt nguyên tắc **All Reads Before All Writes** và **All-or-Nothing** (chống double-booking).
-- **Thống nhất ca 30 phút & 6 trạng thái slot**: Mỗi slot biểu diễn 30 phút (`HHmm`). Người chơi có thể chọn từ 2 đến 8 slot (tối đa 4 giờ trên nhiều sân con). Hiển thị trực quan 6 trạng thái: `AVAILABLE`, `SELECTED`, `HELD`, `BOOKED`, `BLOCKED` (kèm tag `DROP_IN` theo Phương án 4.A), và `PAST` (Q1, Q2, Q7).
+- **Thống nhất ca 30 phút & 6 trạng thái slot**: Mỗi slot biểu diễn 30 phút (`HHmm`). Người chơi có thể chọn từ 2 đến 8 slot trên mỗi sân con (tối đa 4 giờ mỗi sân). Hiển thị trực quan 6 trạng thái: `AVAILABLE`, `SELECTED`, `HELD`, `BOOKED`, `BLOCKED` (kèm tag `DROP_IN` theo Phương án 4.A), và `PAST` (Q1, Q2, Q7).
 - **Quy trình Test-First (TDD)**: Viết Unit Test cho UseCase trước ở Phase 2, chạy thấy fail, sau đó cài đặt logic để test chuyển sang màu xanh.
 
 ---
@@ -75,13 +75,13 @@ US5: Chống tạo đơn trùng lặp và xử lý mất kết nối (P3)
 - [x] T006 [P] [US1] Viết Unit Test `TEST/feature/booking/domain/ValidateSlotSelectionUseCaseTest.kt`:
   - Chọn 1 slot `AVAILABLE` đầu tiên $\rightarrow$ hợp lệ, chuyển sang `SELECTED`.
   - Chọn slot tiếp theo liền kề trước/sau $\rightarrow$ nối dài chuỗi chọn thành công.
-  - Chọn slot cách quãng (không liền kề) $\rightarrow$ tự động hủy chuỗi cũ trên cùng sân, chọn slot mới làm mốc bắt đầu, báo lỗi chọn liên tiếp (Q9).
+  - Chọn slot cách quãng (không liền kề) $\rightarrow$ giữ các cụm, xử lý khoảng nghỉ 30 phút trước khi giữ chỗ (Q9 cập nhật).
   - Bỏ chọn slot ở đầu hoặc đuôi chuỗi $\rightarrow$ chỉ bỏ slot đó, giữ các slot còn lại liên tục.
-  - Bỏ chọn slot ở giữa chuỗi $\rightarrow$ tự động cắt bỏ từ slot đó về cuối dãy.
+  - Bỏ chọn slot ở giữa chuỗi $\rightarrow$ chỉ bỏ ô đó và giữ hai phần còn lại.
   - Chặn chọn slot có trạng thái `BOOKED`, `HELD`, `BLOCKED`, hoặc `PAST`.
-  - Chặn chọn vượt quá 8 slots 30 phút (= 4 giờ chơi theo FR-026 của Spec 040, tính tổng trên mọi sân).
-  - Kiểm tra điều kiện tối thiểu 2 slot (1 giờ) khi bấm giữ chỗ (Q2/M2).
-  - Kiểm tra chọn đa sân: mỗi sân một chuỗi liên tục độc lập, thao tác trên một sân không làm ảnh hưởng chuỗi các sân khác (Q1/M1).
+  - Chặn chọn vượt quá 8 slots 30 phút (= 4 giờ chơi theo FR-026 của Spec 040, tính riêng từng sân).
+  - Kiểm tra điều kiện tối thiểu 2 slot (1 giờ) mỗi sân khi bấm giữ chỗ (Q2/M2).
+  - Kiểm tra chọn đa sân: mỗi sân có các cụm giờ độc lập, thao tác trên một sân không làm ảnh hưởng chuỗi các sân khác (Q1/M1).
 - [x] T007 [P] [US1] Viết Unit Test `TEST/feature/booking/domain/CalculateTotalPriceUseCaseTest.kt`:
   - Đơn giá mỗi slot 30 phút = `pricePerHour / 2`.
   - Tính đúng tổng tiền khi toàn bộ slot nằm trong khung giờ thường (80.000đ/h $\rightarrow$ 40.000đ/slot).
@@ -166,7 +166,7 @@ US5: Chống tạo đơn trùng lặp và xử lý mất kết nối (P3)
   - Khởi tạo nhận `venueId` bắt buộc (không fallback ngầm demo-venue-01 theo Q12).
   - Tải thông tin cơ sở thật (`getVenueInfo`), danh sách sân con và bảng giá.
   - Lắng nghe realtime các slot bận của cơ sở và sinh lưới ma trận đa sân.
-  - Xử lý chọn đa sân (chuỗi riêng mỗi sân, tổng tối đa 8 slot, min 2 slot để tiếp tục) (Q1, Q2, Q9).
+  - Xử lý chọn đa sân (2–8 slot cho mỗi sân, nhiều cụm giờ) (Q1, Q2, Q9).
   - Giữ chỗ 5 phút đa sân All-or-Nothing trong 1 transaction; khi conflict chỉ loại slot mất và giữ slot còn trống (Q8).
   - Lưu và khôi phục lựa chọn khi chuyển sang đăng nhập (Q10).
 
@@ -193,7 +193,7 @@ US5: Chống tạo đơn trùng lặp và xử lý mất kết nối (P3)
 - [x] T037 [US5] Xử lý sự cố mất mạng (`NetworkLoss`):
   - Hiển thị thanh thông báo lỗi mạng kèm nút "Thử lại".
   - Giữ nguyên các slot đang chọn, không reset màn hình khi mạng chập chờn.
-  - Tạo mã định danh duy nhất `requestId` (UUID) cho mỗi lần bấm "Giữ chỗ" để chống tạo trùng đơn giữ chỗ khi bấm nhiều lần hoặc retry.
+  - Tạo mã định danh duy nhất `requestId` (UUID) cho mỗi lựa chọn. Dùng lại khi thử lại cùng yêu cầu. Đổi mã khi chọn lại hoặc nhả lượt giữ cũ.
 - [x] T038 [US3] Quản lý vòng đời và cơ chế giải phóng slot:
   - Tự động hủy `SnapshotListener` trong `awaitClose` để không tiêu tốn Quota Firestore khi app chuyển xuống background.
   - Quản lý hết hạn giữ chỗ 5 phút: Client áp dụng cơ chế Lazy Expiration (tự động coi slot có `holdExpiresAt < serverNow` là `AVAILABLE` để người khác đặt ngay mà không bị nghẽn); gọi `releaseHoldSlots` chủ động giải phóng khi người dùng bấm Hủy/Back (Q4). (Ranh giới với Server: việc dọn dẹp vật lý các document slot rác do Supabase Edge Function theo lịch của Constitution III phụ trách).
@@ -215,16 +215,18 @@ US5: Chống tạo đơn trùng lặp và xử lý mất kết nối (P3)
 - [x] T040 [P] Viết Integration Test `TEST/feature/booking/data/FirestoreSlotTransactionTest.kt` chạy trên Firebase Emulator (`firestore-tests/test/slots.test.ts`):
   - Mô phỏng 2 coroutines/clients cùng gửi yêu cầu giữ chỗ cho cùng 1 slot tại cùng 1 mili-giây $\rightarrow$ xác nhận chính xác 1 transaction thành công và 1 transaction thất bại với lỗi Conflict.
   - Kiểm tra document slot được ghi đúng giá trị `holdExpiresAt` và `status = "HELD"`.
-- [ ] T041 Viết UI Test Espresso `ATEST/feature/booking/BookingSlotGridFragmentTest.kt`:
+- [x] T041 Viết UI Test Espresso `ATEST/feature/booking/BookingSlotGridFragmentTest.kt`:
   - Kiểm tra hiển thị đủ các thành phần giao diện ma trận.
   - Thao tác chọn 2 ca liên tiếp $\rightarrow$ thanh bottom bar hiển thị đúng số tiền và nút "Giữ chỗ" được kích hoạt.
   - Thao tác bấm nút "Giữ chỗ" $\rightarrow$ kích hoạt trạng thái loading và chuyển sang màn hình xác nhận.
 - [x] T042 [P] Rà soát toàn bộ checklist chất lượng spec 040 trước khi bàn giao (100% test pass, lint 0 lỗi, assembleDebug thành công, khớp Q1–Q13).
-- [ ] T042 Rà soát checklist chất lượng trong `specs/040-booking-slot-grid/checklists/`:
+- [x] T042 Rà soát checklist chất lượng trong `specs/040-booking-slot-grid/checklists/`:
   - Đảm bảo 100% tiêu chí nghiệm thu của 5 User Stories được thỏa mãn.
   - Chạy toàn bộ unit test với lệnh `./gradlew testDebugUnitTest --tests "com.example.booking_app.feature.booking.*"`.
 
 ---
+
+Kết quả chạy và giới hạn của T041, T042 được ghi trong [biên bản kiểm thử](validation.md).
 
 ## Phase 7: Lưới theo bề ngang màn hình (Clarifications 2026-11-18, FR-029, FR-030)
 

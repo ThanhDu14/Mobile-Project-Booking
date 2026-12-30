@@ -14,6 +14,7 @@ import com.example.booking_app.core.network.FunctionHttpException
 import com.example.booking_app.core.network.parseFunctionErrorCode
 import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
+import com.example.booking_app.core.schedule.SlotMath
 import com.example.booking_app.core.schedule.TimeOfDay
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.session.SessionState
@@ -53,6 +54,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -71,7 +74,7 @@ private const val LIST_FOCUS_ZOOM = 14.0
 /** "Vị trí của tôi" chỉ tìm lại khi vị trí mới cách vị trí đã dùng hơn mức này (khoảng cách trên thẻ làm tròn 0,1 km). */
 private const val RESEARCH_DISTANCE_METERS = 100.0
 
-enum class SearchNotice { MAP_DISTRICT_DROPPED, AI_ERROR, QUOTA, LOCKED, SOURCE_UNAVAILABLE, INVALID_WINDOW, INVALID_DATE, DROPPED_FILTERS, OFF_TOPIC, LOCATION_UNAVAILABLE, HISTORY_DATE_PAST, VOICE_NO_MATCH, VOICE_NETWORK }
+enum class SearchNotice { MAP_TOO_WIDE, MAP_DISTRICT_DROPPED, AI_ERROR, QUOTA, LOCKED, SOURCE_UNAVAILABLE, INVALID_WINDOW, INVALID_DATE, DROPPED_FILTERS, OFF_TOPIC, LOCATION_UNAVAILABLE, HISTORY_DATE_PAST, VOICE_NO_MATCH, VOICE_NETWORK }
 
 data class CourtSearchUiState(
     val criteria: CourtSearchCriteria = CourtSearchCriteria(),
@@ -80,6 +83,7 @@ data class CourtSearchUiState(
     val catalogReady: Boolean = false,
     val venues: List<HomeVenue> = emptyList(),
     val shownCount: Int = 20,
+    val searchStartedAt: Long = 0L,
     val loading: Boolean = false,
     val complete: Boolean = true,
     val failed: Boolean = false,
@@ -131,6 +135,8 @@ data class CourtMapState(
     val selectedId: String? = null,
     /** Sân được chạm trên bản đồ: thứ tự thẻ tính theo khoảng cách tới sân này và giữ nguyên khi vuốt (FR-008). */
     val cardAnchorId: String? = null,
+    // Keep the original card order while the camera follows a swipe.
+    val cardViewport: MapViewport? = null,
     val myLocation: LatLng? = null,
     /** Người dùng đã kéo/phóng sau lần tải gần nhất: hiện nút "Tìm ở khu vực này" khi có ích (FR-005). */
     val moved: Boolean = false,
@@ -138,9 +144,10 @@ data class CourtMapState(
 )
 
 sealed interface CourtSearchEffect {
+    data object ManualFilters : CourtSearchEffect
     data class Policy(val topic: String?) : CourtSearchEffect
     data class DropIn(val link: Uri) : CourtSearchEffect
-    data class ChooseWindow(val date: LocalDate?) : CourtSearchEffect
+    data class ChooseWindow(val date: LocalDate?, val suggestion: BookingSearchWindow? = null) : CourtSearchEffect
     /** Xin quyền vị trí; [reason] quyết định làm gì khi có kết quả ([CourtSearchViewModel.locationResult]). */
     data class RequestLocation(val reason: LocationReason = LocationReason.SORT) : CourtSearchEffect
     /** Đánh giá gốc đã qua SOURCE (kiểm tra phiên bản), hiển thị trong bottom sheet. */
@@ -161,8 +168,10 @@ class CourtSearchViewModel @Inject constructor(
     private val searchHistory: SearchHistoryRepository,
     private val voice: VoiceInput,
 ) : ViewModel() {
+    private val searchVenues = com.example.booking_app.feature.search.domain.usecase.SearchVenues(repository)
     private val _state = MutableStateFlow(
-        CourtSearchUiState(criteria = restoredCriteria(), aiInput = savedState["aiInput"] ?: ""),
+        CourtSearchUiState(criteria = restoredCriteria(), aiInput = savedState.get<String>("aiInput")
+            ?.takeIf { session.currentUid() != null && session.currentUid() == savedState.get<String>("aiDraftUid") }.orEmpty()),
     )
     val state = _state.asStateFlow()
     private val _effects = Channel<CourtSearchEffect>(Channel.BUFFERED)
@@ -173,6 +182,8 @@ class CourtSearchViewModel @Inject constructor(
     private var parseJob: Job? = null
     private var reviewJob: Job? = null
     private var usageJob: Job? = null
+    private var usageUid: String? = null
+    private var usageDay: LocalDate? = null
     private var historyJob: Job? = null
     private var voiceJob: Job? = null
     private var relaxJob: Job? = null
@@ -181,6 +192,7 @@ class CourtSearchViewModel @Inject constructor(
     /** Âm lượng micro 0..1 khi đang nghe; tách khỏi [state] vì cập nhật vài chục lần mỗi giây. */
     val voiceLevel = _voiceLevel.asStateFlow()
     private var origin: GeoPoint? = null
+    private var locationEpoch = 0L
 
     /**
      * AI yêu cầu "Gần nhất" khi chưa có vị trí: chờ kết quả định vị rồi mới lưu lịch sử một lần (có vị trí thì lưu bản
@@ -189,7 +201,7 @@ class CourtSearchViewModel @Inject constructor(
     private var recordWhenLocated = false
     private var focusId = 0
 
-    private val _map = MutableStateFlow(CourtMapState())
+    private val _map = MutableStateFlow(CourtMapState(visible = savedState["mapVisible"] ?: false))
     val map: StateFlow<CourtMapState> = _map.asStateFlow()
     private var searchGeneration = 0
 
@@ -209,7 +221,11 @@ class CourtSearchViewModel @Inject constructor(
                     aiInput = if (uid == null) "" else it.aiInput, notice = null,
                     aiHistory = uid?.let(history::read).orEmpty(),
                 ) }
-                if (uid == null) savedState["aiInput"] = ""
+                if (uid == null || savedState.get<String>("aiDraftUid") != uid) {
+                    savedState["aiInput"] = ""
+                    _state.update { it.copy(aiInput = "") }
+                }
+                savedState["aiDraftUid"] = uid
                 observeHistory(uid)
                 refreshUsage()
             }
@@ -251,7 +267,27 @@ class CourtSearchViewModel @Inject constructor(
         recordSearch()
     }
 
+    fun timeChoices(day: LocalDate, start: TimeOfDay?): List<TimeOfDay> {
+        val instant = now()
+        return (0..48).map { TimeOfDay(it * 30) }.filter { time ->
+            if (start != null) BookingSearchWindow(day, start, time).isBookableAt(instant)
+            else time.minutes <= 1380 && BookingSearchWindow(day, time, time.plusMinutes(60)).isBookableAt(instant)
+        }
+    }
+
+    suspend fun previewCount(criteria: CourtSearchCriteria): Int? {
+        delay(400)
+        return try {
+            repository.count(criteria)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun applyFilters(districtId: String?, min: Long?, max: Long?, amenities: Set<String>, window: BookingSearchWindow?): Boolean {
+        if (min != null && max != null && min > max) return false
         if (window != null && !window.isBookableAt(now())) return false
         change(state.value.criteria.copy(districtId = districtId, priceMin = min, priceMax = max,
             amenityIds = amenities, window = window))
@@ -284,8 +320,7 @@ class CourtSearchViewModel @Inject constructor(
             _effects.trySend(CourtSearchEffect.RequestLocation(LocationReason.SORT))
             return
         }
-        viewModelScope.launch {
-            val point = location.current()
+        withCurrentLocation { point ->
             if (point == null) {
                 _state.update { it.copy(notice = SearchNotice.LOCATION_UNAVAILABLE) }
                 recordPendingAiSearch()
@@ -416,11 +451,13 @@ class CourtSearchViewModel @Inject constructor(
     }
 
     fun loadMore() {
-        _state.update { if (it.shownCount >= it.venues.size) it else it.copy(shownCount = it.shownCount + 20) }
+        _state.update { if (it.shownCount > it.venues.size || (it.complete && it.shownCount == it.venues.size)) it
+            else it.copy(shownCount = it.shownCount + 20) }
     }
 
     fun input(value: String) {
         if (session.currentUid() == null || value == state.value.aiInput) return
+        savedState["aiDraftUid"] = session.currentUid()
         savedState["aiInput"] = value
         _state.update {
             it.copy(
@@ -501,7 +538,7 @@ class CourtSearchViewModel @Inject constructor(
         val current = state.value
         val query = current.aiInput.trim()
         if (current.aiBusy || current.usage?.remaining == 0 || lockSeconds(current.usage) > 0 ||
-            query.isEmpty() || query.codePointCount(0, query.length) > AI_INPUT_MAX) return
+            query.isEmpty() || current.aiInput.codePointCount(0, current.aiInput.length) > AI_INPUT_MAX) return
         val generation = searchGeneration
         // Gửi khi micro còn nghe: dừng trước, nếu không kết quả nhận dạng đến muộn sẽ ghi đè câu đã gửi và xóa
         // câu hỏi chọn ngày AI vừa trả về.
@@ -509,12 +546,12 @@ class CourtSearchViewModel @Inject constructor(
         _state.update { it.copy(aiBusy = true, clarification = null, notice = null, filtersKept = false) }
         parseJob = viewModelScope.launch {
             try {
-                val response = ai.parse(query)
+                val response = ai.parse(AiQueryHistory.mask(query))
                 if (session.currentUid() != uid) return@launch
                 usageJob?.cancel()
                 if (response.result.intent != "off_topic") history.add(uid, query)
                 _state.update { it.copy(usage = response.usage, aiHistory = history.read(uid)) }
-                if (generation != searchGeneration) return@launch
+                if (generation != searchGeneration || state.value.aiInput.trim() != query) return@launch
                 when (response.result.intent) {
                     "faq" -> _effects.send(CourtSearchEffect.Policy(response.result.faqTopic))
                     "off_topic" -> _state.update { it.copy(notice = SearchNotice.OFF_TOPIC) }
@@ -534,7 +571,16 @@ class CourtSearchViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 if (session.currentUid() == uid) {
-                    if (generation == searchGeneration) _state.update { it.copy(notice = aiNotice(error)) }
+                    if (error == AppError.Locked || error == AppError.NotSignedIn || error == AppError.AccountDeleted) return@launch
+                    val notice = aiNotice(error)
+                    if (notice == SearchNotice.QUOTA) _state.update {
+                        val usage = it.usage ?: AiSearchUsage(0, 0, 10)
+                        it.copy(usage = usage.copy(attempts = usage.limit))
+                    }
+                    if (generation == searchGeneration && state.value.aiInput.trim() == query) {
+                        _state.update { it.copy(notice = notice) }
+                        if (notice == SearchNotice.AI_ERROR) _effects.send(CourtSearchEffect.ManualFilters)
+                    }
                     refreshUsage()
                 }
             } finally {
@@ -550,23 +596,32 @@ class CourtSearchViewModel @Inject constructor(
         BookingSearchWindow.parseDate(filter?.date)?.let { return listOf(it) }
         val today = today()
         val saturday = today.plusDays(((6 - today.dayOfWeek.value + 7) % 7).toLong())
-        return (listOf(today, today.plusDays(1), saturday)).distinct().filter { it != today || eveningWindow(it) != null }
+        return (listOf(today, today.plusDays(1), saturday)).distinct().filter { it != today || periodWindow(it, filter?.partOfDay ?: "EVENING") != null }
     }
 
-    fun clarify(date: LocalDate) {
+    fun availablePeriods(result: AiCourtParse): List<String> {
+        val filter = result.filter ?: return emptyList()
+        val date = BookingSearchWindow.parseDate(filter.date) ?: return emptyList()
+        if (filter.start != null || filter.dateChoices.isNotEmpty()) return emptyList()
+        return listOf("MORNING", "AFTERNOON", "EVENING").filter { periodWindow(date, it) != null }
+    }
+
+    fun clarify(date: LocalDate, period: String? = null) {
         val result = state.value.clarification ?: return
         _state.update { it.copy(notice = null) }
         val filter = result.filter ?: AiCourtFilter()
         val dateKey = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-        val requested = BookingSearchWindow.parse(dateKey, filter.start, filter.end)?.takeIf { it.isBookableAt(now()) }
-        val window = requested ?: eveningWindow(date)
+        val requested = BookingSearchWindow.parse(dateKey, filter.start, filter.end)?.takeIf {
+            it.isBookableAt(now()) || it.end.minutes - it.start.minutes > SlotMath.MAX_SINGLE_MINUTES
+        }
+        val window = requested ?: periodWindow(date, period ?: filter.partOfDay ?: "EVENING")
         if (window == null && filter.type != "DROP_IN") {
             useManualClarification()
             return
         }
         applyAi(result.copy(filter = filter.copy(
             date = dateKey, dateChoices = emptyList(), start = window?.start?.toHhmm(), end = window?.end?.toHhmm(),
-            partOfDay = filter.partOfDay ?: "EVENING",
+            partOfDay = period ?: filter.partOfDay ?: "EVENING",
         )))
     }
 
@@ -578,7 +633,7 @@ class CourtSearchViewModel @Inject constructor(
             return
         }
         applyAi(result.copy(filter = result.filter?.copy(date = null, start = null, end = null)))
-        _effects.trySend(CourtSearchEffect.ChooseWindow(BookingSearchWindow.parseDate(result.filter?.date)))
+        _effects.trySend(CourtSearchEffect.ManualFilters)
     }
 
     fun explain(venueId: String) {
@@ -612,9 +667,17 @@ class CourtSearchViewModel @Inject constructor(
         }
     }
 
+    fun refreshUsageOnResume() {
+        val uid = session.currentUid() ?: return
+        if (usageUid == uid && usageDay == today() && usageJob?.isActive == true) return
+        refreshUsage()
+    }
+
     fun refreshUsage() {
         usageJob?.cancel()
         val uid = session.currentUid() ?: return
+        usageUid = uid
+        usageDay = today()
         usageJob = viewModelScope.launch {
             try {
                 val usage = ai.usage()
@@ -674,7 +737,14 @@ class CourtSearchViewModel @Inject constructor(
             !current.catalogReady || current.amenities.any { it.id == id }
         }.toSet()
         val requestedWindow = BookingSearchWindow.parse(filter.date, filter.start, filter.end)
-        val window = requestedWindow?.takeIf { it.isBookableAt(now()) }
+        val time = now()
+        val window = requestedWindow?.takeIf { it.isBookableAt(time) }
+        // A whole morning or afternoon from 022 can exceed the maximum for one booking.
+        // Offer a valid sub-window for confirmation, including when the user specified both ends.
+        val suggestion = requestedWindow?.takeIf {
+            it.end.minutes - it.start.minutes > SlotMath.MAX_SINGLE_MINUTES
+        }?.let { it.copy(end = it.start.plusMinutes(SlotMath.MAX_SINGLE_MINUTES)) }
+            ?.takeIf { it.isBookableAt(time) }
         val dropped = result.dropped.isNotEmpty() || district != filter.districtId ||
             amenities.size != filter.amenityIds.size || (requestedWindow != null && window == null)
         val criteria = CourtSearchCriteria(
@@ -688,11 +758,15 @@ class CourtSearchViewModel @Inject constructor(
         )
         change(criteria, ReviewPreference.entries.firstOrNull { it.name == result.preference })
         if (dropped) _state.update { it.copy(notice = if ("INVALID_DATE" in result.dropped) SearchNotice.INVALID_DATE else SearchNotice.DROPPED_FILTERS) }
+        if (suggestion != null) {
+            _state.update { it.copy(notice = SearchNotice.INVALID_WINDOW) }
+            _effects.trySend(CourtSearchEffect.ChooseWindow(suggestion.date, suggestion))
+        }
         // AI-filled filters are saved like a manual search (spec 020 US4), not the question itself.
         if (requestedSort == CourtSearchSort.NEAREST && origin == null) {
             recordWhenLocated = true
             sort(requestedSort)
-        } else recordSearch()
+        } else if (suggestion == null) recordSearch()
     }
 
     private fun change(
@@ -706,7 +780,7 @@ class CourtSearchViewModel @Inject constructor(
         recordWhenLocated = false
         save(criteria)
         _state.update { it.copy(criteria = criteria, preference = preference, clarification = null, notice = null) }
-        _map.update { it.copy(moved = false) }
+        _map.update { it.copy(moved = false, selectedId = null, cardAnchorId = null, cardViewport = null) }
         search(debounce)
     }
 
@@ -715,11 +789,12 @@ class CourtSearchViewModel @Inject constructor(
         recommendJob?.cancel()
         reviewJob?.cancel()
         relaxJob?.cancel()
+        val started = clock.elapsedRealtime()
         val generation = ++searchGeneration
         val criteria = state.value.criteria
         val preference = state.value.preference
         _state.update { it.copy(
-            venues = emptyList(), shownCount = 20, loading = true, complete = false,
+            venues = emptyList(), shownCount = 20, loading = true, complete = false, searchStartedAt = started,
             failed = false, capped = false, recommendations = emptyList(), reviewBusy = false,
             relaxations = emptyList(),
         ) }
@@ -727,16 +802,32 @@ class CourtSearchViewModel @Inject constructor(
             if (debounce) delay(300)
             var requestedRecommendations = false
             try {
-                repository.search(criteria, origin).collect { page ->
+                var firstPage = true
+                searchVenues(criteria, origin).collect { page ->
                     if (generation != searchGeneration) return@collect
                     _state.update { it.copy(
                         venues = page.venues, loading = page.venues.isEmpty() && !page.complete,
                         complete = page.complete, capped = page.capped,
                     ) }
+                    if (firstPage && (page.complete || page.venues.isNotEmpty())) {
+                        if (com.example.booking_app.BuildConfig.DEBUG) {
+                            android.util.Log.d("SearchTiming", "firstPageMs=" + (clock.elapsedRealtime() - started))
+                        }
+                        firstPage = false
+                    }
                     if (!requestedRecommendations && preference != null && state.value.preference == preference &&
                         page.venues.isNotEmpty() && (page.venues.size >= 30 || page.complete)) {
                         requestedRecommendations = true
                         recommend(preference, page.venues.take(30).map { it.id }, generation)
+                    }
+                    // Suspend the upstream Firestore flow until another page is actually needed.
+                    // The map and recommendations need candidates beyond the visible list.
+                    if (!page.complete && page.venues.size >= state.value.shownCount &&
+                        (preference == null || requestedRecommendations)) {
+                        combine(state, _map) { ui, map ->
+                            map.visible || ui.shownCount > page.venues.size ||
+                                (!criteria.hasFilters() && ui.nearbyStatus == NearbyStatus.READY)
+                        }.first { it }
                     }
                 }
                 val done = state.value
@@ -754,6 +845,7 @@ class CourtSearchViewModel @Inject constructor(
     /** Bấm một gợi ý nới điều kiện: áp dụng như đổi bộ lọc bằng tay (chip đổi theo, sửa tiếp được). */
     /** Chuyển Danh sách / Bản đồ (FR-001). Hai chế độ dùng chung tiêu chí và kết quả nên không mất bộ lọc. */
     fun showMap(visible: Boolean) {
+        savedState["mapVisible"] = visible
         _map.update {
             if (visible) it.copy(visible = true) else it.copy(visible = false, selectedId = null, cardAnchorId = null)
         }
@@ -761,7 +853,17 @@ class CourtSearchViewModel @Inject constructor(
 
     /** Bản đồ báo vùng đang xem; [byUser] khi người dùng kéo/phóng (không tự tải lại, FR-004). */
     fun mapMoved(viewport: MapViewport, byUser: Boolean) {
-        _map.update { it.copy(viewport = viewport, moved = it.moved || byUser) }
+        if (byUser && state.value.notice == SearchNotice.MAP_TOO_WIDE) {
+            _state.update { it.copy(notice = null) }
+        }
+        _map.update { it.copy(viewport = viewport, moved = it.moved || byUser,
+            cardViewport = if (byUser) null else it.cardViewport) }
+    }
+
+    /** Only the visible region and marker are restored, never permission, GPS fix or distances. */
+    fun restoreMap(viewport: MapViewport, selected: String?) {
+        if (map.value.viewport != null) return
+        _map.update { it.copy(visible = true, viewport = viewport, selectedId = selected, cardAnchorId = selected) }
     }
 
     /**
@@ -771,9 +873,15 @@ class CourtSearchViewModel @Inject constructor(
     fun selectVenue(id: String?, fromCard: Boolean = false) {
         _map.update {
             when {
-                id == null -> it.copy(selectedId = null, cardAnchorId = null)
-                fromCard -> it.copy(selectedId = id)
-                else -> it.copy(selectedId = id, cardAnchorId = id)
+                id == null -> it.copy(selectedId = null, cardAnchorId = null, cardViewport = null)
+                fromCard -> {
+                    val position = state.value.venues.firstOrNull { venue -> venue.id == id }?.position
+                    val focus = position?.let { point ->
+                        MapFocus(point, it.viewport?.zoom ?: CourtMap.DEFAULT_ZOOM, ++focusId)
+                    }
+                    it.copy(selectedId = id, cardViewport = it.cardViewport ?: it.viewport, focus = focus)
+                }
+                else -> it.copy(selectedId = id, cardAnchorId = id, cardViewport = null)
             }
         }
     }
@@ -790,6 +898,7 @@ class CourtSearchViewModel @Inject constructor(
                 visible = true,
                 selectedId = id,
                 cardAnchorId = id,
+                cardViewport = null,
                 focus = position?.let { p -> MapFocus(p, zoom, ++focusId) } ?: it.focus,
             )
         }
@@ -805,6 +914,12 @@ class CourtSearchViewModel @Inject constructor(
             _map.update { it.copy(moved = false) }
             return
         }
+        val region = map.value.viewport
+        if (region != null && CourtMap.meters(LatLng(region.north, region.east),
+                LatLng(region.south, region.west)) > 30_000.0) {
+            _state.update { it.copy(notice = SearchNotice.MAP_TOO_WIDE) }
+            return
+        }
         change(criteria.copy(districtId = null))
         _state.update { it.copy(notice = SearchNotice.MAP_DISTRICT_DROPPED) }
         recordSearch()
@@ -816,11 +931,10 @@ class CourtSearchViewModel @Inject constructor(
             _effects.trySend(CourtSearchEffect.RequestLocation(LocationReason.MAP))
             return
         }
-        viewModelScope.launch {
-            val point = location.current()
+        withCurrentLocation { point ->
             if (point == null) {
                 _state.update { it.copy(notice = SearchNotice.LOCATION_UNAVAILABLE) }
-                return@launch
+                return@withCurrentLocation
             }
             val here = LatLng(point.latitude, point.longitude)
             _map.update { it.copy(myLocation = here, focus = MapFocus(here, CourtMap.FOCUS_ZOOM, ++focusId)) }
@@ -852,6 +966,49 @@ class CourtSearchViewModel @Inject constructor(
     }
 
     /** Khi màn hình hiện: đã có quyền thì lấy vị trí luôn; chưa có thì chỉ mời bật vị trí, không tự hỏi (FR-012). */
+    fun refreshLocationPermission() {
+        if (location.hasPermission()) {
+            if (state.value.nearbyStatus == NearbyStatus.NEED_LOCATION) startNearby()
+        } else {
+            clearLocation()
+        }
+    }
+
+    // A fix can arrive after a trip to Settings, even after permission has been granted again.
+    private fun withCurrentLocation(onResult: (GeoPoint?) -> Unit) {
+        val epoch = locationEpoch
+        viewModelScope.launch {
+            val point = try {
+                location.current()
+            } catch (_: SecurityException) {
+                null
+            }
+            if (epoch != locationEpoch) return@launch
+            if (!location.hasPermission()) {
+                clearLocation()
+                return@launch
+            }
+            onResult(point)
+        }
+    }
+
+    private fun clearLocation() {
+        locationEpoch++
+        if (origin == null && map.value.myLocation == null && state.value.nearbyStatus == NearbyStatus.NEED_LOCATION &&
+            state.value.criteria.sort != CourtSearchSort.NEAREST) return
+        val loadingDistances = origin != null && !state.value.complete
+        origin = null
+        _map.update { it.copy(myLocation = null, focus = null) }
+        _state.update { it.copy(nearbyLocation = null, nearbyStatus = NearbyStatus.NEED_LOCATION,
+            venues = it.venues.map { venue -> venue.copy(distanceMeters = null) }) }
+        if (state.value.criteria.sort == CourtSearchSort.NEAREST) {
+            change(state.value.criteria.copy(sort = CourtSearchSort.RATING))
+        } else if (loadingDistances) {
+            // A later page from the old query would otherwise put the distances back.
+            search()
+        }
+    }
+
     fun startNearby() {
         val status = state.value.nearbyStatus
         if (status == NearbyStatus.READY || status == NearbyStatus.LOCATING) return
@@ -881,11 +1038,10 @@ class CourtSearchViewModel @Inject constructor(
 
     private fun locateNearby() {
         _state.update { it.copy(nearbyStatus = NearbyStatus.LOCATING) }
-        viewModelScope.launch {
-            val point = location.current()
+        withCurrentLocation { point ->
             if (point == null) {
                 _state.update { it.copy(nearbyStatus = NearbyStatus.UNAVAILABLE) }
-                return@launch
+                return@withCurrentLocation
             }
             val here = LatLng(point.latitude, point.longitude)
             _state.update { it.copy(nearbyStatus = NearbyStatus.READY, nearbyLocation = here) }
@@ -942,12 +1098,19 @@ class CourtSearchViewModel @Inject constructor(
 
     private fun now() = Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE)
 
-    private fun eveningWindow(date: LocalDate): BookingSearchWindow? {
+    private fun periodWindow(date: LocalDate, period: String): BookingSearchWindow? {
+        val (from, until) = when (period) {
+            "MORNING" -> 5 to 11
+            "NOON" -> 11 to 13
+            "AFTERNOON" -> 13 to 18
+            else -> 18 to 22
+        }
         val time = now()
         val start = if (date == time.toLocalDate()) {
-            maxOf(18 * 60, (time.hour * 60 + time.minute) / 30 * 30 + 30)
-        } else 18 * 60
-        return BookingSearchWindow(date, TimeOfDay(start), TimeOfDay(22 * 60)).takeIf { it.isBookableAt(time) }
+            maxOf(from * 60, (time.hour * 60 + time.minute) / 30 * 30 + 30)
+        } else from * 60
+        if (start >= until * 60) return null
+        return BookingSearchWindow(date, TimeOfDay(start), TimeOfDay(minOf(until * 60, start + SlotMath.MAX_SINGLE_MINUTES))).takeIf { it.isBookableAt(time) }
     }
 
     private fun dropInLink(filter: AiCourtFilter): Uri {

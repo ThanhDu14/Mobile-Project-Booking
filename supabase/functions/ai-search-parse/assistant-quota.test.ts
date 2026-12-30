@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "../_shared/asserts.ts";
 import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";
 import { type AssistantDeps, handleAssistant } from "./assistant-handler.ts";
 import { classifyHttp, ProviderFailure } from "./assistant-failure.ts";
@@ -67,28 +67,31 @@ Deno.test("023 quota failover does not resend, double-charge, or fall back on or
       env: fixtureEnv,
       secret: "a".repeat(36),
       now: () => new Date("2026-12-13T09:30:00Z"),
-      authenticate: async () => ({ uid: "player", authScope: "PLAYER" }),
+      authenticate: () =>
+        Promise.resolve({ uid: "player", authScope: "PLAYER" }),
       keys: ["first", "second"],
       provider: (_cfg, _deadline, slot) => ({
-        count: async () => {
-          calls.push("count-" + slot);
-          return 100;
-        },
-        generate: async () => {
-          calls.push("gen-" + slot);
-          if (calls.length === 2) {
-            throw new ProviderFailure(
-              "GENERATE",
-              diagnostic,
-              diagnostic === "SERVICE_DOWN" ? 503 : 429,
-            );
-          }
-          return {
-            output: { intent: "SEARCH", patch: { sort: "RATING" } },
-            usage: 120,
-            finishReason: "STOP",
-          };
-        },
+        count: () =>
+          Promise.try(() => {
+            calls.push("count-" + slot);
+            return 100;
+          }),
+        generate: () =>
+          Promise.try(() => {
+            calls.push("gen-" + slot);
+            if (calls.length === 2) {
+              throw new ProviderFailure(
+                "GENERATE",
+                diagnostic,
+                diagnostic === "SERVICE_DOWN" ? 503 : 429,
+              );
+            }
+            return {
+              output: { intent: "SEARCH", patch: { sort: "RATING" } },
+              usage: 120,
+              finishReason: "STOP",
+            };
+          }),
       }),
     };
     const send = (body: unknown) =>
@@ -127,16 +130,15 @@ Deno.test("both slots exhausted at COUNT stop before billing and recover on a ne
     env: fixtureEnv,
     secret: "a".repeat(36),
     now: () => now,
-    authenticate: async () => ({ uid: "player", authScope: "PLAYER" }),
+    authenticate: () => Promise.resolve({ uid: "player", authScope: "PLAYER" }),
     keys: ["first", "second"],
     provider: (_config, _deadline, slot) => ({
-      count: async () => {
-        calls.push(String(slot));
-        throw new ProviderFailure("COUNT", "DAILY_QUOTA", 429);
-      },
-      generate: async () => {
-        throw Error("unexpected generation");
-      },
+      count: () =>
+        Promise.try(() => {
+          calls.push(String(slot));
+          throw new ProviderFailure("COUNT", "DAILY_QUOTA", 429);
+        }),
+      generate: () => Promise.reject(Error("unexpected generation")),
     }),
   };
   const send = async () => {

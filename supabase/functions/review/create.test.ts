@@ -61,6 +61,13 @@ Deno.test("đơn không phải của mình → 403 NOT_OWNER; đơn không tồn
   assertEquals(await get("reviews/b-other"), null);
 });
 
+Deno.test("NO_SHOW không được đánh giá dù có completedAt", async () => {
+  await seed({ "missed": { ...done(1), status: "NO_SHOW" } });
+  const r = await call("player1", create("missed"));
+  assertEquals([r.status, r.body.error.code], [409, "BOOKING_NOT_COMPLETED"]);
+  assertEquals(await get("reviews/missed"), null);
+});
+
 Deno.test("đơn CONFIRMED → 409 BOOKING_NOT_COMPLETED", async () => {
   await seed({ "b-confirmed": { status: "CONFIRMED" } });
   const r = await call("player1", create("b-confirmed"));

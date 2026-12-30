@@ -11,6 +11,7 @@ import com.example.booking_app.feature.search.domain.CourtAiApi
 import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.CourtSearchPage
 import com.example.booking_app.feature.search.domain.CourtSearchRepository
+import com.example.booking_app.feature.search.domain.CourtSearchSort
 import com.example.booking_app.feature.search.domain.MemoryAiQueryHistory
 import com.example.booking_app.feature.search.domain.map.CourtMap
 import com.example.booking_app.feature.search.domain.map.MapViewport
@@ -20,6 +21,7 @@ import com.google.firebase.firestore.GeoPoint
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -175,7 +177,7 @@ class CourtMapViewModelTest {
     }
 
     @Test
-    fun tappingAMarkerAnchorsTheCardsAndSwipingOnlyMovesTheHighlight() = runTest {
+    fun tappingAMarkerAnchorsTheCardsAndSwipingMovesTheHighlight() = runTest {
         val vm = viewModel()
         runCurrent()
         vm.showMap(true)
@@ -262,5 +264,139 @@ class CourtMapViewModelTest {
         vm.selectFromList("k3")
         assertEquals(16.0, vm.map.value.focus!!.zoom, 0.0)
         assertTrue(vm.map.value.focus!!.id > map.focus!!.id)
+    }
+
+    @Test fun lateFixCannotRestoreNearbyAfterPermissionIsRevokedAndGrantedAgain() = runTest {
+        val old = CompletableDeferred<GeoPoint>()
+        every { location.hasPermission() } returns true
+        coEvery { location.current() } coAnswers { old.await() }
+        val vm = viewModel()
+        vm.startNearby()
+        runCurrent()
+        assertEquals(NearbyStatus.LOCATING, vm.state.value.nearbyStatus)
+        every { location.hasPermission() } returns false
+        vm.refreshLocationPermission()
+        assertEquals(NearbyStatus.NEED_LOCATION, vm.state.value.nearbyStatus)
+
+        every { location.hasPermission() } returns true
+        coEvery { location.current() } returns GeoPoint(10.799, 106.648)
+        vm.refreshLocationPermission()
+        runCurrent()
+        old.complete(GeoPoint(10.77, 106.7))
+        runCurrent()
+        assertEquals(LatLng(10.799, 106.648), vm.state.value.nearbyLocation)
+        assertEquals(vm.state.value.nearbyLocation, vm.map.value.myLocation)
+    }
+
+    @Test fun revokedPermissionRejectsMapAndSortCallbacksBeforeResume() = runTest {
+        val fix = CompletableDeferred<GeoPoint>()
+        every { location.hasPermission() } returns true
+        coEvery { location.current() } coAnswers { fix.await() }
+        val vm = viewModel()
+        vm.locateOnMap()
+        vm.sort(CourtSearchSort.NEAREST)
+        runCurrent()
+        val count = repo.searches.size
+        every { location.hasPermission() } returns false
+        fix.complete(GeoPoint(10.799, 106.648))
+        runCurrent()
+        assertEquals(count, repo.searches.size)
+        assertEquals(CourtSearchSort.RATING, vm.state.value.criteria.sort)
+        assertNull(vm.map.value.focus)
+        assertNull(vm.map.value.myLocation)
+        assertNull(vm.state.value.nearbyLocation)
+    }
+
+    @Test fun securityExceptionDuringLocationLookupDoesNotCrashOrStartSearch() = runTest {
+        every { location.hasPermission() } returns true
+        coEvery { location.current() } throws SecurityException("Permission changed")
+        val vm = viewModel()
+        runCurrent()
+        val count = repo.searches.size
+        vm.startNearby()
+        vm.locateOnMap()
+        runCurrent()
+        assertEquals(count, repo.searches.size)
+        assertEquals(NearbyStatus.UNAVAILABLE, vm.state.value.nearbyStatus)
+        assertEquals(SearchNotice.LOCATION_UNAVAILABLE, vm.state.value.notice)
+        assertNull(vm.map.value.myLocation)
+    }
+
+    @Test fun revokedPermissionClearsTheLocationOnResume() = runTest {
+        every { location.hasPermission() } returns true
+        coEvery { location.current() } returns GeoPoint(10.81, 106.62)
+        val vm = viewModel()
+        vm.startNearby()
+        runCurrent()
+        assertEquals(NearbyStatus.READY, vm.state.value.nearbyStatus)
+        every { location.hasPermission() } returns false
+        vm.refreshLocationPermission()
+        assertNull(vm.state.value.nearbyLocation)
+        assertNull(vm.map.value.myLocation)
+        assertEquals(NearbyStatus.NEED_LOCATION, vm.state.value.nearbyStatus)
+    }
+
+    @Test
+    fun swipingMovesCameraButKeepsInitialRegionAndDoesNotReadAgain() = runTest {
+        val next = LatLng(10.802, 106.653)
+        repo.venues = listOf(HomeVenue("k3", "K3", null, null, 50_000, 0.0, 0, position = next))
+        val vm = viewModel()
+        runCurrent()
+        val reads = repo.searches.size
+        vm.showMap(true)
+        vm.mapMoved(viewport, byUser = false)
+        vm.selectVenue("909")
+        vm.selectVenue("k3", fromCard = true)
+        assertEquals(next, vm.map.value.focus?.center)
+        assertEquals(viewport.zoom, vm.map.value.focus!!.zoom, 0.0)
+        vm.mapMoved(viewport.copy(north = 10.84), byUser = false)
+        assertEquals(viewport, vm.map.value.cardViewport)
+        assertEquals("909", vm.map.value.cardAnchorId)
+        assertFalse(vm.map.value.moved)
+        vm.selectVenue(null)
+        assertNull(vm.map.value.cardViewport)
+        assertEquals(reads, repo.searches.size)
+    }
+
+    @Test
+    fun wideRegionKeepsDistrictAndDoesNotLoadUntilZoomedIn() = runTest {
+        val vm = viewModel()
+        runCurrent()
+        vm.district("q12")
+        runCurrent()
+        val reads = repo.searches.size
+        vm.showMap(true)
+        vm.mapMoved(MapViewport(11.0, 10.7, 106.9, 106.4, 10.0), byUser = true)
+        vm.searchThisArea()
+        runCurrent()
+        assertEquals(SearchNotice.MAP_TOO_WIDE, vm.state.value.notice)
+        assertEquals(reads, repo.searches.size)
+        assertEquals("q12", vm.state.value.criteria.districtId)
+        vm.mapMoved(viewport, byUser = true)
+        assertNull(vm.state.value.notice)
+        vm.searchThisArea()
+        runCurrent()
+        assertNull(vm.state.value.criteria.districtId)
+        assertEquals(reads + 1, repo.searches.size)
+    }
+
+    @Test
+    fun restoredMapKeepsCameraAndMarkerWithoutRestoringLocationOrRequerying() = runTest {
+        val vm = viewModel()
+        vm.restoreMap(viewport, "k3")
+        runCurrent()
+        assertTrue(vm.map.value.visible)
+        assertEquals(viewport, vm.map.value.viewport)
+        assertEquals("k3", vm.map.value.selectedId)
+        assertEquals("k3", vm.map.value.cardAnchorId)
+        assertNull(vm.map.value.myLocation)
+        assertNull(vm.state.value.nearbyLocation)
+        assertEquals(1, repo.searches.size)
+        vm.mapMoved(viewport.copy(zoom = 17.0), byUser = true)
+        vm.restoreMap(viewport, "909")
+        assertEquals(17.0, vm.map.value.viewport!!.zoom, 0.0)
+        assertEquals("k3", vm.map.value.selectedId)
+        vm.district("q12")
+        assertNull(vm.map.value.selectedId)
     }
 }

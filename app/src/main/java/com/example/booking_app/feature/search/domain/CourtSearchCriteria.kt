@@ -6,7 +6,8 @@ import com.example.booking_app.core.schedule.TimeOfDay
 import com.example.booking_app.feature.search.domain.model.HomeVenue
 import com.google.firebase.firestore.GeoPoint
 import kotlinx.coroutines.flow.Flow
-import java.text.Normalizer
+import com.example.booking_app.core.text.KeywordQuery
+import com.example.booking_app.core.text.VietnameseNormalizer
 
 enum class CourtSearchSort { RATING, PRICE_ASC, NEAREST }
 
@@ -25,7 +26,7 @@ data class CourtSearchCriteria(
     /** Opt in only for a dated window. Never derive a total from rounded hourly prices. */
     val totalBudget: Boolean = false,
 ) {
-    fun hasFilters(): Boolean = keyword.trim().length >= 2 || districtId != null || priceMin != null ||
+    fun hasFilters(): Boolean = KeywordQuery.parse(keyword) != null || districtId != null || priceMin != null ||
         priceMax != null || amenityIds.isNotEmpty() || window != null
 
     fun acceptsWindowPrice(perHour: Long, total: Long) = acceptsPrice(if (totalBudget) total else perHour)
@@ -52,9 +53,11 @@ data class CourtSearchCriteria(
     }
 }
 
-data class CourtSearchPage(val venues: List<HomeVenue>, val complete: Boolean, val capped: Boolean)
+data class CourtSearchPage(val venues: List<HomeVenue>, val complete: Boolean, val capped: Boolean,
+    val isFromCache: Boolean = false, val totalCount: Int? = null)
 
 interface CourtSearchRepository {
+    suspend fun count(criteria: CourtSearchCriteria): Int? = null
     fun search(criteria: CourtSearchCriteria, origin: GeoPoint?): Flow<CourtSearchPage>
 
     /**
@@ -65,15 +68,10 @@ interface CourtSearchRepository {
     suspend fun variantPrices(variants: List<CourtSearchCriteria>): List<List<Long?>> = variants.map { emptyList() }
 }
 
-internal fun normalizedSearchText(value: String): String = Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}+"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
+internal fun normalizedSearchText(value: String) = VietnameseNormalizer.normalize(value)
 
-internal fun matchesVenueName(keyword: String, name: String): Boolean {
-    val tokens = normalizedSearchText(keyword).split(' ').filter(String::isNotEmpty)
-    if (keyword.trim().length < 2 || tokens.isEmpty()) return true
-    val words = normalizedSearchText(name).split(' ')
-    return tokens.all { token -> words.any { it.startsWith(token) } }
-}
+internal fun matchesVenueName(keyword: String, name: String) =
+    KeywordQuery.parse(keyword)?.matches(normalizedSearchText(name).split(' ')) ?: true
 
 internal data class OccupiedSlot(val courtId: String, val start: TimeOfDay, val status: String, val expiresAt: Long?) {
     fun isBusyAt(now: Long): Boolean = status == "BOOKED" || status == "BLOCKED" ||

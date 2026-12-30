@@ -25,11 +25,19 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
             AssistantActionKind.OPEN_SEARCH -> {
                 if (action.nearest) args.putBoolean("assistantNearest", true)
             }
-            AssistantActionKind.OPEN_VENUE, AssistantActionKind.OPEN_RECURRING_BOOKING -> venue()
+            AssistantActionKind.OPEN_VENUE -> venue()
+            AssistantActionKind.OPEN_RECURRING_BOOKING -> args.putString("venueId", id(action.venueId))
             AssistantActionKind.OPEN_BOOKING_GRID -> {
                 venue()
                 if (action.courtId != null && action.quotedHourly != null && args.containsKey("date")) {
-                    args.putString("assistantCourtId", id(action.courtId))
+                    args.putString("courtId", id(action.courtId))
+                    args.putString("assistantActionId", id(action.actionId))
+                    action.priceConstraint?.let { price ->
+                        require(price.unit == "HOUR" || price.unit == "TOTAL")
+                        args.putString("assistantPriceUnit", price.unit)
+                        price.minVnd?.let { args.putLong("assistantMin", it) }
+                        price.maxVnd?.let { args.putLong("assistantMax", it) }
+                    }
                     args.putLong("assistantHourly", action.quotedHourly)
                 }
             }
@@ -37,7 +45,7 @@ class DefaultAssistantNavigator @Inject constructor() : AssistantNavigator {
             AssistantActionKind.OPEN_MY_BOOKINGS -> Unit
             AssistantActionKind.OPEN_GUIDE -> error("ASSISTANT_ACTION_NOT_SUPPORTED")
         }
-        controller.navigate(target, args, navOptions { launchSingleTop = true })
+        controller.navigate(target, args, navOptions { launchSingleTop = target != R.id.bookingSlotGridFragment })
     }
 
     internal fun destinationFor(kind: AssistantActionKind): Int = when (kind) {

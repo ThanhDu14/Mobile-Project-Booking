@@ -213,6 +213,21 @@ test("X3: confirm đúng → 200 DELETED, đơn hủy, slot xóa, users/Auth/ả
   assert(del?.completedAt instanceof Date);
 });
 
+test("020 T101: deleting a player clears search history and AI usage only for that UID", async (ctx) => {
+  const parent = `users/${ctx.uid}`;
+  const paths = ["searchHistory/q10", "searchHistory/q3", "aiUsage/20261227"];
+  const marker = { seeded: true };
+  await commit([...paths.map((path) => createWrite(`${parent}/${path}`, marker)),
+    createWrite("users/other/searchHistory/q10", marker),
+    createWrite("users/other/aiUsage/20261227", marker)]);
+  assertEquals((await docsIn("searchHistory", parent)).length, 2);
+  assertEquals((await confirm(ctx)).body.status, "DELETED");
+  assertEquals(await docsIn("searchHistory", parent), []);
+  assertEquals(await docsIn("aiUsage", parent), []);
+  assertEquals(await get("users/other/searchHistory/q10"), marker);
+  assertEquals(await get("users/other/aiUsage/20261227"), marker);
+});
+
 test("X4: auth_time cũ hơn 5 phút → 403 REAUTH_REQUIRED, không có gì đổi", async (ctx) => {
   await seedBooking("b1", { userId: ctx.uid });
   const version = (await preview(ctx)).impactVersion;

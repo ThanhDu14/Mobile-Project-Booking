@@ -190,3 +190,9 @@ describe('050 venues.payoutAccount: chỉ chủ venue ghi', () => {
     await assertSucceeds(getDoc(doc(player(), `venues/${VENUE}`)));
   });
 });
+
+it('060: client cannot forge or read a server cancellation receipt', async () => {
+  const request = doc(player(), 'bookingCancellationRequests/player1/requests/r1');
+  await assertFails(setDoc(request, { refundAmount: 500000, status: 'CANCELLED' }));
+  await assertFails(getDoc(request));
+});

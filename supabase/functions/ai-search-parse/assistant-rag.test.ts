@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "../_shared/asserts.ts";
 import { type AssistantDeps, handleAssistant } from "./assistant-handler.ts";
 import { fixtureDb, fixtureEnv, message } from "./assistant-test-fixtures.ts";
 
@@ -9,17 +9,19 @@ function setup(output: unknown) {
     db,
     env: fixtureEnv,
     secret: "test-only-digest-secret-at-least-32-characters",
-    authenticate: async () => ({ uid: "a", authScope: "PLAYER" }),
+    authenticate: () => Promise.resolve({ uid: "a", authScope: "PLAYER" }),
     now: () => new Date("2026-12-05T03:00:00Z"),
     provider: () => ({
-      count: async (p) => {
-        payloads.push(p);
-        return 900;
-      },
-      generate: async (p) => {
-        payloads.push(p);
-        return { output, usage: 1010, finishReason: "STOP" };
-      },
+      count: (p) =>
+        Promise.try(() => {
+          payloads.push(p);
+          return 900;
+        }),
+      generate: (p) =>
+        Promise.try(() => {
+          payloads.push(p);
+          return { output, usage: 1010, finishReason: "STOP" };
+        }),
     }),
   };
   return {

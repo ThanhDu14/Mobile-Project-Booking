@@ -119,3 +119,7 @@ Sửa cách giữ ngày, giờ và quận, xử lý câu đổi sân, hỏi lị
 [Biên bản Wi-Fi](../../specs/121-dubai-ai-v2/evidence/v23/a54/README.md) · [Trạng thái T052](../../specs/121-dubai-ai-v2/validation.md#t052-a54-v23) · [AI-log 2 mục 77](AI_log_2.md#mp77)
 
 SC-004 đạt 50/50 ở đợt thứ hai sau một lỗi HTTP 503 ở đợt đầu. Đã xác minh 20/20 lượt Gemini thật, thời gian tối đa 3.193 ms. Hồi quy backend đạt 195/195 cả trước và sau, T051 trên điện thoại đạt 7/7 ca tự động. Cần hoàn tất số liệu người mới, review và merge, rồi đối chiếu 022/023 sau phát hành được phép. Chưa xác nhận tình trạng production.
+
+### 25/12/2026 · Hậu kiểm T052 sau phát hành
+
+DucDuyNguyen15-IT duyệt [PR #96](https://github.com/ThanhDu14/Mobile-Project-Booking/pull/96), đã merge vào `main`. [Bản v50](../../specs/121-dubai-ai-v2/validation.md#t052-v50) có 24/24 tệp khớp nguồn và đạt 195/195 ca trên Emulator. Đến 23:54:12, Supabase chỉ ghi nhận lượt 023 đọc hạn mức, chưa có bằng chứng 022 hoặc lượt sinh để xác nhận phục hồi. [AI-log 2 mục 78](AI_log_2.md#mp78).

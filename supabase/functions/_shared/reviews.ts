@@ -32,7 +32,12 @@ export interface ScoredReview {
 }
 
 export const EMPTY_VENUE_RATING: VenueRating = Object.freeze({
-  ratingSums: Object.freeze({ court: 0, cleanliness: 0, service: 0, overall10: 0 }),
+  ratingSums: Object.freeze({
+    court: 0,
+    cleanliness: 0,
+    service: 0,
+    overall10: 0,
+  }),
   ratingCount: 0,
   ratingAvg: 0,
 }) as VenueRating;
@@ -47,9 +52,15 @@ export function parseRatings(value: unknown): Ratings | null {
   const v = value as Record<string, unknown>;
   for (const key of CRITERIA) {
     const n = v[key];
-    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 5) return null;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 5) {
+      return null;
+    }
   }
-  return { court: v.court as number, cleanliness: v.cleanliness as number, service: v.service as number };
+  return {
+    court: v.court as number,
+    cleanliness: v.cleanliness as number,
+    service: v.service as number,
+  };
 }
 
 /** Trung bình 3 tiêu chí, làm tròn 1 chữ số (FR-003). */
@@ -66,13 +77,17 @@ function overall10(r: Ratings): number {
   return Math.round(computeOverall(r) * 10);
 }
 
-const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const num = (
+  v: unknown,
+): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
 /**
  * Đọc tổng điểm từ document `venues`. Cơ sở trong dữ liệu seed cũ chưa có `ratingSums` thì suy ra từ
  * `ratingAvg × ratingCount` để trung bình không bị đặt lại khi có đánh giá đầu tiên qua function.
  */
-export function readVenueRating(venue: Record<string, unknown> | VenueRating | null | undefined): VenueRating {
+export function readVenueRating(
+  venue: Record<string, unknown> | VenueRating | null | undefined,
+): VenueRating {
   if (!venue) return EMPTY_VENUE_RATING;
   const count = Math.max(0, Math.round(num(venue.ratingCount)));
   const avg = num(venue.ratingAvg);
@@ -102,8 +117,9 @@ export function readVenueRating(venue: Record<string, unknown> | VenueRating | n
   };
 }
 
-const counts = (review: ScoredReview | null | undefined): review is ScoredReview =>
-  !!review && review.status === "VISIBLE";
+const counts = (
+  review: ScoredReview | null | undefined,
+): review is ScoredReview => !!review && review.status === "VISIBLE";
 
 /**
  * Tổng điểm mới sau khi đánh giá đổi từ `oldReview` sang `newReview` (`null` = chưa có/đã xóa).
@@ -129,9 +145,20 @@ export function applyDelta(
     count += 1;
   }
 
-  if (count <= 0) return { ...EMPTY_VENUE_RATING, ratingSums: { ...EMPTY_VENUE_RATING.ratingSums } };
-  for (const key of [...CRITERIA, "overall10"] as const) sums[key] = Math.max(0, sums[key]);
-  return { ratingSums: sums, ratingCount: count, ratingAvg: round1(sums.overall10 / 10 / count) };
+  if (count <= 0) {
+    return {
+      ...EMPTY_VENUE_RATING,
+      ratingSums: { ...EMPTY_VENUE_RATING.ratingSums },
+    };
+  }
+  for (const key of [...CRITERIA, "overall10"] as const) {
+    sums[key] = Math.max(0, sums[key]);
+  }
+  return {
+    ratingSums: sums,
+    ratingCount: count,
+    ratingAvg: round1(sums.overall10 / 10 / count),
+  };
 }
 
 // ---------- Ẩn/hiện đánh giá (spec 120, D; research R10) ----------
@@ -160,16 +187,23 @@ export async function applyReviewVisibility(
 ): Promise<Write[]> {
   const review = await tx.get(`reviews/${reviewId}`);
   if (!review) return [];
-  const oldStatus = typeof review.status === "string" ? review.status : "VISIBLE";
+  const oldStatus = typeof review.status === "string"
+    ? review.status
+    : "VISIBLE";
   const newStatus = visible ? "VISIBLE" : "HIDDEN";
   if (oldStatus === newStatus) return [];
 
-  const writes: Write[] = [updateWrite(`reviews/${reviewId}`, { status: newStatus }, ["updatedAt"])];
+  const writes: Write[] = [
+    updateWrite(`reviews/${reviewId}`, { status: newStatus }, ["updatedAt"]),
+  ];
   const ratings = parseRatings(review.ratings);
   const venueId = typeof review.venueId === "string" ? review.venueId : "";
   const venue = venueId ? await tx.get(`venues/${venueId}`) : null;
   if (ratings && venue) {
-    const rating = applyDelta(venue, { ratings, status: oldStatus }, { ratings, status: newStatus });
+    const rating = applyDelta(venue, { ratings, status: oldStatus }, {
+      ratings,
+      status: newStatus,
+    });
     writes.push(updateWrite(`venues/${venueId}`, {
       ratingSums: rating.ratingSums,
       ratingCount: rating.ratingCount,

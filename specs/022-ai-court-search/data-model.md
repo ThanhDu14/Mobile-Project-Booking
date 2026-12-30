@@ -4,6 +4,10 @@
 
 Spec 022 không ghi dữ liệu nghiệp vụ (FR-010). Mọi document dưới đây chỉ do Edge Function `ai-search-parse` ghi (🔒). Câu gốc của người dùng **không được lưu** ở bất kỳ đâu.
 
+## Đối chiếu 27/12/2026
+
+Khi thiết kế ban đầu bên dưới khác bản tích hợp, dùng [contract hiện hành](contracts/review-rag.md), [schema đã đối chiếu](../../docs/design/database/README.md) và [biên bản](validation.md). 022 và 023 có hạn mức, cache và dữ liệu dọn riêng. Lần thử gọi nhà cung cấp được tính ngay cả khi không có kết quả. Không hoàn số lần gọi thực tế. Cache hợp lệ không tăng hai bộ đếm này.
+
 ## 1. Firestore: dữ liệu 022 đọc (của người khác)
 
 | Document | Trường dùng | Ai ghi | Dùng để |
@@ -49,7 +53,7 @@ Lượt còn lại hiện trên app: `10 - max(count, attempts)`. Cache phân t�
 
 ### 2.2. `aiSearchCache/{hash}` 🔒
 
-`hash` = hex của SHA-256(`normalizedText` + `"|"` + `yyyyMMdd`). `normalizedText` là câu đã che PII, NFC, chữ thường, gộp khoảng trắng, `trim` ([R7](research.md#r7-cache-trong-ngày-fr-018)).
+`hash` = hex của SHA-256(`promptVersion|yyyyMMdd|normalizedText`). `normalizedText` là câu đã che PII, NFC, chữ thường, gộp khoảng trắng, `trim` ([R7](research.md#r7-cache-trong-ngày-fr-018)).
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
@@ -96,9 +100,9 @@ Không có uid, hash của câu, câu gốc, câu đã che, IP, User-Agent (FR-0
 
 | Collection | Người chơi | Admin | Server |
 |---|---|---|---|
-| `users/{uid}/aiUsage/{day}` | R khi `request.auth.uid == uid`; không ghi | R | Ghi toàn bộ |
+| `users/{uid}/aiUsage/{day}` | Không đọc, không ghi | Không | Đọc, ghi |
 | `aiSearchCache/{hash}` | Không đọc, không ghi | Không | Ghi toàn bộ |
-| `aiMetrics/{id}` | Không đọc, không ghi | R | Ghi toàn bộ |
+| `aiMetrics/{id}` | Không đọc, không ghi | Không | Đọc, ghi |
 
 Rules cụ thể và test ở [contracts/rules-and-tests.md](contracts/rules-and-tests.md).
 

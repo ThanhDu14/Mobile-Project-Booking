@@ -93,7 +93,7 @@ class BookingPresentationTest {
         val full = BookingPresentation.cancellationPolicy(
             booking(RefundPolicy.Status.CONFIRMED, method = RefundPolicy.PaymentMethod.TRANSFER_FULL, paid = 60_000), time,
         )
-        assertTrue(full.contains("phạt 30%, hoàn 70%"))
+        assertTrue(full.contains("phạt 30%") && full.contains("làm tròn xuống nghìn đồng"))
 
         // Đơn chờ duyệt luôn được hoàn 100% (FR-017).
         assertTrue(BookingPresentation.cancellationPolicy(booking(RefundPolicy.Status.PENDING), time).contains("hoàn 100%"))
@@ -120,5 +120,16 @@ class BookingPresentationTest {
         for (status in listOf(RefundPolicy.Status.PENDING, RefundPolicy.Status.CONFIRMED, RefundPolicy.Status.COMPLETED)) {
             assertTrue(BookingPresentation.showRemaining(BookingPresentation.phase(booking(status), now)))
         }
+    }
+
+    @Test
+    fun cancelledBookingsDistinguishPendingFromSettledRefunds() {
+        val row = booking(RefundPolicy.Status.CANCELLED, method = RefundPolicy.PaymentMethod.TRANSFER_FULL, paid = 60_000)
+        fun message(status: PaymentStatus) = BookingPresentation.cancellationPolicy(
+            row.copy(finance = row.finance.copy(paymentStatus = status, refundAmount = 42_000)), time
+        )
+        assertTrue(message(PaymentStatus.REFUND_PENDING).startsWith("Chờ chủ sân"))
+        assertTrue(message(PaymentStatus.REFUNDED).contains("đã xác nhận"))
+        assertTrue(message(PaymentStatus.REFUNDED).contains("42"))
     }
 }

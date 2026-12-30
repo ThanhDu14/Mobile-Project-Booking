@@ -4,6 +4,8 @@ Hướng dẫn chạy và kiểm tra. Không chứa code triển khai. Chi tiế
 
 ## 0. Chuẩn bị
 
+Để chạy bộ 12 ca cục bộ trên điện thoại qua ADB, dùng [hướng dẫn cô lập](validation.md). Không cần deploy index hoặc seed dữ liệu thật.
+
 - Đã có phần chuẩn bị của [quickstart 010 §0](../010-account-auth/quickstart.md#0-chuẩn-bị) (Node 20+, Deno 2, JDK 17+, `google-services.json`, `local.properties`, `USE_EMULATOR`).
 - PR `chore(core)` của plan 010 đã merge (Hilt, `core/network`, `core/session`, `core/di`).
 - Bộ dữ liệu demo có đáp án biết trước (SC-003): `scripts/seed/search-demo.json`, gồm:

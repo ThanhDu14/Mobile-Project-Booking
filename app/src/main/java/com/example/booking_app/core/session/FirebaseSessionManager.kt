@@ -42,6 +42,7 @@ class FirebaseSessionManager @Inject constructor(
     // [011] Có giá trị mặc định để test cũ của 010 không phải sửa.
     private val signOutHooks: Set<@JvmSuppressWildcards SignOutHook> = emptySet(),
     private val deletedBus: AccountDeletedBus = AccountDeletedBus(),
+    private val localHooks: Set<@JvmSuppressWildcards LocalSessionEndHook> = emptySet(),
 ) : SessionManager {
 
     private val _sessionState = MutableStateFlow<SessionState>(SessionState.Loading)
@@ -63,7 +64,11 @@ class FirebaseSessionManager @Inject constructor(
     init {
         scope.launch {
             authSource.authState.collectLatest { user ->
+                val previous = currentUser?.uid
                 currentUser = user
+                if (previous != null && previous != user?.uid && signOutReason == null) {
+                    endLocalSession(previous, null)
+                }
                 if (user == null) {
                     _sessionState.value = SessionState.SignedOut(signOutReason)
                     return@collectLatest
@@ -90,14 +95,28 @@ class FirebaseSessionManager @Inject constructor(
 
     override suspend fun signOut(reason: SignOutReason?) {
         // Token đã chết khi tài khoản bị xóa: hook không ghi được gì (spec 011 R11).
+        val uid = currentUser?.uid ?: currentUid()
+        if (uid != null) endLocalSession(uid, reason)
         if (reason != SignOutReason.ACCOUNT_DELETED) runSignOutHooks()
         signOutReason = reason
         prefs.clearOnSignOut()
+        currentUser = null
         authSource.signOut()
         _sessionState.value = SessionState.SignedOut(reason)
     }
 
     /** Mỗi hook tối đa 5 giây, lỗi bị bỏ qua, chạy trước `FirebaseAuth.signOut()` (spec 011 R1). */
+    private suspend fun endLocalSession(uid: String, reason: SignOutReason?) {
+        for (hook in localHooks) {
+            try {
+                withTimeout(SIGN_OUT_HOOK_TIMEOUT_MS) { hook.end(uid, reason) }
+            } catch (error: Exception) {
+                if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                // A local storage failure must never prevent sign-out.
+            }
+        }
+    }
+
     private suspend fun runSignOutHooks() {
         val uid = currentUser?.uid ?: return
         for (hook in signOutHooks) {
@@ -183,9 +202,11 @@ class FirebaseSessionManager @Inject constructor(
     }
 
     private suspend fun signOutWithoutHooks(reason: SignOutReason) = withContext(NonCancellable) {
+        currentUser?.uid?.let { endLocalSession(it, reason) }
         signOutReason = reason
         _sessionState.value = SessionState.SignedOut(reason)
         prefs.clearOnSignOut()
+        currentUser = null
         authSource.signOut()
     }
 

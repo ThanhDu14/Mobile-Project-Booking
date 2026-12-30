@@ -1,9 +1,16 @@
 // Chạy transaction cho các Edge Function vãng lai (C, spec 080: register-drop-in, cancel-drop-in; research R2).
 import { HttpError } from "./auth.ts";
 import type * as defaultFirestore from "./firestore.ts";
-import { FirestoreError, type FirestoreTransaction, type Write } from "./firestore.ts";
+import {
+  FirestoreError,
+  type FirestoreTransaction,
+  type Write,
+} from "./firestore.ts";
 
-export type KeyedSerializer = <T>(key: string, task: () => Promise<T>) => Promise<T>;
+export type KeyedSerializer = <T>(
+  key: string,
+  task: () => Promise<T>,
+) => Promise<T>;
 
 /**
  * Hàng đợi theo khóa: task cùng khóa chạy lần lượt, khác khóa chạy song song.
@@ -40,9 +47,12 @@ export interface TxDeps {
 /** Chạy `operation` trong transaction, mỗi lần 1 lượt, ABORTED thì chờ ngẫu nhiên rồi thử lại; hết lượt → 503. */
 export async function runWithBackoff<T>(
   deps: TxDeps,
-  operation: (tx: FirestoreTransaction) => Promise<{ result: T; writes: Write[] }>,
+  operation: (
+    tx: FirestoreTransaction,
+  ) => Promise<{ result: T; writes: Write[] }>,
 ): Promise<T> {
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const sleep = deps.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   for (let attempt = 1;; attempt++) {
     try {
       return await deps.firestore.runTransaction(operation, 1);
@@ -57,10 +67,13 @@ export async function runWithBackoff<T>(
   }
 }
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Đọc body JSON object; sai thì `400 INVALID_ARGUMENT`. */
-export async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
+export async function readJsonObject(
+  req: Request,
+): Promise<Record<string, unknown>> {
   try {
     const body = await req.json();
     if (body && typeof body === "object" && !Array.isArray(body)) return body;

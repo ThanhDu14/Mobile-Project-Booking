@@ -115,3 +115,14 @@ describe('cơ sở đã mở không quay lại SETUP', () => {
     await assertSucceeds(updateDoc(doc(ownerA(), 'venues/v-live'), { status: 'ACTIVE' }));
   });
 });
+
+it('020 owner keyword writes require a bounded list, without blocking legacy metadata edits', async () => {
+  await seedVenue('keyword-test', { status: 'ACTIVE' });
+  const ref = doc(ownerA(), 'venues/keyword-test');
+  await assertSucceeds(updateDoc(ref, { address: 'Q10' }));
+  await assertSucceeds(updateDoc(ref, { name: 'Đông' })); // legacy venue without an index
+  await assertFails(updateDoc(ref, { nameKeywords: 'dong' }));
+  await assertFails(updateDoc(ref, { nameKeywords: Array(61).fill('xx') }));
+  await assertSucceeds(updateDoc(ref, { name: 'Đông', nameKeywords: ['do', 'don', 'dong'] }));
+  await assertFails(updateDoc(ref, { nameKeywords: Array(61).fill('xy') }));
+});

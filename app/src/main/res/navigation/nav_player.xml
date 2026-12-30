@@ -66,6 +66,11 @@
         <argument android:name="date" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="startTime" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="endTime" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="courtId" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="assistantActionId" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="assistantPriceUnit" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="assistantMin" app:argType="long" android:defaultValue="-1L" />
+        <argument android:name="assistantMax" app:argType="long" android:defaultValue="-1L" />
         <argument android:name="assistantCourtId" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="assistantHourly" app:argType="long" android:defaultValue="-1L" />
         <action

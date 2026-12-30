@@ -345,3 +345,16 @@ Deno.test("expire-holds: a failing DuBai sweep never blocks hold expiry", async 
   const result = await response.json();
   assertEquals([response.status, result.success, result.assistantReclaimed], [200, true, -1]);
 });
+
+Deno.test("expire-holds: hạn cũ trên một buổi không được tắt mã của nhóm còn hạn", async () => {
+  const { fs, run } = paymentSetup({
+    "recurringGroups/g1": { userId: "p1", status: "HOLD", paymentCode: "SNPBBBB3333", holdExpiresAt: fresh },
+    "bookings/s1": {
+      userId: "p1", recurringGroupId: "g1", status: "HOLD", paymentCode: "SNPBBBB3333", holdExpiresAt: stale,
+    },
+    "paymentCodes/SNPBBBB3333": { recurringGroupId: "g1", active: true },
+  });
+  await run();
+  assertEquals(fs.read("bookings/s1")!.status, "HOLD");
+  assertEquals(fs.read("paymentCodes/SNPBBBB3333")!.active, true);
+});

@@ -14,36 +14,46 @@
         <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_24" app:tint="@color/sn_ink" android:contentDescription="@string/assistant_close" />
     </LinearLayout>
     <TextView android:id="@+id/usage" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@color/sn_surface_sunken" android:textColor="@color/sn_ink_muted" android:textSize="12sp" android:accessibilityLiveRegion="polite" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <androidx.recyclerview.widget.RecyclerView android:id="@+id/messages" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:padding="12dp" android:contentDescription="@string/assistant_title" />
-        <androidx.core.widget.NestedScrollView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:padding="24dp">
-                <ImageView android:layout_width="132dp" android:layout_height="132dp" android:src="@drawable/dubai_avatar" android:contentDescription="@null" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/assistant_empty" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/sn_ink" android:gravity="center" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/assistant_welcome" android:textSize="15sp" android:textColor="@color/sn_ink_muted" android:gravity="center" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="20dp" android:text="@string/assistant_search" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/bookings" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/assistant_bookings" />
+    <!-- Measure status inside the space left above the composer, including when the IME is open. -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/messages" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:padding="12dp" android:contentDescription="@string/assistant_title" />
+            <androidx.core.widget.NestedScrollView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:padding="24dp">
+                    <ImageView android:layout_width="132dp" android:layout_height="132dp" android:src="@drawable/dubai_avatar" android:contentDescription="@null" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/assistant_empty" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/sn_ink" android:gravity="center" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/assistant_welcome" android:textSize="15sp" android:textColor="@color/sn_ink_muted" android:gravity="center" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="20dp" android:text="@string/assistant_search" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/bookings" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/assistant_bookings" />
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+        </FrameLayout>
+        <androidx.core.widget.NestedScrollView android:id="@+id/statusScroll"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <LinearLayout android:id="@+id/loadingRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:visibility="gone">
+                    <com.google.android.material.progressindicator.CircularProgressIndicator android:layout_width="24dp" android:layout_height="24dp" app:indicatorSize="20dp" app:trackThickness="2dp" android:indeterminate="true" />
+                    <TextView android:id="@+id/loadingText" android:accessibilityLiveRegion="polite" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
+                </LinearLayout>
+                <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+                <LinearLayout android:id="@+id/manualActions" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/manualSearch"
+                        style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                        android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
+                        android:text="@string/assistant_search" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/manualBookings"
+                        style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                        android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
+                        android:text="@string/assistant_bookings" />
+                </LinearLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/retryQuestion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_question" android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
-    </FrameLayout>
-    <LinearLayout android:id="@+id/loadingRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:visibility="gone">
-        <com.google.android.material.progressindicator.CircularProgressIndicator android:layout_width="24dp" android:layout_height="24dp" app:indicatorSize="20dp" app:trackThickness="2dp" android:indeterminate="true" />
-        <TextView android:id="@+id/loadingText" android:accessibilityLiveRegion="polite" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/assistant_loading" android:textColor="@color/sn_ink_muted" />
     </LinearLayout>
-    <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
-    <LinearLayout android:id="@+id/manualActions" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
-        <com.google.android.material.button.MaterialButton android:id="@+id/manualSearch"
-            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
-            android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
-            android:text="@string/assistant_search" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/manualBookings"
-            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
-            android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
-            android:text="@string/assistant_bookings" />
-    </LinearLayout>
-    <com.google.android.material.button.MaterialButton android:id="@+id/retryQuestion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_question" android:visibility="gone" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/retryClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_gravity="center_horizontal" android:text="@string/assistant_retry_clear" android:visibility="gone" />
     <HorizontalScrollView android:id="@+id/topicScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
         <com.google.android.material.chip.ChipGroup android:id="@+id/topics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" app:singleLine="true" app:chipSpacingHorizontal="8dp">
             <com.google.android.material.chip.Chip android:id="@+id/guideBooking" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/assistant_guide_booking" android:checkable="false" app:ensureMinTouchTargetSize="true" />

@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals } from "../_shared/asserts.ts";
 import { retrieveAppKnowledge } from "../_shared/assistant-knowledge.ts";
 import evalSet from "../../../scripts/testdata/assistant/rag-eval.json" with {
   type: "json",

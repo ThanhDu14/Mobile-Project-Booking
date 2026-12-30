@@ -10,14 +10,13 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.booking_app.R
 import com.example.booking_app.databinding.ItemRecurringSessionSummaryBinding
-import com.example.booking_app.feature.booking.domain.model.RecurringSession
-import com.example.booking_app.feature.booking.domain.model.RecurringSessionStatus
+import com.example.booking_app.feature.booking.ui.SessionBadge
+import com.example.booking_app.feature.booking.ui.SessionRow
 import java.text.NumberFormat
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class RecurringSessionSummaryAdapter :
-    ListAdapter<RecurringSession, RecurringSessionSummaryAdapter.SessionViewHolder>(DiffCallback) {
+internal class RecurringSessionSummaryAdapter :
+    ListAdapter<SessionRow, RecurringSessionSummaryAdapter.SessionViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SessionViewHolder {
         val binding = ItemRecurringSessionSummaryBinding.inflate(
@@ -36,40 +35,28 @@ class RecurringSessionSummaryAdapter :
         private val binding: ItemRecurringSessionSummaryBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(session: RecurringSession) {
+        fun bind(session: SessionRow) {
             val context = binding.root.context
-            val dayName = when (session.date.dayOfWeek.value) {
-                1 -> "T2"
-                2 -> "T3"
-                3 -> "T4"
-                4 -> "T5"
-                5 -> "T6"
-                6 -> "T7"
-                else -> "CN"
-            }
-            val dateStr = session.date.format(DateTimeFormatter.ofPattern("dd/MM"))
-            binding.tvSessionDate.text = "$dayName $dateStr"
-            binding.tvSessionCourt.text = session.courtName.ifEmpty { "Sân" }
+            binding.tvSessionDate.text = session.date
+            binding.tvSessionCourt.text = session.court.ifEmpty { "Sân" }
 
             val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"))
             binding.tvSessionPrice.text = "${formatter.format(session.price)} đ"
 
-            val isConflict = session.status == RecurringSessionStatus.SUGGEST_CHANGE_COURT ||
-                session.status == RecurringSessionStatus.MUST_SKIP
-
+            val isConflict = session.badge == SessionBadge.CONFLICT
             if (isConflict) {
                 binding.sessionItemLayout.setBackgroundColor(
                     ContextCompat.getColor(context, R.color.sn_lamp_container)
                 )
                 binding.tvSessionStatusBadge.visibility = View.VISIBLE
-                binding.tvSessionStatusBadge.text = "trùng lịch"
+                binding.tvSessionStatusBadge.text = session.badge.label
                 binding.tvSessionStatusBadge.backgroundTintList = ContextCompat.getColorStateList(context, R.color.sn_lamp_container)
                 binding.tvSessionStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.sn_on_lamp_container))
             } else {
                 binding.sessionItemLayout.setBackgroundColor(Color.TRANSPARENT)
-                if (session.courtId != session.originalCourtId) {
+                if (session.badge == SessionBadge.CHANGED) {
                     binding.tvSessionStatusBadge.visibility = View.VISIBLE
-                    binding.tvSessionStatusBadge.text = "Đã đổi sân"
+                    binding.tvSessionStatusBadge.text = session.badge.label
                     binding.tvSessionStatusBadge.backgroundTintList = ContextCompat.getColorStateList(context, R.color.sn_court_container)
                     binding.tvSessionStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.sn_on_court_container))
                 } else {
@@ -79,12 +66,12 @@ class RecurringSessionSummaryAdapter :
         }
     }
 
-    companion object DiffCallback : DiffUtil.ItemCallback<RecurringSession>() {
-        override fun areItemsTheSame(oldItem: RecurringSession, newItem: RecurringSession): Boolean {
+    companion object DiffCallback : DiffUtil.ItemCallback<SessionRow>() {
+        override fun areItemsTheSame(oldItem: SessionRow, newItem: SessionRow): Boolean {
             return oldItem.date == newItem.date
         }
 
-        override fun areContentsTheSame(oldItem: RecurringSession, newItem: RecurringSession): Boolean {
+        override fun areContentsTheSame(oldItem: SessionRow, newItem: SessionRow): Boolean {
             return oldItem == newItem
         }
     }

@@ -8,7 +8,7 @@ Trạng thái: ⬜ Chưa bắt đầu · 🟨 Đang làm · 🟦 Đang review ·
 | # | Nhóm tính năng | Vai trò | Phụ trách | Trạng thái | Spec |
 |---|---|---|---|---|---|
 | 01 | [Tài khoản](01-account/) | Người chơi | A | 🟨 Đang làm | [010](../../specs/010-account-auth/spec.md), [011](../../specs/011-account-profile/spec.md) |
-| 02 | [Tìm kiếm sân (tích hợp AI Assistant)](02-court-search/) | Người chơi | A | 🟨 Đang làm | [020](../../specs/020-court-search/spec.md), [021](../../specs/021-court-map/spec.md), [022](../../specs/022-ai-court-search/spec.md), [023 DuBai V2.1 đạt T030 trên A54, còn T051 và T052](../../specs/121-dubai-ai-v2/validation.md#t030-1912), [Nghiệm thu DuBai V2.2](../../specs/121-dubai-ai-v2/validation.md#t051-t052), [DuBai V2.3 đạt Wi-Fi 50/50, chờ nghiệm thu người dùng và hậu kiểm](../../specs/121-dubai-ai-v2/validation.md#t052-a54-v23) |
+| 02 | [Tìm kiếm sân (tích hợp AI Assistant)](02-court-search/) | Người chơi | A | 🟨 Đang làm | [020](../../specs/020-court-search/spec.md), [021](../../specs/021-court-map/spec.md) ([kế hoạch](../../specs/021-court-map/plan.md), [task](../../specs/021-court-map/tasks.md)), [022](../../specs/022-ai-court-search/spec.md), [023 DuBai V2.1 đạt T030 trên A54, còn T051 và T052](../../specs/121-dubai-ai-v2/validation.md#t030-1912), [Nghiệm thu DuBai V2.2](../../specs/121-dubai-ai-v2/validation.md#t051-t052), [DuBai V2.3 đã phát hành backend v50, T051 và T052 còn mở](../../specs/121-dubai-ai-v2/validation.md#t052-v50) |
 | 03 | [Chi tiết sân](03-court-detail/) | Người chơi | A | 🟨 Đang làm | [030](../../specs/030-court-detail/spec.md) |
 | 04 | [Đặt sân](04-booking/) | Người chơi | B | ⬜ Chưa bắt đầu | — |
 | 05 | [Thanh toán và khuyến mãi (giả lập)](05-payment-promotion/) | Người chơi | B | ⬜ Chưa bắt đầu | — |

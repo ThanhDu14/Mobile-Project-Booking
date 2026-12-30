@@ -71,23 +71,23 @@ Deno.test("booking-timeout: rejects an overdue unpaid booking and frees only its
   assertEquals(writes.some((w) => w.update?.name?.includes("/users/u1/notifications/")), true);
 });
 
-Deno.test("booking-timeout: refunds a paid booking with an atomic wallet increment and a ledger", async () => {
+Deno.test("booking-timeout: creates one pending manual refund without crediting a wallet", async () => {
   const firestore = fakeFirestore({
     "bookings/b2": {
-      status: "PENDING", userId: "u2", approvalDeadline: past,
+      status: "PENDING", userId: "u2", venueId: "v2", approvalDeadline: past,
       paymentMethod: "MOCK_WALLET", paymentStatus: "PAID", paidAmount: 120000, items: [],
     },
   });
   await handleBookingTimeout(request(), { firestore: firestore as any, cronSecret, now: () => now });
   const writes = firestore.commits[0];
-  assertEquals(field(named(writes, "/bookings/b2"), "paymentStatus").stringValue, "REFUNDED");
+  assertEquals(field(named(writes, "/bookings/b2"), "paymentStatus").stringValue, "REFUND_PENDING");
   assertEquals(field(named(writes, "/bookings/b2"), "refundAmount").integerValue, "120000");
-  const wallet = named(writes, "/users/u2");
-  assertEquals(wallet.update.fields.walletBalance, undefined);
-  assertEquals(wallet.updateTransforms, [{ fieldPath: "walletBalance", increment: { integerValue: "120000" } }]);
+  assertEquals(named(writes, "/users/u2"), undefined);
   const ledger = named(writes, "/refunds/refund_b2");
   assertEquals(ledger.currentDocument, { exists: false });
-  assertEquals(field(ledger, "createdAt").timestampValue, now.toISOString());
+  assertEquals(field(ledger, "status").stringValue, "PENDING");
+  assertEquals(field(ledger, "amount").integerValue, "120000");
+  assertEquals(field(ledger, "reason").stringValue, "APPROVAL_TIMEOUT");
 });
 
 Deno.test("booking-timeout: does not refund twice when a refund ledger already exists", async () => {
@@ -99,9 +99,7 @@ Deno.test("booking-timeout: does not refund twice when a refund ledger already e
     "refunds/refund_b3": { refundAmount: 54000 },
   });
   await handleBookingTimeout(request(), { firestore: firestore as any, cronSecret, now: () => now });
-  const writes = firestore.commits[0];
-  assertEquals(field(named(writes, "/bookings/b3"), "refundAmount").integerValue, "0");
-  assertEquals(named(writes, "/users/u3"), undefined);
+  assertEquals(firestore.commits.length, 0);
 });
 
 Deno.test("booking-timeout: leaves bookings that are still within the deadline", async () => {

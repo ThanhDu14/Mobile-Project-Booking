@@ -572,3 +572,6 @@ verify_jwt = false
 
 [functions.refund-reminders]
 verify_jwt = false
+
+[functions.ai-cache-cleanup]
+verify_jwt = false

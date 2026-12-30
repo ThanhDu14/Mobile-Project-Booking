@@ -16,10 +16,16 @@ class AssistantHistoryTest {
     private class Disk : AssistantHistoryDisk {
         val values = mutableMapOf<String, String>()
         var failDelete = false
+        var failCommit = false
         var entered: CompletableDeferred<Unit>? = null
         var release: CompletableDeferred<Unit>? = null
         override suspend fun read(uid: String) = values[uid]
-        override suspend fun write(uid: String, text: String) { entered?.complete(Unit); release?.await(); values[uid] = text }
+        override suspend fun write(uid: String, text: String) {
+            entered?.complete(Unit)
+            release?.await()
+            if (failCommit) throw java.io.IOException("fixture commit failed")
+            values[uid] = text
+        }
         override suspend fun delete(uid: String) { if (failDelete) error("disk failure"); values.remove(uid) }
     }
     @Test fun `history bounded across conversations redacted and inaccessible across accounts`() = runTest {
@@ -61,6 +67,32 @@ class AssistantHistoryTest {
         assertTrue(runCatching { gate.newRequest("a") }.isFailure)
         disk.failDelete = false; repo.clear("a"); assertTrue(repo.load("a").isEmpty())
     }
+    @Test fun failedAppendPreservesCommittedHistoryAndRejectsFutureSchemas() = runTest {
+        val session = mockk<SessionManager>()
+        every { session.currentUid() } returns "a"
+        val gate = AssistantHistoryOperationCoordinator()
+        gate.activate("a")
+        val disk = Disk()
+        val repo = EncryptedAssistantHistoryRepository(disk, gate, session)
+        suspend fun add(text: String): Boolean {
+            val turn = gate.newRequest("a")
+            return repo.append(turn, AssistantMessage(conversationId = turn.conversationId, fromUser = true, text = text))
+        }
+        assertTrue(add("saved"))
+        val committed = disk.values.getValue("a")
+        disk.failCommit = true
+        assertTrue(runCatching { add("incomplete") }.exceptionOrNull() is java.io.IOException)
+        assertEquals(committed, disk.values["a"])
+        assertEquals(listOf("saved"), repo.load("a").map { it.text })
+        disk.failCommit = false
+        assertTrue(add("retry"))
+        assertEquals(listOf("saved", "retry"), repo.load("a").map { it.text })
+        disk.values["a"] = committed.replace("\"schemaVersion\":1", "\"schemaVersion\":99")
+        assertTrue(runCatching { repo.load("a") }.exceptionOrNull() is java.io.IOException)
+        repo.clear("a")
+        assertTrue(repo.load("a").isEmpty())
+    }
+
     @Test fun `nested and cross-account gate entry fails promptly instead of deadlocking`() = runTest {
         val gate = AssistantHistoryOperationCoordinator(); gate.activate("a"); val current = gate.newRequest("a")
         assertTrue(gate.ifCurrent(current) { runCatching { gate.newRequest("a") }.isFailure } == true)

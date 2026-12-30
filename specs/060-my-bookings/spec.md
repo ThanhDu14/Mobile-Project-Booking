@@ -10,6 +10,12 @@
 
 **Nhóm tính năng**: [06 — Quản lý lịch đặt](../../docs/features/06-booking-management/README.md) · **Phụ trách**: B · **Liên quan**: [spec 010](../010-account-auth/spec.md) (xác thực tài khoản), [spec 020](../020-court-search/spec.md) (khám phá tìm sân), [spec 040](../040-booking-slot-grid/spec.md) (đặt sân lẻ theo lưới giờ), [spec 041](../041-weekly-recurring-booking/spec.md) (đặt sân cố định theo tuần), [spec 050](../050-payment-voucher/spec.md) (thanh toán & ví giả lập), [spec 070](../070-review-favorite/spec.md) (đánh giá sau khi hoàn thành), [spec 111](../111-owner-venue-setup/spec.md) (cấu hình cơ sở & bảng giá), [spec 112](../112-owner-operations/spec.md) (chủ sân duyệt đơn & quét QR check-in)
 
+## Đối chiếu 26/12/2026 · T021, T028, T037, T042 và T047
+
+Khi có khác biệt với các khảo sát trước tháng 12, áp dụng quy tắc hoàn tiền thủ công của 050. Đơn lẻ và từng buổi trong nhóm đã chốt dùng cùng giao dịch hủy. Ứng dụng gửi đúng một trong hai mã `bookingId` hoặc `recurringGroupId`, kèm `requestId` và lý do. Máy chủ đọc lại các buổi, bỏ qua buổi không còn được hủy khi xử lý cả nhóm, đối chiếu phần tiền đã phân bổ và các slot. Sai liên kết hoặc sai tổng tiền làm giao dịch thất bại toàn bộ.
+
+Mã redemption là mã đơn lẻ hoặc mã nhóm. Hủy cả nhóm qua nhiều lần chỉ trả lượt khi mọi buổi đều đủ điều kiện hoàn toàn bộ. Kết quả hủy và số tiền phải hoàn được lưu cùng giao dịch. Đơn đã check-in không thể hủy. `complete-bookings` chuyển sang `COMPLETED` hoặc `NO_SHOW`. Chỉ `COMPLETED` có `completedAt` hợp lệ mới mở đánh giá 070.
+
 ## Sửa đổi theo spec 050 (2026-11-23): bỏ ví, hoàn tiền thủ công
 
 Spec 050 bỏ ví giả lập ([spec 050](../050-payment-voucher/spec.md), [research R9](../050-payment-voucher/research.md)). Các đoạn kịch bản và Clarifications bên dưới còn nhắc "ví giả lập" thì đọc theo mục này:

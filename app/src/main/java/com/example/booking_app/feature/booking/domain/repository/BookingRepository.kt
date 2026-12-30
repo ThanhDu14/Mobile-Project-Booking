@@ -4,7 +4,6 @@ import com.example.booking_app.feature.booking.domain.model.BusySlotsUpdate
 import com.example.booking_app.feature.booking.domain.model.Court
 import com.example.booking_app.feature.booking.domain.model.HoldResult
 import com.example.booking_app.feature.booking.domain.model.PriceRule
-import com.example.booking_app.feature.booking.domain.model.TimeSlot
 import com.example.booking_app.feature.booking.domain.model.VenueInfo
 import kotlinx.coroutines.flow.Flow
 
@@ -31,12 +30,8 @@ interface BookingRepository {
     suspend fun releaseHoldSlots(
         venueId: String,
         slotIds: List<String>,
-        userId: String
+        userId: String,
+        bookingId: String
     ): Result<Unit>
 
-    suspend fun confirmHoldToBooking(
-        args: com.example.booking_app.core.navigation.HoldToPaymentArgs,
-        paymentMethod: String,
-        userId: String
-    ): com.example.booking_app.feature.booking.domain.model.ConfirmBookingResult
 }
