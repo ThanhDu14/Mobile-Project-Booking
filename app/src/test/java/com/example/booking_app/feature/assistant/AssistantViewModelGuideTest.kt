@@ -235,9 +235,9 @@ class AssistantViewModelGuideTest {
         vm.send("Gợi ý giúp mình một sân cầu lông"); runCurrent()
         assertTrue(api.calls.isEmpty())
         vm.send("Ở Quận 12 nhé"); runCurrent()
-        assertEquals(AssistantIntent.SEARCH, api.calls.single().first.context.intent)
-        assertEquals("RATING", api.calls.single().first.context.sort)
-        api.finish(0, "q12"); runCurrent()
+        // Chỉ đổi quận: hiểu được trên máy, không tốn lượt AI.
+        assertTrue(api.calls.isEmpty())
+        assertEquals("q12", vm.uiState.value.messages.last().text)
     }
     @Test fun `usage arriving after a local suggestion still updates quota without duplicate usage requests`() = runTest {
         val usage = CompletableDeferred<AssistantUsage>()

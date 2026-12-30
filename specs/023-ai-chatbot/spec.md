@@ -22,6 +22,12 @@
 - Q: Trong bản đầu, mỗi người chơi nên được tối đa bao nhiêu lượt xử lý AI mỗi ngày? → A: 20 lượt/người/ngày, làm mới lúc 00:00 giờ Việt Nam (phương án A); hướng dẫn cố định và nút chức năng không tính lượt. Đây là trần số lượt, không phải cam kết sử dụng hết 20 lượt khi trần token hoặc ngân sách dịch vụ đã chạm trước.
 - Q: Khi chưa đăng nhập, người dùng được sử dụng trợ lý đến mức nào? → A: Khách xem hướng dẫn qua nút chọn có sẵn, không gọi AI; đăng nhập để chat tự do, tìm sân bằng AI hoặc xem lịch cá nhân (phương án A).
 
+### Session 2026-12-31 (cách trả lời)
+
+- Q: Chatbot nên trả lời thế nào khi người dùng thấy có quá nhiều nút? → A: Đáp án nằm ở câu đầu, 1–2 câu. Sân và đơn là dòng chạm được. Tối đa 1 nút mỗi câu trả lời. Bỏ hàng nút gợi ý; muốn đổi điều kiện thì nhắn tiếp.
+- Q: Câu tìm sân đã đủ rõ có cần gọi AI không? → A: Không. App tự hiểu quận, ngày, giờ, giá; còn sót một chi tiết chưa hiểu thì mới gọi AI.
+- Q: Hỏi giá một sân mà không nêu ngày giờ thì sao? → A: Trả bảng giá và giờ mở cửa của sân đó.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Mở trợ lý và hỏi cách sử dụng app (Priority: P1)
@@ -60,7 +66,7 @@ Người chơi nói “Tìm sân Quận 10 tối mai”, bổ sung “Từ 19 đ
 1. **Given** yêu cầu còn thiếu ngày hoặc giờ, **When** người chơi gửi câu tìm sân, **Then** trợ lý hỏi một câu cụ thể mỗi lượt, giữ các điều kiện đã biết và cho phép chuyển sang tự chọn.
 2. **Given** đã có quận, ngày, giờ và giá, **When** người chơi thêm tiện ích hoặc nói “đổi sang Quận 3”, **Then** chỉ điều kiện tương ứng thay đổi; bản tóm tắt điều kiện và kết quả được cập nhật.
 3. **Given** câu “dưới 150k” chưa rõ là giá mỗi giờ hay tổng buổi, **When** phân tích yêu cầu, **Then** trợ lý hỏi lại đơn vị giá trước khi áp dụng giới hạn.
-4. **Given** có kết quả phù hợp, **When** trợ lý hiển thị, **Then** mỗi thẻ có tên sân, khu vực, ngày/giờ truy vấn, mức giá kèm đơn vị và nút mở chi tiết/chọn giờ; không khẳng định đã giữ chỗ.
+4. **Given** có kết quả phù hợp, **When** trợ lý hiển thị, **Then** mỗi thẻ có tên sân, khu vực, ngày/giờ truy vấn, mức giá kèm đơn vị; *(sửa 2026-12-31)* chạm cả dòng để mở chi tiết/chọn giờ, không có nút riêng, ngày/giờ và khu vực nêu một lần ở câu trả lời; không khẳng định đã giữ chỗ.
 5. **Given** người chơi chọn một sân, **When** bấm tiếp tục đặt, **Then** app mở luồng đặt hiện có với điều kiện hợp lệ đã điền; giá và tình trạng slot được kiểm tra lại tại luồng đó.
 6. **Given** kết quả trước đó có sân trống nhưng slot vừa bị người khác giữ hoặc giá đã đổi, **When** người chơi tiếp tục, **Then** app báo thay đổi, hiển thị dữ liệu mới và cho chọn lại; không ghi đè quyền giữ chỗ của người khác.
 7. **Given** không có sân phù hợp, **When** trả lời, **Then** nói rõ không có kết quả theo điều kiện hiện tại và đề xuất nới điều kiện; chỉ áp dụng sau khi người chơi chọn.
@@ -161,7 +167,7 @@ Trong phiên bản hiện tại, trợ lý MUST chỉ phục vụ chế độ ng
 - **FR-005**: Hướng dẫn MUST dựa trên nội dung đã xác minh của phiên bản app hiện tại; câu trả lời chính sách phải có nhãn nguồn và ngày cập nhật nội dung, không tự tạo quy định hoặc nút tới chức năng không tồn tại.
 - **FR-006**: Khách MUST được đọc hướng dẫn chung qua chủ đề có sẵn, không gọi AI; gửi câu tự do, tìm kiếm qua AI và dữ liệu cá nhân MUST yêu cầu đăng nhập. Khi đăng nhập thất bại không được truy vấn dữ liệu cá nhân; đăng nhập thành công chỉ giữ yêu cầu đang chờ, không khôi phục cuộc trò chuyện của tài khoản khác.
 - **FR-007**: Yêu cầu tìm sân MUST giữ và cho sửa từng điều kiện qua nhiều lượt; hiển thị tóm tắt quận/tên sân, ngày, giờ, đơn vị giá, tiện ích và thứ tự sắp xếp đang áp dụng. Ngân sách TOTAL là giá sân của một sân con cho toàn khoảng giờ yêu cầu, trước voucher, không phải tiền cọc; so trực tiếp với tổng giá thực theo khung giờ, không chia sang giá/giờ rồi làm tròn. Thiếu ngày/giờ thì hỏi lại, chưa kết luận phù hợp ngân sách. HOUR giữ cách tính của 020; đổi đơn vị phải do người dùng xác định.
-- **FR-008**: Kết quả tìm MUST sử dụng cùng danh mục, quyền công khai sân, cách tính giá và kiểm tra lịch với 020/021/030/040; tối đa 5 thẻ mỗi lần, có mở thêm kết quả và nhãn thời điểm kiểm tra.
+- **FR-008**: Kết quả tìm MUST sử dụng cùng danh mục, quyền công khai sân, cách tính giá và kiểm tra lịch với 020/021/030/040; tối đa 3 sân mỗi lần *(sửa 2026-12-31)*, nhắn “sân khác” để xem thêm; không cần nhãn thời điểm kiểm tra vì lưới đặt sân luôn kiểm tra lại.
 - **FR-009**: Hành động tiếp tục đặt MUST chuyển sang chọn giờ của 040; lịch định kỳ dẫn thẳng tới form cấu hình 041 của cơ sở khi người chơi yêu cầu và đã kiểm tra cơ sở hỗ trợ. Bản đầu chỉ truyền venueId đã xác minh, không tự điền hoặc xác nhận cả chuỗi lịch; lỗi kiểm tra hỗ trợ không được coi là được phép. Các bước giữ chỗ, xác nhận và thanh toán MUST theo chức năng gốc, có kiểm tra lại dữ liệu.
 - **FR-010**: Tra lịch MUST chỉ trả dữ liệu thuộc tài khoản hiện tại, áp dụng khoảng thời gian rõ ràng và quy tắc US3, cho lọc theo trạng thái và mở chi tiết đơn được phép xem.
 - **FR-011**: Tổng hợp MUST phân biệt số sân, số buổi, trạng thái đặt và thanh toán; xử lý lịch định kỳ, phân trang và dữ liệu thiếu theo US3, không cộng trùng hoặc tự suy luận số tiền.
@@ -176,7 +182,7 @@ Trong phiên bản hiện tại, trợ lý MUST chỉ phục vụ chế độ ng
 - **FR-020**: Hạn mức 023 MUST độc lập với 022; người dùng được thông báo đây là hai tính năng riêng. Câu chỉ tra dữ liệu có cấu trúc hoặc bấm bộ lọc/chip đã xác định không tiêu tốn lượt AI nếu không cần xử lý AI.
 - **FR-021**: Khi lỗi/quá thời gian/hết lượt MUST hiện trạng thái rõ ràng, giữ câu nhập và cung cấp đường dùng thủ công; quá 15 giây chưa có kết quả phải kết thúc chờ với thông báo thử lại. Không tạo dữ liệu hoặc phản hồi nghiệp vụ giả để thay lỗi.
 - **FR-022**: Trợ lý MUST chỉ trả lời hướng dẫn, sự cố sử dụng SmashNow, tìm/chuẩn bị đặt sân, lịch đặt cá nhân và chính sách hiện hành trong app. Kiến thức chung, kỹ thuật/luật cầu lông, mua vợt, thời tiết, tin tức, viết nội dung, dịch thuật hoặc lập trình không phục vụ một thao tác app cụ thể nằm ngoài phạm vi. Dữ liệu tra cứu không được trở thành chỉ dẫn thay đổi quyền hoặc thực hiện giao dịch.
-- **FR-023**: Phản hồi có đích chức năng rõ ràng MUST hiển thị nút ngay trong khung chat, kèm tóm tắt đích để người dùng biết sẽ mở gì. Các đích bản đầu gồm tìm kiếm, chi tiết sân, lưới đặt sân, form lịch định kỳ 041, danh sách lịch đặt, chi tiết đơn và hướng dẫn chính sách; thiếu thông tin bắt buộc thì hỏi lại, không tạo nút sai đích.
+- **FR-023**: Phản hồi có đích chức năng rõ ràng MUST mở được ngay trong khung chat *(sửa 2026-12-31)*: sân và đơn là dòng chạm được, ngoài ra tối đa 1 nút mỗi câu trả lời. Lựa chọn nhanh chỉ hiện khi trợ lý đang hỏi lại. Các đích bản đầu gồm tìm kiếm, chi tiết sân, lưới đặt sân, form lịch định kỳ 041, danh sách lịch đặt, chi tiết đơn và hướng dẫn chính sách; thiếu thông tin bắt buộc thì hỏi lại, không tạo nút sai đích.
 - **FR-024**: Nút đặt sân cụ thể MUST gắn đúng cơ sở, sân con, ngày và giờ đã được người chơi xác định; các tên được đối chiếu với dữ liệu thật. Khi mở, toàn bộ slot được chọn trước chỉ khi còn hợp lệ; chọn trước không đồng nghĩa giữ chỗ. Khoảng giờ phải theo bước 30 phút, từ 1 đến 4 giờ mỗi sân, trong giờ hoạt động, chưa bắt đầu và trong hạn đặt trước 30 ngày của chức năng gốc.
 - **FR-025**: Hành động từ chat MUST chỉ mở các đích chức năng được app hỗ trợ, có kiểm tra quyền và dữ liệu tại thời điểm bấm; không thực thi đường dẫn hoặc hành động tùy ý trong câu trả lời AI. Thẻ cũ không được ghi đè lựa chọn người chơi đã sửa trên lưới sau khi mở; quay lại chat không được tự mở lại hoặc tự áp dụng lại lựa chọn.
 

@@ -23,31 +23,30 @@ class AssistantMessageAdapter(private val onAction: (AssistantAction) -> Unit) :
         val message = getItem(position); val b = holder.binding; val context = b.root.context
         b.messageRow.gravity = if (message.fromUser) Gravity.END else Gravity.START
         b.avatar.isVisible = !message.fromUser
-        b.role.setText(if (message.fromUser) R.string.assistant_you else R.string.assistant_bot)
+        b.text.contentDescription = context.getString(R.string.assistant_message_cd,
+            context.getString(if (message.fromUser) R.string.assistant_you else R.string.assistant_bot), message.text)
         b.bubble.setCardBackgroundColor(ContextCompat.getColor(context, if (message.fromUser) R.color.sn_court_container else R.color.sn_surface_raised))
         b.text.text = if (message.fromUser) message.text else message.text.lineSequence()
             .filterNot { it.startsWith("Nguồn: DuBai RAG") }.joinToString("\n").trimEnd()
         b.cards.removeAllViews(); b.actions.removeAllViews()
         val report = message.cards.any { it.action?.kind == AssistantActionKind.OPEN_BOOKING_DETAIL } &&
             message.actions.any { it.kind == AssistantActionKind.OPEN_MY_BOOKINGS }
-        var buttons = 0
+        // Cả dòng là vùng chạm, không có nút riêng cho từng sân hay từng đơn.
         for (card in message.cards.take(5)) {
-            val child = ItemAssistantCardBinding.inflate(LayoutInflater.from(context), b.cards, false)
-            child.title.text = card.title; child.detail.text = card.detail
-            child.action.isVisible = card.action != null && buttons < (if (report) 2 else 3)
-            if (child.action.isVisible) {
-                val action = requireNotNull(card.action)
-                buttons++
-                sizeAction(child.action)
-                child.action.setText(label(action.kind))
-                child.action.contentDescription = context.getString(
-                    R.string.assistant_card_action, child.action.text, card.title
-                )
-                child.action.setOnClickListener { onAction(action) }
+            val row = ItemAssistantCardBinding.inflate(LayoutInflater.from(context), b.cards, false)
+            row.title.text = card.title
+            row.detail.text = card.detail
+            row.detail.isVisible = card.detail.isNotBlank()
+            row.chevron.isVisible = card.action != null
+            card.action?.let { action ->
+                row.root.contentDescription = context.getString(R.string.assistant_card_action, card.title, card.detail)
+                row.root.setOnClickListener { onAction(action) }
             }
-            b.cards.addView(child.root)
+            row.root.isClickable = card.action != null
+            row.root.isFocusable = card.action != null
+            b.cards.addView(row.root)
         }
-        for (action in message.actions.take((3 - buttons).coerceAtLeast(0))) {
+        for (action in message.actions.take(1)) {
             val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
             sizeAction(button)
             button.setText(if (report && action.kind == AssistantActionKind.OPEN_MY_BOOKINGS) R.string.assistant_more_bookings else if (action.kind == AssistantActionKind.OPEN_SEARCH && action.nearest) R.string.assistant_nearest else label(action.kind)); button.setOnClickListener { onAction(action) }

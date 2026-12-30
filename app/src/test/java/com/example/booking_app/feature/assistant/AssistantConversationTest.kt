@@ -109,7 +109,7 @@ class AssistantConversationTest {
         assertTrue(availability.text.contains("ngày") && availability.text.contains("giờ"))
         val safe = ask("Đặt sân này cho tôi.")
         assertEquals("B", safe.cards.single().action?.venueId)
-        assertTrue(safe.text.contains("không tự động"))
+        assertTrue(safe.text.contains("không tự đặt"))
         ask("Tìm sân Q1")
         assertTrue(ask("Sân thứ hai còn trống không?").cards.isEmpty())
         assertTrue(ask("Đặt sân này cho tôi.").cards.isEmpty())

@@ -252,8 +252,51 @@ class AssistantViewModel @Inject constructor(
             }
         }
         return AssistantPresentation.create(
-            "AI chưa phản hồi. Đây là kết quả từ Tìm sân.\n" + found.text,
+            found.text,
             found.cards, found.actions, found.checkedAtMillis, found.sourceVersion, found.complete)
+    }
+
+    /** Câu đủ rõ thì tìm thẳng, không tốn lượt AI. Trả `false` khi còn chi tiết chưa hiểu. */
+    private suspend fun understood(
+        current: AssistantCorrelation, text: String, base: AssistantPatch, asked: AssistantContext,
+        searching: Boolean, options: AssistantSearchOptions,
+    ): Boolean {
+        val query = AssistantFullQuery.parse(text) ?: return false
+        if (!searching && (!query.mentionsCourt || query.criteria < 2)) return false
+        val district = when {
+            query.districtNumber != null -> reader.activeDistrictId(query.districtNumber) ?: return false
+            query.place != null -> reader.namedDistrictId(query.place) ?: return false
+            else -> null
+        }
+        // Quận mới kèm chữ "sân" là một yêu cầu mới; còn lại là sửa điều kiện đang có.
+        val previous = if (!searching || (district != null && query.mentionsCourt)) AssistantPatch() else base
+        val next = query.patch
+        val sameDay = next.date == null || next.date == previous.date
+        val merged = previous.copy(
+            districtId = district ?: previous.districtId,
+            venueQuery = previous.venueQuery.takeIf { district == null }, courtLabel = previous.courtLabel.takeIf { district == null },
+            date = next.date ?: previous.date,
+            startTime = next.startTime ?: previous.startTime.takeIf { sameDay || query.dayPart == null },
+            endTime = next.endTime ?: previous.endTime.takeIf { sameDay || query.dayPart == null },
+            priceMin = if (next.priceUnit != null) next.priceMin else previous.priceMin,
+            priceMax = if (next.priceUnit != null) next.priceMax else previous.priceMax,
+            priceUnit = next.priceUnit ?: previous.priceUnit, sort = next.sort ?: previous.sort ?: "RATING",
+        )
+        val pending = when {
+            merged.priceUnit == AssistantPriceUnit.UNKNOWN -> "priceUnit"
+            merged.date != null && merged.startTime == null -> "time"
+            merged.startTime != null && merged.date == null -> "date"
+            else -> null
+        }
+        val result = if (pending != null) AssistantPresentation.create(question(pending), sourceVersion = "023")
+            else reader.search(merged, options)
+        operations.ifCurrent(current) { if (valid(current)) {
+            patch = merged
+            context = AssistantContext.of(AssistantIntent.SEARCH, pending, merged)
+                .copy(dayPart = if (pending == "time") query.dayPart ?: asked.dayPart else null)
+        } }
+        accept(current, result)
+        return true
     }
 
     private suspend fun submit(current: AssistantCorrelation, text: String) {
@@ -424,6 +467,20 @@ class AssistantViewModel @Inject constructor(
                 accept(current, result)
                 return
             }
+            if (AssistantPriceQuestion.matches(text)) {
+                val named = AssistantPriceQuestion.venueName(text)
+                val name = named.ifEmpty { base.venueQuery ?: previousCards.singleOrNull()?.title.orEmpty() }
+                val prices = if (name.isEmpty()) null else reader.venuePrices(name)
+                if (prices != null) {
+                    val asked = AssistantPatch(venueQuery = prices.cards.singleOrNull()?.title ?: name)
+                    operations.ifCurrent(current) { if (valid(current)) {
+                        patch = asked
+                        context = AssistantContext.of(AssistantIntent.SEARCH, null, asked)
+                    } }
+                    accept(current, prices); return
+                }
+            }
+            if (understood(current, text, base, requestContext, searching, searchOptions)) return
             if (AssistantSearchHints.isOrdinalSelection(text)) {
                 val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
                 val result = if (idx != null) {
@@ -446,7 +503,7 @@ class AssistantViewModel @Inject constructor(
                         checkChosenVenue(selected, chosen)
                     } else {
                         val prompt = when {
-                            !availability -> "Bạn đã chọn ${chosen.title}. Bấm Xem cơ sở bên dưới để kiểm tra giá, khung giờ và tự xác nhận đặt sân."
+                            !availability -> "Chạm vào ${chosen.title} để xem giá và chọn giờ."
                             selected.date == null && missing == "time" -> "Bạn muốn kiểm tra ${chosen.title} ngày nào, từ mấy giờ đến mấy giờ?"
                             else -> "${chosen.title}: " + question(requireNotNull(missing))
                         }
@@ -455,7 +512,7 @@ class AssistantViewModel @Inject constructor(
                 } else {
                     AssistantPresentation.create(
                         text = if (previousCards.isEmpty()) "Chưa có danh sách sân gợi ý nào trước đó. Bạn hãy tìm hoặc chọn một cơ sở trước nhé."
-                        else "Danh sách vừa rồi chỉ có ${previousCards.size} cơ sở. Bạn hãy chọn theo đúng số thứ tự hoặc bấm Xem cơ sở trên thẻ.",
+                        else "Danh sách vừa rồi chỉ có ${previousCards.size} cơ sở. Bạn chọn lại số thứ tự hoặc chạm vào sân nhé.",
                         actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)),
                         sourceVersion = "023",
                     )
@@ -465,7 +522,8 @@ class AssistantViewModel @Inject constructor(
             if (AssistantLocalCommands.isBookingConfirmationRequest(text)) {
                 val activeCard = previousCards.firstOrNull { it.title == base.venueQuery } ?: previousCards.singleOrNull()
                 val result = AssistantPresentation.create(
-                    text = "Mình không tự động đặt sân hay thanh toán. Bạn hãy bấm nút bên dưới để kiểm tra lưới giờ còn trống và tự xác nhận đặt sân.",
+                    text = if (activeCard == null) "Bạn chọn sân trước nhé, mình không tự đặt thay được."
+                        else "Chạm vào sân để chọn giờ và xác nhận đặt. Mình không tự đặt thay được.",
                     cards = listOfNotNull(activeCard),
                     actions = if (activeCard == null) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
                     sourceVersion = "023",
@@ -709,7 +767,9 @@ class AssistantViewModel @Inject constructor(
             AssistantPresentation.create(question(pending), sourceVersion = "023")
         } else when (reply.intent) {
             AssistantIntent.GUIDE -> guides?.grounded(reply) ?: guides?.topic(reply.guideTopic ?: "HELP") ?: fallback(text)
-            AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING -> reader.search(merged, searchOptions)
+            AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING ->
+                merged.venueQuery?.takeIf { AssistantPriceQuestion.matches(text) }?.let { reader.venuePrices(it) }
+                    ?: reader.search(merged, searchOptions)
             AssistantIntent.MY_BOOKINGS, AssistantIntent.BOOKING_STATUS -> loadBookings(bookingDate ?: merged.period)
             AssistantIntent.POLICY -> guides?.grounded(reply) ?: guides?.topic("CANCEL") ?: fallback(text)
             AssistantIntent.OFF_TOPIC -> AssistantPresentation.create("Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?", sourceVersion = "023")
@@ -733,12 +793,16 @@ class AssistantViewModel @Inject constructor(
 
     private suspend fun accept(c: AssistantCorrelation, result: AssistantPresentation) {
         if (!valid(c)) return
-        val source = if (result.checkedAtMillis == null) "" else "\nCập nhật: ${AssistantDisplay.time(result.checkedAtMillis)}" + if (result.complete) "" else "\nDữ liệu chỉ bao phủ phần đã tải."
+        // FR-012: câu trả lời về đơn luôn kèm thời điểm tra cứu; kết quả tìm sân thì không cần.
+        val aboutBookings = (result.cards.mapNotNull { it.action } + result.actions).any {
+            it.kind == AssistantActionKind.OPEN_BOOKING_DETAIL || it.kind == AssistantActionKind.OPEN_MY_BOOKINGS
+        }
+        val source = if (result.checkedAtMillis == null || !aboutBookings) "" else "\nCập nhật ${AssistantDisplay.time(result.checkedAtMillis)}"
         val message = AssistantMessage(conversationId = c.conversationId, fromUser = false,
             text = AssistantInput.truncate(result.text + source, 600), cards = result.cards, actions = result.actions)
         if (!history.append(c, message)) return
         operations.ifCurrent(c) { if (valid(c)) state.update { it.copy(messages = (it.messages + message).takeLast(50), phase = AssistantPhase.READY, error = null, notice = null, retryText = null,
-            suggestions = if (pendingTurn == null) AssistantSuggestions.forResult(context, result) else emptyList(),
+            suggestions = if (pendingTurn == null) AssistantSuggestions.forResult(context) else emptyList(),
             canCheckPending = pendingTurn != null) } }
     }
     fun guide(topic: String) {
@@ -833,14 +897,14 @@ class AssistantViewModel @Inject constructor(
         val fresh = reader.search(criteria, AssistantSearchOptions())
         val match = fresh.cards.singleOrNull { it.action?.venueId == chosen.action?.venueId }
         return if (match == null) AssistantPresentation.create(
-            "Mình chưa xác nhận được giờ trống ở ${chosen.title}. Bạn thử đổi khung giờ nhé.",
+            "Mình chưa xác nhận được ${chosen.title} còn trống giờ này. Bạn thử đổi giờ nhé.",
             actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
-        else AssistantPresentation.create("Mình vừa kiểm tra khung giờ bạn chọn tại ${chosen.title}.",
+        else AssistantPresentation.create("${chosen.title} còn trống khung giờ này:",
             cards = listOf(match), sourceVersion = "020", checkedAtMillis = fresh.checkedAtMillis, complete = fresh.complete)
     }
 
     private fun question(field: String) = when (field) {
-        "date" -> "Bạn muốn đặt ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Ghi rõ sáng hoặc tối, hoặc dùng giờ 24 tiếng như 18h–20h. Chọn từ 1 đến 4 giờ, theo mốc 30 phút."
+        "date" -> "Bạn muốn chơi ngày nào?"; "time" -> "Bạn muốn chơi từ mấy giờ đến mấy giờ? Ví dụ 6h sáng–8h sáng hoặc 18h–20h."
         "priceUnit" -> "Ngân sách bạn nói là cho mỗi giờ hay tổng cả buổi?"; "location" -> "Bạn muốn tìm sân ở quận hoặc khu vực nào?"
         "venue" -> "Bạn muốn chọn cơ sở nào?"
         "court" -> "Bạn muốn chọn sân số mấy trong cơ sở?"; else -> "Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?"

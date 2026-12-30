@@ -1,13 +1,19 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content"
-    android:layout_height="wrap_content" android:minWidth="@dimen/assistant_bubble_max_width"
-    android:orientation="vertical" android:paddingTop="12dp">
-    <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/sn_ink" android:textStyle="bold" android:textSize="15sp" android:maxWidth="@dimen/assistant_bubble_max_width" />
-    <TextView android:id="@+id/detail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/sn_ink_muted" android:textSize="14sp" android:maxWidth="@dimen/assistant_bubble_max_width" />
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/action"
-        style="@style/Widget.SmashNow.Button.Outlined"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minWidth="@dimen/touch_min"
-        android:minHeight="@dimen/touch_min" />
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Một sân hoặc một đơn: chạm cả dòng để mở. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/action"
+    android:layout_width="@dimen/assistant_bubble_max_width"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/touch_min"
+    android:orientation="horizontal"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/sn_ink" android:textStyle="bold" android:textSize="15sp" />
+        <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/sn_ink_muted" android:textSize="14sp" />
+    </LinearLayout>
+    <ImageView android:id="@+id/chevron" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="8dp" android:src="@drawable/ic_chevron_right_20" app:tint="@color/sn_ink_muted" android:importantForAccessibility="no" />
 </LinearLayout>

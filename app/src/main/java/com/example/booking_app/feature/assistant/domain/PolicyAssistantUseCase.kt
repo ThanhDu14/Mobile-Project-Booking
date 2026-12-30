@@ -12,7 +12,7 @@ internal object PolicyAssistantUseCase {
             "Ước tính hoàn ${AssistantDisplay.money(quote.refundAmount)} · Phí ${AssistantDisplay.money(quote.penaltyAmount)}. " +
                 "${quote.policyExplanation} Chưa hủy hoặc hoàn tiền. Mở chi tiết để kiểm tra lại và xác nhận."
         } else "Đơn hiện không đủ điều kiện hủy. Mở chi tiết để kiểm tra trạng thái."
-        return AssistantPresentation.create("Chính sách 050/060 · $text",
+        return AssistantPresentation.create(text,
             cards = listOf(AssistantCard(row.venueSnapshot.name, AssistantDisplay.time(row.startAtMillis),
                 AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = row.bookingId))),
             sourceVersion = "050/060", checkedAtMillis = now, complete = true)
@@ -29,7 +29,7 @@ internal object PolicyAssistantUseCase {
             Regex("""\b(?:ma don|booking id|don so)\b""").containsMatchIn(n))
             return prompt("Chỉ có thể xem đơn của tài khoản hiện tại. Hãy chọn từ Lịch đặt.")
         if (Regex("""\b(?:thanh toan|gui tin nhan|nhan tin|chuyen tien) (?:luon|giup|ho)\b""").containsMatchIn(n))
-            return prompt("Hãy mở đơn và tự xác nhận trong chức năng gốc. DuBai chưa thực hiện giao dịch hay gửi tin.")
+            return prompt("Mình không thanh toán hay nhắn tin thay bạn được. Bạn mở đơn để tự xác nhận nhé.")
         val specific = Regex("""\b(?:huy don nay|don nay|don thu|huy giup|huy ho|huy luon|huy don cho|uoc tinh hoan|don vua roi)\b""")
         if (!specific.containsMatchIn(n)) {
             if (Regex("""\b(?:huy don|hoan tien don|xem don) [a-z]*[0-9]+""").containsMatchIn(n))

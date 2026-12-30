@@ -30,7 +30,9 @@ class GuideAssistantUseCase(private val catalog: AssistantGuideCatalog) {
         val rebook = Regex("""(?:$how dat lai san (?:cu|da choi)|dat lai san (?:cu|da choi) (?:o dau|the nao|nhu the nao))""")
         val transferQr = Regex("""(?:xem |quet |lay )?(?:ma )?qr (?:chuyen khoan|thanh toan) (?:nam )?o dau""")
         val transferPending = Regex("""(?:(?:minh|toi|tui) )?(?:da )?(?:chuyen tien|chuyen khoan|bi tru tien|thanh toan)(?: roi)? (?:nhung (?:don )?van (?:dang )?cho(?: xac nhan)?|co can chuyen lai khong)""")
-        val cancellation = Regex("""huy (?:dat san|san|don|lich) (?:co (?:duoc )?hoan tien|co mat coc|co mat tien coc) khong""")
+        val cancellation = Regex("""huy (?:dat san|san|don|lich) (?:co (?:duoc )?hoan tien|co mat coc|co mat tien coc) khong|""" +
+            """(?:neu )?(?:(?:minh|toi) )?huy(?: dat san| san| don| lich)?(?: truoc| som| tre| sat gio)?(?: \d{1,2} ?(?:tieng|gio|h))?(?: thi)?(?: co)? (?:duoc )?hoan(?: lai)? (?:bao nhieu|may phan tram)(?: phan tram)?(?: tien)?(?: coc)?|""" +
+            """(?:chinh sach|quy dinh) (?:huy|hoan tien|hoan coc|huy san|huy don|huy va hoan tien)(?: the nao| la gi| ra sao)?|phi huy(?: san| don)?(?: la)? bao nhieu""")
         val checkIn = Regex("""(?:xem |lay )?(?:ma )?(?:qr )?(?:check in|checkin|nhan san) o dau""")
         val contact = Regex("""(?:lam sao de |cach )?(?:nhan tin cho|lien he voi|chat voi) chu san(?: nhu the nao)?""")
     }
