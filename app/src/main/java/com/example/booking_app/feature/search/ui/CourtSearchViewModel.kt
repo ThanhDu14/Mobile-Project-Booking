@@ -90,9 +90,10 @@ data class CourtSearchUiState(
     val capped: Boolean = false,
     val guest: Boolean = true,
     val aiInput: String = "",
-    /** Ô AI vừa được xóa chữ trong khi bộ lọc vẫn đang áp dụng: hiện gợi ý, không tự xóa bộ lọc. */
-    val filtersKept: Boolean = false,
-    val aiHistory: List<String> = emptyList(),
+    /** Câu đang nghe được, hiện tạm trong ô tìm; `null` khi không nghe. */
+    val voiceText: String? = null,
+    /** Khách bấm tìm mà không có sân trùng tên: phải đăng nhập mới tìm tiếp bằng cả câu. */
+    val loginPrompt: Boolean = false,
     /** Lịch sử tìm kiếm trên Firestore (spec 020 US4), mới nhất trước; khách luôn rỗng. */
     val history: List<SearchHistoryEntry> = emptyList(),
     /** Micro ở ô AI (spec 022 US4): ẩn khi máy không có dịch vụ nhận dạng. */
@@ -145,6 +146,8 @@ data class CourtMapState(
 
 sealed interface CourtSearchEffect {
     data object ManualFilters : CourtSearchEffect
+    /** Nghe xong: mở bàn phím để xem lại câu rồi bấm tìm. */
+    data object VoiceDone : CourtSearchEffect
     data class Policy(val topic: String?) : CourtSearchEffect
     data class DropIn(val link: Uri) : CourtSearchEffect
     data class ChooseWindow(val date: LocalDate?, val suggestion: BookingSearchWindow? = null) : CourtSearchEffect
@@ -164,7 +167,6 @@ class CourtSearchViewModel @Inject constructor(
     private val location: LocationProvider,
     private val session: SessionManager,
     private val clock: AppClock,
-    private val history: AiQueryHistory,
     private val searchHistory: SearchHistoryRepository,
     private val voice: VoiceInput,
 ) : ViewModel() {
@@ -178,6 +180,7 @@ class CourtSearchViewModel @Inject constructor(
     val effects = _effects.receiveAsFlow()
 
     private var searchJob: Job? = null
+    private var submitJob: Job? = null
     private var recommendJob: Job? = null
     private var parseJob: Job? = null
     private var reviewJob: Job? = null
@@ -219,7 +222,7 @@ class CourtSearchViewModel @Inject constructor(
                     guest = uid == null, usage = null, aiBusy = false, reviewBusy = false,
                     preference = null, recommendations = emptyList(), clarification = null,
                     aiInput = if (uid == null) "" else it.aiInput, notice = null,
-                    aiHistory = uid?.let(history::read).orEmpty(),
+                    loginPrompt = false,
                 ) }
                 if (uid == null || savedState.get<String>("aiDraftUid") != uid) {
                     savedState["aiInput"] = ""
@@ -333,7 +336,6 @@ class CourtSearchViewModel @Inject constructor(
     }
 
     fun clearFilters() {
-        _state.update { it.copy(filtersKept = false) }
         val current = state.value.criteria
         change(CourtSearchCriteria(keyword = current.keyword, districtId = current.districtId, sort = current.sort), null)
         recordSearch()
@@ -347,10 +349,48 @@ class CourtSearchViewModel @Inject constructor(
 
     fun retry() = search()
 
-    /** Bấm tìm trên bàn phím của ô tên sân: một "lần tìm" theo FR-021. */
+    /**
+     * Bấm tìm trên bàn phím. Có sân khớp tên thì đó là kết quả và được lưu vào lịch sử (FR-021). Không có thì đọc cả
+     * câu thành bộ lọc (spec 022), nên người chỉ gõ tên sân không phải chờ và không tốn lượt AI.
+     */
     fun submitKeyword() {
+        submitJob?.cancel()
         search()
-        recordSearch()
+        val query = state.value.criteria.keyword.trim()
+        if (query.isEmpty()) {
+            recordSearch()
+            return
+        }
+        val generation = searchGeneration
+        submitJob = viewModelScope.launch {
+            val done = state.first {
+                generation != searchGeneration || it.failed || it.venues.isNotEmpty() || (it.complete && !it.loading)
+            }
+            if (generation != searchGeneration || done.failed) return@launch
+            if (done.venues.isNotEmpty()) recordSearch() else understand(query, generation)
+        }
+    }
+
+    private suspend fun understand(query: String, generation: Int) {
+        if (session.currentUid() == null) {
+            _state.update { it.copy(loginPrompt = true) }
+            return
+        }
+        // Câu trước còn đang chờ máy chủ: đợi xong mới gửi, mỗi lúc chỉ một yêu cầu (FR-002).
+        state.first { !it.aiBusy || generation != searchGeneration }
+        if (generation != searchGeneration) return
+        val usage = state.value.usage
+        val blocked = when {
+            lockSeconds(usage) > 0 -> SearchNotice.LOCKED
+            usage?.remaining == 0 -> SearchNotice.QUOTA
+            else -> null
+        }
+        if (blocked != null) {
+            _state.update { it.copy(notice = blocked) }
+            return
+        }
+        input(query)
+        submitAi()
     }
 
     /**
@@ -462,7 +502,6 @@ class CourtSearchViewModel @Inject constructor(
         _state.update {
             it.copy(
                 aiInput = value, clarification = null, notice = null,
-                filtersKept = value.isBlank() && it.criteria.hasFilters(),
             )
         }
     }
@@ -479,18 +518,37 @@ class CourtSearchViewModel @Inject constructor(
     }
 
     /**
-     * Nghe một câu và điền vào ô AI (spec 022 US4). Không tự gửi nên không tốn lượt AI.
-     * Bấm micro lần nữa thì dừng. Lỗi nhận dạng giữ lại chữ cũ và hiện gợi ý gõ tay.
+     * Nghe một câu và điền vào ô tìm (spec 022 US4). Không tự gửi nên không tốn lượt AI.
+     * Bấm micro lần nữa thì dừng và giữ phần đã nghe. Lỗi nhận dạng giữ lại chữ cũ và hiện gợi ý gõ tay.
      */
     fun toggleVoice() {
-        if (state.value.listening) stopVoice() else startVoice()
+        if (state.value.listening) finishVoice() else startVoice()
+    }
+
+    /** Dừng nghe và giữ phần đã nghe được trong ô tìm. */
+    fun finishVoice() {
+        val heard = state.value.voiceText
+        stopVoice()
+        useVoiceText(heard)
+    }
+
+    private fun useVoiceText(text: String?) {
+        if (text.isNullOrBlank()) return
+        keyword(text)
+        _effects.trySend(CourtSearchEffect.VoiceDone)
     }
 
     fun stopVoice() {
         voiceJob?.cancel()
         voiceJob = null
         _voiceLevel.value = 0f
-        _state.update { it.copy(listening = false) }
+        _state.update { it.copy(listening = false, voiceText = null) }
+    }
+
+    private fun hear(text: String) {
+        val value = text.take(AI_INPUT_MAX)
+        input(value)
+        _state.update { it.copy(voiceText = value) }
     }
 
     private fun startVoice() {
@@ -504,8 +562,11 @@ class CourtSearchViewModel @Inject constructor(
                     when (event) {
                         VoiceEvent.Ready -> Unit
                         is VoiceEvent.Level -> _voiceLevel.value = event.value
-                        is VoiceEvent.Partial -> input(event.text.take(AI_INPUT_MAX))
-                        is VoiceEvent.Final -> input(event.text.take(AI_INPUT_MAX))
+                        is VoiceEvent.Partial -> hear(event.text)
+                        is VoiceEvent.Final -> {
+                            hear(event.text)
+                            useVoiceText(state.value.voiceText)
+                        }
                         is VoiceEvent.Error -> {
                             input(before)
                             _state.update { it.copy(notice = if (event.kind == VoiceError.NETWORK) {
@@ -521,16 +582,9 @@ class CourtSearchViewModel @Inject constructor(
                 _state.update { it.copy(notice = SearchNotice.VOICE_NO_MATCH) }
             } finally {
                 _voiceLevel.value = 0f
-                _state.update { it.copy(listening = false) }
+                _state.update { it.copy(listening = false, voiceText = null) }
             }
         }
-    }
-
-    /** Xóa một câu khỏi lịch sử câu hỏi AI trên máy. */
-    fun removeHistory(query: String) {
-        val uid = session.currentUid() ?: return
-        history.remove(uid, query)
-        _state.update { it.copy(aiHistory = history.read(uid)) }
     }
 
     fun submitAi() {
@@ -543,14 +597,13 @@ class CourtSearchViewModel @Inject constructor(
         // Gửi khi micro còn nghe: dừng trước, nếu không kết quả nhận dạng đến muộn sẽ ghi đè câu đã gửi và xóa
         // câu hỏi chọn ngày AI vừa trả về.
         if (current.listening) stopVoice()
-        _state.update { it.copy(aiBusy = true, clarification = null, notice = null, filtersKept = false) }
+        _state.update { it.copy(aiBusy = true, clarification = null, notice = null) }
         parseJob = viewModelScope.launch {
             try {
                 val response = ai.parse(AiQueryHistory.mask(query))
                 if (session.currentUid() != uid) return@launch
                 usageJob?.cancel()
-                if (response.result.intent != "off_topic") history.add(uid, query)
-                _state.update { it.copy(usage = response.usage, aiHistory = history.read(uid)) }
+                _state.update { it.copy(usage = response.usage) }
                 if (generation != searchGeneration || state.value.aiInput.trim() != query) return@launch
                 when (response.result.intent) {
                     "faq" -> _effects.send(CourtSearchEffect.Policy(response.result.faqTopic))
@@ -579,7 +632,6 @@ class CourtSearchViewModel @Inject constructor(
                     }
                     if (generation == searchGeneration && state.value.aiInput.trim() == query) {
                         _state.update { it.copy(notice = notice) }
-                        if (notice == SearchNotice.AI_ERROR) _effects.send(CourtSearchEffect.ManualFilters)
                     }
                     refreshUsage()
                 }
@@ -779,7 +831,8 @@ class CourtSearchViewModel @Inject constructor(
         // Người dùng đổi điều kiện khác trong lúc chờ vị trí: lần lưu đang chờ không còn đúng.
         recordWhenLocated = false
         save(criteria)
-        _state.update { it.copy(criteria = criteria, preference = preference, clarification = null, notice = null) }
+        _state.update { it.copy(criteria = criteria, preference = preference, clarification = null, notice = null,
+            loginPrompt = false) }
         _map.update { it.copy(moved = false, selectedId = null, cardAnchorId = null, cardViewport = null) }
         search(debounce)
     }

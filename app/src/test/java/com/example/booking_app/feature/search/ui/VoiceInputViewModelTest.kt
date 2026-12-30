@@ -16,7 +16,6 @@ import com.example.booking_app.feature.search.domain.CourtAiApi
 import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.CourtSearchPage
 import com.example.booking_app.feature.search.domain.CourtSearchRepository
-import com.example.booking_app.feature.search.domain.MemoryAiQueryHistory
 import com.example.booking_app.feature.search.domain.VoiceError
 import com.example.booking_app.feature.search.domain.VoiceEvent
 import com.example.booking_app.feature.search.domain.VoiceInput
@@ -33,6 +32,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -76,7 +76,7 @@ class VoiceInputViewModelTest {
         return CourtSearchViewModel(SavedStateHandle(), repo, api, catalog, mockk<LocationProvider>(),
             FakeSessionManager(SessionState.SignedIn("player", AppRole.PLAYER, true)),
             FakeClock { Instant.parse("2026-11-15T03:00:00Z").toEpochMilli() },
-            MemoryAiQueryHistory(), FakeSearchHistory(), voice)
+            FakeSearchHistory(), voice)
     }
 
     @Test
@@ -100,12 +100,14 @@ class VoiceInputViewModelTest {
         voice.send(VoiceEvent.Level(0.7f), finished = false)
         voice.send(VoiceEvent.Partial("tối mai"))
         runCurrent()
-        assertEquals("tối mai", vm.state.value.aiInput)
+        assertEquals("tối mai", vm.state.value.voiceText)
+        assertEquals("", vm.state.value.criteria.keyword) // chưa nói xong thì chưa tìm
         assertEquals(0.7f, vm.voiceLevel.value)
 
         voice.send(VoiceEvent.Final("tối mai quận 10 dưới 100k"))
         runCurrent()
-        assertEquals("tối mai quận 10 dưới 100k", vm.state.value.aiInput)
+        assertEquals("tối mai quận 10 dưới 100k", vm.state.value.criteria.keyword)
+        assertNull(vm.state.value.voiceText)
         assertFalse(vm.state.value.listening)
         assertEquals(0f, vm.voiceLevel.value) // micro về trạng thái nghỉ
         coVerify(exactly = 0) { api.parse(any()) }
@@ -141,9 +143,12 @@ class VoiceInputViewModelTest {
         runCurrent()
         vm.toggleVoice()
         runCurrent()
+        voice.send(VoiceEvent.Partial("sân quận 10"))
+        runCurrent()
         vm.toggleVoice()
         runCurrent()
         assertFalse(vm.state.value.listening)
+        assertEquals("sân quận 10", vm.state.value.criteria.keyword) // giữ phần đã nghe được
         assertEquals(1, voice.listens)
     }
 

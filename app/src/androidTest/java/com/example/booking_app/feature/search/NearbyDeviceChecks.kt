@@ -98,7 +98,7 @@ internal class NearbyDeviceChecks(
             checkTouchTarget(host.findViewById(R.id.nearbyAction))
             checkTouchTarget(host.findViewById(R.id.nearbySecondary))
             checkTouchTarget(host.findViewById(R.id.sort))
-            checkTouchTarget(host.findViewById(R.id.aiToggle))
+            checkTouchTarget(host.findViewById(R.id.searchField))
         }
         permission(true)
         onView(withId(R.id.nearbyAction)).perform(click())

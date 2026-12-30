@@ -10,6 +10,7 @@ import com.example.booking_app.core.session.*
 import com.example.booking_app.core.testing.FakeClock
 import com.example.booking_app.core.testing.MainDispatcherRule
 import com.example.booking_app.feature.search.domain.*
+import com.example.booking_app.feature.search.domain.model.HomeVenue
 import com.example.booking_app.feature.search.data.aiSearchDeadline
 import com.example.booking_app.feature.search.data.safeIntent
 import io.mockk.*
@@ -36,6 +37,7 @@ class CourtAiFlowTest {
     private val session = FakeSessionManager(SessionState.SignedIn("p", AppRole.PLAYER, true))
     private val tomorrow = LocalDate.of(2026, 10, 6)
     private val seen = mutableListOf<CourtSearchCriteria>()
+    private var venues = emptyList<HomeVenue>()
 
     private fun model(): CourtSearchViewModel {
         val catalog = mockk<CatalogRepository>()
@@ -43,11 +45,11 @@ class CourtAiFlowTest {
         coEvery { catalog.amenities() } returns emptyList()
         val repo = object : CourtSearchRepository {
             override fun search(criteria: CourtSearchCriteria, origin: com.google.firebase.firestore.GeoPoint?) =
-                flowOf(CourtSearchPage(emptyList(), true, false)).also { seen += criteria }
+                flowOf(CourtSearchPage(venues, true, false)).also { seen += criteria }
         }
         coEvery { api.usage() } returns usage
         return CourtSearchViewModel(saved, repo, api, catalog, mockk<LocationProvider>(), session,
-            FakeClock { millis }, MemoryAiQueryHistory(), history, FakeVoiceInput())
+            FakeClock { millis }, history, FakeVoiceInput())
     }
 
     @Test fun contactMaskMatchesServer() {
@@ -201,7 +203,6 @@ class CourtAiFlowTest {
             vm.submitAi()
             runCurrent()
             assertEquals(SearchNotice.AI_ERROR, vm.state.value.notice)
-            assertEquals(CourtSearchEffect.ManualFilters, vm.effects.first())
             assertEquals("mai q10", vm.state.value.aiInput)
             assertEquals(criteria, vm.state.value.criteria)
         }
@@ -292,6 +293,70 @@ class CourtAiFlowTest {
         pending.complete(AiParseResponse(AiCourtParse("search", filter = AiCourtFilter(districtId = "q10")), usage))
         runCurrent()
         assertEquals("q3", vm.state.value.aiInput)
+        assertNull(vm.state.value.criteria.districtId)
+        assertFalse(vm.state.value.aiBusy)
+    }
+
+    @Test fun oneBoxUsesTheNameFirstAndReadsTheSentenceOnlyWhenNoVenueMatches() = runTest {
+        val vm = model()
+        runCurrent()
+        coEvery { api.parse(any()) } returns AiParseResponse(
+            AiCourtParse("search", filter = AiCourtFilter(districtId = "q10", priceMax = 100000)), usage)
+        venues = listOf(HomeVenue("a", "PAM", null, null, 100_000, 0.0, 0))
+        vm.keyword("PAM")
+        vm.submitKeyword()
+        runCurrent()
+        coVerify(exactly = 0) { api.parse(any()) }
+        assertEquals("PAM", history.recorded.single().first.keyword)
+
+        venues = emptyList()
+        vm.keyword("quận 10 dưới 100k, 0912 345 678")
+        repeat(3) { vm.submitKeyword() }
+        runCurrent()
+        coVerify(exactly = 1) { api.parse("quận 10 dưới 100k, [phone]") }
+        val criteria = vm.state.value.criteria
+        assertEquals("", criteria.keyword)
+        assertEquals("q10", criteria.districtId)
+        assertEquals(100000L, criteria.priceMax)
+        // Lịch sử chỉ có bộ lọc đã hiểu, không có nguyên câu.
+        assertEquals(listOf("PAM", ""), history.recorded.map { it.first.keyword })
+    }
+
+    @Test fun oneBoxAsksGuestsToSignInAndStopsWhenOutOfQuota() = runTest {
+        val vm = model()
+        runCurrent()
+        session.signOut()
+        runCurrent()
+        vm.keyword("quận 10 tối mai")
+        vm.submitKeyword()
+        runCurrent()
+        assertTrue(vm.state.value.loginPrompt)
+        vm.keyword("quận 10")
+        assertFalse(vm.state.value.loginPrompt)
+
+        coEvery { api.usage() } returns AiSearchUsage(10, 10, 10)
+        session.sessionState.value = SessionState.SignedIn("p", AppRole.PLAYER, true)
+        runCurrent()
+        vm.submitKeyword()
+        runCurrent()
+        assertEquals(SearchNotice.QUOTA, vm.state.value.notice)
+        assertEquals("quận 10", vm.state.value.criteria.keyword)
+        coVerify(exactly = 0) { api.parse(any()) }
+    }
+
+    @Test fun editingTheBoxDropsTheAnswerToTheOldSentence() = runTest {
+        val vm = model()
+        runCurrent()
+        val pending = CompletableDeferred<AiParseResponse>()
+        coEvery { api.parse(any()) } coAnswers { pending.await() }
+        vm.keyword("quận 10")
+        vm.submitKeyword()
+        runCurrent()
+        assertTrue(vm.state.value.aiBusy)
+        vm.keyword("PAM")
+        pending.complete(AiParseResponse(AiCourtParse("search", filter = AiCourtFilter(districtId = "q10")), usage))
+        runCurrent()
+        assertEquals("PAM", vm.state.value.criteria.keyword)
         assertNull(vm.state.value.criteria.districtId)
         assertFalse(vm.state.value.aiBusy)
     }

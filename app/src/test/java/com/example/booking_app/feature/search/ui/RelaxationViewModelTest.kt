@@ -14,7 +14,6 @@ import com.example.booking_app.feature.search.domain.CourtAiApi
 import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.CourtSearchPage
 import com.example.booking_app.feature.search.domain.CourtSearchRepository
-import com.example.booking_app.feature.search.domain.MemoryAiQueryHistory
 import com.example.booking_app.feature.search.domain.RelaxationKind
 import com.example.booking_app.feature.search.domain.model.HomeVenue
 import com.google.firebase.firestore.GeoPoint
@@ -69,7 +68,7 @@ class RelaxationViewModelTest {
         return CourtSearchViewModel(SavedStateHandle(), repo, api, catalog, mockk<LocationProvider>(),
             FakeSessionManager(SessionState.SignedIn("player", AppRole.PLAYER, true)),
             FakeClock { Instant.parse("2026-11-15T03:00:00Z").toEpochMilli() },
-            MemoryAiQueryHistory(), history, FakeVoiceInput())
+            history, FakeVoiceInput())
     }
 
     @Test

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="search_ai_dialog_title">Tìm sân bằng AI</string>
-    <string name="search_ai_dialog_close">Đóng tìm kiếm AI</string>
-    <string name="search_venue_name">Tìm theo tên sân</string>
+    <string name="search_venue_name">Tìm sân</string>
     <string name="search_filter_district">Quận</string>
     <string name="search_filters_title">Bộ lọc</string>
     <string name="search_filter_district_full">Quận / huyện</string>
@@ -17,12 +15,11 @@
     <string name="search_tomorrow">Mai %1$s</string>
     <string name="search_window_help">Chỉ hiện sân có ít nhất một sân con trống suốt khung giờ đã chọn.</string>
     <string name="search_show_results">Xem kết quả</string>
-    <string name="search_ai_compact">✦  Tìm bằng AI · Nhập câu tìm sân</string>
-    <string name="search_ai_compact_usage">✦  Tìm bằng AI · Còn %1$d/%2$d</string>
     <string name="search_filter_window">Giờ trống</string>
     <string name="search_filter_price">Giá</string>
     <string name="search_filter_amenities">Tiện ích</string>
     <string name="search_filter_apply">Áp dụng</string>
+    <string name="search_clear_cd">Xóa nội dung tìm</string>
     <string name="search_filter_clear">Xóa bộ lọc</string>
     <string name="search_filter_all_districts">Tất cả khu vực</string>
     <string name="search_filter_no_catalog">Chưa tải được danh mục. Bạn thử lại nhé.</string>
@@ -47,29 +44,16 @@
     <string name="search_filter_close">Đóng bộ lọc</string>
     <string name="search_close_symbol" translatable="false">×</string>
     <string name="search_result_count">%d sân phù hợp</string>
-    <string name="search_result_empty">Không tìm thấy sân phù hợp. Bạn có thể bỏ bớt bộ lọc.</string>
+    <string name="search_result_empty">Không tìm thấy sân phù hợp.</string>
     <string name="search_result_initial">Nhập tên sân hoặc chọn bộ lọc.</string>
     <string name="search_result_capped">Chọn thêm khu vực để thu hẹp phạm vi tìm kiếm.</string>
     <string name="search_sort_nearest">Gần nhất</string>
     <string name="search_location_title">Sắp xếp sân gần bạn</string>
     <string name="search_location_rationale">Cho phép vị trí để tính khoảng cách tới các sân trên thiết bị.</string>
     <string name="search_location_unavailable">Chưa có vị trí. Bạn vẫn có thể sắp xếp theo giá hoặc đánh giá.</string>
-    <string name="search_ai_title">Tìm bằng AI</string>
-    <string name="search_ai_hint">Ví dụ: Tối mai Q10, dưới 100k, sàn ít trơn</string>
-    <string name="search_ai_submit">Tìm sân</string>
-    <string name="search_ai_loading">Đang phân tích</string>
+    <string name="search_login_to_continue">Đăng nhập để tìm tiếp</string>
     <string name="search_ai_use_filters">Dùng bộ lọc</string>
-    <string name="search_ai_login">Đăng nhập để dùng trợ lý AI</string>
-    <string name="search_ai_usage">Còn %1$d/%2$d lượt AI</string>
-    <string name="search_ai_quota">Bạn đã hết lượt AI hôm nay. Bạn vẫn có thể dùng bộ lọc và xem đánh giá gốc.</string>
-    <string name="search_ai_locked">Trợ lý tạm khóa. Bạn vẫn có thể dùng bộ lọc thủ công.</string>
-    <string name="search_ai_lock_remaining">Thử lại sau %1$d:%2$02d</string>
-    <string name="search_ai_unavailable">Trợ lý đang bận. Bạn vẫn có thể dùng bộ lọc thủ công hoặc xem đánh giá gốc.</string>
-    <string name="search_ai_example_court">Tìm sân Quận 10 tối mai</string>
-    <string name="search_ai_example_policy">Hủy sân có mất tiền không?</string>
-    <string name="search_ai_off_topic">Trợ lý hỗ trợ tìm sân cầu lông. Thử nhập “tối mai sân Quận 10 dưới 100k”.</string>
     <string name="search_ai_invalid_date">Ngày đã qua hoặc không hợp lệ.\nVui lòng chọn lại ngày.</string>
-    <string name="search_ai_filters_kept">Bộ lọc vẫn đang áp dụng.</string>
     <string name="search_history_title">Tìm gần đây</string>
     <string name="search_history_all">Xem tất cả</string>
     <string name="search_history_sheet_title">Lịch sử tìm kiếm</string>
@@ -89,10 +73,9 @@
     <string name="search_voice_start_cd">Nói câu tìm sân</string>
     <string name="search_voice_stop_cd">Dừng nghe</string>
     <string name="search_voice_denied_cd">Micro chưa được cấp quyền</string>
-    <string name="search_voice_listening">Đang nghe… Chạm micro để dừng</string>
-    <string name="search_voice_speak_hint">Mời bạn nói, ví dụ: tối mai Q10 dưới 100k</string>
+    <string name="search_voice_listening">Đang nghe…</string>
     <string name="search_voice_rationale_title">Nói thay vì gõ</string>
-    <string name="search_voice_rationale">Ứng dụng dùng micro để chuyển lời nói thành chữ trong ô Tìm bằng AI. Âm thanh do dịch vụ nhận dạng giọng nói của máy (thường là Google) xử lý; ứng dụng không lưu bản ghi âm. Bạn vẫn xem lại câu trước khi gửi.</string>
+    <string name="search_voice_rationale">Ứng dụng dùng micro để chuyển lời nói thành chữ trong ô tìm sân. Âm thanh do dịch vụ nhận dạng giọng nói của máy (thường là Google) xử lý; ứng dụng không lưu bản ghi âm. Bạn vẫn xem lại câu trước khi gửi.</string>
     <string name="search_voice_continue">Tiếp tục</string>
     <string name="search_voice_denied">Micro đang tắt cho ứng dụng. Bạn có thể bật lại trong Cài đặt hoặc gõ câu tìm.</string>
     <string name="search_voice_open_settings">Mở cài đặt</string>
@@ -111,8 +94,6 @@
     <string name="search_ai_dropped">Một số điều kiện chưa dùng được. Bạn có thể chỉnh lại bộ lọc.</string>
     <string name="search_ai_clarify">Bạn muốn chơi lúc nào?</string>
     <string name="search_ai_manual">Tự chọn</string>
-    <string name="search_ai_history">Câu hỏi gần đây</string>
-    <string name="search_ai_history_remove">Xóa “%1$s” khỏi lịch sử</string>
     <string name="search_ai_terms">Xem điều khoản sử dụng</string>
     <string name="search_ai_policy">Chính sách đặt sân</string>
     <string name="search_ai_policy_cancellation">Hủy sân</string>

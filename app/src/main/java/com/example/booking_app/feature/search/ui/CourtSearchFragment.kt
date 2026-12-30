@@ -61,6 +61,7 @@ import com.google.android.material.color.MaterialColors
 import com.example.booking_app.databinding.ViewCourtSearchControlsBinding
 import com.example.booking_app.databinding.ItemSearchHistoryBinding
 import com.example.booking_app.databinding.SheetSearchHistoryBinding
+import com.example.booking_app.feature.search.domain.AiCourtFilter
 import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.Relaxation
 import com.example.booking_app.feature.search.domain.RelaxationKind
@@ -82,6 +83,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -100,8 +102,15 @@ private const val NEARBY_ZOOM = 14.0
 private const val WIDER_ZOOM = 12.0
 private const val LIST_PANE_PERCENT = 0.4f
 
-/** Thông báo của micro: hiện dưới ô AI thay cho dòng thông báo chung. */
+/** Thông báo của micro: hiện dưới ô tìm thay cho dòng thông báo chung. */
 private val VOICE_NOTICES = setOf(SearchNotice.VOICE_NO_MATCH, SearchNotice.VOICE_NETWORK)
+
+/** Không đọc được câu tìm (lỗi, hết lượt, tạm khóa, lạc đề): người dùng chỉ cần biết là không tìm thấy sân. */
+private val NOT_FOUND_NOTICES =
+    setOf(SearchNotice.AI_ERROR, SearchNotice.QUOTA, SearchNotice.LOCKED, SearchNotice.OFF_TOPIC)
+
+/** Câu hỏi lại ngày/buổi; câu không có điều kiện nào thì không hỏi, coi như không tìm thấy. */
+private fun CourtSearchUiState.question() = clarification?.takeIf { it.filter != null && it.filter != AiCourtFilter() }
 
 @AndroidEntryPoint
 class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantDockAnchor {
@@ -111,24 +120,6 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     private val viewModel: CourtSearchViewModel by viewModels()
     private var mapOffline = false
     private var browsingHistory = false
-    private var aiExpanded = false
-    private var tabletAi: TabletSearchDialog? = null
-
-    private fun renderAiPanel(controls: ViewCourtSearchControlsBinding) {
-        if (!twoPane || resources.configuration.screenWidthDp < 600) {
-            controls.aiBody.isVisible = aiExpanded && !viewModel.state.value.guest
-            return
-        }
-        if (!aiExpanded || viewModel.state.value.guest) {
-            tabletAi?.close()
-        } else if (tabletAi == null) {
-            tabletAi = TabletSearchDialog(controls) {
-                tabletAi = null
-                aiExpanded = false
-                viewModel.stopVoice()
-            }.also { it.show() }
-        }
-    }
     @Inject lateinit var favorites: com.example.booking_app.core.model.FavoriteGateway
     @Inject lateinit var searchSession: com.example.booking_app.core.session.SessionManager
     @Inject lateinit var avatarSource: AccountAvatarSource
@@ -152,7 +143,6 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             outState.putDoubleArray("mapBounds", doubleArrayOf(it.north, it.south, it.east, it.west, it.zoom))
             outState.putString("selectedMarker", map.selectedId)
         }
-        outState.putBoolean("aiExpanded", aiExpanded)
         outState.putString("locationReason", locationReason.name)
         super.onSaveInstanceState(outState)
     }
@@ -183,12 +173,10 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     override fun onDestroyView() {
-        tabletAi?.close()
         // Hiệu ứng micro gắn với view cũ; view mới bắt đầu lại từ trạng thái nghỉ.
         micPulse?.cancel()
         micPulse = null
         micListening = false
-        aiFieldIdle = null
         assistantDockAnchor = null
         mapController = null
         mapCards = null
@@ -207,7 +195,6 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         savedInstanceState?.getDoubleArray("mapBounds")?.takeIf { it.size == 5 }?.let {
             viewModel.restoreMap(MapViewport(it[0], it[1], it[2], it[3], it[4]), savedInstanceState.getString("selectedMarker"))
         }
-        aiExpanded = savedInstanceState?.getBoolean("aiExpanded") ?: aiExpanded
         val binding = FragmentCourtSearchBinding.bind(view)
         assistantDockAnchor = binding.mapToggle
         val columns = resources.getInteger(R.integer.search_grid_span)
@@ -233,8 +220,6 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
 
         val initial = viewModel.state.value
         controls.keyword.setText(initial.criteria.keyword)
-        controls.aiField.setLengthCounter { text -> text?.let { Character.codePointCount(it, 0, it.length) } ?: 0 }
-        controls.aiInput.setText(initial.aiInput)
         browsingHistory = false
         controls.keyword.setOnClickListener {
             browsingHistory = controls.keyword.text.isNullOrEmpty()
@@ -244,36 +229,23 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         val fieldFocus = controls.keyword.onFocusChangeListener
         controls.keyword.setOnFocusChangeListener { view, focused ->
             fieldFocus?.onFocusChange(view, focused)
+            // Chạm vào ô khi đang nghe là muốn gõ: dừng nghe, giữ phần đã nghe được.
+            if (focused && viewModel.state.value.listening) viewModel.finishVoice()
             browsingHistory = focused && controls.keyword.text.isNullOrEmpty()
             renderNearby(controls, viewModel.state.value)
         }
         controls.keyword.doAfterTextChanged {
             browsingHistory = false
-            viewModel.keyword(it.toString())
+            if (viewModel.state.value.voiceText == null) viewModel.keyword(it.toString())
         }
-        controls.aiInput.doAfterTextChanged { viewModel.input(it.toString()) }
-        controls.filtersKeptClear.setOnClickListener { viewModel.clearFilters() }
         controls.keyword.setOnEditorActionListener { _, action, _ ->
             if (action != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
             hideKeyboard(controls.keyword)
             viewModel.submitKeyword()
             true
         }
-        controls.aiInput.setOnEditorActionListener { _, action, _ ->
-            if (action != EditorInfo.IME_ACTION_SEND || !controls.aiSubmit.isEnabled) return@setOnEditorActionListener false
-            hideKeyboard(controls.aiInput)
-            viewModel.submitAi()
-            true
-        }
-        controls.aiSubmit.setOnClickListener {
-            if (viewModel.state.value.guest) authNavigator.openLogin(findNavController())
-            else {
-                hideKeyboard(controls.aiInput)
-                viewModel.submitAi()
-            }
-        }
         controls.district.setOnClickListener { chooseDistrict() }
-        controls.aiManualFilters.setOnClickListener { tabletAi?.close(); showFilters() }
+        controls.aiManualFilters.setOnClickListener { showFilters() }
         controls.allFilters.setOnClickListener { showFilters() }
         controls.price.setOnClickListener { choosePrice() }
         controls.window.setOnClickListener { chooseWindow() }
@@ -285,16 +257,8 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         }
         controls.retry.setOnClickListener { viewModel.retry() }
         controls.recentAll.setOnClickListener { showHistorySheet() }
-        controls.aiField.setStartIconOnClickListener { onMicClicked() }
         controls.historyGuestHint.setOnClickListener { authNavigator.openLogin(findNavController()) }
-        controls.aiToggle.setOnClickListener {
-            if (viewModel.state.value.guest) authNavigator.openLogin(findNavController())
-            else {
-                aiExpanded = !aiExpanded
-                renderAiPanel(controls)
-                if (aiExpanded) controls.aiInput.requestFocus()
-            }
-        }
+        controls.searchLogin.setOnClickListener { authNavigator.openLogin(findNavController()) }
 
         lastFocusId = viewModel.map.value.focus?.id
         // Máy tính bảng luôn hiện bản đồ bên cạnh danh sách (cũng thử lại nếu lần trước tile lỗi).
@@ -377,7 +341,6 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
                             viewModel.refreshUsage()
                         }
                         wasLocked = locked
-                        renderUsage(controls, viewModel.state.value)
                     }
                 }
             }
@@ -391,42 +354,31 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         state: CourtSearchUiState,
     ) {
         renderNearby(binding, state)
-        if (binding.keyword.text.toString() != state.criteria.keyword) binding.keyword.setText(state.criteria.keyword)
-        if (binding.aiInput.text.toString() != state.aiInput) binding.aiInput.setText(state.aiInput)
-        binding.aiField.isVisible = !state.guest
+        val text = state.voiceText ?: state.criteria.keyword
+        if (binding.keyword.text.toString() != text) {
+            binding.keyword.setText(text)
+            binding.keyword.setSelection(binding.keyword.length())
+        }
         renderVoice(binding, state)
-        binding.filtersKeptRow.isVisible = state.filtersKept && state.criteria.hasFilters()
-        renderHistory(binding, previous, state)
         renderRecent(binding, previous, state)
-        if (state.guest) aiExpanded = false
-        if (state.clarification != null && state.clarification != previous?.clarification) aiExpanded = true
-        if (tabletAi != null && previous != null && previous.criteria != state.criteria &&
-            state.clarification == null) aiExpanded = false
-        renderAiPanel(binding)
-        renderUsage(binding, state)
-        // Lỗi ngày hiện trong khung AI, ngay trên câu hỏi chọn ngày; lỗi micro hiện dưới ô AI (renderVoice);
-        // các thông báo khác giữ vị trí cũ.
+        // Tìm không ra vì lý do gì cũng chỉ báo "không tìm thấy", kèm lối sang bộ lọc.
+        val gaveUp = state.notice in NOT_FOUND_NOTICES
+        binding.aiManualFilters.isVisible = gaveUp
+        binding.searchLogin.isVisible = state.loginPrompt
+        // Lỗi ngày hiện ngay trên câu hỏi chọn ngày; lỗi micro hiện dưới ô tìm (renderVoice).
         val dateNotice = state.notice == SearchNotice.INVALID_DATE
-        val inAiPanel = dateNotice || state.notice in VOICE_NOTICES
         binding.aiDateNotice.isVisible = dateNotice
         if (dateNotice) binding.aiDateNoticeText.setText(noticeText(SearchNotice.INVALID_DATE))
-        binding.notice.isVisible = state.notice != null && !inAiPanel
-        state.notice?.takeIf { !inAiPanel }?.let { binding.notice.setText(noticeText(it)) }
-        tabletAi?.notice(binding.notice.text.takeIf { binding.notice.isVisible })
-        binding.clarify.isVisible = state.clarification != null
-        val offTopic = state.notice == SearchNotice.OFF_TOPIC
-        binding.clarifyChoices.isVisible = state.clarification != null || offTopic
+        val elsewhere = dateNotice || gaveUp || state.notice in VOICE_NOTICES
+        binding.notice.isVisible = state.notice != null && !elsewhere
+        state.notice?.takeIf { !elsewhere }?.let { binding.notice.setText(noticeText(it)) }
+        val question = state.question()
+        binding.clarify.isVisible = question != null
+        binding.clarifyChoices.isVisible = question != null
 
-        if (previous?.clarification != state.clarification ||
-            (previous?.notice == SearchNotice.OFF_TOPIC) != offTopic) {
+        if (previous?.question() != question) {
             binding.clarifyChoices.removeAllViews()
-            if (offTopic) {
-                for (id in listOf(R.string.search_ai_example_court, R.string.search_ai_example_policy)) {
-                    val example = getString(id)
-                    binding.clarifyChoices.addChoice(example) { viewModel.input(example) }
-                }
-            }
-            state.clarification?.let { pending ->
+            question?.let { pending ->
                 val periods = viewModel.availablePeriods(pending)
                 val dates = viewModel.clarificationDates(pending)
                 if (periods.isNotEmpty()) {
@@ -461,7 +413,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             previous?.usage != state.usage) renderRecommendations(binding, state)
 
         binding.loading.isVisible = state.loading && state.venues.isNotEmpty()
-        binding.loadingSkeleton.root.showSkeleton(state.loading && state.venues.isEmpty())
+        binding.loadingSkeleton.root.showSkeleton((state.loading || state.aiBusy) && state.venues.isEmpty())
         binding.sort.isVisible = true
         binding.sort.setText(sortLabel(state.criteria.sort))
         binding.resultsTitle.text = if (!state.criteria.hasFilters()) {
@@ -472,7 +424,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         } else getString(R.string.search_result_title)
         val message = when {
             state.failed -> R.string.search_error_generic
-            state.loading -> null
+            state.loading || state.aiBusy || question != null -> null
             !state.criteria.hasFilters() && state.venues.isEmpty() && state.complete -> R.string.search_all_empty
             state.capped -> R.string.search_result_capped
             state.venues.isEmpty() && state.complete -> R.string.search_result_empty
@@ -487,29 +439,36 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
         }
     }
 
-    /** Micro ở mép trái ô AI: ẩn khi máy không hỗ trợ, mờ khi bị từ chối quyền, "Đang nghe…" khi nghe. */
+    /** Micro ở mép phải ô tìm khi ô trống; có chữ thì chỗ đó là nút xóa. Khách và máy không hỗ trợ thì không có micro. */
     private fun renderVoice(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
-        val field = binding.aiField
-        field.isStartIconVisible = state.voiceAvailable
-        if (!state.voiceAvailable) return
-        val denied = state.voiceDenied && !state.listening
-        field.setStartIconDrawable(if (denied) R.drawable.ic_mic_off_24 else R.drawable.ic_mic_24)
-        field.startIconContentDescription = getString(when {
-            state.listening -> R.string.search_voice_stop_cd
-            denied -> R.string.search_voice_denied_cd
-            else -> R.string.search_voice_start_cd
-        })
+        val field = binding.searchField
+        val mic = state.listening ||
+            (state.voiceAvailable && !state.guest && state.voiceText == null && state.criteria.keyword.isEmpty())
+        // END_ICON_CLEAR_TEXT ẩn nút khi ô mất focus (sau khi bấm Tìm), nên tự gắn nút xóa.
+        val clear = !mic && state.criteria.keyword.isNotEmpty()
+        val mode = if (mic || clear) TextInputLayout.END_ICON_CUSTOM else TextInputLayout.END_ICON_NONE
+        if (field.endIconMode != mode) field.endIconMode = mode
         val primary = MaterialColors.getColor(field, androidx.appcompat.R.attr.colorPrimary)
         val muted = MaterialColors.getColor(field, com.google.android.material.R.attr.colorOnSurfaceVariant)
-        field.setStartIconTintList(ColorStateList.valueOf(if (state.listening) primary else muted))
-        micIcon(binding)?.alpha = if (denied) 0.38f else 1f
-        // Lỗi nhận dạng hiện ngay dưới ô (cạnh micro), không ở dòng thông báo chung bên dưới bộ lọc.
-        field.helperText = when {
-            state.listening -> getString(R.string.search_voice_listening)
-            state.notice in VOICE_NOTICES -> getString(noticeText(state.notice!!))
-            else -> null
+        field.setEndIconTintList(ColorStateList.valueOf(if (state.listening) primary else muted))
+        if (mic) {
+            val denied = state.voiceDenied && !state.listening
+            field.setEndIconDrawable(if (denied) R.drawable.ic_mic_off_24 else R.drawable.ic_mic_24)
+            field.endIconContentDescription = getString(when {
+                state.listening -> R.string.search_voice_stop_cd
+                denied -> R.string.search_voice_denied_cd
+                else -> R.string.search_voice_start_cd
+            })
+            field.setEndIconOnClickListener { onMicClicked() }
+            micIcon(binding)?.alpha = if (denied) 0.38f else 1f
+        } else if (clear) {
+            field.setEndIconDrawable(R.drawable.ic_close_24)
+            field.endIconContentDescription = getString(R.string.search_clear_cd)
+            field.setEndIconOnClickListener { binding.keyword.text?.clear() }
+            micIcon(binding)?.alpha = 1f
         }
-        field.setHelperTextColor(ColorStateList.valueOf(if (state.listening) primary else muted))
+        // Lỗi nhận dạng hiện ngay dưới ô (cạnh micro), không ở dòng thông báo chung bên dưới bộ lọc.
+        field.helperText = state.notice?.takeIf { it in VOICE_NOTICES }?.let { getString(noticeText(it)) }
         if (state.listening != micListening) {
             micListening = state.listening
             if (state.listening) startListeningEffect(binding, primary) else stopListeningEffect(binding)
@@ -518,27 +477,16 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
 
     private var micListening = false
     private var micPulse: ValueAnimator? = null
-    private var aiFieldIdle: AiFieldLook? = null
-
-    /** Gợi ý và độ dày viền gốc của ô AI để trả lại sau khi nghe xong. */
-    private class AiFieldLook(val hint: CharSequence?, val width: Int)
-
     private fun micIcon(binding: ViewCourtSearchControlsBinding): View? =
-        binding.aiField.findViewById(com.google.android.material.R.id.text_input_start_icon)
+        binding.searchField.findViewById(com.google.android.material.R.id.text_input_end_icon)
 
     /**
-     * "Đang nghe" phải thấy được ngay (spec 022 US4): viền ô sáng màu chủ đạo, gợi ý đổi thành
-     * "Mời bạn nói…", vòng sáng sau micro "thở" liên tục và micro nhún theo âm lượng ([renderVoiceLevel]).
+     * "Đang nghe" phải thấy được ngay (spec 022 US4): gợi ý trong ô đổi thành "Đang nghe…", vòng sáng sau micro "thở" liên tục và micro nhún theo âm lượng ([renderVoiceLevel]).
      * Tắt hiệu ứng chuyển động khi người dùng tắt hoạt ảnh trong cài đặt máy.
      */
     private fun startListeningEffect(binding: ViewCourtSearchControlsBinding, primary: Int) {
-        val field = binding.aiField
-        if (aiFieldIdle == null) {
-            aiFieldIdle = AiFieldLook(field.hint, field.boxStrokeWidth)
-        }
-        field.hint = getString(R.string.search_voice_speak_hint)
-        field.setBoxStrokeColorStateList(ColorStateList.valueOf(primary))
-        field.boxStrokeWidth = field.boxStrokeWidthFocused
+        val field = binding.searchField
+        field.hint = getString(R.string.search_voice_listening)
         field.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         field.announceForAccessibility(getString(R.string.search_voice_listening))
         val icon = micIcon(binding) ?: return
@@ -566,14 +514,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             scaleY = 1f
             background = null
         }
-        val field = binding.aiField
-        aiFieldIdle?.let { look ->
-            field.hint = look.hint
-            // Màu viền mặc định của ô Outlined trong Material 3 (theo trạng thái focus/hover).
-            ContextCompat.getColorStateList(requireContext(), com.google.android.material.R.color.m3_textfield_stroke_color)
-                ?.let(field::setBoxStrokeColorStateList)
-            field.boxStrokeWidth = look.width
-        }
+        binding.searchField.hint = getString(R.string.search_venue_name)
     }
 
     /** Micro nhún theo âm lượng thu được (0..1): im lặng thì nhỏ, nói to thì phồng tới 1,25 lần (vòng sáng vẫn nằm trong ô). */
@@ -606,7 +547,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     private fun showVoiceDenied() {
-        val root = tabletAi?.root ?: view ?: return
+        val root = view ?: return
         Snackbar.make(root, R.string.search_voice_denied, Snackbar.LENGTH_LONG)
             .setAction(R.string.search_voice_open_settings) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
@@ -617,7 +558,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
 
     /** "Thử nới điều kiện:" dưới thông báo rỗng (spec 022 US6); không có gợi ý thì ẩn cả khối. */
     private fun renderRelaxations(binding: ViewCourtSearchControlsBinding, previous: CourtSearchUiState?, state: CourtSearchUiState) {
-        binding.relaxSection.isVisible = state.relaxations.isNotEmpty() && !state.loading
+        binding.relaxSection.isVisible = state.relaxations.isNotEmpty() && !state.loading && !state.aiBusy && state.clarification == null
         if (previous?.relaxations == state.relaxations && previous.amenities == state.amenities) return
         binding.relaxChips.removeAllViews()
         for (relaxation in state.relaxations) {
@@ -659,7 +600,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     private fun renderRecent(binding: ViewCourtSearchControlsBinding, previous: CourtSearchUiState?, state: CourtSearchUiState) {
         val idle = !state.criteria.hasFilters()
         binding.recentSection.isVisible = !state.guest && idle && state.history.isNotEmpty()
-        binding.historyGuestHint.isVisible = state.guest && !idle
+        binding.historyGuestHint.isVisible = state.guest && !idle && !state.loginPrompt
         if (previous != null && previous.history == state.history && previous.districts == state.districts &&
             previous.amenities == state.amenities) return
         binding.recentChips.removeAllViews()
@@ -743,54 +684,6 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
             .takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(", ") }
         if (criteria.sort != CourtSearchSort.RATING) parts += getString(sortLabel(criteria.sort))
         return parts.joinToString(" · ")
-    }
-
-    /** Lịch sử câu hỏi AI: chỉ hiện khi ô AI đang trống. Chạm để điền lại, ✕ để xóa khỏi lịch sử. */
-    private fun renderHistory(binding: ViewCourtSearchControlsBinding, previous: CourtSearchUiState?, state: CourtSearchUiState) {
-        val visible = !state.guest && state.aiInput.isBlank() && state.aiHistory.isNotEmpty()
-        binding.aiHistoryTitle.isVisible = visible
-        binding.aiHistory.isVisible = visible
-        if (previous != null && previous.aiHistory == state.aiHistory) return
-        binding.aiHistory.removeAllViews()
-        for (query in state.aiHistory) {
-            binding.aiHistory.addView(Chip(requireContext()).apply {
-                text = query
-                isCloseIconVisible = true
-                closeIconContentDescription = getString(R.string.search_ai_history_remove, query)
-                setOnClickListener {
-                    binding.aiInput.setText(query)
-                    binding.aiInput.setSelection(binding.aiInput.length())
-                }
-                setOnCloseIconClickListener { viewModel.removeHistory(query) }
-            })
-        }
-    }
-
-    private fun renderUsage(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
-        val locked = viewModel.lockSeconds(state.usage)
-        val exhausted = state.usage?.remaining == 0
-        binding.aiManualFilters.isVisible = !state.guest && (locked > 0 || exhausted)
-        binding.aiToggle.text = when {
-            state.guest -> getString(R.string.search_ai_login)
-            locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
-            state.usage != null -> getString(R.string.search_ai_compact_usage, state.usage.remaining, state.usage.limit)
-            else -> getString(R.string.search_ai_compact)
-        }
-        binding.usage.isVisible = !state.guest && (state.usage != null || locked > 0)
-        binding.usage.text = when {
-            locked > 0 -> getString(R.string.search_ai_lock_remaining, locked / 60, locked % 60)
-            state.usage?.remaining == 0 -> getString(R.string.search_ai_quota)
-            state.usage != null -> getString(R.string.search_ai_usage, state.usage.remaining, state.usage.limit)
-            else -> ""
-        }
-        val input = state.aiInput
-        binding.aiSubmit.isEnabled = state.guest || (!state.aiBusy && locked == 0L && !exhausted &&
-            input.isNotBlank() && input.codePointCount(0, input.length) <= 200)
-        binding.aiSubmit.setText(when {
-            state.guest -> R.string.search_ai_login
-            state.aiBusy -> R.string.search_ai_loading
-            else -> R.string.search_ai_submit
-        })
     }
 
     private fun renderRecommendations(binding: ViewCourtSearchControlsBinding, state: CourtSearchUiState) {
@@ -1130,10 +1023,9 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     }
 
     private fun handleEffect(effect: CourtSearchEffect) {
-        if (effect == CourtSearchEffect.ManualFilters || effect is CourtSearchEffect.ChooseWindow ||
-            effect is CourtSearchEffect.DropIn || effect is CourtSearchEffect.RequestLocation) tabletAi?.close()
         when (effect) {
             CourtSearchEffect.ManualFilters -> showFilters()
+            CourtSearchEffect.VoiceDone -> view?.findViewById<View>(R.id.keyword)?.let(::showKeyboard)
             is CourtSearchEffect.ChooseWindow -> chooseWindow(effect.date, effect.suggestion)
             is CourtSearchEffect.DropIn -> findNavController().navigate(effect.link)
             is CourtSearchEffect.Policy -> showPolicy(effect.topic)
@@ -1326,6 +1218,12 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
 
     private fun ChipGroup.addChoice(label: String, action: () -> Unit) {
         addView(Chip(context).apply { text = label; setOnClickListener { action() } })
+    }
+
+    private fun showKeyboard(view: View) {
+        view.requestFocus()
+        (view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
     }
 
     private fun hideKeyboard(view: View) {
@@ -1521,14 +1419,11 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantD
     private fun noticeText(notice: SearchNotice): Int = when (notice) {
         SearchNotice.MAP_TOO_WIDE -> R.string.map_zoom_in
         SearchNotice.MAP_DISTRICT_DROPPED -> R.string.map_district_dropped
-        SearchNotice.AI_ERROR -> R.string.search_ai_unavailable
-        SearchNotice.QUOTA -> R.string.search_ai_quota
-        SearchNotice.LOCKED -> R.string.search_ai_locked
+        SearchNotice.AI_ERROR, SearchNotice.QUOTA, SearchNotice.LOCKED, SearchNotice.OFF_TOPIC -> R.string.search_result_empty
         SearchNotice.SOURCE_UNAVAILABLE -> R.string.search_rag_source_unavailable
         SearchNotice.INVALID_WINDOW -> R.string.search_invalid_window
         SearchNotice.INVALID_DATE -> R.string.search_ai_invalid_date
         SearchNotice.DROPPED_FILTERS -> R.string.search_ai_dropped
-        SearchNotice.OFF_TOPIC -> R.string.search_ai_off_topic
         SearchNotice.LOCATION_UNAVAILABLE -> R.string.search_location_unavailable
         SearchNotice.HISTORY_DATE_PAST -> R.string.search_history_date_past
         SearchNotice.VOICE_NO_MATCH -> R.string.search_voice_no_match
