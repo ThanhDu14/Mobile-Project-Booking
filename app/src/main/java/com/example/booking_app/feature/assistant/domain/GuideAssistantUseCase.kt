@@ -13,12 +13,26 @@ class GuideAssistantUseCase(private val catalog: AssistantGuideCatalog) {
                     "Nếu đã chuyển tiền, hãy kiểm tra trạng thái trong Lịch đặt trước, đừng chuyển lại khi đơn vẫn đang chờ.",
                 actions = guide.actions, sourceVersion = guide.sourceVersion, complete = true) }
             transferPending.matches(n) -> topic("PAYMENT")
+            reschedule.containsMatchIn(n) -> AssistantPresentation.create(
+                text = "SmashNow hiện chưa hỗ trợ đổi trực tiếp giờ của đơn đã đặt. Bạn mở Lịch đặt để xem chính sách hủy đơn cũ " +
+                    "(hủy trước 4 giờ được hoàn 100%) rồi đặt lại khung giờ mới nhé.",
+                actions = listOf(AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)),
+                sourceVersion = "${catalog.version}:RESCHEDULE",
+                complete = true,
+            )
+            dropIn.containsMatchIn(n) -> AssistantPresentation.create(
+                text = "Để xem và đăng ký các buổi đánh vãng lai (ghép kèo), bạn mở tab Vãng lai trên thanh điều hướng dưới cùng của ứng dụng nhé.",
+                actions = emptyList(),
+                sourceVersion = "${catalog.version}:DROP_IN",
+                complete = true,
+            )
             cancellation.matches(n) -> topic("CANCEL")
             checkIn.matches(n) -> topic("QR")
             contact.matches(n) -> topic("CHAT")
             recurring.matches(n) -> topic("RECURRING")
             review.matches(n) -> topic("REVIEW")
             rebook.matches(n) -> topic("REBOOK")
+            helpTypo.containsMatchIn(n) -> topic("HELP")
             else -> null
         }
     }
@@ -30,9 +44,11 @@ class GuideAssistantUseCase(private val catalog: AssistantGuideCatalog) {
         val rebook = Regex("""(?:$how dat lai san (?:cu|da choi)|dat lai san (?:cu|da choi) (?:o dau|the nao|nhu the nao))""")
         val transferQr = Regex("""(?:xem |quet |lay )?(?:ma )?qr (?:chuyen khoan|thanh toan) (?:nam )?o dau""")
         val transferPending = Regex("""(?:(?:minh|toi|tui) )?(?:da )?(?:chuyen tien|chuyen khoan|bi tru tien|thanh toan)(?: roi)? (?:nhung (?:don )?van (?:dang )?cho(?: xac nhan)?|co can chuyen lai khong)""")
-        val cancellation = Regex("""huy (?:dat san|san|don|lich) (?:co (?:duoc )?hoan tien|co mat coc|co mat tien coc) khong|""" +
-            """(?:neu )?(?:(?:minh|toi) )?huy(?: dat san| san| don| lich)?(?: truoc| som| tre| sat gio)?(?: \d{1,2} ?(?:tieng|gio|h))?(?: thi)?(?: co)? (?:duoc )?hoan(?: lai)? (?:bao nhieu|may phan tram)(?: phan tram)?(?: tien)?(?: coc)?|""" +
+        val cancellation = Regex("""(?:neu )?(?:(?:minh|toi|tui) )?huy(?: dat san| san| don| lich)?(?: truoc| duoi| som| tre| sat gio)?(?: \d{1,2} ?(?:tieng|gio|h))?(?: thi)?(?: co)? (?:duoc hoan tien|mat coc|mat tien coc|duoc hoan(?: lai)? (?:bao nhieu|may phan tram)(?: phan tram)?(?: tien)?(?: coc)?)(?: khong)?|""" +
             """(?:chinh sach|quy dinh) (?:huy|hoan tien|hoan coc|huy san|huy don|huy va hoan tien)(?: the nao| la gi| ra sao)?|phi huy(?: san| don)?(?: la)? bao nhieu""")
+        val reschedule = Regex("""\b(?:doi|chuyen) (?:gio|lich|ngay) (?:san |don )?da dat\b|\bdoi (?:lich|gio) dat san\b""")
+        val dropIn = Regex("""\b(?:vang lai|ghep keo|keo danh(?: vang lai)?)\b""")
+        val helpTypo = Regex("""\b(?:xem |can )?huon[gh] dan(?: su dung)?\b""")
         val checkIn = Regex("""(?:xem |lay )?(?:ma )?(?:qr )?(?:check in|checkin|nhan san) o dau""")
         val contact = Regex("""(?:lam sao de |cach )?(?:nhan tin cho|lien he voi|chat voi) chu san(?: nhu the nao)?""")
     }

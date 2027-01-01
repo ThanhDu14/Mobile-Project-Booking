@@ -66,9 +66,11 @@ object AssistantFollowUp {
         val n = AssistantLocalSearch.normalizeBudget(text)
         val changedArea = update.districtId != null && update.districtId != base.districtId
         val changedVenue = update.venueQuery != null && update.venueQuery != base.venueQuery
+        val asksOther = AssistantSearchHints.isOtherSuggestion(text)
         val compatible = when {
+            asksOther -> base.copy(venueQuery = null, courtLabel = null)
             changedArea -> base.copy(venueQuery = null, courtLabel = null)
-            changedVenue -> base.copy(courtLabel = null)
+            changedVenue -> base.copy(districtId = null, courtLabel = null)
             else -> base
         }
         val negated = Regex("""\b(?:khong(?: can| muon| phai| uu tien)?|dung (?:chon|tim|lay)|bo qua) (?:san |noi |cho )?(?:gia )?re hon\b""").containsMatchIn(n)
@@ -158,7 +160,8 @@ object AssistantFollowUp {
                 "re nhat", "it ton tien", "it ton tien nhat", "uu tien san phu hop tui tien" ->
                     return Filter(previous.copy(sort = "PRICE_ASC"), needsUnit = context.pendingField == "priceUnit")
             }
-            val shortArea = if (context.pendingField == "location" && !Regex("""[-+−]\s*\d""").containsMatchIn(text)) {
+            val shortArea = if ((context.pendingField in setOf("location", "time", "date") || searching) &&
+                !Regex("""[-+−]\s*\d""").containsMatchIn(text)) {
                 Regex("""(?:(?:o|tai) )?(?:(?:quan|huyen) )?([a-z]+(?: [a-z]+){0,3}|(?:q\s*)?(?:[1-9]|1[0-2]))""")
                     .matchEntire(n)
             } else null

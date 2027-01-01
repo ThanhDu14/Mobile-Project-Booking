@@ -102,7 +102,7 @@ class DomainAssistantReader @Inject constructor(
             it.complete || (early && it.venues.count(::eligible) >= options.limit)
         }
         val candidates = page.venues.filter(::eligible)
-        val selected = if (options.randomPick) listOfNotNull(candidates.randomOrNull()) else candidates.take(options.limit)
+        val selected = if (options.randomPick) candidates.shuffled().take(options.limit) else candidates.take(options.limit)
         val cards = selected.map { venue ->
             val action = when {
                 series -> if (page.complete && !page.capped &&
@@ -160,7 +160,7 @@ class DomainAssistantReader @Inject constructor(
             nearest -> (if (cards.isEmpty()) "Chưa có sân phù hợp$scope." else "Có ${cards.size} sân$scope, chưa xếp theo khoảng cách.") +
                 " Bấm Tìm sân gần tôi để xem theo vị trí."
             cards.isEmpty() -> "Chưa có sân ${if (other) "khác " else ""}${if (window != null) "trống" else "phù hợp"}$scope. Bạn thử $relax nhé."
-            options.randomPick -> "Bạn thử sân này nhé:"
+            options.randomPick -> if (cards.size == 1) "Bạn thử sân này nhé:" else "Bạn thử ${cards.size} sân này nhé:"
             window != null -> "Còn ${cards.size} sân trống$scope:".let { if (page.complete && candidates.size <= cards.size) it else "${cards.size} sân còn trống$scope:" }
             dayLabel != null -> "${cards.size} sân$scope, xếp theo ${if (patch.sort == "PRICE_ASC") "giá" else "đánh giá"}. Bạn muốn chơi mấy giờ?"
             else -> "${cards.size} sân ${when { patch.sort == "PRICE_ASC" -> "giá thấp nhất"; patch.venueQuery != null -> "phù hợp"; else -> "được đánh giá cao" }}$scope:"

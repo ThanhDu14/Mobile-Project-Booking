@@ -306,7 +306,7 @@ class AssistantViewModel @Inject constructor(
         var providerTurn: Turn? = null
         var awaitingProvider = false
         var reading = false
-        val freshSearch = AssistantSearchHints.startsDistrictSearch(text)
+        val freshSearch = AssistantSearchHints.startsDistrictSearch(text) || AssistantSmartRules.shouldResetContext(text)
         val base = if (freshSearch) AssistantPatch() else patch
         val recovery = AssistantSearchHints.rankedFallback(text, base) ?: AssistantWindowQuery.endingFallback(text)
         val requestContext = if (freshSearch) AssistantContext() else context
@@ -318,13 +318,61 @@ class AssistantViewModel @Inject constructor(
             val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))
             if (!history.append(current, user)) return
             operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null, retryText = null, notice = null) } }
-            if (AssistantSearchHints.isGenericSuggestion(text)) {
+            if (AssistantSmartRules.isGeneralBadmintonOffTopic(text)) {
+                accept(current, AssistantPresentation.create(
+                    "Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?",
+                    sourceVersion = "023",
+                ))
+                return
+            }
+            AssistantSmartRules.outOfAreaReply(text)?.let { outOfArea ->
+                operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext() } }
+                accept(current, outOfArea)
+                return
+            }
+            AssistantSmartRules.invalidDurationReply(text)?.let { durationError ->
+                accept(current, AssistantPresentation.create(durationError, sourceVersion = "040"))
+                return
+            }
+            if (AssistantSearchHints.nearest(text)) {
+                val criteria = AssistantPatch(sort = "NEAREST")
+                val result = reader.search(criteria, searchOptions)
+                operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext.of(AssistantIntent.SEARCH, null, patch) } }
+                accept(current, result); return
+            }
+            AssistantSmartRules.standaloneRankedSearch(text)?.let { ranked ->
+                val result = reader.search(ranked, searchOptions)
+                operations.ifCurrent(current) { if (valid(current)) { patch = ranked; context = AssistantContext.of(AssistantIntent.SEARCH, null, ranked) } }
+                accept(current, result); return
+            }
+            AssistantSmartRules.recurringSearch(text, reader)?.let { recurringPatch ->
+                val result = reader.search(recurringPatch, searchOptions)
+                operations.ifCurrent(current) { if (valid(current)) { patch = recurringPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, recurringPatch) } }
+                accept(current, result); return
+            }
+            if (AssistantSearchHints.randomPick(text)) {
+                val criteria = AssistantPatch(sort = "RATING")
+                val hasExplicitCount = Regex("""\b(1|mot|2|hai|3|ba) (?:san|co so|cho)\b""").containsMatchIn(AssistantSearchHints.normalize(text))
+                val randomLimit = if (hasExplicitCount) searchOptions.limit else 1
+                val result = reader.search(criteria, searchOptions.copy(limit = randomLimit, randomPick = true))
+                operations.ifCurrent(current) { if (valid(current)) { patch = criteria; context = AssistantContext.of(AssistantIntent.SEARCH, null, criteria) } }
+                accept(current, result); return
+            }
+            if (AssistantSmartRules.isExplicitFreshSuggestion(text)) {
+                val fresh = AssistantPatch(sort = "RATING")
+                val result = reader.search(fresh, searchOptions)
+                operations.ifCurrent(current) { if (valid(current)) { patch = fresh; context = AssistantContext.of(AssistantIntent.SEARCH, null, fresh) } }
+                accept(current, result); return
+            }
+            if (AssistantSearchHints.isGenericSuggestion(text) ||
+                (AssistantSearchHints.isFollowUpCountSuggestion(text) && requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING))) {
                 val recommendation = (if (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) base else AssistantPatch()).copy(sort = "RATING")
                 val result = reader.search(recommendation, searchOptions)
                 operations.ifCurrent(current) { if (valid(current)) { patch = recommendation; context = AssistantContext.of(AssistantIntent.SEARCH, null, recommendation) } }
                 accept(current, result); return
             }
-            if (AssistantSearchHints.isOtherSuggestion(text) && requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)) {
+            if (AssistantSearchHints.isOtherSuggestion(text) &&
+                (requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING) || previousVenueIds.isNotEmpty())) {
                 val alternatives = base.copy(venueQuery = null, courtLabel = null)
                 val result = reader.search(alternatives, searchOptions)
                 operations.ifCurrent(current) { if (valid(current)) {
@@ -430,6 +478,58 @@ class AssistantViewModel @Inject constructor(
                     cheaper.copy(venueQuery = null, courtLabel = null)
                 }
                 else -> null
+            }
+            AssistantSmartRules.ordinalWithDate(text, previousCards)?.let { (chosen, chosenDate) ->
+                val selected = base.copy(districtId = null, venueQuery = chosen.title, date = chosenDate.toString(), startTime = null, endTime = null)
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        patch = selected
+                        context = AssistantContext.of(AssistantIntent.SEARCH, "time", selected)
+                    }
+                }
+                accept(current, AssistantPresentation.create(
+                    "${chosen.title}: ${question("time")}",
+                    cards = listOf(chosen),
+                    sourceVersion = "023",
+                ))
+                return
+            }
+            if (previousCards.isNotEmpty() && AssistantSearchHints.isOrdinalSelection(text)) {
+                val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
+                val result = if (idx != null) {
+                    val chosen = previousCards[idx]
+                    val selected = base.copy(venueQuery = chosen.title)
+                    val availability = AssistantSearchHints.asksOrdinalAvailability(text)
+                    val missing = when {
+                        !availability -> null
+                        selected.startTime == null || selected.endTime == null -> "time"
+                        selected.date == null -> "date"
+                        else -> null
+                    }
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            patch = selected
+                            context = AssistantContext.of(AssistantIntent.SEARCH, missing, selected)
+                        }
+                    }
+                    if (availability && missing == null) {
+                        checkChosenVenue(selected, chosen)
+                    } else {
+                        val prompt = when {
+                            !availability -> "Chạm vào ${chosen.title} để xem giá và chọn giờ."
+                            selected.date == null && missing == "time" -> "Bạn muốn kiểm tra ${chosen.title} ngày nào, từ mấy giờ đến mấy giờ?"
+                            else -> "${chosen.title}: " + question(requireNotNull(missing))
+                        }
+                        AssistantPresentation.create(prompt, cards = listOf(chosen), sourceVersion = "023")
+                    }
+                } else {
+                    AssistantPresentation.create(
+                        text = "Danh sách vừa rồi chỉ có ${previousCards.size} cơ sở. Bạn chọn lại số thứ tự hoặc chạm vào sân nhé.",
+                        actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)),
+                        sourceVersion = "023",
+                    )
+                }
+                accept(current, result); return
             }
             val filters = refinement?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
                 ?: continuation?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }

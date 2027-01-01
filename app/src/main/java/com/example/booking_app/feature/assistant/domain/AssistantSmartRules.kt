@@ -1,0 +1,199 @@
+package com.example.booking_app.feature.assistant.domain
+
+import com.example.booking_app.core.assistant.AssistantAction
+import com.example.booking_app.core.assistant.AssistantActionKind
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+
+/**
+ * Các quy tắc hiểu ngôn ngữ tự nhiên tiếng Việt và quản lý ngữ cảnh cho Trợ lý SmashNow.
+ * Xử lý trước khi rơi sang AI để tránh dính bộ lọc cũ, hỏi vòng vo hoặc phân loại nhầm.
+ */
+object AssistantSmartRules {
+
+    private val outsideHcmc = listOf(
+        "ha noi" to "Hà Nội",
+        "da nang" to "Đà Nẵng",
+        "hai phong" to "Hải Phòng",
+        "can tho" to "Cần Thơ",
+        "nha trang" to "Nha Trang",
+        "hue" to "Huế",
+        "vung tau" to "Vũng Tàu",
+        "da lat" to "Đà Lạt",
+        "binh duong" to "Bình Dương",
+        "dong nai" to "Đồng Nai",
+        "bien hoa" to "Biên Hòa",
+        "long an" to "Long An",
+        "tay ninh" to "Tây Ninh",
+        "bac ninh" to "Bắc Ninh",
+        "quang ninh" to "Quảng Ninh",
+        "thanh hoa" to "Thanh Hóa",
+        "nghe an" to "Nghệ An",
+        "khanh hoa" to "Khánh Hòa",
+        "lam dong" to "Lâm Đồng",
+        "phu quoc" to "Phú Quốc",
+        "buon ma thuot" to "Buôn Ma Thuột",
+        "quy nhon" to "Quy Nhơn",
+        "hoi an" to "Hội An",
+    )
+
+    private val searchContextWord = Regex("""\b(?:san|cau long|dat|tim|kiem|goi y|de xuat|co san|cho choi|cho danh)\b""")
+
+    /** Khu vực ngoài TP.HCM: trả lời thẳng phạm vi hỗ trợ, không hỏi ngược ngày/giờ. */
+    fun outOfAreaReply(text: String): AssistantPresentation? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!searchContextWord.containsMatchIn(n)) return null
+        val matched = outsideHcmc.firstOrNull { (key, _) -> Regex("""\b$key\b""").containsMatchIn(n) } ?: return null
+        return AssistantPresentation.create(
+            text = "Hiện SmashNow chỉ hỗ trợ tìm và đặt sân tại khu vực TP.HCM, chưa có sân ở ${matched.second}. " +
+                "Bạn có thể nhắn một quận tại TP.HCM (ví dụ Quận 10, Quận 12, Tân Phú) để mình tìm giúp nhé.",
+            actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)),
+            sourceVersion = "020",
+            complete = true,
+        )
+    }
+
+    /** Câu kiến thức cầu lông / kiến thức chung ngoài phạm vi sử dụng app SmashNow (FR-022). */
+    private val offTopicBadminton = Regex(
+        """\b(?:tieu chuan|kich thuoc|chieu dai|chieu rong|chieu cao luoi|dai bao nhieu|rong bao nhieu|cao bao nhieu)\b.*\b(?:san|luoi|vot|cau long|met)\b|""" +
+            """\b(?:san cau long|luoi cau long)\b.*\b(?:tieu chuan|kich thuoc|dai bao nhieu|rong bao nhieu|bao nhieu met)\b|""" +
+            """\b(?:luat cau long|luat danh don|luat danh doi|cach tinh diem cau long|cach dap cau|cach phat cau|ky thuat cau long|mua vot|chon vot|cang cuoc|dan vot)\b"""
+    )
+
+    fun isGeneralBadmintonOffTopic(text: String): Boolean {
+        val n = AssistantSearchHints.normalize(text)
+        return offTopicBadminton.containsMatchIn(n)
+    }
+
+    /**
+     * Phát hiện khoảng giờ rõ ràng nhưng không hợp lệ (< 1 giờ hoặc > 4 giờ, FR-024)
+     * để giải thích trực tiếp thay vì im lặng hỏi lại "Bạn muốn chơi từ mấy giờ đến mấy giờ?".
+     */
+    private val explicitClockSpan = Regex(
+        """\b(?:tu )?(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))? *(?:den|toi|-|–) *(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))?\b"""
+    )
+
+    fun invalidDurationReply(text: String): String? {
+        val raw = AssistantSearchHints.normalize(text.lowercase(Locale.ROOT).replace(":", "h"))
+        val m = explicitClockSpan.find(raw) ?: return null
+        val h1 = m.groupValues[1].toIntOrNull() ?: return null
+        val min1 = m.groupValues[2].toIntOrNull() ?: 0
+        val p1 = m.groupValues[3].ifEmpty { null }
+        val h2 = m.groupValues[4].toIntOrNull() ?: return null
+        val min2 = m.groupValues[5].toIntOrNull() ?: 0
+        val p2 = m.groupValues[6].ifEmpty { null } ?: p1
+        val startPart = p1 ?: p2
+        fun toMin(h: Int, mi: Int, p: String?): Int? {
+            val adj = when (p) {
+                "sang" -> h.takeIf { it in 0..12 }
+                "trua" -> h.takeIf { it in 10..14 } ?: (h + 12).takeIf { h in 1..2 }
+                "chieu", "toi" -> if (h in 1..11) h + 12 else h.takeIf { it in 12..24 }
+                else -> h.takeIf { it in 0..24 }
+            } ?: return null
+            return adj * 60 + mi
+        }
+        val start = toMin(h1, min1, startPart) ?: return null
+        val end = toMin(h2, min2, p2) ?: return null
+        val diff = end - start
+        return when {
+            diff <= 0 -> null
+            diff > 240 -> {
+                val hours = if (diff % 60 == 0) "${diff / 60} giờ" else "${diff / 60} giờ ${diff % 60} phút"
+                "Mỗi sân đặt tối đa 4 giờ liên tục (khung giờ bạn chọn là $hours). Bạn chọn lại khung giờ từ 1 đến 4 giờ nhé."
+            }
+            diff < 60 -> "Mỗi lượt đặt cần tối thiểu 1 giờ liên tục (từ 1 đến 4 giờ, theo mốc 30 phút). Bạn chọn lại khung giờ nhé."
+            else -> null
+        }
+    }
+
+    /** Câu chọn sân theo thứ tự kèm ngày cụ thể, ví dụ "Sân thứ 3 đánh vào ngày 2/1". */
+    private val ordinalDatePattern = Regex(
+        """^(?:(?:toi|minh|tui) )?(?:chon |xem |lay |dat )?(?:san|cai|co so) (?:thu )?(1|2|3|nhat|hai|ba|dau tien|cuoi(?: cung)?)\b.*?(?:ngay (\d{1,2})/(\d{1,2})(?:/(\d{4}))?|\b(hom nay|ngay mai|mai|ngay kia)\b)"""
+    )
+
+    fun ordinalWithDate(
+        text: String,
+        previousCards: List<AssistantCard>,
+        today: LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")),
+    ): Pair<AssistantCard, LocalDate>? {
+        if (previousCards.isEmpty()) return null
+        val n = text.lowercase(Locale.ROOT)
+            .let { java.text.Normalizer.normalize(it, java.text.Normalizer.Form.NFD) }
+            .replace(Regex("\\p{M}"), "").replace('đ', 'd')
+            .replace(Regex("[^a-z0-9/]+"), " ").trim()
+        val m = ordinalDatePattern.find(n) ?: return null
+        val idx = when (m.groupValues[1]) {
+            "1", "nhat", "dau tien" -> 0
+            "2", "hai" -> 1
+            "3", "ba" -> 2
+            "cuoi", "cuoi cung" -> previousCards.lastIndex
+            else -> return null
+        }.takeIf { it in previousCards.indices } ?: return null
+        val date = if (m.groupValues[2].isNotEmpty()) {
+            val day = m.groupValues[2].toIntOrNull() ?: return null
+            val month = m.groupValues[3].toIntOrNull() ?: return null
+            val year = m.groupValues[4].toIntOrNull() ?: today.year
+            runCatching { LocalDate.of(year, month, day) }.getOrNull() ?: return null
+        } else {
+            when (m.groupValues[5]) {
+                "mai", "ngay mai" -> today.plusDays(1)
+                "ngay kia" -> today.plusDays(2)
+                else -> today
+            }
+        }
+        return previousCards[idx] to date
+    }
+
+    /** Nhận diện yêu cầu đặt sân cố định theo tuần (041), không phải câu hỏi "cách đặt sân cố định". */
+    private val recurringIntent = Regex("""\bdat(?: san| lich)? co dinh\b|\bdat hang tuan\b|\bdat theo tuan\b""")
+    private val howQuestion = Regex("""\b(?:cach|lam sao|lam the nao|nhu the nao|o dau|huong dan)\b""")
+    private val numberedDistrict = Regex("""\b(?:quan|q) ?(1[0-2]|[1-9])\b""")
+    private val namedAreaAfterPreposition = Regex("""\b(?:o|tai) (?:quan |huyen )?([a-z]+(?: [a-z]+){0,2})\b""")
+
+    suspend fun recurringSearch(text: String, reader: AssistantReader): AssistantPatch? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!recurringIntent.containsMatchIn(n) || howQuestion.containsMatchIn(n)) return null
+        val districtId = numberedDistrict.find(n)?.groupValues?.get(1)?.let { reader.activeDistrictId(it) }
+            ?: namedAreaAfterPreposition.findAll(n).firstNotNullOfOrNull { match ->
+                val candidate = match.groupValues[1]
+                reader.namedDistrictId(candidate)
+            }
+        return AssistantPatch(districtId = districtId, bookingMode = AssistantBookingMode.RECURRING, sort = "RATING")
+    }
+
+    /** Các câu bắt đầu yêu cầu tìm mới hoàn toàn hoặc phạm vi toàn TP.HCM — không được dính quận cũ. */
+    private val explicitFresh = Regex(
+        """\b(?:de xuat|goi y|tim|kiem)(?: (?:cho )?(?:toi|minh|tui))? san moi(?: hoan toan)?\b|""" +
+            """\bsan moi hoan toan\b|\btim lai tu dau\b|\bsan khac hoan toan\b|\b(?:tim|goi y|de xuat) san bat ky\b"""
+    )
+    private val cityWideHcmc = Regex("""\b(?:o |tai )?(?:tp ?hcm|thanh pho ho chi minh|sai gon|ho chi minh)\b""")
+    private val standaloneSuperlative = Regex(
+        """^(?:(?:toi|minh|tui) )?(?:muon )?(?:(?:tim|kiem|goi y|de xuat|cho (?:toi|minh) xem) )?san(?: cau long)? nao """ +
+            """(?:danh gia (?:cao|tot) nhat|re nhat|gia re nhat|tot nhat|nhieu sao nhat)(?: o tp ?hcm| o sai gon| o ho chi minh)?$"""
+    )
+
+    private val freshStandaloneSearch = Regex(
+        """^(?:(?:toi|minh|tui) )?(?:muon )?(?:tim|kiem|goi y|de xuat)(?: (?:giup|cho) (?:toi|minh|tui))? (?:[123] |mot )?san\b.*\b(?:o|tai) [a-z]"""
+    )
+    private val continuationCue = Regex("""\b(?:khac|nhu cu|nhu tren|vua roi|van|giu nguyen|tiep|hon|cung gia|do|nay)\b""")
+
+    fun isExplicitFreshSuggestion(text: String): Boolean = explicitFresh.containsMatchIn(AssistantSearchHints.normalize(text))
+
+    fun shouldResetContext(text: String): Boolean {
+        val n = AssistantSearchHints.normalize(text)
+        return explicitFresh.containsMatchIn(n) ||
+            cityWideHcmc.containsMatchIn(n) ||
+            standaloneSuperlative.matches(n) ||
+            (freshStandaloneSearch.containsMatchIn(n) && !continuationCue.containsMatchIn(n)) ||
+            AssistantSearchHints.nearest(text)
+    }
+
+    /** "Sân nào đánh giá cao nhất" / "Sân nào rẻ nhất ở TP HCM" -> chạy thẳng toàn TP.HCM. */
+    fun standaloneRankedSearch(text: String): AssistantPatch? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!standaloneSuperlative.matches(n)) return null
+        val sort = if (Regex("""\bre nhat\b""").containsMatchIn(n)) "PRICE_ASC" else "RATING"
+        return AssistantPatch(sort = sort)
+    }
+}

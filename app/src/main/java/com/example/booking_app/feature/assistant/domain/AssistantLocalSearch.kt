@@ -30,6 +30,8 @@ data class AssistantLocalSearch(
             .replace(Regex("""\b(?:khong|ko) (?:qua|vuot qua|hon)\b"""), "toi da")
             .replace(Regex("""\btieng\b(?! viet)"""), "gio")
             .replace(Regex("""\b(\d+ *(?:k|nghin|ngan|dong|d)(?: (?:mot |moi )?(?:gio|h))?) (?:do lai|tro xuong)\b"""), "toi da $1")
+            .replace(Regex("""\b(?:gia re|tam|khoang|co|ngan sach) (\d+ *(?:k|nghin|ngan|dong|d))\b"""), "toi da $1")
+            .replace(Regex("""^(?:vay )?(\d+ *(?:k|nghin|ngan|dong|d) (?:mot |moi )?(?:gio|h))$"""), "toi da $1")
             .replace(Regex("""\bgia (?=tu |duoi |tren |toi da )"""), "")
 
         private val courtTypo = Regex("""\bsaan(?= (?:o |tai )?(?:quan|q) *\d)""")

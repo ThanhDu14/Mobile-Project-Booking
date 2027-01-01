@@ -31,8 +31,8 @@ object AssistantSearchHints {
         val n = normalize(text)
         return searchStart.containsMatchIn(n) && numberedDistrict.containsMatchIn(n) && !continuation.containsMatchIn(n)
     }
-    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:san|cho)(?: cau long)?(?: nao)? (?:gan day|gan toi|gan minh|gan nhat|quanh day)(?: khong)?""")
-    private val random = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:danh cau|tim|kiem|chon|goi y|de xuat) )?(?:cho (?:toi|minh) )?(?:(?:mot|1) )?san(?: cau long)? (?:ngau nhien|bat ky|random)""")
+    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:san|cho)(?: cau long)?(?: nao)? (?:(?:o )?(?:gan day|gan toi|gan minh|gan cho toi|gan nhat|gan day nhat|quanh day))(?: khong)?""")
+    private val random = Regex("""(?:(?:giup (?:toi|minh) )|(?:(?:toi|minh) )?(?:muon )?)?(?:(?:danh cau|tim|kiem|chon|goi y|de xuat) )?(?:(?:giup|cho) (?:toi|minh) )?(?:(?:mot|hai|ba|[123]) )?san(?: (?:danh cau|cau long))? (?:ngau nhien|bat ky|random)""")
     private val district = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:tim|kiem|chon|goi y|de xuat) (?:mot |1 )?san(?: cau long)? (?:o |tai )?(?:quan |huyen )?([a-z]+(?: [a-z]+){0,3})""")
     fun nearest(text: String) = near.matches(normalize(text))
     fun randomPick(text: String) = random.matches(normalize(text))
@@ -42,13 +42,18 @@ object AssistantSearchHints {
         return (district.matchEntire(n) ?: shortDistrict.matchEntire(n))?.groupValues?.get(1)
     }
     private val simplePick = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:goi y|de xuat|chon|kiem|tim|recommend|chot)(?: (?:giup|ho|cho))?(?: (?:minh|toi|tui))? (?:mot|hai|ba|[123]) san(?: cau long)?(?: cho (?:minh|toi|tui)(?: danh)?)?""")
+    private val followUpCount = Regex("""(?:(?:con )?(?:2|3|hai|ba) san(?: thi sao)?|(?:goi y|de xuat|tim) (?:2|3|hai|ba) san(?: cau long)?)""")
     fun isGenericSuggestion(text: String) = normalize(text).let { it in generic || simplePick.matches(it) }
-    private val otherSuggestion = Regex("""(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?""")
+    fun isFollowUpCountSuggestion(text: String) = followUpCount.matches(normalize(text))
+    private val otherSuggestion = Regex(
+        """(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem|(?:(?:toi|minh|tui) )?(?:muon )?(?:danh|choi|tim|doi|chon)) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?|""" +
+            """(?:tuc la )?(?:san|cho|co so) khac(?: voi .+)?(?: luon)?"""
+    )
     fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
     private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]"
     private val ordinalSelection = Regex(
-        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai) ($order))(?: ay| do)?"""
+        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai) ($order|[123]))(?: ay| do)?"""
     )
     private const val rating = "(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)"
     private val rated = Regex("""\b$rating\b""")
