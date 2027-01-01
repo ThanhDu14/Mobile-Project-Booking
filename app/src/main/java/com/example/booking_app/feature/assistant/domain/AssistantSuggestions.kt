@@ -7,6 +7,7 @@ object AssistantSuggestions {
         return when (context.pendingField) {
             "priceUnit" -> listOf("Mỗi giờ", "Cả buổi")
             "dayPart" -> listOf("Buổi sáng", "Buổi tối")
+            "dayPartAfternoon" -> listOf("Rạng sáng", "Buổi chiều")
             "date" -> listOf("Hôm nay", "Ngày mai", "Ngày kia")
             "time" -> when (context.dayPart) {
                 "sang" -> listOf("6h sáng đến 8h sáng", "8h sáng đến 10h sáng")

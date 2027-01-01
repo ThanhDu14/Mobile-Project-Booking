@@ -292,4 +292,73 @@ class AssistantSmartRulesTest {
         assertEquals(5.0, mr2!!.minRating, 0.01)
         assertEquals("12", mr2.districtNumber)
     }
+
+    @Test fun `vietnamese edge cases - past dates, 1h-5h sang, ruoi, tren gio, multi-particle ordinals, compound calendar search`() = runBlocking {
+        val today = LocalDate.of(2027, 1, 2)
+
+        // 1. Multi-particle trailing fillers & "sân 2 đi nhé / đi nhứ / sân số 2"
+        assertTrue(AssistantSearchHints.isOrdinalSelection("Sân 2 đi nhé"))
+        assertTrue(AssistantSearchHints.isOrdinalSelection("Sân 2 đi nhứ"))
+        assertTrue(AssistantSearchHints.isOrdinalSelection("Sân số 2 nha bạn"))
+        assertEquals(1, AssistantSearchHints.ordinalCardIndex("Sân 2 đi nhé", 3))
+        assertEquals(1, AssistantSearchHints.ordinalCardIndex("Sân 2 đi nhứ", 3))
+
+        // 2. "1h-5h đi" (ambiguous rạng sáng vs buổi chiều) & "1h-5h sáng đi" (inherits sáng!)
+        val amb15 = AssistantSmartRules.ambiguousTimeRange("1h-5h đi", today)
+        assertNotNull(amb15)
+        assertTrue(amb15!!.isAfternoonSecondOption)
+        assertTrue(amb15.prompt().contains("01:00–05:00") && amb15.prompt().contains("13:00–17:00"))
+        assertEquals("1300" to "1700", amb15.resolve("chieu"))
+
+        val explicit15 = AssistantWindowQuery.continuation("1h-5h sáng đi", AssistantPatch())
+        assertEquals("0100", explicit15?.startTime)
+        assertEquals("0500", explicit15?.endTime)
+
+        val evening79 = AssistantWindowQuery.continuation("7h-9h tối nhé", AssistantPatch())
+        assertEquals("1900", evening79?.startTime)
+        assertEquals("2100", evening79?.endTime)
+
+        // 3. Vietnamese "rưỡi" & half-hour durations
+        val half = AssistantWindowQuery.continuation("7 rưỡi đến 9 rưỡi sáng", AssistantPatch())
+        assertEquals("0730", half?.startTime)
+        assertEquals("0930", half?.endTime)
+
+        val durHalf = AssistantWindowQuery.continuation("18h chơi 1 tiếng rưỡi ngày mai", AssistantPatch())
+        assertEquals("1800", durHalf?.startTime)
+        assertEquals("1930", durHalf?.endTime)
+
+        // 4. Past dates, impossible dates, >30 days, reversed & midnight-crossing times
+        assertTrue(AssistantSmartRules.invalidBookingDateReply("Ngày 1/12/2026", today)?.contains("đã qua") == true)
+        assertTrue(AssistantSmartRules.invalidBookingDateReply("Đặt sân hôm qua 18h-20h", today)?.contains("đã qua") == true)
+        assertTrue(AssistantSmartRules.invalidBookingDateReply("Ngày 30/2", today)?.contains("không hợp lệ") == true)
+        assertTrue(AssistantSmartRules.invalidBookingDateReply("Ngày 15/3/2027", today)?.contains("30 ngày") == true)
+        assertNull(AssistantSmartRules.invalidBookingDateReply("Ngày 3/1", today))
+        assertNull(AssistantSmartRules.invalidBookingDateReply("Hôm qua tôi đã đặt sân nào không", today))
+
+        assertTrue(AssistantSmartRules.invalidDurationReply("20h-18h")?.contains("sau giờ bắt đầu") == true)
+        assertTrue(AssistantSmartRules.invalidDurationReply("22h-1h")?.contains("nửa đêm") == true)
+
+        // 5. "trên giờ" & natural priceUnit replies ("Trên giờ là mỗi giờ đấy")
+        val pTrenGio = AssistantLocalSearch.parse("dưới 100k trên giờ")
+        assertNotNull(pTrenGio)
+        assertFalse(pTrenGio!!.askUnit)
+        assertEquals(99_999L, pTrenGio.max)
+
+        val unitCtx = AssistantContext(intent = AssistantIntent.SEARCH, pendingField = "priceUnit")
+        val unitBase = AssistantPatch(priceMax = 99_999L, priceUnit = AssistantPriceUnit.UNKNOWN)
+        val unitReply = AssistantFollowUp.filters("Trên giờ là mỗi giờ đấy", unitCtx, unitBase, fakeReader)
+        assertEquals(AssistantPriceUnit.HOUR, unitReply?.patch?.priceUnit)
+
+        val totalReply = AssistantFollowUp.filters("Tính cả buổi giúp mình", unitCtx, unitBase, fakeReader)
+        assertEquals(AssistantPriceUnit.TOTAL, totalReply?.patch?.priceUnit)
+
+        // 6. Compound calendar + price + window in one shot ("Tìm sân ngày 3/1 dưới 100k trên giờ, từ 12h-15h")
+        val compound = AssistantSmartRules.compoundCalendarSearch("Tìm sân ngày 3/1 dưới 100k trên giờ, từ 12h-15h", fakeReader, today)
+        assertNotNull(compound)
+        assertNull(compound!!.second) // no priceUnit clarification needed!
+        assertEquals("1200", compound.first.startTime)
+        assertEquals("1500", compound.first.endTime)
+        assertEquals(99_999L, compound.first.priceMax)
+        assertEquals(AssistantPriceUnit.HOUR, compound.first.priceUnit)
+    }
 }

@@ -44,29 +44,35 @@ object AssistantWindowQuery {
     }
 
     private fun interval(values: List<String>, offset: Int): Pair<String, String>? {
-        fun minutes(index: Int): Int? {
+        val rawPart1 = AssistantSearchHints.normalize(values[offset + 2])
+        val rawPart2 = AssistantSearchHints.normalize(values[offset + 5])
+        // Kế thừa buổi (sáng/chiều/tối) giữa đầu và cuối: vd "1h-5h sáng", "7h-9h tối", "2h-4h chiều".
+        val part1 = rawPart1.ifEmpty { rawPart2 }
+        val part2 = rawPart2.ifEmpty { rawPart1 }
+        fun minutes(index: Int, part: String): Int? {
             val hour = values[index].toInt()
-            val adjusted = when (AssistantSearchHints.normalize(values[index + 2])) {
-                "sang" -> hour.takeIf { it in 0..11 }
+            val adjusted = when (part) {
+                "sang" -> hour.takeIf { it in 0..12 }
+                "trua" -> hour.takeIf { it in 10..14 } ?: (hour + 12).takeIf { hour in 1..2 }
                 "toi", "chieu" -> when (hour) {
                     in 1..11 -> hour + 12
-                    in 13..23 -> hour
+                    in 12..24 -> hour
                     else -> null
                 }
-                else -> hour.takeIf { it == 0 || it in 12..23 }
+                else -> hour.takeIf { it == 0 || it in 12..24 }
             } ?: return null
             val minute = values[index + 1].toIntOrNull() ?: 0
             if (minute != 0 && minute != 30) return null
             return adjusted * 60 + minute
         }
-        val end = minutes(offset + 3) ?: return null
-        val start = minutes(offset) ?: if (values[offset + 2].isEmpty() && values[offset + 5].isEmpty()) {
+        val end = minutes(offset + 3, part2) ?: return null
+        val start = minutes(offset, part1) ?: if (part1.isEmpty() && part2.isEmpty()) {
             val hour = values[offset].toInt()
             val minute = values[offset + 1].toIntOrNull() ?: 0
             val rawStart = hour * 60 + minute
             if ((minute == 0 || minute == 30) && end >= 12 * 60 && end - rawStart in 60..SlotMath.MAX_SINGLE_MINUTES) rawStart else null
         } else null
-        if (start == null || end - start !in 60..SlotMath.MAX_SINGLE_MINUTES) return null
+        if (start == null || end - start !in 60..SlotMath.MAX_SINGLE_MINUTES || end > 24 * 60) return null
         fun hhmm(min: Int) = String.format(Locale.ROOT, "%02d%02d", min / 60, min % 60)
         return hhmm(start) to hhmm(end)
     }
@@ -74,10 +80,14 @@ object AssistantWindowQuery {
     private const val relative = "(hôm nay|hom nay|nay|ngày mai|ngay mai|mai|ngày kia|ngay kia|mốt|mot)"
     private const val calendarDateExpr = """(?:ngày |ngay |mùng |mung )?(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{4}))?"""
     private const val calendarTextExpr = """(?:ngày |ngay |mùng |mung )(\d{1,2}) (?:tháng |thang )(\d{1,2})(?: (?:năm |nam )?(\d{4}))?"""
-    private const val time = """(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))?"""
-    private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|-|–) *$time(?: $relative)?""", RegexOption.IGNORE_CASE)
+    private const val time = """(\d{1,2})(?:h|:(?=\d)| ?giờ| ?gio)(\d{2})?(?: (sáng|sang|trưa|trua|tối|toi|chiều|chieu))?"""
+    private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|tới|toi|-|–) *$time(?: $relative)?""", RegexOption.IGNORE_CASE)
     private val embeddedWindow = Regex("""(?:từ |tu |lúc |luc )?$time *(?:đến|den|tới|toi|-|–) *$time""", RegexOption.IGNORE_CASE)
-    private val durationWindow = Regex("""(?:từ |tu |lúc |luc )?(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))? *(?:trong |chơi |choi |đánh |danh )?([1-4]) *(?:tiếng|tieng|giờ|gio|h)\b""", RegexOption.IGNORE_CASE)
+    private val durationWindow = Regex("""(?:từ |tu |lúc |luc )?(\d{1,2})(?:h|:(?=\d)| ?giờ| ?gio)(\d{2})?(?: (sáng|sang|trưa|trua|tối|toi|chiều|chieu))? *(?:trong |chơi |choi |đánh |danh )?([1-4]) *(?:tiếng|tieng|giờ|gio|h)(?: *(rưỡi|ruoi))?\b""", RegexOption.IGNORE_CASE)
+
+    /** Chuẩn hóa cách nói giờ tiếng Việt: "7 rưỡi" / "7h rưỡi" -> "7h30". */
+    internal fun normalizeVietnameseClock(text: String): String = text
+        .replace(Regex("""(?i)\b(\d{1,2})\s*(?:h|giờ|gio)?\s*(?:rưỡi|ruoi)\b"""), "$1h30")
     private val calendarDateRegex = Regex("""\b$calendarDateExpr\b""", RegexOption.IGNORE_CASE)
     private val calendarTextRegex = Regex("""\b$calendarTextExpr\b""", RegexOption.IGNORE_CASE)
     private val weekdayOnlyRegex = Regex("""^(?:(?:sang|trua|chieu|toi) )?(?:ngay )?(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|(chu nhat|cn))(?: (nay|tuan nay|tuan sau))?$""")
@@ -168,8 +178,8 @@ object AssistantWindowQuery {
             val (from, to) = simple.destructured
             return continuation("${from}h $hint đến ${to}h $hint", previous)
         }
-        val input = text.trim().trimEnd('.', '?', '!').replace(",", " ").replace(Regex("""\s+"""), " ")
-        val strippedSuffix = input.replace(Regex("""(?i)\s+(?:đi|di|nhé|nhe|nha|nhứ|nhu|ạ|a|nhỉ|nhi)$"""), "").trim()
+        val input = normalizeVietnameseClock(text.trim().trimEnd('.', '?', '!')).replace(",", " ").replace(Regex("""\s+"""), " ")
+        val strippedSuffix = input.replace(Regex("""(?i)(?:\s+(?:đi|di|nhé|nhe|nha|nhứ|nhu|ạ|a|nhỉ|nhi))+$"""), "").trim()
         val window = shortWindow.matchEntire(strippedSuffix)
         if (window != null) {
             val prefix = window.groupValues[1]
@@ -207,22 +217,25 @@ object AssistantWindowQuery {
                 )
             }
         }
-        // Dạng "18h chơi 2 tiếng" / "19h trong 2 giờ"
+        // Dạng "18h chơi 2 tiếng" / "19h trong 1 tiếng rưỡi"
         val dur = durationWindow.find(strippedSuffix)
         if (dur != null) {
             val h = dur.groupValues[1].toIntOrNull() ?: return null
             val mi = dur.groupValues[2].toIntOrNull() ?: 0
             val p = AssistantSearchHints.normalize(dur.groupValues[3])
             val hours = dur.groupValues[4].toIntOrNull() ?: return null
+            val half = if (dur.groupValues[5].isNotEmpty()) 30 else 0
             if (mi != 0 && mi != 30) return null
             val startHour = when (p) {
                 "sang" -> h.takeIf { it in 0..11 }
+                "trua" -> h.takeIf { it in 10..14 } ?: (h + 12).takeIf { h in 1..2 }
                 "toi", "chieu" -> if (h in 1..11) h + 12 else h.takeIf { it in 12..23 }
                 else -> h.takeIf { it in 12..23 }
             } ?: return null
             val startMin = startHour * 60 + mi
-            val endMin = startMin + hours * 60
-            if (endMin > 24 * 60) return null
+            val durationMin = hours * 60 + half
+            val endMin = startMin + durationMin
+            if (durationMin !in 60..SlotMath.MAX_SINGLE_MINUTES || endMin > 24 * 60) return null
             val parsedDate = parseFlexibleDate(strippedSuffix, today)
             fun hhmm(v: Int) = String.format(Locale.ROOT, "%02d%02d", v / 60, v % 60)
             return previous.copy(

@@ -335,6 +335,14 @@ class AssistantViewModel @Inject constructor(
                 accept(current, AssistantPresentation.create(durationError, sourceVersion = "040"))
                 return
             }
+            // Kiểm tra từ khóa quá khứ rõ ràng ("hôm qua", "tuần trước") và ngày không tồn tại ("30/2");
+            // ngày cụ thể (vd "1/12/2026") được kiểm tra bằng AppClock trong DomainAssistantReader để tương thích cả test.
+            if (AssistantFollowUp.bookingPeriod(text) == null && MyBookingsAssistantUseCase.period(text) == null) {
+                AssistantSmartRules.staticInvalidBookingDateReply(text)?.let { dateError ->
+                    accept(current, AssistantPresentation.create(dateError, sourceVersion = "040"))
+                    return
+                }
+            }
             // Các câu hỏi nghiệp vụ/hướng dẫn tính năng rõ ràng (chủ sân, xóa tài khoản, giữ chỗ 5 phút, đặt nhiều sân con...)
             // phải được trả lời thẳng, không bị dính vào ngữ cảnh tìm sân cũ.
             guides?.forText(text.trim())?.takeIf {
@@ -608,17 +616,36 @@ class AssistantViewModel @Inject constructor(
                 }
                 accept(current, result); return
             }
+            AssistantSmartRules.compoundCalendarSearch(text, reader)?.let { (compoundPatch, compoundPending) ->
+                val result = if (compoundPending != null) {
+                    AssistantPresentation.create(question(compoundPending), sourceVersion = "023")
+                } else {
+                    reader.search(compoundPatch, searchOptions)
+                }
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        patch = compoundPatch
+                        context = AssistantContext.of(AssistantIntent.SEARCH, compoundPending, compoundPatch)
+                    }
+                }
+                accept(current, result); return
+            }
             val filters = refinement?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
                 ?: continuation?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
                 ?: AssistantFollowUp.filters(text, requestContext, base, reader)
-            if (filters == null) {
+            // Khi câu chứa khoảng giờ 1–11 mơ hồ (vd "1h-5h đi", "9h-11h") mà filters không phân giải được giờ cụ thể,
+            // hỏi rõ buổi sáng/chiều/tối kèm chip chọn nhanh thay vì lặp lại "Bạn muốn chơi từ mấy giờ đến mấy giờ?".
+            val ambiguousResolvedLater = filters == null ||
+                (continuation != null && filters.patch.startTime == null && filters.patch.endTime == null)
+            if (ambiguousResolvedLater) {
                 AssistantSmartRules.ambiguousTimeRange(text)?.let { ambiguous ->
                     val nextPatch = base.copy(date = ambiguous.date?.toString() ?: base.date)
+                    val field = if (ambiguous.isAfternoonSecondOption) "dayPartAfternoon" else "dayPart"
                     operations.ifCurrent(current) {
                         if (valid(current)) {
                             pendingAmbiguousTime = ambiguous
                             patch = nextPatch
-                            context = AssistantContext.of(AssistantIntent.SEARCH, "dayPart", nextPatch)
+                            context = AssistantContext.of(AssistantIntent.SEARCH, field, nextPatch)
                         }
                     }
                     accept(current, AssistantPresentation.create(
@@ -1093,6 +1120,7 @@ class AssistantViewModel @Inject constructor(
     }
     private suspend fun checkChosenVenue(criteria: AssistantPatch, chosen: AssistantCard): AssistantPresentation {
         val fresh = reader.search(criteria, AssistantSearchOptions())
+        if (fresh.sourceVersion == "040" && fresh.cards.isEmpty()) return fresh
         val match = fresh.cards.singleOrNull { it.action?.venueId == chosen.action?.venueId }
         return if (match == null) AssistantPresentation.create(
             "Mình chưa xác nhận được ${chosen.title} còn trống giờ này. Bạn thử đổi giờ nhé.",

@@ -30,6 +30,8 @@ data class AssistantLocalSearch(
         internal fun normalizeBudget(text: String): String = AssistantSearchHints.normalize(text)
             .replace(Regex("""\b(?:khong|ko) (?:qua|vuot qua|hon)\b"""), "toi da")
             .replace(Regex("""\btieng\b(?! viet)"""), "gio")
+            // Chuẩn hóa các cách nói đơn vị theo giờ tự nhiên: "trên giờ", "1 giờ", "theo giờ", "cho mỗi giờ"
+            .replace(Regex("""\b(?:tren|theo|cho moi|cho mot|cho 1|1) gio\b"""), "moi gio")
             .replace(Regex("""\b(\d+ *(?:k|nghin|ngan|dong|d)(?: (?:mot |moi )?(?:gio|h))?) (?:do lai|tro xuong)\b"""), "toi da $1")
             .replace(Regex("""\b(?:gia re|tam|khoang|co|ngan sach) (\d+ *(?:k|nghin|ngan|dong|d))\b"""), "toi da $1")
             .replace(Regex("""^(?:vay )?(\d+ *(?:k|nghin|ngan|dong|d) (?:mot |moi )?(?:gio|h))$"""), "toi da $1")

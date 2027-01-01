@@ -10,7 +10,7 @@ data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<S
 object AssistantSearchHints {
     internal fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
-        .replace(Regex(" (di|nhe|nha|voi|a)$"), "")
+        .replace(Regex("(?: (?:di|nhe|nha|nhu|nhi|voi|a|ban|nhe ban|nha ban))+$"), "")
     // Only discard complete onboarding sentences. Unknown clauses and filters stay intact.
     private val introduction = Regex(
         """^(?:minh|toi|tui) (?:moi (?:dung|su dung|cai)|lan dau (?:dung|su dung)) (?:smashnow|app|ung dung)(?: lan dau)?""" +
@@ -51,9 +51,9 @@ object AssistantSearchHints {
     )
     fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
-    private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]"
+    private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]|so [123]"
     private val ordinalSelection = Regex(
-        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai) ($order|[123]))(?: ay| do)?"""
+        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai|so) ($order|[123]))(?: ay| do)?"""
     )
     private const val rating = "(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)"
     private val rated = Regex("""\b$rating\b""")
@@ -106,9 +106,9 @@ object AssistantSearchHints {
         val m = ordinalMatch(text) ?: return null
         val token = m.groupValues[1].ifEmpty { m.groupValues[2] }
         return when (token) {
-            "dau tien", "thu nhat", "thu 1", "1" -> 0
-            "thu hai", "thu 2", "2" -> 1
-            "thu ba", "thu 3", "3" -> 2
+            "dau tien", "thu nhat", "thu 1", "so 1", "1" -> 0
+            "thu hai", "thu 2", "so 2", "2" -> 1
+            "thu ba", "thu 3", "so 3", "3" -> 2
             "cuoi", "cuoi cung" -> count - 1
             else -> null
         }?.takeIf { it in 0 until count }

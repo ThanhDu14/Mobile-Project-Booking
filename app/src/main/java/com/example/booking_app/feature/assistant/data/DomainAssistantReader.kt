@@ -97,17 +97,30 @@ class DomainAssistantReader @Inject constructor(
             return@withTimeout AssistantPresentation.create("Mỗi sân đặt tối đa 4 giờ liên tục. Bạn chọn khung giờ ngắn hơn nhé.", sourceVersion = "040")
         }
         val now = Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE)
+        val today = now.toLocalDate()
+        val fmtDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
+        val checkDate = window?.date ?: browseDay
+        if (checkDate != null && checkDate.isBefore(today)) {
+            return@withTimeout AssistantPresentation.create(
+                "Ngày ${checkDate.format(fmtDate)} đã qua rồi, không thể đặt sân cho ngày trước hôm nay. " +
+                    "Bạn chọn từ hôm nay (${today.format(fmtDate)}) đến trong vòng 30 ngày tới nhé.",
+                sourceVersion = "040",
+            )
+        }
+        if (checkDate != null && !BookingWindow.isDateAllowed(checkDate, today)) {
+            return@withTimeout AssistantPresentation.create(
+                "Ngày ${checkDate.format(fmtDate)} vượt quá giới hạn đặt trước 30 ngày. " +
+                    "Bạn chọn ngày gần hơn trong vòng 30 ngày tới nhé.",
+                sourceVersion = "040",
+            )
+        }
         if (window != null && !window.isBookableAt(now)) {
-            if (window.date == now.toLocalDate() && window.start.minutes <= now.hour * 60 + now.minute) {
+            if (window.date == today && window.start.minutes <= now.hour * 60 + now.minute) {
                 return@withTimeout AssistantPresentation.create(
-                    "Khung giờ ${window.start.format()}–${window.end.format()} hôm nay đã qua. Bạn muốn tìm cho ngày mai không?",
+                    "Khung giờ ${window.start.format()}–${window.end.format()} hôm nay đã qua. Bạn muốn tìm cho khung giờ muộn hơn hôm nay hay ngày mai?",
                     sourceVersion = "040",
                 )
             }
-            return@withTimeout AssistantPresentation.create(
-                "Chọn giờ sắp tới trong vòng 30 ngày, từ 1 đến 4 giờ liên tục theo mốc 30 phút nhé.", sourceVersion = "040")
-        }
-        if (browseDay != null && !BookingWindow.isDateAllowed(browseDay, now.toLocalDate())) {
             return@withTimeout AssistantPresentation.create(
                 "Chọn giờ sắp tới trong vòng 30 ngày, từ 1 đến 4 giờ liên tục theo mốc 30 phút nhé.", sourceVersion = "040")
         }

@@ -128,9 +128,11 @@ object AssistantFollowUp {
         val n = AssistantSearchHints.normalize(text)
         val searching = context.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)
         if (searching && context.pendingField == "priceUnit" && (previous.priceMin != null || previous.priceMax != null)) {
-            val unit = when (n) {
-                "theo gio", "moi gio", "mot gio", "gia theo gio", "gio", "1 gio", "mot tieng", "moi tieng", "theo tieng", "1 tieng" -> AssistantPriceUnit.HOUR
-                "tong", "ca buoi", "tong ca buoi", "theo buoi", "cho ca buoi" -> AssistantPriceUnit.TOTAL
+            val mentionsHour = Regex("""\b(?:theo gio|moi gio|mot gio|1 gio|tren gio|gia theo gio|gia gio|tinh theo gio|tinh gio|moi tieng|mot tieng|1 tieng|theo tieng|tren tieng)\b""").containsMatchIn(n) || n == "gio"
+            val mentionsTotal = Regex("""\b(?:ca buoi|tong ca buoi|tong cong|theo buoi|cho ca buoi|tron buoi|tinh ca buoi)\b""").containsMatchIn(n) || n == "tong"
+            val unit = when {
+                mentionsHour && !mentionsTotal -> AssistantPriceUnit.HOUR
+                mentionsTotal && !mentionsHour -> AssistantPriceUnit.TOTAL
                 else -> null
             }
             if (unit != null) return Filter(previous.copy(priceUnit = unit))

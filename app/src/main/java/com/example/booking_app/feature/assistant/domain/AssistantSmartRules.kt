@@ -73,11 +73,11 @@ object AssistantSmartRules {
      */
     private val nonHalfHourClock = Regex("""\b\d{1,2}(?:h|:)(0[1-9]|[12][0-9]|3[1-9]|[45][0-9])\b""")
     private val explicitClockSpan = Regex(
-        """\b(?:tu )?(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))? *(?:den|toi|-|–) *(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))?\b"""
+        """\b(?:tu )?(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))?(?: *(?:den|toi|-|–) *| +)(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))?\b"""
     )
 
     fun invalidDurationReply(text: String): String? {
-        val lower = text.lowercase(Locale.ROOT)
+        val lower = AssistantWindowQuery.normalizeVietnameseClock(text.lowercase(Locale.ROOT))
         if (nonHalfHourClock.containsMatchIn(lower)) {
             return "Khung giờ đặt sân chỉ hỗ trợ theo mốc 30 phút (ví dụ 18:00 hoặc 18:30). Bạn chọn lại khung giờ nhé."
         }
@@ -90,6 +90,9 @@ object AssistantSmartRules {
         val min2 = m.groupValues[5].toIntOrNull() ?: 0
         val p2 = m.groupValues[6].ifEmpty { null } ?: p1
         val startPart = p1 ?: p2
+        if (h1 > 24 || h2 > 24) {
+            return "Giờ bạn nhập không hợp lệ (chỉ trong khoảng 00:00 đến 24:00). Bạn chọn lại khung giờ nhé."
+        }
         fun toMin(h: Int, mi: Int, p: String?): Int? {
             val adj = when (p) {
                 "sang" -> h.takeIf { it in 0..12 }
@@ -103,12 +106,66 @@ object AssistantSmartRules {
         val end = toMin(h2, min2, p2) ?: return null
         val diff = end - start
         return when {
-            diff <= 0 -> null
+            diff < 0 && start >= 18 * 60 && end <= 6 * 60 ->
+                "Hệ thống chỉ hỗ trợ đặt khung giờ trong cùng một ngày (đến 24:00), không đặt vắt qua nửa đêm. Bạn chọn lại giờ nhé."
+            diff <= 0 ->
+                "Giờ kết thúc phải sau giờ bắt đầu (từ 1 đến 4 giờ liên tục). Bạn chọn lại khung giờ nhé."
             diff > 240 -> {
                 val hours = if (diff % 60 == 0) "${diff / 60} giờ" else "${diff / 60} giờ ${diff % 60} phút"
                 "Mỗi sân đặt tối đa 4 giờ liên tục (khung giờ bạn chọn là $hours). Bạn chọn lại khung giờ từ 1 đến 4 giờ nhé."
             }
             diff < 60 -> "Mỗi lượt đặt cần tối thiểu 1 giờ liên tục (từ 1 đến 4 giờ, theo mốc 30 phút). Bạn chọn lại khung giờ nhé."
+            else -> null
+        }
+    }
+
+    /**
+     * Phát hiện ngày quá khứ ("hôm qua", "tuần trước", "ngày 1/12/2026"), ngày không tồn tại ("30/2")
+     * hoặc ngày quá 30 ngày ("15/3/2027") cho câu hỏi tìm/đặt sân (không áp dụng cho tra lịch sử đơn).
+     */
+    private val pastDateKeywords = Regex("""\b(?:hom qua|hom kia|tuan truoc|thang truoc|nam ngoai)\b""")
+    private val bookingHistoryCue = Regex("""\b(?:da dat|da huy|da choi|da ton|da chi|bao cao|thong ke|lich dat cua|don cua)\b""")
+    private val explicitSlashDate = Regex("""\b(?:ngày |ngay |mùng |mung )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b""", RegexOption.IGNORE_CASE)
+    private val explicitTextDate = Regex("""\b(?:ngày |ngay |mùng |mung )(\d{1,2}) (?:tháng |thang )(\d{1,2})(?: (?:năm |nam )?(\d{4}))?\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Phiên bản không phụ thuộc đồng hồ hệ thống cho ViewModel: bắt từ khóa quá khứ rõ ràng ("hôm qua", "tuần trước")
+     * và ngày không tồn tại trên lịch ("30/2"). Các ngày cụ thể (vd "1/12/2026") được DomainAssistantReader kiểm tra theo AppClock.
+     */
+    fun staticInvalidBookingDateReply(text: String): String? {
+        val n = AssistantSearchHints.normalize(text)
+        if (bookingHistoryCue.containsMatchIn(n)) return null
+        if (pastDateKeywords.containsMatchIn(n)) {
+            return "Không thể đặt sân cho ngày đã qua. Bạn chọn từ hôm nay đến trong vòng 30 ngày tới nhé."
+        }
+        val m = explicitSlashDate.find(text) ?: explicitTextDate.find(text) ?: return null
+        val d = m.groupValues[1].toIntOrNull() ?: return null
+        val mo = m.groupValues[2].toIntOrNull() ?: return null
+        val y = m.groupValues[3].toIntOrNull() ?: 2027
+        if (runCatching { LocalDate.of(y, mo, d) }.isFailure) {
+            return "Ngày ${d.toString().padStart(2, '0')}/${mo.toString().padStart(2, '0')} không hợp lệ trên lịch. Bạn kiểm tra lại ngày giúp mình nhé."
+        }
+        return null
+    }
+
+    fun invalidBookingDateReply(text: String, today: LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))): String? {
+        val n = AssistantSearchHints.normalize(text)
+        if (bookingHistoryCue.containsMatchIn(n)) return null
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
+        if (pastDateKeywords.containsMatchIn(n)) {
+            return "Không thể đặt sân cho ngày đã qua. Bạn chọn từ hôm nay (${today.format(fmt)}) đến trong vòng 30 ngày tới nhé."
+        }
+        val m = explicitSlashDate.find(text) ?: explicitTextDate.find(text) ?: return null
+        val d = m.groupValues[1].toIntOrNull() ?: return null
+        val mo = m.groupValues[2].toIntOrNull() ?: return null
+        val y = m.groupValues[3].toIntOrNull() ?: today.year
+        val parsed = runCatching { LocalDate.of(y, mo, d) }.getOrNull()
+            ?: return "Ngày ${d.toString().padStart(2, '0')}/${mo.toString().padStart(2, '0')} không hợp lệ trên lịch. Bạn kiểm tra lại ngày giúp mình nhé."
+        return when {
+            parsed.isBefore(today) ->
+                "Ngày ${parsed.format(fmt)} đã qua rồi, không thể đặt sân cho ngày trước hôm nay. Bạn chọn từ hôm nay (${today.format(fmt)}) đến trong vòng 30 ngày tới nhé."
+            parsed.isAfter(today.plusDays(30)) ->
+                "Ngày ${parsed.format(fmt)} vượt quá giới hạn đặt trước 30 ngày. Bạn chọn ngày gần hơn trong vòng 30 ngày tới nhé."
             else -> null
         }
     }
@@ -269,15 +326,18 @@ object AssistantSmartRules {
      * để hỏi làm rõ đúng buổi sáng hay tối và giữ sẵn khung giờ cho lượt sau.
      */
     data class AmbiguousTimeRange(val startHour: Int, val startMin: Int, val endHour: Int, val endMin: Int, val date: LocalDate?) {
+        val isAfternoonSecondOption: Boolean get() = startHour + 12 in 12..17
         fun prompt(): String {
             fun fmt(h: Int, m: Int) = String.format(Locale.ROOT, "%02d:%02d", h, m)
+            val morningLabel = if (startHour < 5) "rạng sáng" else "buổi sáng"
             val morning = "${fmt(startHour, startMin)}–${fmt(endHour, endMin)}"
             val eveningEnd = endHour + 12
+            val eveningLabel = if (startHour + 12 < 18) "buổi chiều" else "buổi tối"
             return if (eveningEnd <= 24) {
                 val evening = "${fmt(startHour + 12, startMin)}–${fmt(eveningEnd, endMin)}"
-                "Bạn muốn chơi $morning (buổi sáng) hay $evening (buổi tối)?"
+                "Bạn muốn chơi $morning ($morningLabel) hay $evening ($eveningLabel)?"
             } else {
-                "Bạn muốn chơi khung giờ $morning (buổi sáng) phải không?"
+                "Bạn muốn chơi khung giờ $morning ($morningLabel) phải không?"
             }
         }
         fun resolve(dayPart: String): Pair<String, String>? {
@@ -302,7 +362,8 @@ object AssistantSmartRules {
 
     fun ambiguousTimeRange(text: String, today: LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))): AmbiguousTimeRange? {
         if (Regex("""(?i)\b(?:sáng|trưa|chiều|tối)\b""").containsMatchIn(text)) return null
-        val n = AssistantSearchHints.normalize(text.lowercase(Locale.ROOT).replace(":", "h"))
+        val normalizedClock = AssistantWindowQuery.normalizeVietnameseClock(text.lowercase(Locale.ROOT))
+        val n = AssistantSearchHints.normalize(normalizedClock.replace(":", "h"))
         if (explicitDayPart.containsMatchIn(n)) return null
         val m = rawAmbiguousSpan.find(n) ?: return null
         val h1 = m.groupValues[1].toIntOrNull() ?: return null
@@ -317,10 +378,52 @@ object AssistantSmartRules {
     }
 
     fun resolveDayPartReply(text: String): String? = when (AssistantSearchHints.normalize(text)) {
-        "sang", "buoi sang", "ban sang", "sang som" -> "sang"
-        "chieu", "buoi chieu" -> "chieu"
+        "sang", "buoi sang", "ban sang", "sang som", "rang sang" -> "sang"
+        "chieu", "buoi chieu", "ban chieu" -> "chieu"
         "toi", "buoi toi", "ban toi", "dem" -> "toi"
         else -> null
+    }
+
+    /**
+     * Phân tích câu tìm sân tổng hợp có ngày lịch (`3/1`, `ngày 4/1`) + khung giờ (`12h-15h`) + ngân sách (`dưới 100k trên giờ`)
+     * + quận (tùy chọn) để chạy thẳng không hỏi lại đơn vị giá và không tốn lượt AI.
+     */
+    private val budgetClause = Regex("""\b(?:duoi|toi da|tren|tu) \d+ *(?:k|nghin|ngan|dong|d)(?: (?:mot |moi )?(?:gio|h))?(?: (?:cho )?ca buoi)?\b""")
+
+    suspend fun compoundCalendarSearch(
+        text: String,
+        reader: AssistantReader,
+        today: LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")),
+    ): Pair<AssistantPatch, String?>? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!Regex("""\b(?:tim|kiem|goi y|de xuat|dat|co)\b""").containsMatchIn(n) || !Regex("""\bsan\b""").containsMatchIn(n)) return null
+        // Chỉ chạy khi có ngày dạng d/M (tránh trùng với AssistantFullQuery vốn xử lý ngày tương đối).
+        if (explicitSlashDate.find(text) == null && explicitTextDate.find(text) == null) return null
+        val win = AssistantWindowQuery.continuation(text, AssistantPatch()) ?: return null
+        if (win.date == null || win.startTime == null || win.endTime == null) return null
+        val normalizedBudget = AssistantLocalSearch.normalizeBudget(text)
+        val priceMatch = budgetClause.find(normalizedBudget)
+        val price = priceMatch?.let { AssistantLocalSearch.parse(it.value) }
+        if (price?.emptyRange == true) return null
+        val districtId = numberedDistrict.find(n)?.groupValues?.get(1)?.let { reader.activeDistrictId(it) }
+            ?: namedAreaAfterPreposition.findAll(n).firstNotNullOfOrNull { reader.namedDistrictId(it.groupValues[1]) }
+        val patch = AssistantPatch(
+            districtId = districtId,
+            date = win.date,
+            startTime = win.startTime,
+            endTime = win.endTime,
+            priceMin = price?.min,
+            priceMax = price?.max,
+            priceUnit = when {
+                price == null -> null
+                price.total -> AssistantPriceUnit.TOTAL
+                price.askUnit -> AssistantPriceUnit.UNKNOWN
+                else -> AssistantPriceUnit.HOUR
+            },
+            sort = "RATING",
+        )
+        val pending = if (patch.priceUnit == AssistantPriceUnit.UNKNOWN) "priceUnit" else null
+        return patch to pending
     }
 
     /** Chọn trực tiếp một cơ sở theo tên trong danh sách thẻ vừa gợi ý, vd "Tôi chọn My Cơ Sở". */
