@@ -57,9 +57,14 @@ object AssistantWindowQuery {
             if (minute != 0 && minute != 30) return null
             return adjusted * 60 + minute
         }
-        val start = minutes(offset) ?: return null
         val end = minutes(offset + 3) ?: return null
-        if (end - start !in 60..SlotMath.MAX_SINGLE_MINUTES) return null
+        val start = minutes(offset) ?: if (values[offset + 2].isEmpty() && values[offset + 5].isEmpty()) {
+            val hour = values[offset].toInt()
+            val minute = values[offset + 1].toIntOrNull() ?: 0
+            val rawStart = hour * 60 + minute
+            if ((minute == 0 || minute == 30) && end >= 12 * 60 && end - rawStart in 60..SlotMath.MAX_SINGLE_MINUTES) rawStart else null
+        } else null
+        if (start == null || end - start !in 60..SlotMath.MAX_SINGLE_MINUTES) return null
         fun hhmm(min: Int) = String.format(Locale.ROOT, "%02d%02d", min / 60, min % 60)
         return hhmm(start) to hhmm(end)
     }
@@ -121,7 +126,7 @@ object AssistantWindowQuery {
             val (from, to) = simple.destructured
             return continuation("${from}h $hint đến ${to}h $hint", previous)
         }
-        val input = text.trim().trimEnd('.', '?', '!').replace(Regex("""\s+"""), " ")
+        val input = text.trim().trimEnd('.', '?', '!').replace(",", " ").replace(Regex("""\s+"""), " ")
         val window = shortWindow.matchEntire(input)
         val day = if (window == null) dateOnly.matchEntire(input)?.value ?: return null else {
             val prefix = window.groupValues[1]

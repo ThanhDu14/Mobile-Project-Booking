@@ -76,8 +76,17 @@ class DomainAssistantReader @Inject constructor(
             return@withTimeout AssistantPresentation.create("Mỗi sân đặt tối đa 4 giờ liên tục. Bạn chọn khung giờ ngắn hơn nhé.", sourceVersion = "040")
         }
         val now = Instant.ofEpochMilli(clock.now()).atZone(BookingWindow.ZONE)
-        if ((window != null && !window.isBookableAt(now)) ||
-            (browseDay != null && !BookingWindow.isDateAllowed(browseDay, now.toLocalDate()))) {
+        if (window != null && !window.isBookableAt(now)) {
+            if (window.date == now.toLocalDate() && window.start.minutes <= now.hour * 60 + now.minute) {
+                return@withTimeout AssistantPresentation.create(
+                    "Khung giờ ${window.start.format()}–${window.end.format()} hôm nay đã qua. Bạn muốn tìm cho ngày mai không?",
+                    sourceVersion = "040",
+                )
+            }
+            return@withTimeout AssistantPresentation.create(
+                "Chọn giờ sắp tới trong vòng 30 ngày, từ 1 đến 4 giờ liên tục theo mốc 30 phút nhé.", sourceVersion = "040")
+        }
+        if (browseDay != null && !BookingWindow.isDateAllowed(browseDay, now.toLocalDate())) {
             return@withTimeout AssistantPresentation.create(
                 "Chọn giờ sắp tới trong vòng 30 ngày, từ 1 đến 4 giờ liên tục theo mốc 30 phút nhé.", sourceVersion = "040")
         }
@@ -194,6 +203,41 @@ class DomainAssistantReader @Inject constructor(
         AssistantPresentation.create(text, cards = listOf(AssistantCard(venue.name, "Xem bảng giá và chọn giờ",
             AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id), hourlyPrice = venue.minPricePerHour)),
             checkedAtMillis = clock.now(), sourceVersion = "030", complete = true)
+    }
+
+    override suspend fun venueInfo(name: String): AssistantPresentation? = withTimeout(5_000) {
+        val page = searches.search(CourtSearchCriteria(keyword = name, boundedCandidates = true), null).first { it.complete }
+        val wanted = normalizedSearchText(name)
+        val venue = page.venues.singleOrNull { normalizedSearchText(it.name) == wanted }
+            ?: page.venues.firstOrNull { normalizedSearchText(it.name).contains(wanted) }
+            ?: page.venues.singleOrNull()
+            ?: return@withTimeout null
+        val detail = (venues.observeVenue(venue.id, null).first() as? VenueResult.Found)?.venue
+        val addressLine = detail?.address?.takeIf { it.isNotBlank() }?.let { "Địa chỉ: $it." }
+            ?: venue.districtName?.takeIf { it.isNotBlank() }?.let { "Khu vực: $it." }
+        val hoursLine = detail?.let {
+            val open = TimeOfDay.parse(it.openTime); val close = TimeOfDay.parseEnd(it.closeTime)
+            if (open == null || close == null) null else "Mở cửa: ${open.format()}–${close.format()}."
+        }
+        val ratingLine = if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0) {
+            "Đánh giá: ★ ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 (${venue.ratingCount} lượt)."
+        } else {
+            "Đánh giá: chưa có lượt đánh giá nào."
+        }
+        val priceLine = venue.minPricePerHour?.let { "Giá tham khảo: từ ${AssistantDisplay.money(it)}/giờ." }
+        val text = (listOf("Thông tin ${venue.name}:") + listOfNotNull(addressLine, ratingLine, hoursLine, priceLine)).joinToString("\n")
+        val cardDetail = listOfNotNull(
+            venue.minPricePerHour?.let { "từ ${AssistantDisplay.money(it)}/giờ" },
+            if (venue.ratingCount > 0 && venue.ratingAvg.isFinite()) "★ ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}" else null,
+            venue.districtName?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        AssistantPresentation.create(
+            text = text,
+            cards = listOf(AssistantCard(venue.name, cardDetail, AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id), hourlyPrice = venue.minPricePerHour)),
+            checkedAtMillis = clock.now(),
+            sourceVersion = "030",
+            complete = true,
+        )
     }
 
     private fun dayTitle(title: DayGroupTitle): String {

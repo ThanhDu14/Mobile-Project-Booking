@@ -18,7 +18,8 @@ data class AssistantLocalSearch(
 
         private val range = Regex(
             """(?:(?:(?:tim|kiem|co|goi y) )?san(?: cau long)?(?: (?:o |tai )?(?:quan|q)\s*([1-9]|1[0-2]))? )?""" +
-                """tu (\d+) *(k|nghin|ngan|dong|d) (?:den|toi) (\d+) *(k|nghin|ngan|dong|d)(?: (?:mot |moi )?(gio|h))?"""
+                """tu (\d+) *(k|nghin|ngan|dong|d) (?:den|toi) (\d+) *(k|nghin|ngan|dong|d)(?: (?:mot |moi )?(gio|h))?""" +
+                """(?: (?:o |tai )?(?:quan|q)\s*([1-9]|1[0-2]))?"""
         )
 
         private fun amount(digits: String, scale: String): Long? {
@@ -46,10 +47,11 @@ data class AssistantLocalSearch(
             if (total && (!Regex("""\d *(?:k|ngan|nghin|d|dong)\b""").containsMatchIn(normalized) ||
                     Regex("""\b(?:gio|h)\b""").containsMatchIn(normalized))) return null
             range.matchEntire(normalized)?.let {
-                val (district, low, lowScale, high, highScale, unit) = it.destructured
-                val area = district.ifEmpty { null }
-                val min = amount(low, lowScale)
-                val max = amount(high, highScale)
+                val g = it.groupValues
+                val area = g[1].ifEmpty { g[7] }.ifEmpty { null }
+                val min = amount(g[2], g[3])
+                val max = amount(g[4], g[5])
+                val unit = g[6]
                 if (min == null || max == null || min > max) return AssistantLocalSearch(area, emptyRange = true)
                 return AssistantLocalSearch(area, min, max, askUnit = !total && unit.isEmpty(), total = total)
             }

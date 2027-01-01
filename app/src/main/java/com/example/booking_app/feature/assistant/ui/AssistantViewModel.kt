@@ -334,6 +334,19 @@ class AssistantViewModel @Inject constructor(
                 accept(current, AssistantPresentation.create(durationError, sourceVersion = "040"))
                 return
             }
+            // Các câu hỏi nghiệp vụ/hướng dẫn tính năng rõ ràng (chủ sân, xóa tài khoản, giữ chỗ 5 phút, đặt nhiều sân con...)
+            // phải được trả lời thẳng, không bị dính vào ngữ cảnh tìm sân cũ.
+            guides?.forText(text.trim())?.takeIf {
+                it.sourceVersion.substringAfter(':') in setOf(
+                    "OWNER_ONBOARDING", "DELETE_ACCOUNT", "AUTH_METHODS", "PAYMENT_OPTIONS",
+                    "HOLD_DURATION", "MULTI_COURT", "FAVORITE", "COMMUNITY", "NOTIFICATION",
+                    "RESCHEDULE", "DROP_IN", "EN_HELP",
+                )
+            }?.let { featureGuide ->
+                operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext(intent = AssistantIntent.GUIDE) } }
+                accept(current, featureGuide)
+                return
+            }
             if (AssistantSearchHints.nearest(text)) {
                 val criteria = AssistantPatch(sort = "NEAREST")
                 val result = reader.search(criteria, searchOptions)
@@ -494,6 +507,21 @@ class AssistantViewModel @Inject constructor(
                 ))
                 return
             }
+            AssistantSmartRules.selectCardByName(text, previousCards)?.let { chosen ->
+                val selected = base.copy(venueQuery = chosen.title)
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        patch = selected
+                        context = AssistantContext.of(AssistantIntent.SEARCH, null, selected)
+                    }
+                }
+                accept(current, AssistantPresentation.create(
+                    "Chạm vào ${chosen.title} để xem giá và chọn giờ.",
+                    cards = listOf(chosen),
+                    sourceVersion = "023",
+                ))
+                return
+            }
             if (previousCards.isNotEmpty() && AssistantSearchHints.isOrdinalSelection(text)) {
                 val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
                 val result = if (idx != null) {
@@ -541,9 +569,12 @@ class AssistantViewModel @Inject constructor(
                     return
                 }
                 val criteria = filters.patch
-                val checkingWindow = shift != null || criteria.priceUnit == AssistantPriceUnit.TOTAL ||
+                val relaxedWithoutTime = (base.priceMax != null || base.priceMin != null) &&
+                    criteria.priceMax == null && criteria.priceMin == null &&
+                    criteria.startTime == null && criteria.venueQuery == null
+                val checkingWindow = !relaxedWithoutTime && (shift != null || criteria.priceUnit == AssistantPriceUnit.TOTAL ||
                     ((awaitingWindow || continuation != null) && criteria.venueQuery == base.venueQuery &&
-                        criteria.districtId == base.districtId)
+                        criteria.districtId == base.districtId))
                 val pending = when {
                     filters.needsUnit -> "priceUnit"
                     checkingWindow && (criteria.startTime == null || criteria.endTime == null) -> "time"
@@ -578,6 +609,17 @@ class AssistantViewModel @Inject constructor(
                         context = AssistantContext.of(AssistantIntent.SEARCH, null, asked)
                     } }
                     accept(current, prices); return
+                }
+            }
+            AssistantSmartRules.venueInfoName(text)?.let { infoName ->
+                val info = reader.venueInfo(infoName)
+                if (info != null) {
+                    val asked = AssistantPatch(venueQuery = info.cards.singleOrNull()?.title ?: infoName)
+                    operations.ifCurrent(current) { if (valid(current)) {
+                        patch = asked
+                        context = AssistantContext.of(AssistantIntent.SEARCH, null, asked)
+                    } }
+                    accept(current, info); return
                 }
             }
             if (understood(current, text, base, requestContext, searching, searchOptions)) return

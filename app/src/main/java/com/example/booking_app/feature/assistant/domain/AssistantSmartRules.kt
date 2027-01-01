@@ -54,11 +54,12 @@ object AssistantSmartRules {
         )
     }
 
-    /** Câu kiến thức cầu lông / kiến thức chung ngoài phạm vi sử dụng app SmashNow (FR-022). */
+    /** Câu kiến thức cầu lông / kiến thức chung / ăn uống ngoài phạm vi sử dụng app SmashNow (FR-022). */
     private val offTopicBadminton = Regex(
         """\b(?:tieu chuan|kich thuoc|chieu dai|chieu rong|chieu cao luoi|dai bao nhieu|rong bao nhieu|cao bao nhieu)\b.*\b(?:san|luoi|vot|cau long|met)\b|""" +
             """\b(?:san cau long|luoi cau long)\b.*\b(?:tieu chuan|kich thuoc|dai bao nhieu|rong bao nhieu|bao nhieu met)\b|""" +
-            """\b(?:luat cau long|luat danh don|luat danh doi|cach tinh diem cau long|cach dap cau|cach phat cau|ky thuat cau long|mua vot|chon vot|cang cuoc|dan vot)\b"""
+            """\b(?:luat cau long|luat danh don|luat danh doi|cach tinh diem cau long|cach dap cau|cach phat cau|ky thuat cau long|mua vot|chon vot|cang cuoc|dan vot)\b|""" +
+            """\b(?:quan an|nha hang|an uong|mon an|quan cafe|quan ca phe|tra sua|khach san)\b"""
     )
 
     fun isGeneralBadmintonOffTopic(text: String): Boolean {
@@ -67,15 +68,20 @@ object AssistantSmartRules {
     }
 
     /**
-     * Phát hiện khoảng giờ rõ ràng nhưng không hợp lệ (< 1 giờ hoặc > 4 giờ, FR-024)
-     * để giải thích trực tiếp thay vì im lặng hỏi lại "Bạn muốn chơi từ mấy giờ đến mấy giờ?".
+     * Phát hiện mốc giờ không chia hết 30 phút (vd 18h15) hoặc khoảng giờ rõ ràng nhưng không hợp lệ
+     * (< 1 giờ hoặc > 4 giờ, FR-024) để giải thích trực tiếp thay vì im lặng hỏi lại giờ.
      */
+    private val nonHalfHourClock = Regex("""\b\d{1,2}(?:h|:)(0[1-9]|[12][0-9]|3[1-9]|[45][0-9])\b""")
     private val explicitClockSpan = Regex(
         """\b(?:tu )?(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))? *(?:den|toi|-|–) *(\d{1,2})(?:h|:| ?gio)(00|30)?(?: (sang|trua|chieu|toi))?\b"""
     )
 
     fun invalidDurationReply(text: String): String? {
-        val raw = AssistantSearchHints.normalize(text.lowercase(Locale.ROOT).replace(":", "h"))
+        val lower = text.lowercase(Locale.ROOT)
+        if (nonHalfHourClock.containsMatchIn(lower)) {
+            return "Khung giờ đặt sân chỉ hỗ trợ theo mốc 30 phút (ví dụ 18:00 hoặc 18:30). Bạn chọn lại khung giờ nhé."
+        }
+        val raw = AssistantSearchHints.normalize(lower.replace(":", "h"))
         val m = explicitClockSpan.find(raw) ?: return null
         val h1 = m.groupValues[1].toIntOrNull() ?: return null
         val min1 = m.groupValues[2].toIntOrNull() ?: 0
@@ -165,7 +171,8 @@ object AssistantSmartRules {
     /** Các câu bắt đầu yêu cầu tìm mới hoàn toàn hoặc phạm vi toàn TP.HCM — không được dính quận cũ. */
     private val explicitFresh = Regex(
         """\b(?:de xuat|goi y|tim|kiem)(?: (?:cho )?(?:toi|minh|tui))? san moi(?: hoan toan)?\b|""" +
-            """\bsan moi hoan toan\b|\btim lai tu dau\b|\bsan khac hoan toan\b|\b(?:tim|goi y|de xuat) san bat ky\b"""
+            """\bsan moi hoan toan\b|\btim lai tu dau\b|\bsan khac hoan toan\b|\b(?:tim|goi y|de xuat) san bat ky\b|""" +
+            """^(?:tim san giup (?:toi|minh|tui)|giup (?:toi|minh|tui) tim san|tim giup (?:toi|minh|tui) san)$"""
     )
     private val cityWideHcmc = Regex("""\b(?:o |tai )?(?:tp ?hcm|thanh pho ho chi minh|sai gon|ho chi minh)\b""")
     private val standaloneSuperlative = Regex(
@@ -174,7 +181,8 @@ object AssistantSmartRules {
     )
 
     private val freshStandaloneSearch = Regex(
-        """^(?:(?:toi|minh|tui) )?(?:muon )?(?:tim|kiem|goi y|de xuat)(?: (?:giup|cho) (?:toi|minh|tui))? (?:[123] |mot )?san\b.*\b(?:o|tai) [a-z]"""
+        """^(?:(?:toi|minh|tui) )?(?:muon )?(?:tim|kiem|goi y|de xuat)(?: (?:giup|cho) (?:toi|minh|tui))? (?:[123] |mot )?san\b.*\b(?:o|tai) [a-z]|""" +
+            """^(?:co )?san(?: cau long)? nao co\b"""
     )
     private val continuationCue = Regex("""\b(?:khac|nhu cu|nhu tren|vua roi|van|giu nguyen|tiep|hon|cung gia|do|nay)\b""")
 
@@ -195,5 +203,35 @@ object AssistantSmartRules {
         if (!standaloneSuperlative.matches(n)) return null
         val sort = if (Regex("""\bre nhat\b""").containsMatchIn(n)) "PRICE_ASC" else "RATING"
         return AssistantPatch(sort = sort)
+    }
+
+    /** Hỏi địa chỉ hoặc điểm đánh giá/sao của 1 cơ sở cụ thể, vd "Địa chỉ sân PAM Badminton ở đâu", "Sân Trường Chinh 909 có tốt không mấy sao". */
+    private val venueInfoIntent = Regex(
+        """\bdia chi\b|\bo dau\b|\bo quan nao\b|\bco tot khong\b|\bmay sao\b|\bbao nhieu sao\b|\bduoc danh gia (?:the nao|ra sao|may sao)\b"""
+    )
+    private val venueInfoExcluded = Regex("""\b(?:cach|lam sao|o dau|huong dan) (?:dat|huy|xem|danh gia|nhan tin|lien he|nhap)\b|\b(?:ma qr|check in|voucher|ma giam gia|san yeu thich|thong bao)\b""")
+    private val venueInfoFiller = Regex(
+        """\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|dia chi|vi tri|cua|san|co so|cau long|clb|o dau|o quan nao|o khu vuc nao|nam o dau|co tot khong|tot khong|co on khong|may sao|bao nhieu sao|duoc danh gia|danh gia|the nao|ra sao|vay|la gi|nhi|khong|ko)\b"""
+    )
+
+    fun venueInfoName(text: String): String? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!venueInfoIntent.containsMatchIn(n) || venueInfoExcluded.containsMatchIn(n)) return null
+        val cleaned = venueInfoFiller.replace(n, " ").replace(Regex(" +"), " ").trim()
+        return cleaned.takeIf { it.length >= 2 }
+    }
+
+    /** Chọn trực tiếp một cơ sở theo tên trong danh sách thẻ vừa gợi ý, vd "Tôi chọn My Cơ Sở". */
+    private val selectByNamePrefix = Regex("""^(?:(?:toi|minh|tui) )?(?:muon )?(?:chon|xem|lay|dat) (.+)$""")
+
+    fun selectCardByName(text: String, previousCards: List<AssistantCard>): AssistantCard? {
+        if (previousCards.isEmpty()) return null
+        val n = AssistantSearchHints.normalize(text)
+        val candidate = selectByNamePrefix.matchEntire(n)?.groupValues?.get(1)?.trim() ?: return null
+        if (candidate.length < 2) return null
+        return previousCards.firstOrNull { card ->
+            val cardNorm = AssistantSearchHints.normalize(card.title)
+            cardNorm == candidate || cardNorm.contains(candidate) || candidate.contains(cardNorm)
+        }
     }
 }

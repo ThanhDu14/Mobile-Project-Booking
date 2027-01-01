@@ -18,6 +18,8 @@ interface AssistantReader {
     suspend fun search(patch: AssistantPatch, options: AssistantSearchOptions = AssistantSearchOptions()): AssistantPresentation
     /** Bảng giá và giờ mở cửa của đúng một cơ sở; `null` khi không xác định được cơ sở. */
     suspend fun venuePrices(name: String): AssistantPresentation? = null
+    /** Thông tin chi tiết (địa chỉ, đánh giá, giờ mở cửa, giá tham khảo) của đúng một cơ sở. */
+    suspend fun venueInfo(name: String): AssistantPresentation? = null
     suspend fun myBookings(period: String?): AssistantPresentation
     suspend fun quote(bookingId: String): AssistantPresentation = throw UnsupportedOperationException("Quote unavailable")
     suspend fun validateAction(action: AssistantAction): Boolean

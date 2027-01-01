@@ -160,5 +160,69 @@ class AssistantSmartRulesTest {
         assertTrue(over!!.contains("tối đa 4 giờ") && over.contains("6 giờ"))
 
         assertNull(AssistantSmartRules.invalidDurationReply("Dat san Truong Chinh 909 ngay mai tu 18h den 20h"))
+        val badMin = AssistantSmartRules.invalidDurationReply("Dat san ngay mai tu 18h15 den 20h15")
+        assertNotNull(badMin)
+        assertTrue(badMin!!.contains("30 phút"))
+    }
+
+    @Test fun `36-case batch fixes - guides, redaction, booking periods, venue info, ranges, and time parsing`() {
+        // #24: Large VND price must never be redacted as [phone]
+        assertEquals("từ 20.000.000 đ/giờ", AssistantInput.redactContacts("từ 20.000.000 đ/giờ"))
+        assertEquals("từ 20.000.000.000 đ/giờ", AssistantInput.redactContacts("từ 20.000.000.000 đ/giờ"))
+        assertEquals("SĐT [phone]", AssistantInput.redactContacts("SĐT 0901234567"))
+
+        // #23 & C33: 11h-15h and space-separated 19h 21h
+        val p1115 = AssistantFullQuery.parse("Ngày mai, 11h đến 15h", LocalDate.of(2027, 1, 1))
+        assertNotNull(p1115)
+        assertEquals("1100", p1115!!.patch.startTime)
+        assertEquals("1500", p1115.patch.endTime)
+
+        val p1921 = AssistantFullQuery.parse("tim sna cau log q12 toi mai 19h 21h", LocalDate.of(2027, 1, 1))
+        assertNotNull(p1921)
+        assertEquals("12", p1921!!.districtNumber)
+        assertEquals("1900", p1921.patch.startTime)
+        assertEquals("2100", p1921.patch.endTime)
+
+        // C16: Price range with trailing district
+        val rangeTrailing = AssistantLocalSearch.parse("Tim san tu 50k den 100k moi gio o Quan 12")
+        assertNotNull(rangeTrailing)
+        assertEquals("12", rangeTrailing!!.district)
+        assertEquals(50_000L, rangeTrailing.min)
+        assertEquals(100_000L, rangeTrailing.max)
+
+        // C12, C23, C24: Booking report periods
+        assertEquals("THIS_MONTH", MyBookingsAssistantUseCase.period("Thang nay toi da dat bao nhieu don roi"))
+        assertEquals("LAST_30_DAYS", MyBookingsAssistantUseCase.period("Toi da ton bao nhieu tien dat san trong 30 ngay qua"))
+        assertEquals("RECENT", MyBookingsAssistantUseCase.period("Xem lai don da huy va don da hoan thanh cua toi"))
+
+        // C18, C19: Venue address & rating questions
+        assertEquals("pam badminton", AssistantSmartRules.venueInfoName("Dia chi san PAM Badminton o dau"))
+        assertEquals("truong chinh 909", AssistantSmartRules.venueInfoName("San Truong Chinh 909 co tot khong may sao"))
+
+        // #25: Select card by venue name
+        val cards = listOf(AssistantCard("My Cơ Sở", "d", AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = "v1")))
+        assertEquals("My Cơ Sở", AssistantSmartRules.selectCardByName("Tôi chọn My Cơ Sở", cards)?.title)
+
+        // C31: Off-topic food blocked
+        assertTrue(AssistantSmartRules.isGeneralBadmintonOffTopic("Quan an ngon gan san cau long Quan 10"))
+
+        // C01-C11, C22, C34, C36: Feature guides
+        val catalog = object : AssistantGuideCatalog {
+            override val version = "test"
+            override fun get(topic: String) = AssistantGuide(topic, "GUIDE:$topic", emptyList(), emptyList(), listOf("spec"))
+            override fun match(text: String) = null
+        }
+        val guides = GuideAssistantUseCase(catalog)
+        assertTrue(guides.forText("Lam sao de dang ky lam chu san")?.text?.contains("Hồ sơ chủ sân") == true)
+        assertTrue(guides.forText("Toi muon xoa tai khoan thi lam the nao")?.text?.contains("Xóa tài khoản") == true)
+        assertTrue(guides.forText("App co ho tro dang nhap bang Google hay so dien thoai khong")?.text?.contains("Google") == true)
+        assertTrue(guides.forText("Dat san co phai dat coc truoc khong hay tra tai san duoc")?.text?.contains("30%") == true)
+        assertTrue(guides.forText("Giu cho san duoc bao nhieu phut truoc khi bi huy")?.text?.contains("5 phút") == true)
+        assertTrue(guides.forText("Xem danh sach san yeu thich o dau")?.text?.contains("Yêu thích") == true)
+        assertTrue(guides.forText("Lam sao tham gia nhom cong dong cau long tren app")?.text?.contains("Cộng đồng") == true)
+        assertTrue(guides.forText("Tat thong bao nhac lich o dau")?.text?.contains("Cài đặt thông báo") == true)
+        assertTrue(guides.forText("Toi muon dat cung luc 2 san con o Truong Chinh 909 duoc khong")?.text?.contains("nhiều sân con") == true)
+        assertTrue(guides.forText("How to book a badminton court and cancel booking")?.text?.contains("SmashNow") == true)
+        assertTrue(guides.forText("Lam sao de admin duyet ho so chu san nhanh hon")?.text?.contains("Admin") == true)
     }
 }

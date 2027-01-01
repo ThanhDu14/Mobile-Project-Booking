@@ -36,6 +36,7 @@ object AssistantFullQuery {
         val raw = text.lowercase(Locale.ROOT)
             .replace(Regex("""(\d{1,2}):(00|30)\b"""), "$1h$2")
             .replace(Regex("""(\d{1,2}h?(?:00|30)?)\s*[-–]\s*(?=\d{1,2}h)"""), "$1 đến ")
+            .replace(Regex("""\b(\d{1,2}h(?:00|30)?)\s+(\d{1,2}h(?:00|30)?)\b"""), "$1 đến $2")
         if (Regex("""\d[.,/]\d|[-−+]\s*\d""").containsMatchIn(raw)) return null
         var rest = AssistantLocalSearch.normalizeBudget(raw)
         for ((wrong, right) in typos) rest = rest.replace(Regex("\\b$wrong\\b"), right)
@@ -112,8 +113,15 @@ object AssistantFullQuery {
             return adjusted * 60 + (half.toIntOrNull() ?: 0)
         }
         val end = minutes(g[4], g[5], endPart) ?: return null
-        val start = minutes(g[1], g[2], startPart) ?: return null
-        if (end - start !in 60..240 || end > 24 * 60) return null
+        val start = minutes(g[1], g[2], startPart)
+            ?: if (startPart == null && endPart == null) {
+                val h = g[1].toInt()
+                val m = g[2].toIntOrNull() ?: 0
+                val rawStart = h * 60 + m
+                // Nếu giờ kết thúc đã rõ định dạng 24h (vd 15h) và chênh 1–4 tiếng (vd 11h đến 15h), hiểu theo 24h.
+                if (end >= 12 * 60 && end - rawStart in 60..240) rawStart else null
+            } else null
+        if (start == null || end - start !in 60..240 || end > 24 * 60) return null
         fun hhmm(value: Int) = String.format(Locale.ROOT, "%02d%02d", value / 60, value % 60)
         return hhmm(start) to hhmm(end)
     }
