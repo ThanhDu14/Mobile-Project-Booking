@@ -6,6 +6,7 @@
     <string name="assistant_close">Đóng Trợ lý SmashNow</string>
     <string name="assistant_hint">Hỏi về cách dùng app, tìm sân hoặc lịch đặt</string>
     <string name="assistant_card_action">%1$s, %2$s</string>
+    <string name="assistant_message_cd">%1$s: %2$s</string>
     <string name="assistant_send">Gửi</string>
     <string name="assistant_new">Cuộc trò chuyện mới</string>
     <string name="assistant_clear">Xóa lịch sử</string>
@@ -33,15 +34,13 @@
     <string name="assistant_guide_map">Bản đồ</string>
     <string name="assistant_guide_cancel">Hủy và hoàn tiền</string>
     <string name="assistant_guide_help">Trợ lý giúp gì?</string>
-    <string name="assistant_usage">Còn %1$d/%2$d lượt AI hôm nay. Đặt lại lúc 00:00 (giờ Việt Nam).</string>
+    <string name="assistant_usage">Còn %1$d/%2$d lượt hỏi hôm nay.</string>
     <string name="assistant_unavailable">Trợ lý SmashNow đang hỗ trợ bằng hướng dẫn có sẵn.</string>
     <string name="assistant_partial">Dữ liệu chỉ bao phủ phần đã tải.</string>
     <string name="assistant_source">Nguồn: %1$s · kiểm tra %2$s</string>
     <string name="assistant_check_status">Kiểm tra trạng thái</string>
     <string name="assistant_retry_clear">Thử xóa lại</string>
-    <string name="assistant_tagline">Trợ lý của người chơi</string>
     <string name="assistant_dock_caption">Cần hỗ trợ? Hỏi mình nhé</string>
-    <string name="assistant_welcome">Mình giúp bạn tìm cách đặt sân, xem lịch đặt và sử dụng SmashNow. Bạn muốn bắt đầu từ đâu?</string>
     <string name="assistant_options">Tùy chọn trò chuyện</string>
     <string name="assistant_input_hint">Hỏi Trợ lý SmashNow…</string>
     <string name="assistant_navigation_error">Chưa mở được màn hình. Vui lòng thử lại.</string>

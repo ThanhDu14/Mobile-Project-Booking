@@ -167,7 +167,11 @@ class AssistantFragment : DialogFragment() {
                         val newest = state.messages.lastOrNull()?.id
                         val scroll = newest != lastMessageId
                         lastMessageId = newest
-                        adapter.submitList(state.messages) { if (scroll && adapter.itemCount > 0) b.messages.scrollToPosition(adapter.itemCount - 1) }
+                        adapter.submitList(state.messages) {
+                            // Đầu câu trả lời nằm trên cùng: kết quả dài không che đáp án.
+                            if (scroll && adapter.itemCount > 0) (b.messages.layoutManager as LinearLayoutManager)
+                                .scrollToPositionWithOffset(adapter.itemCount - 1, 0)
+                        }
                         val until = state.usage.lockedUntil ?: 0L
                         val unlocked = until <= System.currentTimeMillis()
                         b.usage.text = when {
@@ -180,7 +184,14 @@ class AssistantFragment : DialogFragment() {
                             state.usage.serviceAvailable -> getString(R.string.assistant_usage, state.usage.remaining, state.usage.turnLimit)
                             else -> getString(R.string.assistant_unavailable)
                         }
+                        // Chỉ báo lượt khi sắp hết hoặc có vấn đề.
+                        b.usage.isVisible = !state.guest && state.usageKnown && (!unlocked || !state.usage.serviceAvailable ||
+                            state.usage.remaining <= LOW_USAGE || state.usage.tokensUsed + state.usage.reservedTokens >= state.usage.tokenLimit)
                         updateReplies(state.suggestions.takeIf { unlocked && !state.guest }.orEmpty(), state.canCheckPending)
+                        // Chủ đề gợi ý chỉ dành cho lúc chưa hỏi gì; khi đang chat chỉ hiện lựa chọn cho câu bot hỏi lại.
+                        val starting = state.messages.isEmpty() || state.guest
+                        for (i in 0 until b.topics.childCount) b.topics.getChildAt(i).isVisible = starting || i < b.topics.childCount - guideCount
+                        b.topicScroll.isVisible = starting || b.topics.childCount > guideCount
                         b.renderAssistantStatus(state)
                         b.guestRow.isVisible = state.guest; b.composer.isVisible = !state.guest
                         b.input.isEnabled = !state.guest && !state.clearing && !state.clearFailed && !state.historyFailed && unlocked
@@ -215,7 +226,10 @@ class AssistantFragment : DialogFragment() {
         binding?.messages?.adapter = null
         binding = null; super.onDestroyView()
     }
-    companion object { const val TAG = "dubai-assistant" }
+    companion object {
+        const val TAG = "dubai-assistant"
+        private const val LOW_USAGE = 3
+    }
 }
 
 

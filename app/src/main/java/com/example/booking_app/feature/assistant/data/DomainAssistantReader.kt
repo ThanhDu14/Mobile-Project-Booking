@@ -4,12 +4,16 @@ import com.example.booking_app.core.assistant.*
 import com.example.booking_app.feature.account.domain.DistrictRepository
 import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
+import com.example.booking_app.core.schedule.TimeOfDay
 import com.example.booking_app.core.session.SessionManager
 import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.booking_management.domain.*
 import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
+import com.example.booking_app.feature.courtdetail.domain.PriceTableBuilder
 import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
+import com.example.booking_app.feature.courtdetail.domain.model.DayGroupTitle
+import com.example.booking_app.feature.courtdetail.domain.model.VenueResult
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
 import java.time.Instant
@@ -99,11 +103,6 @@ class DomainAssistantReader @Inject constructor(
         }
         val candidates = page.venues.filter(::eligible)
         val selected = if (options.randomPick) listOfNotNull(candidates.randomOrNull()) else candidates.take(options.limit)
-        val dayLabel = browseDay?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
-        val windowLabel = window?.let {
-            val day = it.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT))
-            "$day · ${it.start.format()}–${it.end.format()}"
-        }
         val cards = selected.map { venue ->
             val action = when {
                 series -> if (page.complete && !page.capped &&
@@ -120,34 +119,92 @@ class DomainAssistantReader @Inject constructor(
                     date = window?.dateKey(), startTime = window?.start?.toHhmm(), endTime = window?.end?.toHhmm())
             }
             val hourly = if (window != null) venue.windowPricePerHour else venue.minPricePerHour
-            val price = hourly?.let { "\nGiá tham khảo từ ${AssistantDisplay.money(it)}/giờ" }.orEmpty()
-            val total = venue.windowTotal?.takeIf { window != null }?.let { "\nTổng tiền sân: ${AssistantDisplay.money(it)}" }.orEmpty()
-            val rating = if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0)
-                "\nĐánh giá ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}/5 · ${venue.ratingCount} lượt" else "\nChưa có đánh giá"
-            AssistantCard(venue.name, (venue.districtName ?: "") + price + total + rating +
-                (if (patch.courtLabel != null) "\nChọn ${patch.courtLabel} và kiểm tra lại trên lưới." else "") +
-                (if (series) {
-                    if (action == null) "\nChưa xác minh được hỗ trợ đặt định kỳ."
-                    else "\nChọn lịch định kỳ trên trang đặt sân. Chưa giữ chỗ."
-                } else if (dayLabel != null) "\nChưa kiểm tra chỗ trống ngày $dayLabel."
-                else if (window == null) "\nChọn ngày/giờ để kiểm tra giá và chỗ trống."
-                else "\n$windowLabel\nCòn trống khi kiểm tra. Vui lòng xác nhận lại trên lưới."), action, hourlyPrice = hourly)
+            val total = venue.windowTotal?.takeIf { window != null }
+            val parts = listOfNotNull(
+                total?.let(AssistantDisplay::money) ?: hourly?.let { "${if (window == null) "từ " else ""}${AssistantDisplay.money(it)}/giờ" },
+                if (venue.ratingCount > 0 && venue.ratingAvg.isFinite() && venue.ratingAvg in 0.0..5.0)
+                    "★ ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}" else null,
+                venue.districtName?.takeIf { patch.districtId == null && it.isNotBlank() },
+                if (series && action == null) "chưa nhận đặt định kỳ" else null,
+            )
+            AssistantCard(venue.name, parts.joinToString(" · "), action, hourlyPrice = hourly)
         }
-        AssistantPresentation.create(
-            if (series) "Kết quả tìm cơ sở. Chỉ cơ sở đã xác minh hỗ trợ mới có nút đặt định kỳ."
-            else if (nearest) {
-                val summary = if (cards.isEmpty()) "Chưa thấy sân phù hợp trong phần đã kiểm tra."
-                    else "Có ${cards.size} gợi ý theo bộ lọc, chưa xếp theo khoảng cách."
-                "$summary Nút Tìm sân gần tôi mở tìm kiếm riêng theo vị trí, bạn cần chọn lại bộ lọc."
-            } else if (cards.isEmpty()) "Chưa có gợi ý${if (options.excludeVenueIds.isNotEmpty()) " khác" else ""} phù hợp trong phần đã kiểm tra. Bạn có thể đổi quận, bỏ lọc giá hoặc chọn giờ khác."
-            else if (options.randomPick) "Mình chọn ngẫu nhiên một cơ sở trong danh sách đã tải. Bạn có thể mở xem giờ trống hoặc nhắn “sân khác”."
-            else (if (patch.districtId == null && patch.venueQuery == null) "Bạn chưa nêu khu vực, mình gợi ý ${cards.size} cơ sở để tham khảo. " else "Mình gợi ý ${cards.size} cơ sở theo điều kiện bạn đã nêu. ") +
-                (if (patch.sort == "PRICE_ASC") "Đang ưu tiên giá thấp. " else "Đang ưu tiên đánh giá hiện có. ") +
-                (if (dayLabel != null) "Bạn muốn chơi từ mấy giờ đến mấy giờ ngày $dayLabel để mình kiểm tra sân trống?"
-                else if (window == null && patch.districtId != null) "Bạn muốn chơi ngày nào, lúc mấy giờ?" else if (window == null) "Bạn muốn chơi ở quận nào, vào ngày/giờ nào?" else "Giá và lịch cần được kiểm tra lại khi bạn đặt."),
-            cards = cards, actions = if (nearest) listOf(nearby) else if (cards.size < 3) listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)) else emptyList(),
+        // Câu trả lời nhắc lại điều kiện đã hiểu để người dùng thấy ngay nếu trợ lý hiểu sai.
+        val area = patch.districtId?.let { id ->
+            runCatching { districts.activeDistricts().firstOrNull { it.id == id }?.name }.getOrNull()
+        }
+        val day = window?.date ?: browseDay
+        val dayLabel = day?.let {
+            when (it) {
+                now.toLocalDate() -> "hôm nay"
+                now.toLocalDate().plusDays(1) -> "ngày mai"
+                else -> it.format(DateTimeFormatter.ofPattern("dd/MM", Locale.ROOT))
+            }
+        }
+        val price = when {
+            patch.priceMin != null && patch.priceMax != null -> "từ ${AssistantDisplay.money(patch.priceMin)} đến ${AssistantDisplay.money(patch.priceMax)}"
+            // "dưới 100k" được lưu là 99.999: hiện lại đúng con số người dùng đã nói.
+            patch.priceMax != null -> if (patch.priceMax % 1000 == 999L) "dưới ${AssistantDisplay.money(patch.priceMax + 1)}"
+                else "tối đa ${AssistantDisplay.money(patch.priceMax)}"
+            patch.priceMin != null -> if (patch.priceMin % 1000 == 1L) "trên ${AssistantDisplay.money(patch.priceMin - 1)}"
+                else "từ ${AssistantDisplay.money(patch.priceMin)}"
+            else -> null
+        }?.let { it + if (totalBudget) " cả buổi" else "/giờ" }
+        val scope = listOfNotNull(patch.courtLabel, patch.venueQuery?.let { "tại $it" }, area?.let { "ở $it" },
+            window?.let { "${it.start.format()}–${it.end.format()}" }, dayLabel, price).joinToString(" ").let { if (it.isEmpty()) "" else " $it" }
+        val other = options.excludeVenueIds.isNotEmpty()
+        val relax = listOfNotNull("bỏ lọc giá".takeIf { price != null }, "đổi giờ".takeIf { window != null },
+            "đổi quận".takeIf { patch.districtId != null }).joinToString(" hoặc ").ifEmpty { "nhắn tên quận khác" }
+        val text = when {
+            series -> if (cards.isEmpty()) "Chưa tìm thấy cơ sở phù hợp." else "Chọn cơ sở để đặt lịch cố định hằng tuần:"
+            nearest -> (if (cards.isEmpty()) "Chưa có sân phù hợp$scope." else "Có ${cards.size} sân$scope, chưa xếp theo khoảng cách.") +
+                " Bấm Tìm sân gần tôi để xem theo vị trí."
+            cards.isEmpty() -> "Chưa có sân ${if (other) "khác " else ""}${if (window != null) "trống" else "phù hợp"}$scope. Bạn thử $relax nhé."
+            options.randomPick -> "Bạn thử sân này nhé:"
+            window != null -> "Còn ${cards.size} sân trống$scope:".let { if (page.complete && candidates.size <= cards.size) it else "${cards.size} sân còn trống$scope:" }
+            dayLabel != null -> "${cards.size} sân$scope, xếp theo ${if (patch.sort == "PRICE_ASC") "giá" else "đánh giá"}. Bạn muốn chơi mấy giờ?"
+            else -> "${cards.size} sân ${when { patch.sort == "PRICE_ASC" -> "giá thấp nhất"; patch.venueQuery != null -> "phù hợp"; else -> "được đánh giá cao" }}$scope:"
+        }
+        AssistantPresentation.create(text,
+            cards = cards, actions = when {
+                nearest -> listOf(nearby)
+                cards.isEmpty() -> listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH))
+                else -> emptyList()
+            },
             checkedAtMillis = clock.now(), sourceVersion = "Tìm sân 020", complete = page.complete && !page.capped)
     }
+
+    override suspend fun venuePrices(name: String): AssistantPresentation? = withTimeout(5_000) {
+        val page = searches.search(CourtSearchCriteria(keyword = name, boundedCandidates = true), null).first { it.complete }
+        val wanted = normalizedSearchText(name)
+        val venue = page.venues.singleOrNull { normalizedSearchText(it.name) == wanted } ?: page.venues.singleOrNull()
+            ?: return@withTimeout null
+        val groups = PriceTableBuilder.build(venues.loadPriceRules(venue.id), null)
+        val lines = groups.map { group ->
+            val prices = group.rows.map { it.pricePerHour }
+            val low = prices.min(); val high = prices.max()
+            "${dayTitle(group.title)}: " + (if (low == high) AssistantDisplay.money(low) else
+                "${AssistantDisplay.money(low).removeSuffix(" đ")}–${AssistantDisplay.money(high)}") + "/giờ"
+        }
+        val hours = (venues.observeVenue(venue.id, null).first() as? VenueResult.Found)?.venue?.let {
+            val open = TimeOfDay.parse(it.openTime); val close = TimeOfDay.parseEnd(it.closeTime)
+            if (open == null || close == null) null else "Mở cửa ${open.format()}–${close.format()}."
+        }
+        val text = (listOf(if (lines.isEmpty()) "${venue.name} chưa có bảng giá." else "Giá sân ${venue.name}:") + lines + listOfNotNull(hours)).joinToString("\n")
+        AssistantPresentation.create(text, cards = listOf(AssistantCard(venue.name, "Xem bảng giá và chọn giờ",
+            AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id), hourlyPrice = venue.minPricePerHour)),
+            checkedAtMillis = clock.now(), sourceVersion = "030", complete = true)
+    }
+
+    private fun dayTitle(title: DayGroupTitle): String {
+        fun name(day: java.time.DayOfWeek) = if (day == java.time.DayOfWeek.SUNDAY) "Chủ nhật" else "Thứ ${day.value + 1}"
+        return when (title) {
+            is DayGroupTitle.Single -> name(title.day)
+            is DayGroupTitle.Pair -> "${name(title.first)}, ${name(title.second)}"
+            is DayGroupTitle.Range -> "${name(title.from)} – ${name(title.to)}"
+        }
+    }
+
     override suspend fun myBookings(period: String?): AssistantPresentation {
         val now = clock.now()
         val zone = BookingWindow.ZONE
@@ -198,19 +255,14 @@ class DomainAssistantReader @Inject constructor(
                 AssistantAction(AssistantActionKind.OPEN_BOOKING_DETAIL, bookingId = booking.bookingId))
         }
         val summary = buildString {
-            appendLine("${report.source} · $scope")
-            if (!report.complete) appendLine("Kết quả đang hiển thị (phần đã tải)")
-            if (loaded.isEmpty()) {
-                append(if (report.complete) "Không có đơn trong khoảng này." else "Chưa thấy đơn phù hợp trong phần đã tải.")
-            } else {
-                val venues = loaded.groupBy { it.venueId }
-                appendLine("${venues.size} cơ sở · ${loaded.size} buổi")
-                appendLine(loaded.groupingBy { it.status }.eachCount().entries.joinToString(", ") { "${status(it.key)} ${it.value}" })
-                appendLine(loaded.groupingBy { it.paymentStatus }.eachCount().entries.joinToString(", ") { "${BookingReportCalculator.payment(it.key)} ${it.value}" })
-                appendLine(BookingReportCalculator.money(loaded))
-                appendLine(venues.values.take(3).joinToString(", ") { "${it.first().venueName.take(25)} (${it.size})" })
+            if (loaded.isEmpty()) append(if (report.complete) "Bạn không có đơn nào trong khoảng này." else "Chưa thấy đơn phù hợp trong phần đã tải.")
+            else {
+                append("Bạn có ${loaded.size} đơn")
+                append(loaded.groupingBy { it.status }.eachCount().entries.joinToString(", ", " (", ")") { "${it.value} ${status(it.key).lowercase()}" })
+                append(if (report.complete) "." else ". Kết quả đang hiển thị chưa đủ cả khoảng.")
+                append("\n" + BookingReportCalculator.money(loaded))
             }
-            if (period == null || period == "LAST_30_DAYS") append(" Gõ “Lịch sắp tới” để xem các buổi tiếp theo.")
+            append("\n$scope")
         }
         return AssistantPresentation.create(AssistantInput.truncate(summary, 490), cards = cards,
             actions = listOf(more), checkedAtMillis = report.checkedAt, sourceVersion = report.source, complete = report.complete)

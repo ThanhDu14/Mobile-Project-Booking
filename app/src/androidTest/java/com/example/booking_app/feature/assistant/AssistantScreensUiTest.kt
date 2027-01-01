@@ -218,7 +218,7 @@ class AssistantScreensUiTest {
                 holder.itemView.measure(widthSpec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 holder.itemView.layout(0, 0, holder.itemView.measuredWidth, holder.itemView.measuredHeight)
                 for ((i, card) in cards.withIndex()) {
-                    val button = holder.binding.cards.getChildAt(i).findViewById<MaterialButton>(R.id.action)
+                    val button = holder.binding.cards.getChildAt(i).findViewById<View>(R.id.action)
                     checkTargets(button)
                     assertTrue(button.contentDescription.toString().contains(card.title))
                     assertTrue(button.performClick())
@@ -268,7 +268,7 @@ class AssistantScreensUiTest {
                 assertFalse(chip.text.isNullOrBlank())
             }
 
-            val cardAction = requireNotNull(cardRow?.findViewById<MaterialButton>(R.id.action))
+            val cardAction = requireNotNull(cardRow?.findViewById<View>(R.id.action))
             assertTrue("Card action minHeight < 48dp", cardAction.minimumHeight >= minTouchPx)
             assertNotNull(messageRow?.findViewById<View>(R.id.bubble))
             assertNotNull(messageRow?.findViewById<View>(R.id.text))

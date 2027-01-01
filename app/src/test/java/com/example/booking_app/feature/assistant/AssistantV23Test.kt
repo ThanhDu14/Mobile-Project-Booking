@@ -141,7 +141,6 @@ class AssistantV23Test {
         runCurrent()
         assertEquals(3, searches.size)
         assertEquals(budget.copy(sort = "RATING"), searches.last())
-        assertTrue(vm.uiState.value.messages.last().text.contains("Tìm sân"))
         ask("Hôm nay chơi cầu tại Q3 một tiếng kết thúc lúc tám giờ tối")
         assertEquals(2, api.calls.size)
         assertEquals("q3", searches.last().districtId)

@@ -93,7 +93,7 @@
     },
     {
       "topic": "CANCEL",
-      "text": "Mở chi tiết đơn, chọn Hủy đặt sân nếu chức năng còn khả dụng. Xem điều kiện, số tiền ước tính và lý do trước khi xác nhận. Quyền hủy và tiền hoàn phụ thuộc đơn, thời điểm và chính sách hiện tại. Trợ lý không tự hủy hoặc cam kết số tiền hoàn.",
+      "text": "Hủy trước giờ chơi từ 4 giờ trở lên được hoàn 100%. Hủy trễ hơn thì mất tiền cọc; nếu đã trả đủ thì trừ khoảng 30%. Đơn đang chờ duyệt luôn được hoàn đủ. Muốn hủy, bạn mở chi tiết đơn rồi chọn Hủy đặt sân.",
       "examples": [
         "Cách hủy đơn",
         "Tôi muốn biết điều kiện hoàn tiền",
