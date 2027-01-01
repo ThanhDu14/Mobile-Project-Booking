@@ -209,4 +209,55 @@ class AssistantAdversarialQaTest {
 
         assertNull(AssistantSmartRules.minRatingQuery("San PAM co phan hoi nao duoi 3 sao khong"))
     }
+
+    @Test fun terseAndShortMobileQueriesWorkCleanly() {
+        // Opening hours (terse)
+        assertEquals(5 * 60, AssistantSmartRules.openingHoursQuery("san mo cua tu 5h")?.maxOpenMinutes)
+        assertEquals(5 * 60, AssistantSmartRules.openingHoursQuery("mo cua tu 5h")?.maxOpenMinutes)
+        assertEquals(22 * 60, AssistantSmartRules.openingHoursQuery("mo khuya")?.minCloseMinutes)
+        assertEquals(23 * 60, AssistantSmartRules.openingHoursQuery("san mo den 23h")?.minCloseMinutes)
+        assertNull(AssistantSmartRules.openingHoursQuery("San PAM may gio dong cua"))
+
+        // Bookings (terse status & past periods)
+        assertEquals("REJECTED", AssistantFollowUp.bookingPeriod("don tu choi"))
+        assertEquals("CANCELLED", AssistantFollowUp.bookingPeriod("don huy"))
+        assertEquals("PENDING", AssistantFollowUp.bookingPeriod("don cho duyet"))
+        assertEquals("YESTERDAY", AssistantFollowUp.bookingPeriod("lich hom qua"))
+        assertEquals("LAST_MONTH", AssistantFollowUp.bookingPeriod("chi tieu thang truoc"))
+        assertNull(AssistantSmartRules.staticInvalidBookingDateReply("lich hom qua"))
+        assertNull(AssistantSmartRules.staticInvalidBookingDateReply("don tu choi"))
+
+        // Amenities (terse)
+        assertEquals(listOf("may lanh"), AssistantSmartRules.amenitySearchQuery("san may lanh")?.amenities)
+        assertEquals(listOf("bai giu xe"), AssistantSmartRules.amenitySearchQuery("san bai giu xe")?.amenities)
+        assertNull(AssistantSmartRules.amenitySearchQuery("san pam co gui xe khong"))
+
+        // Reviews & venue info (terse)
+        assertEquals("pam", AssistantSmartRules.venueInfoQuery("review PAM")?.name)
+        assertEquals(ReviewSentiment.NEGATIVE, AssistantSmartRules.venueInfoQuery("PAM tieu cuc")?.sentiment)
+        assertEquals(ReviewSentiment.NEGATIVE, AssistantSmartRules.venueInfoQuery("tieu cuc")?.sentiment)
+        assertEquals("", AssistantSmartRules.venueInfoQuery("tieu cuc")?.name)
+        assertEquals(ReviewSentiment.POSITIVE, AssistantSmartRules.venueInfoQuery("tich cuc")?.sentiment)
+        assertEquals(ReviewSentiment.NEGATIVE, AssistantSmartRules.venueInfoQuery("che gi")?.sentiment)
+        assertEquals(VenueInfoAspect.DISTANCE, AssistantSmartRules.venueInfoQuery("bao xa")?.aspect)
+        assertEquals(VenueInfoAspect.ADDRESS, AssistantSmartRules.venueInfoQuery("dia chi")?.aspect)
+
+        // Price (terse)
+        assertTrue(AssistantPriceQuestion.matches("gia PAM"))
+        assertEquals("pam", AssistantPriceQuestion.venueName("gia PAM"))
+        assertTrue(AssistantPriceQuestion.matches("gia PAM thu 7"))
+        assertEquals("SAT", AssistantPriceQuestion.dayFilter("gia PAM thu 7"))
+        assertFalse(AssistantPriceQuestion.matches("gia duoi 100k"))
+
+        // Compare, nearest, random, over-limit, ordinal, count, duration, lowest-rated
+        assertEquals("pam" to "truong chinh 909", AssistantSmartRules.compareVenuesQuery("PAM vs Truong Chinh 909"))
+        assertTrue(AssistantSearchHints.nearest("gan toi"))
+        assertTrue(AssistantSearchHints.randomPick("ngau nhien"))
+        assertEquals(5, AssistantSmartRules.overLimitSearchQuery("5 san q12")?.requestedCount)
+        assertEquals("12", AssistantSmartRules.overLimitSearchQuery("5 san q12")?.districtNumber)
+        assertEquals(1, AssistantSearchHints.ordinalCardIndex("chot 2", 3))
+        assertNotNull(AssistantSmartRules.countVenuesQuery("tong so san"))
+        assertNotNull(AssistantSmartRules.standaloneDurationSearch("2 tieng luc 19h mai"))
+        assertNotNull(AssistantSmartRules.lowestRatedQuery("san thap sao nhat"))
+    }
 }

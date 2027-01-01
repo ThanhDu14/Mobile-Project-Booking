@@ -42,7 +42,7 @@ internal object MyBookingsAssistantUseCase {
 
     fun period(text: String): String? {
         val n = AssistantSearchHints.normalize(text)
-        val report = Regex("""\b(bao cao|thong ke|tong tien|da chi|da tra|da ton|ton bao nhieu tien|da dat san nao|bao nhieu buoi|bao nhieu don|lich dat|lich cua toi|lich cua minh|don cua toi|don cua minh|tien san da dat|don da huy|don da hoan thanh|bi tu choi)\b""")
+        val report = Regex("""\b(bao cao|thong ke|chi tieu|tong tien|da chi|da tra|da ton|ton bao nhieu tien|da dat san nao|bao nhieu buoi|bao nhieu don|lich dat|lich hom qua|lich thang truoc|lich tuan truoc|lich cua toi|lich cua minh|don cua toi|don cua minh|tien san da dat|don da huy|don huy|don da hoan thanh|bi tu choi|tu choi)\b""")
         if (n in setOf("tuan nay toi co lich gi", "tuan nay minh co lich gi", "lich cua toi tuan nay")) return "THIS_WEEK"
         if (!report.containsMatchIn(n)) return null
         if (" tu " in n && (" den " in n || " toi " in n.substringAfter(" tu "))) {
@@ -54,7 +54,7 @@ internal object MyBookingsAssistantUseCase {
         }
         return when {
             "don da huy" in n && "don da hoan thanh" in n -> "RECENT"
-            "bi tu choi" in n -> "REJECTED"
+            "bi tu choi" in n || ("don" in n && "tu choi" in n) -> "REJECTED"
             "hom qua" in n -> "YESTERDAY"
             "tuan truoc" in n -> "LAST_WEEK"
             "thang truoc" in n -> "LAST_MONTH"

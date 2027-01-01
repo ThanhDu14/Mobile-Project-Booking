@@ -31,11 +31,25 @@ object AssistantFollowUp {
             "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi",
             "lich gan nhat cua toi", "lich gan nhat cua toi la gi", "lich dat gan nhat" -> "UPCOMING"
             "xem lai don dat san gan nhat", "don dat san gan nhat", "don gan nhat cua toi" -> "RECENT"
-            "don da huy", "xem don da huy", "don da huy cua toi", "cac don da huy" -> "CANCELLED"
-            "don bi tu choi", "xem don bi tu choi", "xem cac don bi tu choi", "cac don bi tu choi", "toi co don nao bi tu choi khong" -> "REJECTED"
-            "don cho xac nhan", "don dang cho xac nhan", "xem don cho xac nhan" -> "PENDING"
-            "don da xac nhan", "xem don da xac nhan" -> "CONFIRMED"
-            "don da hoan thanh", "xem don da hoan thanh" -> "COMPLETED"
+            "don da huy", "xem don da huy", "don da huy cua toi", "cac don da huy",
+            "don huy", "cac don huy", "da huy" -> "CANCELLED"
+            "don bi tu choi", "xem don bi tu choi", "xem cac don bi tu choi", "cac don bi tu choi", "toi co don nao bi tu choi khong",
+            "don tu choi", "cac don tu choi", "don da tu choi", "bi tu choi" -> "REJECTED"
+            "don cho xac nhan", "don dang cho xac nhan", "xem don cho xac nhan",
+            "don cho duyet", "cho duyet", "cho xac nhan" -> "PENDING"
+            "don da xac nhan", "xem don da xac nhan",
+            "don xac nhan", "da xac nhan" -> "CONFIRMED"
+            "don da hoan thanh", "xem don da hoan thanh",
+            "don hoan thanh", "don da choi", "da hoan thanh" -> "COMPLETED"
+            "lich hom qua", "don hom qua", "lich dat hom qua" -> "YESTERDAY"
+            "lich tuan truoc", "don tuan truoc", "chi tieu tuan truoc" -> "LAST_WEEK"
+            "lich thang truoc", "don thang truoc", "chi tieu thang truoc", "thong ke thang truoc" -> "LAST_MONTH"
+            "lich thang nay", "don thang nay", "chi tieu thang nay", "thong ke thang nay" -> "THIS_MONTH"
+            "lich hom nay", "don hom nay" -> "TODAY"
+            "lich ngay mai", "don ngay mai", "lich mai", "don mai" -> "TOMORROW"
+            "lich cuoi tuan", "don cuoi tuan" -> "THIS_WEEKEND"
+            "lich tuan nay", "don tuan nay" -> "THIS_WEEK"
+            "lich tuan sau", "don tuan sau" -> "NEXT_WEEK"
             "check lich dat san tuan nay cua minh" -> "THIS_WEEK"
             else -> when ((dayFirst.matchEntire(n) ?: dayLast.matchEntire(n))?.groupValues?.get(1)) {
                 "hom qua" -> "YESTERDAY"

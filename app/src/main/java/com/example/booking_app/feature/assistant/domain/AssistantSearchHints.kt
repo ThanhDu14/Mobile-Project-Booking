@@ -31,7 +31,7 @@ object AssistantSearchHints {
         val n = normalize(text)
         return searchStart.containsMatchIn(n) && numberedDistrict.containsMatchIn(n) && !continuation.containsMatchIn(n)
     }
-    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:san|cho)(?: cau long)?(?: nao)? (?:(?:o )?(?:gan day|gan toi|gan minh|gan cho toi|gan nhat|gan day nhat|quanh day))(?: khong)?""")
+    private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:(?:san|cho)(?: cau long)?(?: nao)? )?(?:(?:o )?(?:gan day|gan toi|gan minh|gan cho toi|gan nhat|gan day nhat|quanh day))(?: khong)?""")
     private val random = Regex(
         """\b(?:ngau nhien|bat ky|random|chon dai|boc dai|lay dai|san nao cung duoc|danh dau cung duoc|choi dau cung duoc|o dau cung duoc)\b"""
     )
@@ -54,7 +54,7 @@ object AssistantSearchHints {
     fun isFollowUpCountSuggestion(text: String) = followUpCount.matches(normalize(text))
     private val otherSuggestion = Regex(
         """(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem|(?:(?:toi|minh|tui) )?(?:muon )?(?:danh|choi|tim|doi|chon)) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?|""" +
-            """(?:tuc la )?(?:san|cho|co so) khac(?: voi .+)?(?: luon)?"""
+            """(?:tuc la )?(?:san|cho|co so) khac(?: voi .+)?(?: luon)?|doi san|them san|xem them san"""
     )
     private val otherComplaintCue = Regex("""\b(?:doi |tim |goi y |de xuat |xem |co |con )?(?:san|cho|co so)(?: nao)? khac\b""")
     private val otherFilterDisqualifier = Regex("""\b(?:quan|q\s*\d|duoi|toi da|tren|tu \d|hom nay|ngay mai|mai|\d+h|\d+:\d+|may lanh|gui xe|giu xe|tai |tieu chi)\b""")
@@ -67,7 +67,7 @@ object AssistantSearchHints {
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
     private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]|so [123]"
     private val ordinalSelection = Regex(
-        """(?:(?:ok|o|u|vay|the|thoi|duoc|duoc do|duoc day|uh) )*(?:(?:toi|minh|tui) )?(?:(?:chon|xem|lay|chot|thu|dat|choi|danh)(?: luon)? )?(?:cai san|san|cai|so|co so) ($order|[123])(?: ay| do| luon| thu| giup| giup minh| giup toi)?"""
+        """(?:(?:ok|o|u|vay|the|thoi|duoc|duoc do|duoc day|uh) )*(?:(?:toi|minh|tui) )?(?:(?:chon|xem|lay|chot|thu|dat|choi|danh)(?: luon)? )?(?:cai san|san|cai|so|co so) ($order|[123])(?: ay| do| luon| thu| giup| giup minh| giup toi)?|(?:chot|chon|lay) ([123])"""
     )
     private const val rating = "(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)"
     private val rated = Regex("""\b$rating\b""")

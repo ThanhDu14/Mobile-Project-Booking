@@ -124,7 +124,7 @@ object AssistantSmartRules {
      * hoặc ngày quá 30 ngày ("15/3/2027") cho câu hỏi tìm/đặt sân (không áp dụng cho tra lịch sử đơn).
      */
     private val pastDateKeywords = Regex("""\b(?:hom qua|hom kia|tuan truoc|thang truoc|nam ngoai)\b""")
-    private val bookingHistoryCue = Regex("""\b(?:da dat|da huy|da choi|da ton|da chi|bao cao|thong ke|lich dat|lich cua|lich su|don cua|bi tu choi|don bi|hoan thanh|xem lich|xem don)\b""")
+    private val bookingHistoryCue = Regex("""\b(?:da dat|da huy|da choi|da ton|da chi|bao cao|thong ke|lich dat|lich cua|lich su|lich hom qua|don hom qua|lich tuan truoc|don tuan truoc|lich thang truoc|don thang truoc|don cua|don tu choi|don huy|don cho|chi tieu|bi tu choi|don bi|hoan thanh|xem lich|xem don)\b""")
     private val explicitSlashDate = Regex("""\b(?:ngày |ngay |mùng |mung )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b""", RegexOption.IGNORE_CASE)
     private val explicitTextDate = Regex("""\b(?:ngày |ngay |mùng |mung )(\d{1,2}) (?:tháng |thang )(\d{1,2})(?: (?:năm |nam )?(\d{4}))?\b""", RegexOption.IGNORE_CASE)
 
@@ -233,8 +233,8 @@ object AssistantSmartRules {
     )
     private val cityWideHcmc = Regex("""\b(?:o |tai )?(?:tp ?hcm|thanh pho ho chi minh|sai gon|ho chi minh)\b""")
     private val standaloneSuperlative = Regex(
-        """^(?:(?:toi|minh|tui) )?(?:muon )?(?:(?:tim|kiem|goi y|de xuat|cho (?:toi|minh) xem) )?san(?: cau long)? nao """ +
-            """(?:danh gia (?:cao|tot) nhat|re nhat|gia re nhat|tot nhat|nhieu sao nhat)(?: o tp ?hcm| o sai gon| o ho chi minh)?$"""
+        """^(?:(?:toi|minh|tui) )?(?:muon )?(?:(?:tim|kiem|goi y|de xuat|cho (?:toi|minh) xem) )?(?:san(?: cau long)?(?: nao)? """ +
+            """(?:danh gia (?:cao|tot) nhat|re nhat|gia re nhat|tot nhat|nhieu sao nhat)|top(?: [1-3])? san)(?: o tp ?hcm| o sai gon| o ho chi minh)?$"""
     )
 
     private val freshStandaloneSearch = Regex(
@@ -271,28 +271,30 @@ object AssistantSmartRules {
         val aspect: VenueInfoAspect get() = aspects.first()
     }
 
-    private val distanceIntent = Regex("""\bcach (?:cho )?(?:toi|minh|day|tui) bao (?:nhieu|xa)\b|\bbao (?:nhieu km|xa)\b|\bkhoang cach\b|\bdi (?:toi|den) .+ bao lau\b""")
+    private val distanceIntent = Regex("""\bcach (?:cho )?(?:toi|minh|day|tui) bao (?:nhieu|xa)\b|\bbao (?:nhieu km|xa)\b|\bcach (?:may km|bao xa)\b|\bkhoang cach\b|\bdi (?:toi|den) .+ bao lau\b""")
     private val ratingIntent = Regex(
-        """\bco tot khong\b|\bmay sao\b|\bbao nhieu sao\b|""" +
+        """\bco tot (?:khong|ko)\b|\bmay sao\b|\bbao nhieu sao\b|""" +
             """\bdanh gia\b.*\b(?:ra sao|the nao|nhu nao|tot khong|may sao|nhieu khong|chua)\b|""" +
-            """\b(?:co ai|da co) danh gia\b|\bdanh gia cua\b|\bnhan xet\b|\breview\b|\bkhen che\b|""" +
+            """^danh gia\b|\b(?:co ai|da co) danh gia\b|\bdanh gia cua\b|\bnhan xet\b|\breview\b|\bkhen che\b|""" +
             """\bnguoi (?:ta|dung) (?:khen|che|noi|danh gia)\b|\b(?:tieu cuc|tich cuc)\b|""" +
-            """\b(?:co ai |bi )?che(?: gi)?\b|\bkhen gi\b|\bdiem (?:tru|cong|manh|yeu)\b|""" +
+            """\b(?:co ai |bi )?che(?: gi| ko| khong)?\b|\bkhen gi\b|\bdiem (?:tru|cong|manh|yeu)\b|""" +
             """\b(?:uu|nhuoc) diem\b|\bphan hoi\b|\bbinh luan\b|\bcomment\b|\bfeedback\b|""" +
             """\bduoi [1-4] sao\b|\b5 sao nhieu khong\b"""
     )
     private val negativeSentimentCue = Regex("""\b(?:tieu cuc|che|diem tru|nhuoc diem|diem yeu|duoi [1-4] sao|khong hai long|phan nan)\b""")
     private val positiveSentimentCue = Regex("""\b(?:tich cuc|khen|diem cong|uu diem|diem manh|5 sao|tot nhat|hai long)\b""")
     private val amenityIntent = Regex("""\btien ich\b|\bco (?:cho |bai )?(?:gui xe|giu xe|dau xe|may lanh|dieu hoa|ban cau|thue vot|nuoc uong|can tin|phong tam|wifi|nha ve sinh)\b""")
-    private val courtsIntent = Regex("""\b(?:co )?(?:may|bao nhieu) san(?: con)?\b|\bquy mo\b""")
+    private val courtsIntent = Regex("""\b(?:co )?(?:may|bao nhieu) san(?: con)?\b|\bso san\b|\bquy mo\b""")
     private val priceAspectIntent = Regex("""(?<!danh )\bgia bao nhieu\b|\bbang gia\b|\bbao nhieu tien\b|(?<!danh )\bgia (?:the nao|sao|ra sao)\b""")
-    private val hoursAspectIntent = Regex("""\bmay gio (?:mo|dong) cua\b|\bgio (?:mo|dong) cua\b|\bmo cua (?:tu|den|luc) may gio\b""")
+    private val hoursAspectIntent = Regex("""\bmay gio (?:mo|dong) cua\b|\bgio (?:mo|dong) cua\b|\bmo cua (?:tu|den|luc) may gio\b|\bdong cua (?:luc )?may gio\b""")
     private val addressIntent = Regex("""\bdia chi\b|\bnam o dau\b|\bo dau\b|\bo quan nao\b|\bo khu vuc nao\b|\bduong nao\b|\bchi duong\b""")
     private val venueInfoExcluded = Regex(
         """\b(?:cach|lam sao|huong dan) (?:dat|huy|xem|danh gia|nhan tin|lien he|nhap|tham gia|dang ky)\b|""" +
             """\b(?:tai sao|vi sao) (?:minh |toi )?khong danh gia\b|""" +
+            """\bdanh gia (?:cao|tot|thap)\b|\b(?:tong so|so luong) san\b|""" +
             """\b(?:ma qr|check in|voucher|ma giam gia|san yeu thich|thong bao|nhom cong dong|vang lai)\b|""" +
-            """^(?:co )?san(?: cau long)? nao (?:co |tren |tu |dat |bi |danh gia |duoc |it sao|thap nhat|mo cua)"""
+            """^(?:co )?san(?: cau long)? nao (?:co |tren |tu |dat |bi |danh gia |duoc |it sao|thap nhat|mo cua)|""" +
+            """^(?:co bao nhieu|tong cong co may|co may|may|bao nhieu) san\b(?! con)"""
     )
     private val venueInfoFiller = Regex(
         """\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|dia chi|vi tri|cua|san|co so|cau long|clb|nam o dau|o dau|o quan nao|o khu vuc nao|duong nao|chi duong|""" +
@@ -345,10 +347,13 @@ object AssistantSmartRules {
         return name
     }
 
-    /** So sánh 2 cơ sở: "So sánh sân PAM và sân Trường Chinh 909". */
-    private val comparePattern = Regex("""^(?:(?:hay|giup minh|giup toi) )?so sanh (?:giua )?(?:san |co so |clb )?(.+?) (?:va|voi) (?:san |co so |clb )?(.+)$""")
+    /** So sánh 2 cơ sở: "So sánh sân PAM và sân Trường Chinh 909", "PAM vs Trường Chinh 909". */
+    private val comparePattern = Regex(
+        """^(?:(?:hay|giup minh|giup toi) )?(?:so sanh (?:giua )?)?(?:san |co so |clb )?(.+?) (?:va|voi|vs) (?:san |co so |clb )?(.+)$"""
+    )
     fun compareVenuesQuery(text: String): Pair<String, String>? {
         val n = AssistantSearchHints.normalize(text)
+        if (!n.startsWith("so sanh ") && !Regex("""\bvs\b""").containsMatchIn(n)) return null
         val m = comparePattern.matchEntire(n) ?: return null
         val a = m.groupValues[1].trim()
         val b = m.groupValues[2].trim()
@@ -368,16 +373,32 @@ object AssistantSmartRules {
         "thue vot", "ban cau", "nuoc uong", "can tin", "canteen", "phong tam", "nha ve sinh", "wifi", "tham",
     )
     private val multiVenueAmenityCue = Regex("""\bsan(?: cau long)? nao\b|\btim san\b|\bco san nao\b|\bgoi y san\b""")
+    private val terseAmenityStart = Regex("""^(?:tim |co )?san(?: cau long)?\b""")
+    private val terseAmenityFiller = Regex("""\b(?:tim|co|san|cau long|nao|o|tai|quan|q\s*\d+|huyen|duoi|toi da|tren|tu|\d+\s*(?:k|d|dong|nghin|ngan)|(?:moi|mot|1)\s*gio|gio|khong|ko)\b""")
     fun amenitySearchQuery(text: String): AmenitySearchQuery? {
         val sanitized = AssistantLocalSearch.normalizeThousandSeparators(text)
         val n = AssistantLocalSearch.normalizeBudget(sanitized)
-        if (!multiVenueAmenityCue.containsMatchIn(n)) return null
         val found = amenityCatalogKeywords.filter { kw -> Regex("""\b$kw\b""").containsMatchIn(n) }
             // Bỏ từ ngắn trùng với cụm dài hơn đã khớp (vd "gui xe" khi đã có "bai gui xe")
             .let { raw -> raw.filter { kw -> raw.none { other -> other != kw && other.contains(kw) } } }
         if (found.isEmpty()) return null
+        val isMulti = multiVenueAmenityCue.containsMatchIn(n)
+        if (!isMulti) {
+            if (!terseAmenityStart.containsMatchIn(n)) return null
+            var rest = n
+            for (kw in found) rest = rest.replace(Regex("""\b$kw\b"""), " ")
+            val distNumCheck = numberedDistrict.find(rest)
+            if (distNumCheck != null) rest = rest.removeRange(distNumCheck.range)
+            // Nếu còn tên cơ sở cụ thể (vd "san pam co gui xe"), để venueInfoQuery xử lý
+            val leftover = terseAmenityFiller.replace(rest, " ").trim()
+            if (leftover.isNotEmpty() && !Regex("""^(?:tan phu|tan binh|binh thanh|phu nhuan|go vap|thu duc|binh tan|cu chi|hoc mon|binh chanh|nha be|can gio)$""").matches(leftover)) {
+                return null
+            }
+        }
         val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
-        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1)
+            ?: Regex("""\b(tan phu|tan binh|binh thanh|phu nhuan|go vap|thu duc|binh tan)\b""").find(n)?.groupValues?.get(1)
+        else null
         val priceMatch = budgetClause.find(n)
         val parsedPrice = priceMatch?.let { AssistantLocalSearch.parse(it.value) }
         val unit = when {
@@ -396,11 +417,12 @@ object AssistantSmartRules {
         val districtNumber: String?,
         val districtName: String?,
     )
-    private val closeLateRegex = Regex("""\bmo(?: cua)? (?:toi|den) (\d{1,2})(?:h|:| ?gio)(00|30)?\b""")
-    private val openEarlyRegex = Regex("""\bmo(?: cua)? tu (\d{1,2})(?:h|:| ?gio)(00|30)?(?: sang)?\b""")
+    private val closeLateRegex = Regex("""\b(?:mo|dong)(?: cua)? (?:toi|den|luc)? ?(\d{1,2})(?:h|:| ?gio)(00|30)?\b""")
+    private val openEarlyRegex = Regex("""\bmo(?: cua)? (?:tu |som )?(\d{1,2})(?:h|:| ?gio)(00|30)?(?: sang)?\b""")
     fun openingHoursQuery(text: String): OpeningHoursQuery? {
         val n = AssistantSearchHints.normalize(text.lowercase(Locale.ROOT).replace(":", "h"))
-        if (!Regex("""\bsan\b|\bco so\b""").containsMatchIn(n)) return null
+        // Không nuốt câu hỏi giờ mở cửa của 1 sân cụ thể ("Sân PAM mấy giờ đóng cửa")
+        if (Regex("""\bmay gio\b|\bluc nao\b|\bkhi nao\b""").containsMatchIn(n)) return null
         val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
         val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
         closeLateRegex.find(n)?.let { m ->
@@ -409,19 +431,26 @@ object AssistantSmartRules {
             return OpeningHoursQuery(minCloseMinutes = h * 60 + mi, maxOpenMinutes = null, distNum, distName)
         }
         openEarlyRegex.find(n)?.let { m ->
-            val h = m.groupValues[1].toIntOrNull()?.takeIf { it in 0..10 } ?: return@let
+            val h = m.groupValues[1].toIntOrNull() ?: return@let
             val mi = m.groupValues[2].toIntOrNull() ?: 0
-            return OpeningHoursQuery(minCloseMinutes = null, maxOpenMinutes = h * 60 + mi, distNum, distName)
+            return when {
+                h in 0..10 -> OpeningHoursQuery(minCloseMinutes = null, maxOpenMinutes = h * 60 + mi, distNum, distName)
+                h in 20..24 -> OpeningHoursQuery(minCloseMinutes = h * 60 + mi, maxOpenMinutes = null, distNum, distName)
+                else -> null
+            }
         }
         if (Regex("""\bmo(?: cua)? khuya\b|\bdanh khuya\b|\bdem khuya\b""").containsMatchIn(n)) {
             return OpeningHoursQuery(minCloseMinutes = 22 * 60, maxOpenMinutes = null, distNum, distName)
         }
+        if (Regex("""\bmo(?: cua)? som\b""").containsMatchIn(n)) {
+            return OpeningHoursQuery(minCloseMinutes = null, maxOpenMinutes = 6 * 60, distNum, distName)
+        }
         return null
     }
 
-    /** Hỏi tổng số lượng cơ sở đang hoạt động ("Có bao nhiêu sân ở TP HCM vậy"). */
+    /** Hỏi tổng số lượng cơ sở đang hoạt động ("Có bao nhiêu sân ở TP HCM vậy", "tổng số sân", "số lượng sân q12"). */
     data class CountVenuesQuery(val districtNumber: String?, val districtName: String?)
-    private val countVenuesRegex = Regex("""\b(?:co bao nhieu|tong cong co may|co may|tat ca co bao nhieu) (?:san|co so)(?: cau long)?\b""")
+    private val countVenuesRegex = Regex("""\b(?:co bao nhieu|tong cong co may|tong so|so luong|co may|tat ca co bao nhieu) (?:san|co so)(?: cau long)?\b|^(?:may|bao nhieu) (?:san|co so)(?: cau long)?\b""")
     fun countVenuesQuery(text: String): CountVenuesQuery? {
         val n = AssistantSearchHints.normalize(text)
         if (!countVenuesRegex.containsMatchIn(n)) return null
@@ -435,7 +464,7 @@ object AssistantSmartRules {
 
     /** Hỏi sân đánh giá thấp nhất / bị chê nhiều nhất. */
     data class LowestRatedQuery(val districtNumber: String?, val districtName: String?)
-    private val lowestRatedRegex = Regex("""\bsan(?: cau long)? nao (?:danh gia thap nhat|bi che nhieu nhat|it sao nhat|diem thap nhat|te nhat)\b""")
+    private val lowestRatedRegex = Regex("""^(?:san(?: cau long)? )?(?:nao )?(?:danh gia thap nhat|thap sao nhat|bi che(?: nhieu nhat)?|it sao nhat|diem thap nhat|te nhat)\b|\bsan(?: cau long)? nao (?:danh gia thap nhat|thap sao nhat|bi che nhieu nhat|it sao nhat|diem thap nhat|te nhat)\b""")
     fun lowestRatedQuery(text: String): LowestRatedQuery? {
         val n = AssistantSearchHints.normalize(text)
         if (!lowestRatedRegex.containsMatchIn(n)) return null
@@ -444,13 +473,13 @@ object AssistantSmartRules {
         return LowestRatedQuery(distNum, distName)
     }
 
-    /** Người dùng xin >= 4 sân (vd "Tìm 4 sân thử", "Tìm 5 sân ở Quận 12"): trả 3 sân + giải thích rõ trần hiển thị. */
+    /** Người dùng xin >= 4 sân (vd "Tìm 4 sân thử", "5 san q12", "4 san"): trả 3 sân + giải thích rõ trần hiển thị. */
     data class OverLimitSearchQuery(val requestedCount: Int, val districtNumber: String?, val districtName: String?)
-    private val overLimitRegex = Regex("""\b(?:tim|kiem|goi y|de xuat|xem|cho (?:toi|minh)) ([4-9]|1[0-9]|20) (?:san|co so)\b""")
+    private val overLimitRegex = Regex("""\b(?:tim|kiem|goi y|de xuat|xem|cho (?:toi|minh)) ([4-9]|1[0-9]|20) (?:san|co so)\b|^([4-9]|1[0-9]|20) (?:san|co so)\b""")
     fun overLimitSearchQuery(text: String): OverLimitSearchQuery? {
         val n = AssistantSearchHints.normalize(text)
         val m = overLimitRegex.find(n) ?: return null
-        val count = m.groupValues[1].toIntOrNull() ?: return null
+        val count = (m.groupValues[1].ifEmpty { m.groupValues[2] }).toIntOrNull() ?: return null
         val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
         val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
         return OverLimitSearchQuery(count, distNum, distName)

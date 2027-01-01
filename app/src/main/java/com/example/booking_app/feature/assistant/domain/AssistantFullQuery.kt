@@ -130,12 +130,19 @@ object AssistantFullQuery {
 /** "Giá sân PAM bao nhiêu một giờ": trả bảng giá của cơ sở, không bắt nhập ngày giờ. */
 object AssistantPriceQuestion {
     private val asks = Regex("""\bbang gia\b|\bgia\b.*\b(?:bao nhieu|the nao|sao|nhieu)\b|\bbao nhieu (?:tien )?(?:mot |1 |moi )?(?:gio|tieng)\b|\bmo cua\b.*\b(?:may gio|luc nao|khi nao)\b|\bmấy giờ (?:mở|đóng) cửa\b|\bmay gio (?:mo|dong) cua\b""")
+    private val tersePrice = Regex("""^(?:bang )?gia (?:san |co so |clb )?([a-z0-9 ]+)$""")
+    private val terseExcluded = Regex("""\b(?:duoi|toi da|tren|tu|re|mem|thap|cao|tot|tiet kiem|nao|san nao|co dinh|huy|hoan|coc)\b""")
     private val scoped = Regex("""\b\d+ ?(?:k|h)\b|\b(?:hom nay|ngay mai|mai|toi nay|duoi|toi da|tren)\b|\d{1,2}h.*(?:den|-).*\d{1,2}h|\b(?:huy|hoan|coc)\b""")
     private val filler = Regex("""\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|bang gia|gia(?: thue| san| ca)?|bao nhieu|nhieu|the nao|tien|mot gio|1 gio|moi gio|mot tieng|1 tieng|moi tieng|tieng|gio|san|co so|cau long|o|tai|cua|la|thi|sao|vay|mo cua|may gio|tu may gio|luc nao|khi nao|dong cua|va|den|thue|nay|do|xem|cuoi tuan|ngay thuong|trong tuan|chu nhat|cn|thu (?:hai|ba|tu|nam|sau|bay|[2-7])|t[2-7]|sang|trua|chieu|toi)\b""")
 
     fun matches(text: String): Boolean {
         val n = AssistantSearchHints.normalize(text)
-        return asks.containsMatchIn(n) && !scoped.containsMatchIn(n.replace(Regex("""\b1 (?:gio|tieng)\b"""), "moi gio"))
+        val clean = n.replace(Regex("""\b1 (?:gio|tieng)\b"""), "moi gio")
+        if (scoped.containsMatchIn(clean)) return false
+        if (asks.containsMatchIn(n)) return true
+        val m = tersePrice.matchEntire(n) ?: return false
+        val tail = m.groupValues[1].trim()
+        return tail.length >= 2 && !terseExcluded.containsMatchIn(tail) && venueName(text).length >= 2
     }
 
     fun dayFilter(text: String): String? {
