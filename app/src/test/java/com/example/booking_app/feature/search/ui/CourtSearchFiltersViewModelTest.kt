@@ -12,7 +12,6 @@ import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.CourtSearchPage
 import com.example.booking_app.feature.search.domain.CourtSearchRepository
 import com.example.booking_app.feature.search.domain.CourtSearchSort
-import com.example.booking_app.feature.search.domain.MemoryAiQueryHistory
 import com.google.firebase.firestore.GeoPoint
 import io.mockk.coEvery
 import io.mockk.every
@@ -59,7 +58,7 @@ class CourtSearchFiltersViewModelTest {
         return CourtSearchViewModel(SavedStateHandle(), repo, mockk<CourtAiApi>(), catalog, location,
             FakeSessionManager(SessionState.SignedOut(null)),
             FakeClock { Instant.parse("2026-11-18T03:00:00Z").toEpochMilli() },
-            MemoryAiQueryHistory(), FakeSearchHistory(), FakeVoiceInput())
+            FakeSearchHistory(), FakeVoiceInput())
     }
 
     @Test fun pagesWaitForScrollOrMap() = runTest {

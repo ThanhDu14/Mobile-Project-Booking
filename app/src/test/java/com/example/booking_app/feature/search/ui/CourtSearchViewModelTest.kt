@@ -51,7 +51,7 @@ class CourtSearchViewModelTest {
         }
         val vm = CourtSearchViewModel(SavedStateHandle(), repo, mockk<CourtAiApi>(), catalog,
             mockk<LocationProvider>(), FakeSessionManager(SessionState.SignedOut(null)),
-            FakeClock { Instant.parse("2026-11-12T03:00:00Z").toEpochMilli() }, MemoryAiQueryHistory(), FakeSearchHistory(), FakeVoiceInput())
+            FakeClock { Instant.parse("2026-11-12T03:00:00Z").toEpochMilli() }, FakeSearchHistory(), FakeVoiceInput())
         runCurrent()
         assertEquals(listOf("a"), vm.state.value.venues.map { it.id })
         assertTrue(!seen.last().hasFilters())
@@ -86,14 +86,12 @@ class CourtSearchViewModelTest {
                 complete = true, capped = false,
             ))
         }
-        val history = MemoryAiQueryHistory()
         val vm = CourtSearchViewModel(SavedStateHandle(), repo, api, catalog, mockk<LocationProvider>(), session,
-            FakeClock { Instant.parse("2026-11-12T03:00:00Z").toEpochMilli() }, history, FakeSearchHistory(), FakeVoiceInput())
+            FakeClock { Instant.parse("2026-11-12T03:00:00Z").toEpochMilli() }, FakeSearchHistory(), FakeVoiceInput())
         runCurrent()
         vm.input("Quận 10, sàn ít trơn")
         vm.submitAi()
         runCurrent()
-        assertEquals(listOf("Quận 10, sàn ít trơn"), vm.state.value.aiHistory)
         assertEquals(listOf("a"), vm.state.value.venues.map { it.id })
         assertTrue(vm.state.value.recommendations.isEmpty())
         vm.price(null, 50_000)
@@ -124,7 +122,7 @@ class CourtSearchViewModelTest {
         }
         val session = FakeSessionManager(SessionState.SignedIn("player", AppRole.PLAYER, true))
         val vm = CourtSearchViewModel(SavedStateHandle(), repo, api, catalog, mockk<LocationProvider>(), session,
-            FakeClock { Instant.parse("2026-11-15T03:00:00Z").toEpochMilli() }, MemoryAiQueryHistory(), FakeSearchHistory(), FakeVoiceInput())
+            FakeClock { Instant.parse("2026-11-15T03:00:00Z").toEpochMilli() }, FakeSearchHistory(), FakeVoiceInput())
         runCurrent()
         vm.input("Hôm qua 7h tối Quận 10")
         vm.submitAi()
@@ -147,18 +145,15 @@ class CourtSearchViewModelTest {
         }
         val session = FakeSessionManager(SessionState.SignedIn("player", AppRole.PLAYER, true))
         val vm = CourtSearchViewModel(SavedStateHandle(), repo, api, catalog, mockk<LocationProvider>(), session,
-            FakeClock { Instant.parse("2026-11-15T03:00:00Z").toEpochMilli() }, MemoryAiQueryHistory(), FakeSearchHistory(), FakeVoiceInput())
+            FakeClock { Instant.parse("2026-11-15T03:00:00Z").toEpochMilli() }, FakeSearchHistory(), FakeVoiceInput())
         runCurrent()
         vm.district("q10")
         runCurrent()
         vm.input("abc")
-        assertEquals(false, vm.state.value.filtersKept)
         vm.input("")
-        assertEquals(true, vm.state.value.filtersKept)
         assertEquals("q10", vm.state.value.criteria.districtId)
-        // "Xóa bộ lọc" có sẵn giữ lại quận và từ khóa; gợi ý chỉ được tắt.
+        // "Xóa bộ lọc" giữ lại quận và từ khóa.
         vm.clearFilters()
-        assertEquals(false, vm.state.value.filtersKept)
         assertEquals("q10", vm.state.value.criteria.districtId)
     }
 

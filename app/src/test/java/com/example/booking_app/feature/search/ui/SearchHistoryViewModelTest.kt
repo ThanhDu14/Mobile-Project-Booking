@@ -20,7 +20,7 @@ import com.example.booking_app.feature.search.domain.CourtSearchCriteria
 import com.example.booking_app.feature.search.domain.CourtSearchPage
 import com.example.booking_app.feature.search.domain.CourtSearchRepository
 import com.example.booking_app.feature.search.domain.CourtSearchSort
-import com.example.booking_app.feature.search.domain.MemoryAiQueryHistory
+import com.example.booking_app.feature.search.domain.model.HomeVenue
 import com.example.booking_app.feature.search.domain.SearchHistory
 import com.example.booking_app.feature.search.domain.SearchHistoryEntry
 import com.example.booking_app.feature.search.domain.SearchHistoryRepository
@@ -80,13 +80,13 @@ class SearchHistoryViewModelTest {
         coEvery { catalog.amenities() } returns emptyList()
         val repo = object : CourtSearchRepository {
             override fun search(criteria: CourtSearchCriteria, origin: GeoPoint?) =
-                flowOf(CourtSearchPage(emptyList(), complete = true, capped = false))
+                flowOf(CourtSearchPage(listOf(HomeVenue("a", "Trường Chinh", null, null, 100_000, 0.0, 0)), complete = true, capped = false))
         }
         val session = FakeSessionManager(
             if (signedIn) SessionState.SignedIn("player", AppRole.PLAYER, true) else SessionState.SignedOut(null),
         )
         return CourtSearchViewModel(SavedStateHandle(), repo, mockk<CourtAiApi>(), catalog,
-            mockk<LocationProvider>(), session, clock, MemoryAiQueryHistory(), history, voice)
+            mockk<LocationProvider>(), session, clock, history, voice)
     }
 
     @Test
@@ -101,6 +101,7 @@ class SearchHistoryViewModelTest {
         assertTrue(history.recorded.isEmpty())
 
         vm.submitKeyword()                 // bấm tìm trên bàn phím
+        runCurrent()
         vm.district("q10")                 // chọn quận
         runCurrent()
         assertEquals(
@@ -214,7 +215,7 @@ class SearchHistoryViewModelTest {
         )
         return CourtSearchViewModel(SavedStateHandle(), repo, ai, catalog, location,
             FakeSessionManager(SessionState.SignedIn("player", AppRole.PLAYER, true)), clock,
-            MemoryAiQueryHistory(), history, FakeVoiceInput())
+            history, FakeVoiceInput())
     }
 
     @Test

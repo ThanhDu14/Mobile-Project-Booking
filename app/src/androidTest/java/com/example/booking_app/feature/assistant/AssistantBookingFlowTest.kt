@@ -75,7 +75,6 @@ class AssistantBookingFlowTest {
     @Inject lateinit var recurring: RecurringBookingRepository
     @Inject lateinit var districts: DistrictRepository
     @Inject lateinit var ai: CourtAiApi
-    @Inject lateinit var history: AiQueryHistory
     @Inject lateinit var recent: SearchHistoryRepository
     @Inject lateinit var location: LocationProvider
     @Inject lateinit var voice: VoiceInput
@@ -155,7 +154,7 @@ class AssistantBookingFlowTest {
                                 // Browse 020 as guest so no remote history or AI usage is requested.
                                 ViewModelProvider(f, viewModelFactory {
                                     initializer { CourtSearchViewModel(SavedStateHandle(), searches, ai, catalog, location,
-                                        Player(true), SystemAppClock(), history, recent, voice) }
+                                        Player(true), SystemAppClock(), recent, voice) }
                                 })[CourtSearchViewModel::class.java]
                             }
                             if (f is BookingSlotGridFragment) {

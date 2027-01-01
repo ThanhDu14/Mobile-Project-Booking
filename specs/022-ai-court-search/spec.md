@@ -35,7 +35,7 @@
 ### Session 2026-11-15 (sau kiểm thử trên thiết bị)
 
 - Q: Người dùng ghi ngày đã qua ("hôm qua") thì sao? → A: Server luôn bỏ ngày (`INVALID_DATE`) khi câu có "hôm qua", "hôm kia", "tuần trước", "tháng trước" (có hoặc không dấu), không phụ thuộc model. App báo "Ngày đã qua hoặc không hợp lệ, vui lòng chọn lại." và hỏi lại ngày. Lượt vẫn bị trừ vì câu đã được phân tích.
-- Q: Có lưu lịch sử câu hỏi AI không? → A: Có, chỉ trên máy, theo FR-031.
+- Q: Có lưu lịch sử câu hỏi AI không? → A: ~~Có, chỉ trên máy.~~ Không lưu nữa, thay bằng FR-031 (2026-12-30).
 
 ### Session 2026-11-18 (gợi ý nới điều kiện, US6)
 
@@ -43,6 +43,12 @@
 - Q: Nới giá thế nào? → A: Tới mức giá gần nhất có sân (giá thấp nhất trong các sân phù hợp khi bỏ trần, làm tròn lên nghìn đồng), thay cho bước cố định +20.000 đ.
 - Q: Có thêm cách nới nào ngoài spec? → A: Thêm "Mọi quận" (bỏ giới hạn quận) và "Cùng giờ ngày mai". Tối đa vẫn 3 gợi ý, ưu tiên mỗi nhóm một gợi ý (giá, giờ, tiện ích, ngày, khu vực).
 - Q: Hiển thị ra sao? → A: Dòng "Thử nới điều kiện:" và tối đa 3 chip dưới thông báo rỗng; bấm chip là áp dụng ngay, chip bộ lọc đổi theo.
+
+### Session 2026-12-30 (gộp một ô tìm sân)
+
+- Q: Có tách ô "Tìm bằng AI" khỏi ô tìm theo tên không? → A: Không. Tab Tìm kiếm chỉ có một ô "Tìm sân". Giao diện không giới thiệu AI, không hiện câu ví dụ, bộ đếm ký tự, số lượt hay lịch sử câu hỏi; người chơi chỉ thấy kết quả. Chỗ nào trong spec này còn nhắc "ô AI" thì hiểu là ô "Tìm sân".
+- Q: Khi nào gọi AI? → A: Khi người chơi bấm Tìm trên bàn phím và không có sân nào khớp tên. Có sân khớp tên thì hiện luôn, không gọi AI, không tốn lượt.
+- Q: Khi hết lượt, bị tạm khóa, lạc đề hoặc lỗi dịch vụ thì hiện gì? → A: "Không tìm thấy sân phù hợp" kèm nút "Dùng bộ lọc". Hạn mức và khóa tạm vẫn kiểm tra ở máy chủ như cũ.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -140,7 +146,7 @@ Mỗi người có một số lượt dùng AI mỗi ngày; app hiện số lư�
 5. **Given** mất mạng hoặc AI không phản hồi trong 10 giây, **When** người chơi gửi, **Then** app báo "Trợ lý đang bận, bạn dùng bộ lọc nhé", mở bộ lọc thủ công, giữ nguyên câu trong ô; lượt không bị trừ nếu không có kết quả. Trường hợp hiếm app đã hết 10 giây nhưng hệ thống vẫn phân tích xong, lượt có thể đã bị trừ; gửi lại đúng câu đó trong ngày thì dùng lại kết quả đã lưu và không trừ thêm.
 6. **Given** câu rỗng, chỉ có khoảng trắng hoặc dài hơn 200 ký tự, **When** người chơi bấm gửi, **Then** app báo ngay (nút gửi bị khóa với câu rỗng, bộ đếm ký tự đổi màu khi quá dài) và không gửi đi.
 7. **Given** người chơi bấm gửi nhiều lần liên tiếp, **When** yêu cầu đầu tiên đang xử lý, **Then** chỉ một yêu cầu được gửi và chỉ một lượt bị trừ.
-8. **Given** khách chưa đăng nhập, **When** mở màn hình tìm kiếm, **Then** ô AI hiện ở trạng thái khóa kèm lời mời "Đăng nhập để dùng trợ lý AI"; bấm vào thì mở màn hình đăng nhập (spec 010) và sau khi đăng nhập quay lại đúng màn hình tìm kiếm với từ khóa, bộ lọc giữ nguyên; bộ lọc thủ công vẫn dùng được khi chưa đăng nhập.
+8. **Given** khách chưa đăng nhập, **When** bấm Tìm mà không có sân nào khớp tên, **Then** app hiện nút "Đăng nhập để tìm tiếp"; bấm vào thì mở màn hình đăng nhập (spec 010) và sau khi đăng nhập quay lại đúng màn hình tìm kiếm với từ khóa, bộ lọc giữ nguyên; tìm theo tên và bộ lọc thủ công vẫn dùng được khi chưa đăng nhập.
 9. **Given** khách cố gửi câu tới AI mà không qua app, **When** yêu cầu tới hệ thống, **Then** hệ thống từ chối.
 
 ---
@@ -207,7 +213,7 @@ Người chơi đã đăng nhập nhập “Tối mai 7–9h ở Quận 10, dư�
 
 **Nhập câu**
 
-- **FR-001**: Màn hình tìm kiếm của spec 020 PHẢI có ô "Tìm bằng AI" nhận một câu tiếng Việt tự do (có dấu hoặc không dấu, viết tắt), tối đa 200 ký tự, kèm bộ đếm ký tự và câu ví dụ gợi ý (placeholder và 2–3 chip ví dụ bấm được).
+- **FR-001** *(sửa 2026-12-30)*: Ô "Tìm sân" của spec 020 PHẢI nhận cả tên sân lẫn một câu tiếng Việt tự do (có dấu hoặc không dấu, viết tắt), tối đa 200 ký tự cho phần đọc câu. Khi bấm Tìm, app tìm theo tên trước; chỉ khi không có sân khớp tên mới đọc câu thành bộ lọc. Giao diện không có ô, nhãn hay câu ví dụ riêng cho AI.
 - **FR-002**: App PHẢI chặn ngay trên thiết bị, không gửi đi và không trừ lượt: câu rỗng, chỉ có khoảng trắng, dài hơn 200 ký tự, hoặc gửi khi đang có một yêu cầu chưa xong.
 - **FR-003**: Người chơi PHẢI nhập được bằng giọng nói tiếng Việt; câu nhận dạng hiện vào ô nhập để xem và sửa trước khi gửi. Quyền micro chỉ được xin khi bấm biểu tượng micro, kèm giải thích; từ chối hoặc thiết bị không hỗ trợ thì vẫn gõ được.
 - **FR-004**: Trước khi gửi, số điện thoại và địa chỉ email trong câu PHẢI được che. Hệ thống KHÔNG ĐƯỢC gửi kèm tên, email, số điện thoại hay mã tài khoản của người dùng tới dịch vụ AI. Lời gọi phân tích dùng câu đã che, ngày giờ hiện tại và danh mục cần để kiểm tra bộ lọc. Lời gọi giải thích chịu thêm giới hạn dữ liệu của FR-027.
@@ -227,14 +233,14 @@ Người chơi đã đăng nhập nhập “Tối mai 7–9h ở Quận 10, dư�
 - **FR-012** (tìm buổi vãng lai): App PHẢI chuyển sang danh sách buổi vãng lai của spec 080 với các điều kiện tương ứng (khu vực, ngày, giờ, giá) đã điền sẵn; "sáng/trưa/chiều/tối" được điền thành bộ lọc khung giờ cùng tên của spec 080 (cùng mốc giờ với FR-007), giờ cụ thể được điền thành khung giờ chứa giờ bắt đầu đó; giá được hiểu là giá **mỗi lượt** của buổi vãng lai (không phải giá mỗi giờ); điều kiện spec 080 không hỗ trợ bị bỏ kèm thông báo.
 - **FR-013** (thiếu thông tin): App PHẢI hỏi lại **tối đa một lần** bằng một câu cố định kèm chip chọn nhanh cho thông tin còn thiếu, giữ các điều kiện đã hiểu. Bấm chip thì app tự điền, KHÔNG gọi AI và KHÔNG trừ lượt. Sau lần hỏi lại (hoặc khi người chơi chọn "Tự chọn"), app PHẢI mở bộ lọc thủ công với các giá trị đã hiểu được điền sẵn.
 - **FR-014** (hỏi chính sách): App PHẢI hiển thị nội dung chính sách có sẵn theo chủ đề (hủy sân, đặt cọc, voucher, thanh toán), không gọi AI thêm; chủ đề không xác định thì hiện danh sách chủ đề để chọn.
-- **FR-015** (lạc đề): App PHẢI hiện thông báo cố định kèm câu ví dụ. Câu có cả phần tìm sân và phần lạc đề PHẢI được xử lý như câu tìm sân với phần tìm sân.
+- **FR-015** (lạc đề, *sửa 2026-12-30*): App PHẢI hiện "Không tìm thấy sân phù hợp" kèm lối vào bộ lọc thủ công. Câu có cả phần tìm sân và phần lạc đề PHẢI được xử lý như câu tìm sân với phần tìm sân.
 
 **Giới hạn và bảo vệ**
 
 - **FR-016**: Mỗi người dùng có tối đa **10 lượt AI có kết quả** mỗi ngày, làm mới lúc 00:00 giờ Việt Nam. Phân tích câu (kể cả lạc đề và hỏi chính sách) mỗi lần tính một lượt. Lời giải thích theo FR-029 không gọi LLM nên không tính lượt. Câu bị chặn ở FR-002, kết quả phân tích dùng lại (FR-018), lần gọi lỗi hoặc quá giờ phía máy chủ không tính lượt có kết quả. Nếu app hết thời gian chờ nhưng máy chủ phân tích xong, lượt phân tích vẫn có thể bị tính và gửi lại đúng câu đó trong ngày được dùng kết quả đã lưu. Máy chủ còn PHẢI kiểm tra trần riêng **10 lần gọi LLM thực tế mỗi người mỗi ngày**, gồm cả lần gọi dự phòng, lỗi và quá giờ. Khi chạm một trong hai trần, app giải thích ngắn lý do và cho người chơi tiếp tục dùng bộ lọc hoặc xem đánh giá gốc.
-- **FR-017**: App PHẢI hiển thị số lượt còn lại trong ngày, tính theo trần chặt hơn của FR-016 (`10 − max(lượt có kết quả, lần gọi thực tế)`); khi hết lượt, ô AI bị khóa kèm thông báo và lối vào bộ lọc thủ công.
+- **FR-017** *(sửa 2026-12-30)*: App KHÔNG hiển thị số lượt còn lại. Khi hết lượt (theo trần chặt hơn của FR-016), app không gửi câu, hiện "Không tìm thấy sân phù hợp" kèm lối vào bộ lọc thủ công; tìm theo tên không bị ảnh hưởng.
 - **FR-018**: Câu giống hệt một câu đã gửi trong cùng ngày (sau khi chuẩn hóa chữ hoa/thường và khoảng trắng) PHẢI dùng lại kết quả phân tích đã có thay vì gọi AI lại. Kết quả lưu lại không chứa câu gốc hay thông tin người dùng và hết hiệu lực khi hết ngày. Đề xuất và lời giải thích phải dựa trên các đánh giá còn công khai ở lần sử dụng hiện tại, theo FR-027 và FR-029.
-- **FR-019**: Sau 3 câu lạc đề liên tiếp của cùng một người, ô AI PHẢI bị tạm khóa 5 phút (kiểm tra ở máy chủ), hiện thời gian còn lại; một câu tìm sân hợp lệ (còn ít nhất một điều kiện sau khi kiểm tra) đặt lại bộ đếm; câu hỏi chính sách và câu thiếu thông tin không làm thay đổi bộ đếm. Câu dùng lại kết quả đã lưu (FR-018) vẫn được tính vào bộ đếm. Bộ lọc thủ công không bị ảnh hưởng.
+- **FR-019**: Sau 3 câu lạc đề liên tiếp của cùng một người, phần đọc câu PHẢI bị tạm khóa 5 phút (kiểm tra ở máy chủ), app xử lý như khi hết lượt (FR-017); một câu tìm sân hợp lệ (còn ít nhất một điều kiện sau khi kiểm tra) đặt lại bộ đếm; câu hỏi chính sách và câu thiếu thông tin không làm thay đổi bộ đếm. Câu dùng lại kết quả đã lưu (FR-018) vẫn được tính vào bộ đếm. Bộ lọc thủ công không bị ảnh hưởng.
 - **FR-020**: Khi mất mạng, dịch vụ AI lỗi hoặc không phản hồi trong 10 giây, app PHẢI báo ngắn, mở bộ lọc thủ công và giữ nguyên câu trong ô; không crash, không treo.
 - **FR-021**: Câu cố điều khiển AI (yêu cầu bỏ qua hướng dẫn, xem hướng dẫn nội bộ, đóng vai...) PHẢI chỉ dẫn tới một bộ lọc (đã được kiểm tra theo FR-008) hoặc thông báo lạc đề.
 
@@ -258,7 +264,7 @@ Người chơi đã đăng nhập nhập “Tối mai 7–9h ở Quận 10, dư�
 - **FR-028**: 022 PHẢI trả tối đa ba đề xuất, mỗi đề xuất có ít nhất một đánh giá nguồn, để 020 hiển thị theo FR-034 của 020. Sở thích chỉ dùng để xếp hạng đề xuất. Đổi chip điều kiện có thể chạy lại bước truy xuất cho sở thích còn áp dụng mà không gọi lại LLM để phân tích câu. Bỏ chip sở thích hoặc bắt đầu lần tìm mới phải gỡ đề xuất cũ. Bước truy xuất và xếp hạng chạy không cần LLM, không tính lượt AI, nhưng có trần riêng 20 lần mỗi người mỗi ngày; hết trần thì không hiện đề xuất.
 - **FR-029**: Chỉ khi người chơi bấm “Vì sao phù hợp?” mới tạo lời giải thích cho sân đã chọn. Lời giải thích được ghép tất định, không gọi LLM: một nhận định thuận và, nếu các nguồn có nhận xét trái chiều, một nhận định trái chiều. App PHẢI hiển thị tối đa hai nhận định với nhãn "Tổng hợp từ đánh giá", mỗi nhận định có nguồn còn công khai và truy cập được. Nếu nguồn mâu thuẫn, thể hiện đó là các nhận xét khác nhau. Không hiển thị lời giải thích có nhận định ngoài nguồn, dẫn nguồn sai sân hoặc dùng bản đánh giá cũ. Khi thiếu nguồn, lỗi hoặc quá 10 giây, app dùng thông báo cố định và giữ danh sách cùng các đánh giá gốc còn công khai.
 - **FR-030**: Bước tạo lời giải thích PHẢI kiểm tra phiên và trạng thái tài khoản theo FR-025. Vì không gọi LLM, bước này không áp dụng hạn mức FR-016 và khóa tạm FR-019. Câu người dùng và nội dung đánh giá đều là dữ liệu để phân tích. Chỉ dẫn có trong hai nguồn này không được thay đổi phạm vi câu trả lời. Đo lường theo FR-023 phải phân biệt phân tích câu và giải thích, đồng thời loại nội dung đánh giá và thông tin nhận dạng khỏi bản ghi.
-- **FR-031** *(thêm 2026-11-15)*: Ô "Tìm bằng AI" PHẢI có nút xóa toàn bộ câu đang gõ ở mép phải. App PHẢI lưu lịch sử câu hỏi AI **chỉ trên máy**, riêng cho từng tài khoản: tối đa 5 câu mới nhất, bỏ câu trùng, che số điện thoại và email trước khi lưu, không lưu câu bị đánh giá là ngoài phạm vi hoặc lời gọi lỗi. Lịch sử hiện dưới ô AI khi ô đang trống; chạm một câu để điền lại (không tự gửi, không tốn lượt), chạm ✕ để xóa câu đó. Đăng xuất xóa lịch sử của tài khoản. Không gửi lịch sử lên server. Lịch sử này khác lịch sử tìm kiếm của spec 020 (từ khóa và bộ lọc, US4).
+- **FR-031** *(sửa 2026-12-30)*: Ô "Tìm sân" PHẢI có nút xóa toàn bộ câu ở mép phải khi có chữ. App KHÔNG lưu lịch sử câu hỏi AI; lịch sử tìm kiếm của spec 020 chỉ lưu bộ lọc đã hiểu, không lưu nguyên câu. Lịch sử câu hỏi do bản trước để lại trên máy vẫn bị xóa khi đăng xuất.
 
 ### Key Entities *(include if feature involves data)*
 

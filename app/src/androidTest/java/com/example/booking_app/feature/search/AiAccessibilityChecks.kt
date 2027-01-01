@@ -41,15 +41,6 @@ internal class DemoVoiceInput : VoiceInput {
     }
 }
 
-internal fun AiSearchDeviceChecks.exampleTargets() {
-    onView(withId(R.id.clarifyChoices)).check { view, error ->
-        if (error != null) throw error
-        val group = view as ViewGroup
-        assertEquals(2, group.childCount)
-        for (index in 0 until group.childCount) checkTouchTarget(group.getChildAt(index))
-    }
-}
-
 /** No tap, audio capture, transcript logging, or permission changes from instrumentation. */
 internal fun AiSearchDeviceChecks.listenOnPhone() {
     check(!disposable && InstrumentationRegistry.getArguments().getString("manualVoice") == "true")
@@ -58,7 +49,7 @@ internal fun AiSearchDeviceChecks.listenOnPhone() {
     waitForListener("voice")
     scenario.onActivity {
         val state = model(it).state.value
-        check(!state.listening && state.aiInput.isNotBlank())
+        check(!state.listening && state.criteria.keyword.isNotBlank())
     }
     assertEquals(0, calls())
     checkUsage(0)
@@ -72,8 +63,8 @@ internal fun AiSearchDeviceChecks.permission(deny: Boolean) {
     check(disposable)
     checkUsage(0)
     val mic = onView(org.hamcrest.Matchers.allOf(
-        withId(com.google.android.material.R.id.text_input_start_icon),
-        isDescendantOfA(withId(R.id.aiField)),
+        withId(com.google.android.material.R.id.text_input_end_icon),
+        isDescendantOfA(withId(R.id.searchField)),
         isDisplayed(),
     ))
     mic.perform(click())
@@ -84,6 +75,7 @@ internal fun AiSearchDeviceChecks.permission(deny: Boolean) {
         waitFor("denied") { model(it).state.value.voiceDenied }
         mic.check(matches(withContentDescription(R.string.search_voice_denied_cd)))
         type("gõ bằng tay")
+        type("") // ô trống thì micro hiện lại
         mic.perform(click())
         onView(withText(R.string.search_voice_open_settings)).check(matches(isDisplayed()))
         assertEquals(0, calls())
@@ -94,11 +86,11 @@ internal fun AiSearchDeviceChecks.permission(deny: Boolean) {
     onView(withText(R.string.search_voice_no_match)).check(matches(isDisplayed()))
     checkUsage(0)
     mic.perform(click())
-    waitFor("dictated text") { model(it).state.value.aiInput == SPOKEN }
-    onView(withId(R.id.aiInput)).check(matches(withText(SPOKEN)))
+    waitFor("dictated text") { model(it).state.value.criteria.keyword == SPOKEN }
+    onView(withId(R.id.keyword)).check(matches(withText(SPOKEN)))
     assertEquals(0, calls())
     checkUsage(0)
-    onView(withId(R.id.aiSubmit)).perform(click())
+    submit()
     waitFor("spoken criteria") {
         val c = model(it).state.value.criteria
         c.districtId == "q10" && c.priceMax == 100000L &&
@@ -110,7 +102,7 @@ internal fun AiSearchDeviceChecks.permission(deny: Boolean) {
 
 internal fun AiSearchDeviceChecks.dropIn() {
     type("tối thứ 7 có buổi vãng lai nào ở Q3 không")
-    onView(withId(R.id.aiSubmit)).perform(click())
+    submit()
     waitFor("K20 navigation") { nav(it).navController.currentDestination?.id == R.id.dropInListFragment }
     scenario.onActivity {
         val args = requireNotNull(nav(it).navController.currentBackStackEntry?.arguments)
@@ -125,38 +117,18 @@ internal fun AiSearchDeviceChecks.dropIn() {
 
 internal fun AiSearchDeviceChecks.tablet() {
     check(disposable)
-    val toggle = onView(withId(R.id.aiToggle))
-    val close = onView(withId(R.id.aiDialogClose)).inRoot(isDialog())
-    val input = onView(withId(R.id.aiInput)).inRoot(isDialog())
-    val send = onView(withId(R.id.aiSubmit)).inRoot(isDialog())
     waitFor("K30 tablet ready") {
         it.resources.configuration.screenWidthDp >= 600 && model(it).state.value.usage?.remaining == 10
     }
-    scenario.onActivity { checkTouchTarget(it.findViewById(R.id.aiToggle)) }
-    toggle.perform(click())
-    close.check { view, error ->
-        if (error != null) throw error
-        checkTouchTarget(view)
-        assertEquals(560, (view.rootView.width / view.resources.displayMetrics.density).toInt())
-    }
-    input.check(matches(isDisplayed()))
-    onView(withId(com.google.android.material.R.id.text_input_start_icon)).inRoot(isDialog()).check { view, error ->
-        if (error != null) throw error
-        checkTouchTarget(view)
-    }
+    onView(withId(R.id.searchField)).check(matches(isDisplayed()))
     type("kể chuyện cười đi")
-    send.perform(click())
+    submit()
     waitFor("tablet off topic") { model(it).state.value.notice == SearchNotice.OFF_TOPIC }
-    exampleTargets()
-    onView(withText(R.string.search_ai_example_court)).inRoot(isDialog()).perform(click())
-    input.check(matches(withText(R.string.search_ai_example_court)))
-    close.perform(click())
-    toggle.perform(click())
-    input.check(matches(withText(R.string.search_ai_example_court)))
+    onView(withId(R.id.resultsMessage)).check(matches(withText(R.string.search_result_empty)))
     type("tìm sân Quận 10")
-    send.perform(click())
+    submit()
     waitFor("K30 clarification") { model(it).state.value.clarification != null }
-    onView(withId(R.id.clarifyChoices)).inRoot(isDialog()).check { view, error ->
+    onView(withId(R.id.clarifyChoices)).check { view, error ->
         if (error != null) throw error
         val group = view as ViewGroup
         assertEquals(4, group.childCount)
@@ -168,16 +140,14 @@ internal fun AiSearchDeviceChecks.tablet() {
         }
     }
     capture("K30")
-    onView(withText(R.string.search_ai_tomorrow)).inRoot(isDialog()).perform(click())
+    onView(withText(R.string.search_ai_tomorrow)).perform(click())
     waitFor("tablet results") { model(it).state.value.criteria.districtId == "q10" }
-    toggle.check(matches(isDisplayed()))
     checkUsage(2)
     assertEquals(2, calls())
 
     // 021 K24: the tablet keeps the live map beside the AI controls.
-    toggle.perform(click())
     type("sân quận 3 tối mai")
-    send.perform(click())
+    submit()
     waitFor("K24 q3 marker") { host ->
         val state = model(host).state.value
         val provider = host.findViewById<ViewGroup>(R.id.mapHost)?.getChildAt(0)

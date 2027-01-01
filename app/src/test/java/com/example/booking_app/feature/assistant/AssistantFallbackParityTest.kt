@@ -150,7 +150,7 @@ class AssistantFallbackParityTest {
                 }
                 else -> {
                     val manual = CourtSearchViewModel(SavedStateHandle(), searches, mockk(), catalog, mockk(),
-                        session, clock, MemoryAiQueryHistory(), FakeSearchHistory(), FakeVoiceInput())
+                        session, clock, FakeSearchHistory(), FakeVoiceInput())
                     runCurrent()
                     when (case) {
                         "recommend" -> manual.sort(CourtSearchSort.RATING)
