@@ -129,14 +129,26 @@ object AssistantFullQuery {
 
 /** "Giá sân PAM bao nhiêu một giờ": trả bảng giá của cơ sở, không bắt nhập ngày giờ. */
 object AssistantPriceQuestion {
-    private val asks = Regex("""\bbang gia\b|\bgia\b.*\b(?:bao nhieu|the nao|sao|nhieu)\b|\bbao nhieu (?:tien )?(?:mot |1 |moi )?(?:gio|tieng)\b|\bmo cua\b.*\b(?:may gio|luc nao|khi nao)\b""")
-    private val scoped = Regex("""\d ?(?:h|k|gio|tieng)\b|\b(?:hom nay|mai|toi nay|cuoi tuan|thu (?:hai|ba|[2-7])|chu nhat|huy|hoan|coc)\b""")
-    private val filler = Regex("""\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|bang gia|gia(?: thue| san| ca)?|bao nhieu|nhieu|the nao|tien|mot gio|1 gio|moi gio|mot tieng|1 tieng|moi tieng|tieng|gio|san|co so|cau long|o|tai|cua|la|thi|sao|vay|mo cua|may gio|tu may gio|luc nao|khi nao|dong cua|va|den|thue|nay|do|xem)\b""")
+    private val asks = Regex("""\bbang gia\b|\bgia\b.*\b(?:bao nhieu|the nao|sao|nhieu)\b|\bbao nhieu (?:tien )?(?:mot |1 |moi )?(?:gio|tieng)\b|\bmo cua\b.*\b(?:may gio|luc nao|khi nao)\b|\bmấy giờ (?:mở|đóng) cửa\b|\bmay gio (?:mo|dong) cua\b""")
+    private val scoped = Regex("""\b\d+ ?(?:k|h)\b|\b(?:hom nay|ngay mai|mai|toi nay|duoi|toi da|tren)\b|\d{1,2}h.*(?:den|-).*\d{1,2}h|\b(?:huy|hoan|coc)\b""")
+    private val filler = Regex("""\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|bang gia|gia(?: thue| san| ca)?|bao nhieu|nhieu|the nao|tien|mot gio|1 gio|moi gio|mot tieng|1 tieng|moi tieng|tieng|gio|san|co so|cau long|o|tai|cua|la|thi|sao|vay|mo cua|may gio|tu may gio|luc nao|khi nao|dong cua|va|den|thue|nay|do|xem|cuoi tuan|ngay thuong|trong tuan|chu nhat|cn|thu (?:hai|ba|tu|nam|sau|bay|[2-7])|t[2-7]|sang|trua|chieu|toi)\b""")
 
     fun matches(text: String): Boolean {
         val n = AssistantSearchHints.normalize(text)
         return asks.containsMatchIn(n) && !scoped.containsMatchIn(n.replace(Regex("""\b1 (?:gio|tieng)\b"""), "moi gio"))
     }
+
+    fun dayFilter(text: String): String? {
+        val n = AssistantSearchHints.normalize(text)
+        return when {
+            Regex("""\b(?:thu 7|thu bay|t7)\b""").containsMatchIn(n) -> "SAT"
+            Regex("""\b(?:chu nhat|cn)\b""").containsMatchIn(n) -> "SUN"
+            Regex("""\bcuoi tuan\b""").containsMatchIn(n) -> "WEEKEND"
+            Regex("""\b(?:ngay thuong|trong tuan)\b""").containsMatchIn(n) -> "WEEKDAY"
+            else -> null
+        }
+    }
+
     /** Tên cơ sở trong câu; chuỗi rỗng khi câu nói về sân vừa nhắc. */
     fun venueName(text: String): String = filler.replace(AssistantSearchHints.normalize(text), " ").replace(Regex(" +"), " ").trim()
 }

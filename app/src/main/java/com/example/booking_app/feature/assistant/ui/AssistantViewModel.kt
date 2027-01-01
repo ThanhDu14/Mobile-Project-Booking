@@ -50,6 +50,8 @@ class AssistantViewModel @Inject constructor(
     private var context = AssistantContext()
     private var patch = AssistantPatch()
     private var pendingAmbiguousTime: AssistantSmartRules.AmbiguousTimeRange? = null
+    private var lastVenueInfoAspects: Set<VenueInfoAspect>? = null
+    private var lastReviewSentiment: ReviewSentiment = ReviewSentiment.ALL
     private var uid: String? = null
     private var guestEpoch = 0L
     private var guestConversation = java.util.UUID.randomUUID().toString()
@@ -84,6 +86,7 @@ class AssistantViewModel @Inject constructor(
                 usageJob?.cancel(); usageJob = null; usageVersion++
                 retryUntil = 0L; sendRevision++; turnJob?.cancel(); sending = false; forgetPending()
                 guestEpoch++; context = AssistantContext(); patch = AssistantPatch(); pendingAmbiguousTime = null
+                lastVenueInfoAspects = null; lastReviewSentiment = ReviewSentiment.ALL
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
                 state.value = AssistantUiState(initialized = true, sessionGeneration = guestEpoch, available = available, guest = nextUid == null, guidesReady = guides != null)
@@ -319,11 +322,15 @@ class AssistantViewModel @Inject constructor(
             val user = AssistantMessage(conversationId = current.conversationId, fromUser = true, text = AssistantInput.redact(text.trim()))
             if (!history.append(current, user)) return
             operations.ifCurrent(current) { if (valid(current)) state.update { it.copy(messages = (it.messages + user).takeLast(50), phase = AssistantPhase.SUBMITTING, error = null, retryText = null, notice = null) } }
-            if (AssistantSmartRules.isGeneralBadmintonOffTopic(text)) {
+            if (AssistantSmartRules.isGeneralBadmintonOffTopic(text) || AssistantSmartRules.isPromptInjectionOrOffTopic(text)) {
                 accept(current, AssistantPresentation.create(
                     "Trợ lý chỉ hỗ trợ tính năng trong SmashNow. Bạn muốn tìm sân, xem lịch đặt hay xem cách dùng app?",
                     sourceVersion = "023",
                 ))
+                return
+            }
+            AssistantSmartRules.socialPhaticReply(text)?.let { reply ->
+                accept(current, AssistantPresentation.create(reply, sourceVersion = "023"))
                 return
             }
             AssistantSmartRules.outOfAreaReply(text)?.let { outOfArea ->
@@ -356,6 +363,7 @@ class AssistantViewModel @Inject constructor(
                 accept(current, featureGuide)
                 return
             }
+            if (tryDirectSmartRules(current, text, searchOptions)) return
             if (AssistantSearchHints.nearest(text)) {
                 val criteria = AssistantPatch(sort = "NEAREST")
                 val result = reader.search(criteria, searchOptions)
@@ -488,25 +496,7 @@ class AssistantViewModel @Inject constructor(
                 }
             }
             if (pendingAmb != null) pendingAmbiguousTime = null
-            AssistantSmartRules.minRatingQuery(text)?.let { rq ->
-                val distId = rq.districtNumber?.let { reader.activeDistrictId(it) }
-                    ?: rq.districtName?.let { reader.namedDistrictId(it) }
-                reader.searchByMinRating(rq.minRating, distId, searchOptions.limit)?.let { ratedResult ->
-                    val nextPatch = AssistantPatch(districtId = distId, sort = "RATING")
-                    operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
-                    accept(current, ratedResult); return
-                }
-            }
-            AssistantSmartRules.venueInfoQuery(text)?.let { infoQuery ->
-                val targetName = infoQuery.name.ifEmpty { base.venueQuery ?: previousCards.singleOrNull()?.title.orEmpty() }
-                if (targetName.isNotEmpty()) {
-                    reader.venueInfo(targetName, infoQuery.aspect)?.let { infoResult ->
-                        val asked = AssistantPatch(venueQuery = infoResult.cards.singleOrNull()?.title ?: targetName)
-                        operations.ifCurrent(current) { if (valid(current)) { patch = asked; context = AssistantContext.of(AssistantIntent.SEARCH, null, asked) } }
-                        accept(current, infoResult); return
-                    }
-                }
-            }
+            if (tryVenueInfoAndQueries(current, text, base, previousCards, searchOptions)) return
             // A venue list also asks for a window, even without a server missingField.
             val awaitingWindow = searching && (requestContext.pendingField in setOf("time", "date") ||
                 (requestContext.pendingField == "priceUnit" && selectedCard != null &&
@@ -565,7 +555,7 @@ class AssistantViewModel @Inject constructor(
                 return
             }
             AssistantSmartRules.selectCardByName(text, previousCards)?.let { chosen ->
-                val selected = base.copy(venueQuery = chosen.title)
+                val selected = base.copy(venueQuery = chosen.title, courtLabel = null)
                 operations.ifCurrent(current) {
                     if (valid(current)) {
                         patch = selected
@@ -583,7 +573,7 @@ class AssistantViewModel @Inject constructor(
                 val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
                 val result = if (idx != null) {
                     val chosen = previousCards[idx]
-                    val selected = base.copy(venueQuery = chosen.title)
+                    val selected = base.copy(venueQuery = chosen.title, courtLabel = null)
                     val availability = AssistantSearchHints.asksOrdinalAvailability(text)
                     val missing = when {
                         !availability -> null
@@ -695,22 +685,32 @@ class AssistantViewModel @Inject constructor(
             if (AssistantPriceQuestion.matches(text)) {
                 val named = AssistantPriceQuestion.venueName(text)
                 val name = named.ifEmpty { base.venueQuery ?: previousCards.singleOrNull()?.title.orEmpty() }
-                val prices = if (name.isEmpty()) null else reader.venuePrices(name)
+                val dayFilter = AssistantPriceQuestion.dayFilter(text)
+                val prices = if (name.isEmpty()) null else reader.venuePricesForScope(name, dayFilter)
                 if (prices != null) {
                     val asked = AssistantPatch(venueQuery = prices.cards.singleOrNull()?.title ?: name)
                     operations.ifCurrent(current) { if (valid(current)) {
-                        patch = asked
-                        context = AssistantContext.of(AssistantIntent.SEARCH, null, asked)
+                        patch = if (prices.cards.isNotEmpty()) asked else AssistantPatch()
+                        context = AssistantContext.of(AssistantIntent.SEARCH, null, patch)
                     } }
                     accept(current, prices); return
                 }
             }
             if (understood(current, text, base, requestContext, searching, searchOptions)) return
+            AssistantSmartRules.directVenueLookupName(text)?.let { venueCandidate ->
+                if (reader.namedDistrictId(venueCandidate) == null) {
+                    reader.resolveVenueByName(venueCandidate)?.let { found ->
+                        val nextPatch = if (found.cards.size == 1) AssistantPatch(venueQuery = found.cards.single().title) else AssistantPatch()
+                        operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
+                        accept(current, found); return
+                    }
+                }
+            }
             if (AssistantSearchHints.isOrdinalSelection(text)) {
                 val idx = AssistantSearchHints.ordinalCardIndex(text, previousCards.size)
                 val result = if (idx != null) {
                     val chosen = previousCards[idx]
-                    val selected = base.copy(venueQuery = chosen.title)
+                    val selected = base.copy(venueQuery = chosen.title, courtLabel = null)
                     val availability = AssistantSearchHints.asksOrdinalAvailability(text)
                     val missing = when {
                         !availability -> null
@@ -1061,6 +1061,7 @@ class AssistantViewModel @Inject constructor(
             val fresh = uid?.let { operations.newConversation(it) }
             guestEpoch++; guestConversation = java.util.UUID.randomUUID().toString()
             patch = AssistantPatch(); context = AssistantContext(); pendingAmbiguousTime = null
+            lastVenueInfoAspects = null; lastReviewSentiment = ReviewSentiment.ALL
             state.update { it.copy(phase = AssistantPhase.IDLE, error = null, notice = null, retryText = null) }
             if (fresh != null) guides?.topic("HELP")?.let { accept(fresh, it) }
         }
@@ -1074,7 +1075,8 @@ class AssistantViewModel @Inject constructor(
             try {
                 if (account != null) { history.clear(account); operations.newConversation(account) }
                 if (uid != account) return@launch
-                guestEpoch++; patch = AssistantPatch(); context = AssistantContext()
+                guestEpoch++; patch = AssistantPatch(); context = AssistantContext(); pendingAmbiguousTime = null
+                lastVenueInfoAspects = null; lastReviewSentiment = ReviewSentiment.ALL
                 state.update { it.copy(messages = emptyList(), clearing = false, clearFailed = false, historyFailed = false, phase = AssistantPhase.IDLE) }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (uid == account) state.update { it.copy(clearing = false, clearFailed = true, error = "Chưa xóa được lịch sử. Hãy thử xóa lại.") } }
@@ -1118,6 +1120,137 @@ class AssistantViewModel @Inject constructor(
             sourceVersion = "023",
         )
     }
+    private suspend fun tryDirectSmartRules(
+        current: AssistantCorrelation,
+        text: String,
+        searchOptions: AssistantSearchOptions,
+    ): Boolean {
+        AssistantSmartRules.openingHoursQuery(text)?.let { oh ->
+            val distId = oh.districtNumber?.let { reader.activeDistrictId(it) }
+                ?: oh.districtName?.let { reader.namedDistrictId(it) }
+            reader.searchByOpeningHours(oh.minCloseMinutes, oh.maxOpenMinutes, distId, searchOptions.limit)?.let { res ->
+                val nextPatch = AssistantPatch(districtId = distId, sort = "RATING")
+                operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
+                accept(current, res); return true
+            }
+        }
+        AssistantSmartRules.compareVenuesQuery(text)?.let { (a, b) ->
+            reader.compareVenues(a, b)?.let { cmp ->
+                operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(); context = AssistantContext(intent = AssistantIntent.SEARCH) } }
+                accept(current, cmp); return true
+            }
+        }
+        AssistantSmartRules.countVenuesQuery(text)?.let { cq ->
+            val distId = cq.districtNumber?.let { reader.activeDistrictId(it) }
+                ?: cq.districtName?.let { reader.namedDistrictId(it) }
+            reader.countVenues(distId)?.let { cnt ->
+                operations.ifCurrent(current) { if (valid(current)) { patch = AssistantPatch(districtId = distId); context = AssistantContext.of(AssistantIntent.SEARCH, null, patch) } }
+                accept(current, cnt); return true
+            }
+        }
+        AssistantSmartRules.lowestRatedQuery(text)?.let { lq ->
+            val distId = lq.districtNumber?.let { reader.activeDistrictId(it) }
+                ?: lq.districtName?.let { reader.namedDistrictId(it) }
+            reader.searchLowestRated(distId, searchOptions.limit)?.let { res ->
+                val nextPatch = AssistantPatch(districtId = distId, sort = "RATING")
+                operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
+                accept(current, res); return true
+            }
+        }
+        AssistantSmartRules.overLimitSearchQuery(text)?.let { ol ->
+            val distId = ol.districtNumber?.let { reader.activeDistrictId(it) }
+                ?: ol.districtName?.let { reader.namedDistrictId(it) }
+            val criteria = AssistantPatch(districtId = distId, sort = "RATING")
+            val found = reader.search(criteria, searchOptions.copy(limit = 3))
+            val note = "Trợ lý hiển thị tối đa 3 sân mỗi lượt (bạn yêu cầu ${ol.requestedCount} sân). Nhấn Tìm sân để xem đầy đủ danh sách nhé."
+            val combined = AssistantPresentation.create(
+                text = "${found.text}\n$note",
+                cards = found.cards,
+                actions = (found.actions + AssistantAction(AssistantActionKind.OPEN_SEARCH)).distinctBy { it.kind },
+                checkedAtMillis = found.checkedAtMillis,
+                sourceVersion = found.sourceVersion,
+                complete = found.complete,
+            )
+            operations.ifCurrent(current) { if (valid(current)) { patch = criteria; context = AssistantContext.of(AssistantIntent.SEARCH, null, criteria) } }
+            accept(current, combined); return true
+        }
+        return false
+    }
+
+    private suspend fun tryVenueInfoAndQueries(
+        current: AssistantCorrelation,
+        text: String,
+        base: AssistantPatch,
+        previousCards: List<AssistantCard>,
+        searchOptions: AssistantSearchOptions,
+    ): Boolean {
+        AssistantSmartRules.followUpVenueSwitch(text)?.let { switchedVenue ->
+            val aspects = lastVenueInfoAspects
+            if (aspects != null && reader.namedDistrictId(switchedVenue) == null) {
+                reader.venueInfo(switchedVenue, aspects, lastReviewSentiment)?.let { infoResult ->
+                    val asked = AssistantPatch(venueQuery = infoResult.cards.singleOrNull()?.title ?: switchedVenue)
+                    operations.ifCurrent(current) { if (valid(current)) { patch = asked; context = AssistantContext.of(AssistantIntent.SEARCH, null, asked) } }
+                    accept(current, infoResult); return true
+                }
+            }
+        }
+        AssistantSmartRules.minRatingQuery(text)?.let { rq ->
+            val distId = rq.districtNumber?.let { reader.activeDistrictId(it) }
+                ?: rq.districtName?.let { reader.namedDistrictId(it) }
+            reader.searchByMinRating(rq.minRating, distId, searchOptions.limit)?.let { ratedResult ->
+                val nextPatch = AssistantPatch(districtId = distId, sort = "RATING")
+                operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
+                accept(current, ratedResult); return true
+            }
+        }
+        AssistantSmartRules.venueInfoQuery(text)?.let { infoQuery ->
+            val targetName = infoQuery.name.ifEmpty { base.venueQuery ?: previousCards.singleOrNull()?.title.orEmpty() }
+            if (targetName.isEmpty() && previousCards.size > 1) {
+                operations.ifCurrent(current) {
+                    if (valid(current)) {
+                        lastVenueInfoAspects = infoQuery.aspects
+                        lastReviewSentiment = infoQuery.sentiment
+                    }
+                }
+                accept(current, AssistantPresentation.create(
+                    "Danh sách vừa rồi có ${previousCards.size} cơ sở. Bạn muốn xem thông tin của sân nào?",
+                    cards = previousCards,
+                    sourceVersion = "030",
+                ))
+                return true
+            }
+            if (targetName.isNotEmpty()) {
+                reader.venueInfo(targetName, infoQuery.aspects, infoQuery.sentiment)?.let { infoResult ->
+                    val asked = AssistantPatch(venueQuery = infoResult.cards.singleOrNull()?.title ?: targetName)
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            lastVenueInfoAspects = infoQuery.aspects
+                            lastReviewSentiment = infoQuery.sentiment
+                            patch = if (infoResult.cards.isNotEmpty()) asked else AssistantPatch()
+                            context = AssistantContext.of(AssistantIntent.SEARCH, null, patch)
+                        }
+                    }
+                    accept(current, infoResult); return true
+                }
+            }
+        }
+        AssistantSmartRules.amenitySearchQuery(text)?.let { aq ->
+            val distId = aq.districtNumber?.let { reader.activeDistrictId(it) }
+                ?: aq.districtName?.let { reader.namedDistrictId(it) }
+            reader.searchByAmenity(aq.amenities, distId, aq.priceMax, aq.priceUnit, searchOptions.limit)?.let { res ->
+                val nextPatch = AssistantPatch(districtId = distId, sort = "RATING")
+                operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
+                accept(current, res); return true
+            }
+        }
+        AssistantSmartRules.standaloneDurationSearch(text)?.let { durPatch ->
+            val result = reader.search(durPatch, searchOptions)
+            operations.ifCurrent(current) { if (valid(current)) { patch = durPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, durPatch) } }
+            accept(current, result); return true
+        }
+        return false
+    }
+
     private suspend fun checkChosenVenue(criteria: AssistantPatch, chosen: AssistantCard): AssistantPresentation {
         val fresh = reader.search(criteria, AssistantSearchOptions())
         if (fresh.sourceVersion == "040" && fresh.cards.isEmpty()) return fresh

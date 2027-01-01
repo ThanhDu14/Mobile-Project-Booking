@@ -84,10 +84,14 @@ object AssistantWindowQuery {
     private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|tới|toi|-|–) *$time(?: $relative)?""", RegexOption.IGNORE_CASE)
     private val embeddedWindow = Regex("""(?:từ |tu |lúc |luc )?$time *(?:đến|den|tới|toi|-|–) *$time""", RegexOption.IGNORE_CASE)
     private val durationWindow = Regex("""(?:từ |tu |lúc |luc )?(\d{1,2})(?:h|:(?=\d)| ?giờ| ?gio)(\d{2})?(?: (sáng|sang|trưa|trua|tối|toi|chiều|chieu))? *(?:trong |chơi |choi |đánh |danh )?([1-4]) *(?:tiếng|tieng|giờ|gio|h)(?: *(rưỡi|ruoi))?\b""", RegexOption.IGNORE_CASE)
+    private val durationFirstWindow = Regex(
+        """(?:đánh|danh|chơi|choi|đặt|dat|tìm|tim)?\s*(?:trong )?([1-4])\s*(?:tiếng|tieng|giờ|gio|h)(?:\s*(rưỡi|ruoi))?\s*(?:lúc|luc|từ|tu|vào|vao)\s*(\d{1,2})(?:h|:(?=\d)| ?giờ| ?gio)(\d{2})?(?: (sáng|sang|trưa|trua|tối|toi|chiều|chieu))?\b""",
+        RegexOption.IGNORE_CASE,
+    )
 
-    /** Chuẩn hóa cách nói giờ tiếng Việt: "7 rưỡi" / "7h rưỡi" -> "7h30". */
+    /** Chuẩn hóa cách nói giờ tiếng Việt: "7 rưỡi" / "7h rưỡi" -> "7h30" (tránh nhầm "2 giờ rưỡi" thời lượng). */
     internal fun normalizeVietnameseClock(text: String): String = text
-        .replace(Regex("""(?i)\b(\d{1,2})\s*(?:h|giờ|gio)?\s*(?:rưỡi|ruoi)\b"""), "$1h30")
+        .replace(Regex("""(?i)(?<!trong )(?<!chơi )(?<!choi )(?<!đánh )(?<!danh )\b(\d{1,2})\s*(?:h|giờ|gio)?\s*(?:rưỡi|ruoi)\b"""), "$1h30")
     private val calendarDateRegex = Regex("""\b$calendarDateExpr\b""", RegexOption.IGNORE_CASE)
     private val calendarTextRegex = Regex("""\b$calendarTextExpr\b""", RegexOption.IGNORE_CASE)
     private val weekdayOnlyRegex = Regex("""^(?:(?:sang|trua|chieu|toi) )?(?:ngay )?(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|(chu nhat|cn))(?: (nay|tuan nay|tuan sau))?$""")
@@ -216,6 +220,33 @@ object AssistantWindowQuery {
                     endTime = times.second,
                 )
             }
+        }
+        // Dạng đảo ngữ thời lượng trước: "Đánh 2 tiếng lúc 19h ngày mai" / "Đánh 1 tiếng rưỡi lúc 18h30 ngày mai"
+        val durFirst = durationFirstWindow.find(strippedSuffix)
+        if (durFirst != null) {
+            val hours = durFirst.groupValues[1].toIntOrNull() ?: return null
+            val half = if (durFirst.groupValues[2].isNotEmpty()) 30 else 0
+            val h = durFirst.groupValues[3].toIntOrNull() ?: return null
+            val mi = durFirst.groupValues[4].toIntOrNull() ?: 0
+            val p = AssistantSearchHints.normalize(durFirst.groupValues[5])
+            if (mi != 0 && mi != 30) return null
+            val startHour = when (p) {
+                "sang" -> h.takeIf { it in 0..11 }
+                "trua" -> h.takeIf { it in 10..14 } ?: (h + 12).takeIf { h in 1..2 }
+                "toi", "chieu" -> if (h in 1..11) h + 12 else h.takeIf { it in 12..23 }
+                else -> h.takeIf { it in 12..23 }
+            } ?: return null
+            val startMin = startHour * 60 + mi
+            val durationMin = hours * 60 + half
+            val endMin = startMin + durationMin
+            if (durationMin !in 60..SlotMath.MAX_SINGLE_MINUTES || endMin > 24 * 60) return null
+            val parsedDate = parseFlexibleDate(strippedSuffix, today)
+            fun hhmm(v: Int) = String.format(Locale.ROOT, "%02d%02d", v / 60, v % 60)
+            return previous.copy(
+                date = parsedDate?.toString() ?: previous.date,
+                startTime = hhmm(startMin),
+                endTime = hhmm(endMin),
+            )
         }
         // Dạng "18h chơi 2 tiếng" / "19h trong 1 tiếng rưỡi"
         val dur = durationWindow.find(strippedSuffix)

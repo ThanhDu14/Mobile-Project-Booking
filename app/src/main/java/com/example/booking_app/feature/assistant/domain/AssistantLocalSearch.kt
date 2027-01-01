@@ -27,7 +27,15 @@ data class AssistantLocalSearch(
             return digits.toLongOrNull()?.takeIf { it <= 1_000_000_000L / factor }?.times(factor)
         }
 
-        internal fun normalizeBudget(text: String): String = AssistantSearchHints.normalize(text)
+        private val thousandGroup = Regex("""(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+)(?![\d.,])""")
+        private val slashHourlyUnit = Regex("""(?<=\d)\s*(d|dong|k|nghin|ngan)\s*/\s*(gio|h)\b""", RegexOption.IGNORE_CASE)
+
+        /** Chuẩn hóa dấu phân cách hàng nghìn Việt Nam (100.000 -> 100000, 1,200,000 -> 1200000) mà vẫn giữ nguyên số thập phân như 100.5 hay 4.5. */
+        internal fun normalizeThousandSeparators(text: String): String = text
+            .let { thousandGroup.replace(it) { m -> m.groupValues[1].replace(".", "").replace(",", "") } }
+            .let { slashHourlyUnit.replace(it) { m -> " ${m.groupValues[1]} moi ${m.groupValues[2]}" } }
+
+        internal fun normalizeBudget(text: String): String = AssistantSearchHints.normalize(normalizeThousandSeparators(text))
             .replace(Regex("""\b(?:khong|ko) (?:qua|vuot qua|hon)\b"""), "toi da")
             .replace(Regex("""\btieng\b(?! viet)"""), "gio")
             // Chuẩn hóa các cách nói đơn vị theo giờ tự nhiên: "trên giờ", "1 giờ", "theo giờ", "cho mỗi giờ"
@@ -40,9 +48,10 @@ data class AssistantLocalSearch(
         private val courtTypo = Regex("""\bsaan(?= (?:o |tai )?(?:quan|q) *\d)""")
 
         fun parse(text: String): AssistantLocalSearch? {
-            // Avoid silently turning 100.500 or 100,5 into two unrelated numbers.
-            if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
-            val budget = AssistantSearchHints.withoutIntroduction(normalizeBudget(text)).replace(courtTypo, "san")
+            val sanitized = normalizeThousandSeparators(text)
+            // Avoid silently turning 100.500? (already normalized if valid thousand group) or 100.5 into two unrelated numbers.
+            if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(sanitized)) return null
+            val budget = AssistantSearchHints.withoutIntroduction(normalizeBudget(sanitized)).replace(courtTypo, "san")
             val normalized = budget.replace(Regex(""" (?:cho )?ca buoi$"""), "")
                 .replace(Regex("""\btong (?:tien )?(?=duoi |toi da |tu |tren )"""), "")
             val total = budget != normalized

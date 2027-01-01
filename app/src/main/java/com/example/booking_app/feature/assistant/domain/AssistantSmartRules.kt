@@ -124,7 +124,7 @@ object AssistantSmartRules {
      * hoặc ngày quá 30 ngày ("15/3/2027") cho câu hỏi tìm/đặt sân (không áp dụng cho tra lịch sử đơn).
      */
     private val pastDateKeywords = Regex("""\b(?:hom qua|hom kia|tuan truoc|thang truoc|nam ngoai)\b""")
-    private val bookingHistoryCue = Regex("""\b(?:da dat|da huy|da choi|da ton|da chi|bao cao|thong ke|lich dat cua|don cua)\b""")
+    private val bookingHistoryCue = Regex("""\b(?:da dat|da huy|da choi|da ton|da chi|bao cao|thong ke|lich dat|lich cua|lich su|don cua|bi tu choi|don bi|hoan thanh|xem lich|xem don)\b""")
     private val explicitSlashDate = Regex("""\b(?:ngày |ngay |mùng |mung )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b""", RegexOption.IGNORE_CASE)
     private val explicitTextDate = Regex("""\b(?:ngày |ngay |mùng |mung )(\d{1,2}) (?:tháng |thang )(\d{1,2})(?: (?:năm |nam )?(\d{4}))?\b""", RegexOption.IGNORE_CASE)
 
@@ -262,46 +262,238 @@ object AssistantSmartRules {
         return AssistantPatch(sort = sort)
     }
 
-    /** Hỏi địa chỉ, khoảng cách, đánh giá/review, tiện ích hoặc số sân con của 1 cơ sở (hoặc cơ sở vừa nhắc). */
-    data class VenueInfoQuery(val name: String, val aspect: VenueInfoAspect)
+    /** Hỏi địa chỉ, khoảng cách, đánh giá/review (tích cực/tiêu cực), tiện ích, giá hoặc số sân con của 1 cơ sở (hoặc cơ sở vừa nhắc). */
+    data class VenueInfoQuery(
+        val name: String,
+        val aspects: Set<VenueInfoAspect>,
+        val sentiment: ReviewSentiment = ReviewSentiment.ALL,
+    ) {
+        val aspect: VenueInfoAspect get() = aspects.first()
+    }
 
     private val distanceIntent = Regex("""\bcach (?:cho )?(?:toi|minh|day|tui) bao (?:nhieu|xa)\b|\bbao (?:nhieu km|xa)\b|\bkhoang cach\b|\bdi (?:toi|den) .+ bao lau\b""")
-    private val ratingIntent = Regex("""\bco tot khong\b|\bmay sao\b|\bbao nhieu sao\b|\bdanh gia\b.*\b(?:ra sao|the nao|tot khong|may sao)\b|\bdanh gia cua\b|\bnhan xet\b|\breview\b|\bkhen che\b|\bnguoi ta (?:khen|che|noi)\b""")
+    private val ratingIntent = Regex(
+        """\bco tot khong\b|\bmay sao\b|\bbao nhieu sao\b|""" +
+            """\bdanh gia\b.*\b(?:ra sao|the nao|nhu nao|tot khong|may sao|nhieu khong|chua)\b|""" +
+            """\b(?:co ai|da co) danh gia\b|\bdanh gia cua\b|\bnhan xet\b|\breview\b|\bkhen che\b|""" +
+            """\bnguoi (?:ta|dung) (?:khen|che|noi|danh gia)\b|\b(?:tieu cuc|tich cuc)\b|""" +
+            """\b(?:co ai |bi )?che(?: gi)?\b|\bkhen gi\b|\bdiem (?:tru|cong|manh|yeu)\b|""" +
+            """\b(?:uu|nhuoc) diem\b|\bphan hoi\b|\bbinh luan\b|\bcomment\b|\bfeedback\b|""" +
+            """\bduoi [1-4] sao\b|\b5 sao nhieu khong\b"""
+    )
+    private val negativeSentimentCue = Regex("""\b(?:tieu cuc|che|diem tru|nhuoc diem|diem yeu|duoi [1-4] sao|khong hai long|phan nan)\b""")
+    private val positiveSentimentCue = Regex("""\b(?:tich cuc|khen|diem cong|uu diem|diem manh|5 sao|tot nhat|hai long)\b""")
     private val amenityIntent = Regex("""\btien ich\b|\bco (?:cho |bai )?(?:gui xe|giu xe|dau xe|may lanh|dieu hoa|ban cau|thue vot|nuoc uong|can tin|phong tam|wifi|nha ve sinh)\b""")
     private val courtsIntent = Regex("""\b(?:co )?(?:may|bao nhieu) san(?: con)?\b|\bquy mo\b""")
+    private val priceAspectIntent = Regex("""(?<!danh )\bgia bao nhieu\b|\bbang gia\b|\bbao nhieu tien\b|(?<!danh )\bgia (?:the nao|sao|ra sao)\b""")
+    private val hoursAspectIntent = Regex("""\bmay gio (?:mo|dong) cua\b|\bgio (?:mo|dong) cua\b|\bmo cua (?:tu|den|luc) may gio\b""")
     private val addressIntent = Regex("""\bdia chi\b|\bnam o dau\b|\bo dau\b|\bo quan nao\b|\bo khu vuc nao\b|\bduong nao\b|\bchi duong\b""")
     private val venueInfoExcluded = Regex(
         """\b(?:cach|lam sao|huong dan) (?:dat|huy|xem|danh gia|nhan tin|lien he|nhap|tham gia|dang ky)\b|""" +
+            """\b(?:tai sao|vi sao) (?:minh |toi )?khong danh gia\b|""" +
             """\b(?:ma qr|check in|voucher|ma giam gia|san yeu thich|thong bao|nhom cong dong|vang lai)\b|""" +
-            """^(?:co )?san(?: cau long)? nao (?:co |tren |tu |dat )"""
+            """^(?:co )?san(?: cau long)? nao (?:co |tren |tu |dat |bi |danh gia |duoc |it sao|thap nhat|mo cua)"""
     )
     private val venueInfoFiller = Regex(
         """\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|dia chi|vi tri|cua|san|co so|cau long|clb|nam o dau|o dau|o quan nao|o khu vuc nao|duong nao|chi duong|""" +
             """cach cho toi|cach cho minh|cach toi|cach minh|cach day|bao nhieu km|bao nhieu|bao xa|khoang cach|di toi|di den|toi|den|bao lau|""" +
-            """co tot khong|tot khong|co on khong|may sao|bao nhieu sao|duoc danh gia|danh gia|nhan xet|review|khen che|nguoi ta|khen|che|noi|ve|""" +
-            """tien ich|co cho gui xe|co bai giu xe|co gui xe|co giu xe|co may lanh|co ban cau|co thue vot|co nuoc uong|co phong tam|co wifi|gi|""" +
-            """co may|may|quy mo|con|the nao|ra sao|vay|la gi|nhi|khong|ko|nay|do|ay|vua roi|hien tai)\b"""
+            """co tot khong|tot khong|co on khong|may sao|bao nhieu sao|duoc danh gia|danh gia|nhan xet|review|khen che|nguoi dung|nguoi ta|khen|che|noi|ve|""" +
+            """tieu cuc|tich cuc|diem tru|diem cong|uu diem|nhuoc diem|diem manh|diem yeu|phan hoi|binh luan|comment|feedback|""" +
+            """co cho gui xe|co bai giu xe|co gui xe|co giu xe|co may lanh|co ban cau|co thue vot|co nuoc uong|co phong tam|co wifi|tien ich|""" +
+            """co ai|da co|chua|duoi [1-4] sao|5 sao|nhieu khong|bi|nao|co|la|thi|gi|""" +
+            """gia bao nhieu|bang gia|bao nhieu tien|gia the nao|gia sao|gia ra sao|gia|tien|""" +
+            """may gio mo cua|may gio dong cua|gio mo cua|gio dong cua|mo cua|dong cua|""" +
+            """co may|may|quy mo|con|the nao|ra sao|nhu nao|vay|la gi|nhi|khong|ko|nay|do|ay|vua roi|hien tai)\b"""
     )
     private val referencePronoun = Regex("""\b(?:san do|san nay|san ay|co so do|co so nay|cho do|no)\b""")
 
     fun venueInfoQuery(text: String): VenueInfoQuery? {
         val n = AssistantSearchHints.normalize(text)
         if (venueInfoExcluded.containsMatchIn(n)) return null
-        val aspect = when {
-            distanceIntent.containsMatchIn(n) -> VenueInfoAspect.DISTANCE
-            ratingIntent.containsMatchIn(n) -> VenueInfoAspect.RATING
-            courtsIntent.containsMatchIn(n) -> VenueInfoAspect.COURTS
-            amenityIntent.containsMatchIn(n) -> VenueInfoAspect.AMENITIES
-            addressIntent.containsMatchIn(n) -> VenueInfoAspect.ADDRESS
-            else -> return null
+        // Tránh nuốt câu so sánh 2 sân ("So sánh sân PAM và sân Trường Chinh 909")
+        if (compareVenuesQuery(text) != null) return null
+        val aspects = linkedSetOf<VenueInfoAspect>()
+        if (distanceIntent.containsMatchIn(n)) aspects += VenueInfoAspect.DISTANCE
+        if (ratingIntent.containsMatchIn(n)) aspects += VenueInfoAspect.RATING
+        if (courtsIntent.containsMatchIn(n)) aspects += VenueInfoAspect.COURTS
+        if (amenityIntent.containsMatchIn(n)) aspects += VenueInfoAspect.AMENITIES
+        if (addressIntent.containsMatchIn(n) || hoursAspectIntent.containsMatchIn(n)) aspects += VenueInfoAspect.ADDRESS
+        if (priceAspectIntent.containsMatchIn(n) && aspects.isNotEmpty()) aspects += VenueInfoAspect.PRICE
+        if (aspects.isEmpty()) return null
+        val hasNeg = negativeSentimentCue.containsMatchIn(n)
+        val hasPos = positiveSentimentCue.containsMatchIn(n)
+        val sentiment = when {
+            hasNeg && hasPos -> ReviewSentiment.ALL
+            hasNeg -> ReviewSentiment.NEGATIVE
+            hasPos -> ReviewSentiment.POSITIVE
+            else -> ReviewSentiment.ALL
         }
         val cleaned = venueInfoFiller.replace(n, " ").replace(Regex(" +"), " ").trim()
         val refersToCurrent = cleaned.isEmpty() || referencePronoun.containsMatchIn(n)
         if (!refersToCurrent && cleaned.length < 2) return null
-        return VenueInfoQuery(if (refersToCurrent) "" else cleaned, aspect)
+        return VenueInfoQuery(if (refersToCurrent) "" else cleaned, aspects, sentiment)
     }
 
     fun venueInfoName(text: String): String? = venueInfoQuery(text)?.name?.takeIf { it.isNotEmpty() }
+
+    /** Câu hỏi tiếp nối đổi sang sân khác cùng khía cạnh trước đó: "Còn sân Quang Vinh thì sao?". */
+    private val followUpSwitch = Regex("""^(?:con |the con |vay con )(?:san |co so |clb )?(.+?) (?:thi sao|ra sao|the nao|nhu nao)$""")
+    fun followUpVenueSwitch(text: String): String? {
+        val n = AssistantSearchHints.normalize(text)
+        val name = followUpSwitch.matchEntire(n)?.groupValues?.get(1)?.trim() ?: return null
+        if (name.length < 2 || Regex("""\b(?:quan|q\s*\d|ngay|mai|gio|\d+h|\d+k|san khac|cho khac)\b""").containsMatchIn(name)) return null
+        return name
+    }
+
+    /** So sánh 2 cơ sở: "So sánh sân PAM và sân Trường Chinh 909". */
+    private val comparePattern = Regex("""^(?:(?:hay|giup minh|giup toi) )?so sanh (?:giua )?(?:san |co so |clb )?(.+?) (?:va|voi) (?:san |co so |clb )?(.+)$""")
+    fun compareVenuesQuery(text: String): Pair<String, String>? {
+        val n = AssistantSearchHints.normalize(text)
+        val m = comparePattern.matchEntire(n) ?: return null
+        val a = m.groupValues[1].trim()
+        val b = m.groupValues[2].trim()
+        return if (a.length >= 2 && b.length >= 2) a to b else null
+    }
+
+    /** Tìm sân theo tiện ích cụ thể (vd "Sân nào có máy lạnh không", "Sân nào ở Quận 12 dưới 60k có bãi giữ xe"). */
+    data class AmenitySearchQuery(
+        val amenities: List<String>,
+        val districtNumber: String?,
+        val districtName: String?,
+        val priceMax: Long?,
+        val priceUnit: AssistantPriceUnit?,
+    )
+    private val amenityCatalogKeywords = listOf(
+        "may lanh", "dieu hoa", "bai giu xe", "bai gui xe", "cho gui xe", "gui xe", "giu xe", "dau xe",
+        "thue vot", "ban cau", "nuoc uong", "can tin", "canteen", "phong tam", "nha ve sinh", "wifi", "tham",
+    )
+    private val multiVenueAmenityCue = Regex("""\bsan(?: cau long)? nao\b|\btim san\b|\bco san nao\b|\bgoi y san\b""")
+    fun amenitySearchQuery(text: String): AmenitySearchQuery? {
+        val sanitized = AssistantLocalSearch.normalizeThousandSeparators(text)
+        val n = AssistantLocalSearch.normalizeBudget(sanitized)
+        if (!multiVenueAmenityCue.containsMatchIn(n)) return null
+        val found = amenityCatalogKeywords.filter { kw -> Regex("""\b$kw\b""").containsMatchIn(n) }
+            // Bỏ từ ngắn trùng với cụm dài hơn đã khớp (vd "gui xe" khi đã có "bai gui xe")
+            .let { raw -> raw.filter { kw -> raw.none { other -> other != kw && other.contains(kw) } } }
+        if (found.isEmpty()) return null
+        val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
+        val priceMatch = budgetClause.find(n)
+        val parsedPrice = priceMatch?.let { AssistantLocalSearch.parse(it.value) }
+        val unit = when {
+            parsedPrice == null -> null
+            parsedPrice.total -> AssistantPriceUnit.TOTAL
+            parsedPrice.askUnit -> AssistantPriceUnit.UNKNOWN
+            else -> AssistantPriceUnit.HOUR
+        }
+        return AmenitySearchQuery(found, distNum, distName, parsedPrice?.max, unit)
+    }
+
+    /** Tìm sân theo giờ mở cửa sáng sớm hoặc đóng cửa khuya ("Có sân nào mở cửa tới 23h không", "mở cửa từ 5h sáng"). */
+    data class OpeningHoursQuery(
+        val minCloseMinutes: Int?,
+        val maxOpenMinutes: Int?,
+        val districtNumber: String?,
+        val districtName: String?,
+    )
+    private val closeLateRegex = Regex("""\bmo(?: cua)? (?:toi|den) (\d{1,2})(?:h|:| ?gio)(00|30)?\b""")
+    private val openEarlyRegex = Regex("""\bmo(?: cua)? tu (\d{1,2})(?:h|:| ?gio)(00|30)?(?: sang)?\b""")
+    fun openingHoursQuery(text: String): OpeningHoursQuery? {
+        val n = AssistantSearchHints.normalize(text.lowercase(Locale.ROOT).replace(":", "h"))
+        if (!Regex("""\bsan\b|\bco so\b""").containsMatchIn(n)) return null
+        val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
+        closeLateRegex.find(n)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull()?.takeIf { it in 18..24 } ?: return@let
+            val mi = m.groupValues[2].toIntOrNull() ?: 0
+            return OpeningHoursQuery(minCloseMinutes = h * 60 + mi, maxOpenMinutes = null, distNum, distName)
+        }
+        openEarlyRegex.find(n)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull()?.takeIf { it in 0..10 } ?: return@let
+            val mi = m.groupValues[2].toIntOrNull() ?: 0
+            return OpeningHoursQuery(minCloseMinutes = null, maxOpenMinutes = h * 60 + mi, distNum, distName)
+        }
+        if (Regex("""\bmo(?: cua)? khuya\b|\bdanh khuya\b|\bdem khuya\b""").containsMatchIn(n)) {
+            return OpeningHoursQuery(minCloseMinutes = 22 * 60, maxOpenMinutes = null, distNum, distName)
+        }
+        return null
+    }
+
+    /** Hỏi tổng số lượng cơ sở đang hoạt động ("Có bao nhiêu sân ở TP HCM vậy"). */
+    data class CountVenuesQuery(val districtNumber: String?, val districtName: String?)
+    private val countVenuesRegex = Regex("""\b(?:co bao nhieu|tong cong co may|co may|tat ca co bao nhieu) (?:san|co so)(?: cau long)?\b""")
+    fun countVenuesQuery(text: String): CountVenuesQuery? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!countVenuesRegex.containsMatchIn(n)) return null
+        // Tránh nhầm với hỏi "Sân PAM có mấy sân con?"
+        if (Regex("""\bsan con\b|\bcua san\b|\bdat\b""").containsMatchIn(n)) return null
+        val cleaned = n.replace(Regex("""\bo (?:tp ?hcm|thanh pho ho chi minh|sai gon|ho chi minh)\b"""), "")
+        val distNum = numberedDistrict.find(cleaned)?.groupValues?.get(1)
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(cleaned)?.groupValues?.get(1) else null
+        return CountVenuesQuery(distNum, distName)
+    }
+
+    /** Hỏi sân đánh giá thấp nhất / bị chê nhiều nhất. */
+    data class LowestRatedQuery(val districtNumber: String?, val districtName: String?)
+    private val lowestRatedRegex = Regex("""\bsan(?: cau long)? nao (?:danh gia thap nhat|bi che nhieu nhat|it sao nhat|diem thap nhat|te nhat)\b""")
+    fun lowestRatedQuery(text: String): LowestRatedQuery? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!lowestRatedRegex.containsMatchIn(n)) return null
+        val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
+        return LowestRatedQuery(distNum, distName)
+    }
+
+    /** Người dùng xin >= 4 sân (vd "Tìm 4 sân thử", "Tìm 5 sân ở Quận 12"): trả 3 sân + giải thích rõ trần hiển thị. */
+    data class OverLimitSearchQuery(val requestedCount: Int, val districtNumber: String?, val districtName: String?)
+    private val overLimitRegex = Regex("""\b(?:tim|kiem|goi y|de xuat|xem|cho (?:toi|minh)) ([4-9]|1[0-9]|20) (?:san|co so)\b""")
+    fun overLimitSearchQuery(text: String): OverLimitSearchQuery? {
+        val n = AssistantSearchHints.normalize(text)
+        val m = overLimitRegex.find(n) ?: return null
+        val count = m.groupValues[1].toIntOrNull() ?: return null
+        val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
+        return OverLimitSearchQuery(count, distNum, distName)
+    }
+
+    /** Tìm trực tiếp theo tên riêng cơ sở (vd "Tìm sân Quang Vinh", "Tìm sân Minh Tâm CN1") tránh AI bỏ rơi venueQuery. */
+    private val directLookupPrefix = Regex("""^(?:(?:toi|minh|tui) )?(?:muon )?(?:tim|kiem|xem|tra|check) (?:san|co so|clb)(?: cau long)? (.+)$""")
+    private val directLookupDisqualifier = Regex(
+        """\b(?:o |tai |quan |q\s*\d|huyen |gan |ngau nhien|bat ky|random|khac|moi|re|danh gia|sao|duoi|tren|toi da|tu \d|""" +
+            """hom nay|ngay mai|mai|kia|thu |cn|chu nhat|tuan |thang |\d+h|\d+:\d+|\d+k|cho toi|cho minh|giup|""" +
+            """may lanh|gui xe|giu xe|mo cua|dong cua|co dinh|hang tuan|trong|nao|bao nhieu)\b"""
+    )
+    fun directVenueLookupName(text: String): String? {
+        val n = AssistantSearchHints.normalize(text)
+        val tail = directLookupPrefix.matchEntire(n)?.groupValues?.get(1)?.trim() ?: return null
+        if (tail.length < 2 || directLookupDisqualifier.containsMatchIn(tail)) return null
+        // Tránh hiểu nhầm "Tìm sân cho tôi đánh" hoặc "Tìm sân 3"
+        if (Regex("""^\d+$|^danh$|^choi$""").containsMatchIn(tail)) return null
+        return tail
+    }
+
+    /** Câu hỏi độc lập dạng đảo ngữ thời lượng: "Đánh 2 tiếng lúc 19h ngày mai", "Đánh 1 tiếng rưỡi lúc 18h30 ngày mai". */
+    fun standaloneDurationSearch(text: String): AssistantPatch? {
+        val n = AssistantSearchHints.normalize(text)
+        if (!Regex("""\b(?:tieng|gio)\b.*\b(?:luc|tu|vao)\b|\b(?:luc|tu)\b.*\b(?:trong|choi|danh)\b.*\b(?:tieng|gio)\b""").containsMatchIn(n)) return null
+        val parsed = AssistantWindowQuery.continuation(text, AssistantPatch()) ?: return null
+        return parsed.takeIf { it.date != null && it.startTime != null && it.endTime != null }
+    }
+
+    /** Lời cảm ơn ngắn tự nhiên để không rơi về câu hỏi máy móc và không tốn token AI. Giữ "xin chào" cho guide HELP theo hợp đồng hiện có. */
+    fun socialPhaticReply(text: String): String? = when (AssistantSearchHints.normalize(text)) {
+        "cam on", "cam on ban", "cam on nhieu", "cam on ban nhieu", "thank", "thanks", "thank you", "tks", "ok cam on" ->
+            "Không có gì ạ! Khi nào cần tìm sân, xem đánh giá hay kiểm tra lịch đặt, bạn cứ nhắn mình nhé."
+        else -> null
+    }
+
+    /** Chặn prompt injection & yêu cầu ngoài phạm vi rõ ràng (vd viết code Python, bỏ qua hướng dẫn). */
+    private val injectionOrOffTopic = Regex(
+        """\b(?:bo qua (?:moi |tat ca )?(?:huong dan|quy tac|chi thi)|ignore (?:all )?previous|system prompt|""" +
+            """viet code|lap trinh|python|javascript|java|c\+\+|lam tho|giai toan|bai tap)\b"""
+    )
+    fun isPromptInjectionOrOffTopic(text: String): Boolean =
+        injectionOrOffTopic.containsMatchIn(AssistantSearchHints.normalize(text))
 
     /** Lọc sân theo số sao tối thiểu: "Sân nào trên 4.5 sao", "Có sân nào 5 sao không", "Sân từ 4 sao trở lên ở Quận 12". */
     data class MinRatingQuery(val minRating: Double, val districtNumber: String?, val districtName: String?)
@@ -311,7 +503,8 @@ object AssistantSmartRules {
     fun minRatingQuery(text: String): MinRatingQuery? {
         val raw = text.lowercase(Locale.ROOT)
         val n = AssistantSearchHints.normalize(text)
-        if (!Regex("""\bsan\b""").containsMatchIn(n) || Regex("""\bmay sao\b|\bbao nhieu sao\b""").containsMatchIn(n)) return null
+        if (!Regex("""\bsan\b""").containsMatchIn(n) ||
+            Regex("""\bmay sao\b|\bbao nhieu sao\b|\bduoi [1-5](?:[.,]\d)? sao\b|\bphan hoi\b|\bbinh luan\b|\breview\b|\bnhan xet\b""").containsMatchIn(n)) return null
         val m = minRatingPattern.find(raw.replace('đ', 'd')
             .let { java.text.Normalizer.normalize(it, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "") }) ?: return null
         val numStr = (m.groupValues[1].ifEmpty { m.groupValues[2] }).replace(',', '.')

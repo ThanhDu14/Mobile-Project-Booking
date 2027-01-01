@@ -10,7 +10,7 @@ data class AssistantSearchOptions(val limit: Int = 3, val excludeVenueIds: Set<S
 object AssistantSearchHints {
     internal fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace('đ', 'd').replace(Regex("[^a-z0-9]+"), " ").trim()
-        .replace(Regex("(?: (?:di|nhe|nha|nhu|nhi|voi|a|ban|nhe ban|nha ban))+$"), "")
+        .replace(Regex("(?: (?:di|nhe|nha|nhu|nhi|voi|a|ban|oi|nhe ban|nha ban|ban oi))+$"), "")
     // Only discard complete onboarding sentences. Unknown clauses and filters stay intact.
     private val introduction = Regex(
         """^(?:minh|toi|tui) (?:moi (?:dung|su dung|cai)|lan dau (?:dung|su dung)) (?:smashnow|app|ung dung)(?: lan dau)?""" +
@@ -32,10 +32,17 @@ object AssistantSearchHints {
         return searchStart.containsMatchIn(n) && numberedDistrict.containsMatchIn(n) && !continuation.containsMatchIn(n)
     }
     private val near = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:(?:tim|kiem|chon|goi y|co) )?(?:san|cho)(?: cau long)?(?: nao)? (?:(?:o )?(?:gan day|gan toi|gan minh|gan cho toi|gan nhat|gan day nhat|quanh day))(?: khong)?""")
-    private val random = Regex("""(?:(?:giup (?:toi|minh) )|(?:(?:toi|minh) )?(?:muon )?)?(?:(?:danh cau|tim|kiem|chon|goi y|de xuat) )?(?:(?:giup|cho) (?:toi|minh) )?(?:(?:mot|hai|ba|[123]) )?san(?: (?:danh cau|cau long))? (?:ngau nhien|bat ky|random)""")
+    private val random = Regex(
+        """\b(?:ngau nhien|bat ky|random|chon dai|boc dai|lay dai|san nao cung duoc|danh dau cung duoc|choi dau cung duoc|o dau cung duoc)\b"""
+    )
+    private val randomDisqualifier = Regex("""\b(?:quan|q\s*\d|duoi|toi da|tren|tu \d|hom nay|ngay mai|mai|\d+h|\d+:\d+|thang|tuan|co dinh|re nhat|gan|danh gia|sao|may lanh|gui xe|giu xe)\b""")
     private val district = Regex("""(?:(?:toi|minh) )?(?:muon )?(?:tim|kiem|chon|goi y|de xuat) (?:mot |1 )?san(?: cau long)? (?:o |tai )?(?:quan |huyen )?([a-z]+(?: [a-z]+){0,3})""")
     fun nearest(text: String) = near.matches(normalize(text))
-    fun randomPick(text: String) = random.matches(normalize(text))
+    fun randomPick(text: String): Boolean {
+        val n = normalize(text)
+        if (!random.containsMatchIn(n)) return false
+        return !randomDisqualifier.containsMatchIn(n)
+    }
     private val shortDistrict = Regex("""san (?:o |tai )?(?:quan |huyen |thanh pho |tp )?([a-z]+(?: [a-z]+){0,2})""")
     fun districtCandidate(text: String): String? {
         val n = normalize(text)
@@ -49,11 +56,18 @@ object AssistantSearchHints {
         """(?:(?:cho (?:minh|toi|tui)|goi y|de xuat|xem|(?:(?:toi|minh|tui) )?(?:muon )?(?:danh|choi|tim|doi|chon)) )?(?:con |co )?(?:san|cho|co so)(?: nao)? khac(?: khong| hong| ko)?|""" +
             """(?:tuc la )?(?:san|cho|co so) khac(?: voi .+)?(?: luon)?"""
     )
-    fun isOtherSuggestion(text: String) = otherSuggestion.matches(normalize(text))
+    private val otherComplaintCue = Regex("""\b(?:doi |tim |goi y |de xuat |xem |co |con )?(?:san|cho|co so)(?: nao)? khac\b""")
+    private val otherFilterDisqualifier = Regex("""\b(?:quan|q\s*\d|duoi|toi da|tren|tu \d|hom nay|ngay mai|mai|\d+h|\d+:\d+|may lanh|gui xe|giu xe|tai |tieu chi)\b""")
+    fun isOtherSuggestion(text: String): Boolean {
+        val n = normalize(text)
+        if (otherSuggestion.matches(n)) return true
+        if (Regex("""\b(?:re hon|dat hon|gan hon|tot hon)\b""").containsMatchIn(n)) return false
+        return otherComplaintCue.containsMatchIn(n) && !otherFilterDisqualifier.containsMatchIn(n)
+    }
     fun opensSearchScreen(text: String) = normalize(text) == "mo tim san"
     private const val order = "dau tien|thu nhat|thu hai|thu ba|cuoi|cuoi cung|thu [123]|so [123]"
     private val ordinalSelection = Regex(
-        """(?:(?:(?:toi|minh|tui) )?(?:chon|xem|lay) (?:cai san|san|cai|so) ($order|[123])|(?:san|cai|so) ($order|[123]))(?: ay| do)?"""
+        """(?:(?:ok|o|u|vay|the|thoi|duoc|duoc do|duoc day|uh) )*(?:(?:toi|minh|tui) )?(?:(?:chon|xem|lay|chot|thu|dat|choi|danh)(?: luon)? )?(?:cai san|san|cai|so|co so) ($order|[123])(?: ay| do| luon| thu| giup| giup minh| giup toi)?"""
     )
     private const val rating = "(?:duoc khen nhieu|danh gia (?:cao|tot)|nhieu sao)"
     private val rated = Regex("""\b$rating\b""")
