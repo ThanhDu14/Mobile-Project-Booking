@@ -48,6 +48,24 @@ Mỗi thành viên ghi log vào một file riêng theo số của mình; file n�
 | 42 | 2026-11-16 | Làm rõ lại spec 050 (bỏ ví giả lập, chuyển khoản trực tiếp cho chủ sân qua SePay sandbox) bằng `/speckit-clarify` | 05 |
 | 43 | 2026-11-16 | Lập lại kế hoạch kỹ thuật spec 050 bằng `/speckit-plan` | 05 |
 | 44 | 2026-11-16 | Chia lại task spec 050 bằng `/speckit-tasks` | 05 |
+| 45 | 2026-11-16 | Triển khai spec 050 đợt 1 (Setup + Foundational) bằng `/speckit-implement` | 05 |
+| 46 | 2026-11-23 | Triển khai spec 050 đợt 2 (US1 – Áp dụng voucher) bằng `/speckit-implement` | 05 |
+| 47 | 2026-11-23 | Triển khai spec 050 đợt 3 (US2 – Chọn cách trả và chốt đơn) bằng `/speckit-implement` | 05 |
+| 48 | 2026-11-23 | Triển khai spec 050 đợt 4 (US4 – Chuyển khoản VietQR, webhook SePay, hoàn tiền thủ công) bằng `/speckit-implement` | 05 |
+| 49 | 2026-11-23 | Triển khai spec 050 đợt 5 (US3 – Hết hạn giữ chỗ) bằng `/speckit-implement` | 05 |
+| 50 | 2026-11-23 | Triển khai spec 050 đợt 6 (US5 – Chống trùng và tranh chấp) bằng `/speckit-implement` | 05 |
+| 51 | 2026-11-23 | Triển khai spec 050 đợt 7 (Phase 8 – việc liên spec, làm một phần) bằng `/speckit-implement` | 05, 01, 06 |
+| 52 | 2026-11-28 | Sửa màn chủ sân sau demo lần 1 (PR #77) | 11 |
+| 53 | 2026-11-28 | Tài khoản nhận tiền của chủ sân và thanh toán giả lập (PR #78) | 05, 11 |
+| 54 | 2026-11-30 | Đồng bộ giao diện chủ sân, admin và sửa lỗi sau khi gộp nhánh (PR #80) | 11, 12 |
+| 55 | 2026-11-30 | Deploy 52 Edge Function lên Supabase cloud | — |
+| 56 | 2026-12-01 | Đưa nội dung PR #85, #86 vào `main` (PR #87) | — |
+| 57 | 2026-12-03 | Build APK từ `main` và làm hồ sơ báo cáo tuần 9 (03–04/12) | — |
+| 58 | 2026-12-27 | Tạo agent soát giao diện, kiểm thử và sửa 5 lỗi giao diện | 04, 06 |
+| 59 | 2026-12-30 | Gộp `main`, mở PR #101 và làm T102 (xóa tài khoản) | 01, 04, 06 |
+| 60 | 2026-12-30 | Gộp ô tìm sân và tìm bằng AI thành một (PR #102) | 02 |
+| 61 | 2026-12-31 | Kiểm thử và sửa cách trả lời của trợ lý (PR #103) | 02 |
+| 62 | 2027-01-01 | Chuẩn bị nộp cuối kỳ: kịch bản video, thống kê commit, bổ sung AI log | — |
 
 ---
 
@@ -3271,3 +3289,459 @@ Tiếp tục làm phase 8 nha .
 
 - Test đỏ trước khi sửa (Deno 3 test, Kotlin lỗi biên dịch), sau đó xanh.
 - Deno dưới Firebase Emulator (`on-signup`, `delete-account`, `delete-account-sweeper`): 40/40. `player-cancel-booking`: 12/12. Test Android nhóm account và 060 xanh.
+
+---
+
+# Phần bổ sung: các lần dùng AI bằng prompt thường
+
+Mục 1–51 chỉ ghi các lần chạy lệnh Spec Kit (`/speckit-*`). Từ mục 52 là các việc làm bằng prompt thường, bổ sung ngày 01/01/2027.
+
+- Mục 52–56: không còn lịch sử chat, viết lại từ PR, commit và báo cáo tuần.
+- Mục 57–62: prompt chép nguyên văn từ lịch sử phiên Claude Code, kể cả lỗi gõ. Mật khẩu, khóa và email được che; đoạn đề bài dán vào được thay bằng ghi chú.
+
+---
+
+## Mục 52: Sửa màn chủ sân sau demo lần 1 (PR #77)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-11-28 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 11 – Quản lý sân; 04 – Đặt sân |
+| Công cụ AI | Claude Code (model Claude Opus 5.5) |
+| Mục đích | Sửa lỗi và làm lại giao diện chủ sân |
+| Nhánh Git | `fix/owner-ui-demo1-polish` |
+
+### Prompt đã dùng
+
+Không còn lịch sử chat trên máy nên không chép lại được prompt nguyên văn. Mục này viết lại ngày 01/01/2027 từ PR #77 và commit `370958f8`.
+
+### Tóm tắt phản hồi của AI
+
+- Sửa crash khi mở tab Lịch, Đơn đặt, Sân của chủ sân từ tab Tin nhắn.
+- Cho phép giờ đóng cửa 24:00 ở phần kiểm tra dữ liệu và sinh slot 30 phút.
+- Làm lại danh sách sân, thẻ sân, bảng giá, khóa slot, thống kê, gồm bố cục `w600dp`.
+- Thêm test Firestore Rules: người chơi khác không giữ lại được slot đã `BOOKED`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Toàn bộ thay đổi trong PR #77 | Dùng | Đã merge vào `main` ngày 28/11 |
+
+### Cách kiểm chứng
+
+- `./gradlew assembleDebug testDebugUnitTest --tests "*owner*"` đạt (theo mô tả PR).
+
+---
+
+## Mục 53: Tài khoản nhận tiền của chủ sân và thanh toán giả lập (PR #78)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-11-28 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 05 – Thanh toán; 11 – Quản lý sân |
+| Công cụ AI | Claude Code (model Claude Opus 5.5) |
+| Mục đích | Thử được luồng chuyển khoản khi chưa có tài khoản SePay |
+| Nhánh Git | `feat/simulated-payout-payment` |
+
+### Prompt đã dùng
+
+Không còn lịch sử chat trên máy nên không chép lại được prompt nguyên văn. Mục này viết lại ngày 01/01/2027 từ PR #78 và commit `fac438a5`.
+
+### Tóm tắt phản hồi của AI
+
+- Thêm phần Tài khoản nhận tiền ở màn Thông tin cơ sở, lưu vào `venues/{id}.payoutAccount`.
+- Thêm Edge Function `booking-payment-simulate`, dùng chung lõi chốt đơn với `sepay-webhook`; giao dịch ghi `simulated: true`.
+- Màn QR có nút "Giả lập đã chuyển khoản", chỉ hiện ở bản debug. Function chỉ chạy khi `PAYMENT_SIMULATOR_ENABLED=true`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Toàn bộ thay đổi trong PR #78 | Dùng | Nội dung lên `main` qua PR #80 |
+
+### Cách kiểm chứng
+
+- `deno test` cho `booking-payment-simulate` và `sepay-webhook`: 18 test đạt (theo mô tả PR).
+- Unit test `*owner*`, `*payment*` đạt, có thêm `OwnerPayoutAccountTest`.
+
+---
+
+## Mục 54: Đồng bộ giao diện chủ sân, admin và sửa lỗi sau khi gộp nhánh (PR #80)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-11-30 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 11 – Quản lý sân; 12 – Quản trị |
+| Công cụ AI | Claude Code (model Claude Opus 5.5) |
+| Mục đích | Thống nhất giao diện, gỡ xung đột với `main` |
+| Nhánh Git | `fix/owner-admin-ui-consistency` |
+
+### Prompt đã dùng
+
+Không còn lịch sử chat trên máy nên không chép lại được prompt nguyên văn. Mục này viết lại ngày 01/01/2027 từ PR #80, các commit `692d35ae`, `dd6405bd`, `436aeedd` và báo cáo tuần 9.
+
+### Tóm tắt phản hồi của AI
+
+- Thống nhất giao diện các màn chủ sân và admin.
+- Cơ sở mới được duyệt ở trạng thái `SETUP`, ghi số sân đã khai (`dd6405bd`).
+- Khôi phục phần của PR #79 bị mất khi gỡ xung đột bằng cách giữ code của nhánh (`436aeedd`).
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Cách gỡ xung đột ở `3cc80d9` (giữ toàn bộ code của nhánh) | Sửa | Làm mất thay đổi của `main`, CI báo lỗi nên khôi phục lại |
+| Phần còn lại của PR #80 | Dùng | Đã merge vào `main` ngày 30/11 |
+
+### Cách kiểm chứng
+
+- CI phát hiện phần bị mất; sửa xong mới merge.
+
+---
+
+## Mục 55: Deploy 52 Edge Function lên Supabase cloud
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-11-30 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | Việc chung |
+| Công cụ AI | Claude Code (model Claude Opus 5.5) |
+| Mục đích | Chạy được APK demo không cần cáp, nối backend cloud |
+| Nhánh Git | — |
+
+### Prompt đã dùng
+
+Không còn lịch sử chat trên máy nên không chép lại được prompt nguyên văn. Mục này viết lại ngày 01/01/2027 từ báo cáo và AI Usage Declaration tuần 9.
+
+### Tóm tắt phản hồi của AI
+
+- Nhiều function trên cloud cũ hơn code trong repo, thiếu `booking-payment-transfer` và `owner-manage-court`.
+- Deploy lại toàn bộ 52 function; `PAYMENT_SIMULATOR_ENABLED` do thành viên tự đặt.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Deploy 52 function | Dùng | Thành viên cho phép trước khi chạy |
+
+### Cách kiểm chứng
+
+- Đối chiếu phiên bản function trên cloud sau khi deploy.
+
+---
+
+## Mục 56: Đưa nội dung PR #85, #86 vào `main` (PR #87)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-01 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | Việc chung |
+| Công cụ AI | Claude Code (model Claude Opus 5.5) |
+| Mục đích | Sửa việc hai PR bị merge nhầm vào nhánh trung gian |
+| Nhánh Git | `feat/ux-sync-phase2` |
+
+### Prompt đã dùng
+
+Không còn lịch sử chat trên máy nên không chép lại được prompt nguyên văn. Mục này viết lại ngày 01/01/2027 từ PR #87.
+
+### Tóm tắt phản hồi của AI
+
+- Mở PR #87 đưa nội dung đồng bộ UX đợt 2, 3 của Duy vào `main`, không thêm thay đổi nào.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| PR #87 | Dùng | Code do Duy làm, mục này chỉ là việc đưa vào `main` |
+
+### Cách kiểm chứng
+
+- Cây code giống hệt nhánh `feat/ux-sync-phase3`, CI xanh.
+
+---
+
+## Mục 57: Build APK từ `main` và làm hồ sơ báo cáo tuần 9 (03–04/12)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-03 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | Việc chung |
+| Công cụ AI | Claude Code (model Claude Opus 5.5) |
+| Mục đích | Build bản demo, tổng hợp báo cáo tuần |
+| Nhánh Git | `main` |
+
+### Prompt đã dùng
+
+```text
+- Đưa cho tôi 1 tài khoản demo để đặt sân
+- pull main về và build lại bản apk mới nhất rồi nhớ tắt gradle + kotlin
+- tắt giùm đi
+- kéo code mới nhất về. làm báo cáo giống mấy tuần trước , tuy nhiên tuần này có video demo https://youtu.be/EBG9L0RGt8I
+- zip ra chưa
+```
+
+### Tóm tắt phản hồi của AI
+
+- Kéo `main` về `dfe9817e`, tắt máy ảo để đủ RAM, build APK debug rồi tắt Gradle.
+- Tổng hợp báo cáo tuần 9, AI Usage Declaration, Git Commit Log Total từ git, PR, CI và AI log của nhóm; nén thành `Group06-10.zip`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| APK debug | Dùng | Để đặt sân thử bằng tài khoản demo |
+| Hồ sơ tuần 9 | Dùng | Commit `230d6853`, nằm trong PR #101 |
+
+### Cách kiểm chứng
+
+- `lint`, unit test và `assembleDebug` trên `main`: 1812/1812 test đạt, lint 0 lỗi Error.
+
+---
+
+## Mục 58: Tạo agent soát giao diện, kiểm thử và sửa 5 lỗi giao diện
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-27 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 04 – Đặt sân; 06 – Quản lý lịch đặt; 02 – Trợ lý |
+| Công cụ AI | Claude Code (model Claude Opus 5.6), sub-agent |
+| Mục đích | Tìm và sửa lỗi giao diện trước khi nộp |
+| Nhánh Git | `fix/ui-audit-p1` |
+
+### Prompt đã dùng
+
+```text
+- keos code moi nhat ve cho minh nhe
+- keos code moi nhat ve cho minh nhe Duwfng cacs tien trinh khac de ma du ram de chay phan moi nhat
+- Minfh muon tao 1 agents/sub-agent laf front-end va back-end de check lai cac diem can sua. lam giao dien truoc di
+- Minfh muon tao 1 agents/sub-agent laf front-end va back-end de check lai cac diem can sua. lam giao dien truoc di, hay tao trong .claude/agents/front-end de mo ta chinh xac noi dung ma sub-agent se lam nhe
+- oke nha, có thể run app để xem cho chắc nhé, mở app trong android studio thay vì là mở emulator nha
+- bạn build cho sub-agent front-end đk
+- sao mình k thấy nó hiện trên android stuido nhỉ, mình muốn qua nsast
+- Ùm, qua 1 nhánh mới để sửa phần đó cho mình nhé, bảo sub-agent làm
+- tạo mô tả 1 sub-agent là tester nữa nha, nếu được thì chia 2 bên, test giao diện và test backend
+- ủa mà bên front-end xong chưa
+- build xong thử lại nhé. có thể viết 1 rules cho nó luôn cũng được
+- Có nha
+- Coi laij phan giao dien cua chatbot va Doi ten chatbot cho toi di
+- Coi laij phan giao dien cua chatbot va Doi ten chatbot cho toi di, dung subagent
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tạo agent `front-end`, `tester-ui`, `tester-backend` và quy tắc `front-end-verify.md`.
+- Agent soát ra 7 lỗi P1, 23 lỗi P2 và 8 nhóm P3; Claude đối chiếu cả 7 lỗi P1 với code.
+- Sub-agent sửa 5 lỗi: đặt cố định mở sai cơ sở, nút trợ lý che nút Đặt sân, màn hủy ghi sai tiền hoàn, đơn chưa trả ghi "Đã cọc", khối giờ rời bị gộp.
+- Phát hiện thêm: chủ sân đặt sân được nhưng không hủy được đơn.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Bản sửa 5 lỗi | Dùng, có sửa | Phần khối giờ rời sau đó thay bằng cách hiển thị của PR #98 (mục 59) |
+| Đổi tên chatbot | Chưa xong trong phiên này | Phiên dừng giữa chừng |
+| Các lỗi P1 còn lại và P2, P3 | Chưa làm trong đợt này | Ưu tiên lỗi ảnh hưởng đặt sân |
+
+### Cách kiểm chứng
+
+- 1975 unit test đạt. Chưa chạy lint trong phiên này.
+- Máy ảo: 3 lỗi đã hết (đặt cố định, nút trợ lý, khối giờ rời).
+- Màn hủy đơn đã bỏ chữ "ví giả lập"; đơn thử không hủy được do server từ chối vai trò chủ sân. Nhãn "Đã cọc" chưa thử đúng ca lỗi.
+
+---
+
+## Mục 59: Gộp `main`, mở PR #101 và làm T102 (xóa tài khoản)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-30 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 01 – Tài khoản (`specs/011-account-profile`); 02 (`specs/022-ai-court-search`); 04; 06 |
+| Công cụ AI | Claude Code (model Claude Opus 5.6), sub-agent |
+| Mục đích | Hoàn tất phần đang dở và các task còn mở |
+| Nhánh Git | `fix/ui-audit-p1`, `fix/011-deletion-helpers` |
+
+### Prompt đã dùng
+
+```text
+- kéo code mới nhất về, sau đó check các task của dang dở của Dự
+- commit truowcs did
+- Roi task nao chua xong liet ke ra day
+- len ke hoach lam di
+- Dodofng ys
+- sao rồi
+- taoj pr len main di nha
+- cos theer test tren may ao di
+- ý tôi là các task của specs thôi . chia được mấy sub-agent ra làm việc
+- Oke thôi
+```
+
+### Tóm tắt phản hồi của AI
+
+- Liệt kê task còn mở, commit phần đang dở, merge PR #98 rồi gỡ xung đột 8 file, mở PR #101.
+- Sub-agent nối helper thật cho xóa tài khoản (T102, commit `e89f3737`).
+- Sub-agent đối chiếu tài liệu 011 T113 và 022 T049, T103, T107 (commit `17536efc`).
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Cách hiển thị khối giờ rời của nhánh | Bỏ | Giữ cách hiển thị của PR #98 (Hưng) |
+| PR #101 | Dùng | Đang chờ review lúc ghi log |
+| T102 | Chưa đóng | Commit còn ở máy, chưa push; còn câu hỏi về hoàn tiền khi xóa tài khoản cần nhóm chốt |
+| T113, T049, T103, T107 | Chưa đóng | Còn phần cần nhóm xác nhận, vẽ canvas hoặc thao tác trên cloud |
+
+### Cách kiểm chứng
+
+- PR #101: 2057/2057 unit test, lint, `assembleDebug` đạt.
+- T102: sub-agent báo các test đã chạy đều đạt; chưa soát lại code.
+
+---
+
+## Mục 60: Gộp ô tìm sân và tìm bằng AI thành một (PR #102)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-30 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 02 – Tìm kiếm sân (`specs/022-ai-court-search`) |
+| Công cụ AI | Claude Code (model Claude Opus 5.6) |
+| Mục đích | Làm gọn tab Tìm kiếm |
+| Nhánh Git | `feature/unified-search-box` |
+
+### Prompt đã dùng
+
+```text
+- Cái tìm bằng AI vs tìm theo sân khác gì vậy
+- Vậy sao k tích hợp cái tìm kiếm và tìm kiếm AI thành 1 khung , nhìn nó rất mất thẩm mỹ nha
+- Bỏ những cái mô tả đi, mình k thể hiện tính năng ra ngoài mà chỉ đưa ra output cuối cùng thôi nhé
+- đồng ý, tắt máy ảo rồi làm đi
+- Oke thôi, rồi bạn hãy test cái phần tìm kiếm mới làm nha
+- oke
+- test lau v
+- test tren may ao di
+- rồi, test đi
+```
+
+### Tóm tắt phản hồi của AI
+
+- Giải thích khác biệt giữa hai cách tìm, đề xuất gộp thành một ô.
+- Tìm theo tên trước; không có sân khớp mới phân tích cả câu.
+- Bỏ khung AI, câu ví dụ, số lượt và lịch sử câu hỏi khỏi màn này. Cập nhật spec 022.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Đề xuất đầu có dòng "Tìm bằng AI" và số lượt còn lại | Bỏ | Yêu cầu chỉ hiện kết quả, không mô tả tính năng |
+| Một ô "Tìm sân" có micro và nút xóa | Dùng | Commit `6c139bf9` |
+
+### Cách kiểm chứng
+
+- 2060/2060 unit test, lint, `assembleDebug` đạt.
+- Máy ảo: tìm theo tên, tìm cả câu, câu thiếu ngày, câu lạc đề, mất mạng, nền tối, chữ 200%, xoay ngang đều đạt. Nút xóa lỗi lúc đầu, sửa và thử lại đã đạt.
+- Chưa thử: micro, khách chưa đăng nhập, khổ tablet.
+
+---
+
+## Mục 61: Kiểm thử và sửa cách trả lời của trợ lý (PR #103)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-31 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | 02 – Trợ lý (`specs/023-ai-chatbot`) |
+| Công cụ AI | Claude Code (model Claude Opus 5.6), sub-agent |
+| Mục đích | Trợ lý trả lời đúng câu hỏi, bớt nút |
+| Nhánh Git | `feature/assistant-replies` |
+
+### Prompt đã dùng
+
+```text
+- Cho 1 sub-agent test giao diện và khả năng của chatbot giúp mình nhé, mình thấy chưa ổn
+- Oke, nhung toi muon sua lai cach no respone ra nua , no tao ra nhieu nut qua, va toi thay dieu do khong on, ban nghi nhu nao doi voi 1 chatbot ho tro
+- oke , suwar roi chay tren may ao giup minh, dung chay test nhieu qua. toi k co tgian
+- rồi test idi
+- build voi test lau du z ha
+- pr di rồi mai test luồng payment cho tôi là đẹp
+```
+
+### Tóm tắt phản hồi của AI
+
+- Sub-agent gửi 23 tin thử và tìm ra 4 lỗi P1: không tải được lịch đặt, lượt AI lỗi vẫn bị trừ, không trả lời được giá sân và mức hoàn tiền.
+- Đề xuất cách trả lời mới: đáp án trước, sân là dòng chạm được, tối đa 1 nút.
+- Câu đủ quận, ngày, giờ, giá được tìm ngay trên máy, không tốn lượt AI. Cập nhật spec 023.
+- Đưa các Firestore index còn thiếu lên cloud.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Cách trả lời mới | Dùng | Commit `9848519a` |
+| Đưa index lên cloud | Dùng | Thành viên đồng ý trước khi chạy; chỉ thêm index |
+| Tự xóa `assistantRequests` hết hạn trên cloud | Chưa bật | Có xóa dữ liệu |
+| Hoàn lượt khi AI lỗi | Chưa làm | Phải sửa trên server |
+
+### Cách kiểm chứng
+
+- 166/166 unit test của trợ lý đạt.
+- Máy ảo: hỏi lịch sắp tới, giá sân, hoàn tiền, tìm sân đủ và thiếu điều kiện, chạm vào sân để mở.
+- Lint và toàn bộ unit test chờ CI; chưa thử lại các câu phải qua AI.
+
+---
+
+## Mục 62: Chuẩn bị nộp cuối kỳ: kịch bản video, thống kê commit, bổ sung AI log
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2027-01-01 |
+| Người thực hiện | Thành Dự |
+| Nhóm tính năng liên quan | Việc chung; 01, 03, 05 (kịch bản video) |
+| Công cụ AI | Claude Code (model Claude Opus 5.6) |
+| Mục đích | Rà yêu cầu nộp và chuẩn bị tài liệu |
+| Nhánh Git | `fix/ui-audit-p1` |
+
+### Prompt đã dùng
+
+```text
+- build bản mới nhất từ main cho tôi
+- Build xong chưa
+- Thanfh vien nao giu spec nao de toi chia va quay video
+- (dán nội dung yêu cầu nộp đồ án của giảng viên)
+- Mooxi thanfh vien 1 video duoc k
+- Mooxi thanfh vien 1 video thoi , chia luong di
+- Lieejt ke cac commit cua cac thanh vien
+- Du bi lech commit du vay ha
+- co pr nao dang mo
+- Ban demo cho minh cais luong cua toi di, de toi quay video
+- 4. Thanh toán (050) 1. ✅ Đặt sân → lưới giờ. Nên chọn ngày mai, vì nhiều giờ hôm nay đã qua. 2. ⬜ Giữ chỗ → voucher sai → voucher đúng → VietQR → "Giả lập đã chuyển khoản" → đơn được xác nhận. sao k test trường hợp ở dưới
+- (dán nội dung yêu cầu nộp đồ án của giảng viên) check lại yêu cầu cuối cho mình
+- check xem AI log cuar minh thieu gi nhe
+- Thêm cho mình đi.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Build APK từ `main` (`574bdd02`), tra người phụ trách từng spec, gợi ý kịch bản quay video.
+- Thống kê commit từng thành viên, liệt kê PR đang mở.
+- Đối chiếu yêu cầu nộp với repo, tìm phần AI log còn thiếu và viết mục 52–62.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Gợi ý mỗi thành viên một video | Chưa chốt | Đề bài yêu cầu mỗi feature một video riêng, cần hỏi giảng viên |
+| Kịch bản video | Tham khảo | Thành viên tự quay và tự thuyết minh |
+| Mục 52–62 của AI log | Chờ đọc lại | Do AI soạn từ PR, commit và lịch sử phiên |
+
+### Cách kiểm chứng
+
+- Máy ảo: đã thử đăng nhập, trang tài khoản, chi tiết sân. Chưa thử đăng ký, quên mật khẩu, Google, OTP, sửa hồ sơ, đổi mật khẩu và thanh toán.
