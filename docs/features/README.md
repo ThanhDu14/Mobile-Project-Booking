@@ -16,8 +16,8 @@ Trạng thái: ⬜ Chưa bắt đầu · 🟨 Đang làm · 🟦 Đang review ·
 | 07 | [Đánh giá và yêu thích](07-review-favorite/) | Người chơi | C | ⬜ Chưa bắt đầu | — |
 | 08 | [Đặt lịch vãng lai](08-drop-in/) | Người chơi | C | 🟨 Đang làm | [080](../../specs/080-drop-in-session/), [081](../../specs/081-drop-in-waitlist/) |
 | 09 | [Cộng đồng và chat](09-community-chat/) | Người chơi | C | 🟨 Đang làm | [090](../../specs/090-community-group/), [091](../../specs/091-chat/) |
-| 10 | [Thông báo](10-notification/) | Người chơi | D | ⬜ Chưa bắt đầu | — |
-| 11 | [Quản lý sân (chủ sân)](11-court-owner/) | Chủ sân | D | ⬜ Chưa bắt đầu | — |
-| 12 | [Quản trị (admin)](12-admin/) | Admin | D | ⬜ Chưa bắt đầu | — |
+| 10 | [Thông báo](10-notification/) | Người chơi, chủ sân | D | ✅ [Hoàn thành](10-notification/README.md#kiểm-thử-và-minh-chứng-definition-of-done) | [100](../../specs/100-notification/spec.md) |
+| 11 | [Quản lý sân (chủ sân)](11-court-owner/) | Chủ sân | D | 🟦 Đang review | [110](../../specs/110-owner-onboarding/spec.md), [111](../../specs/111-owner-venue-setup/spec.md), [112](../../specs/112-owner-operations/spec.md) |
+| 12 | [Quản trị (admin)](12-admin/) | Admin | D | 🟦 Đang review | [120](../../specs/120-admin/spec.md) |
 
 **Nhóm dự phòng** (làm nếu còn thời gian): tích điểm và hạng thành viên; đối tượng thi đấu/giải giao hữu.

@@ -8,6 +8,20 @@
 
 Kịch bản và biểu mẫu đã chuẩn bị. Trong lượt triển khai 2026-11-05 không tổ chức phiên người dùng và không ghi nhận người tham gia; không có kết quả nào được suy diễn. T035 vẫn mở cho tới khi có tối thiểu 10 kết quả thực tế. Khi ghi phiên, nêu rõ map provider/pin tương tác còn phụ thuộc Feature 021 và phiên bản build được đánh giá.
 
+## Lượt mô phỏng ngày 26/12/2026
+
+Mười tài khoản PLAYER ảo, mỗi tài khoản có một hồ sơ riêng. Vivo V2247 Android 15 chạy APK `.adminlocal` 1.0 (1), SHA-256 `EE9034748788753EF70B526E3E82AF8585AAAD10558A9571A93DCB85DF6B7737`, với Firebase Emulator và Supabase Storage local. Instrumentation mở form, điền dữ liệu, dùng ảnh demo qua file picker, gửi và dừng đồng hồ khi UI hiện chờ duyệt. Ca kiểm tra tiếp tục đọc Firestore từ server để xác nhận `ownerStatus=PENDING`.
+
+| Mẫu ảo | Thời gian đến PENDING (giây) | Mẫu ảo | Thời gian đến PENDING (giây) |
+|---|---:|---|---:|
+| 1 | 10,257 | 6 | 7,751 |
+| 2 | 8,301 | 7 | 8,097 |
+| 3 | 7,790 | 8 | 7,454 |
+| 4 | 7,702 | 9 | 7,486 |
+| 5 | 7,726 | 10 | 7,375 |
+
+Kết quả mô phỏng là **10/10 trong 5 phút**. T035 vẫn mở cho khảo sát người dùng mục tiêu thực tế theo SC-001. [Log 10 lượt](validation/2026-12-26/virtual-onboarding.log) · [Ảnh PENDING](validation/2026-12-26/pending.png)
+
 ## Kịch bản điều phối
 
 1. Dùng bản build được ghi lại ở biểu mẫu; chuẩn bị tài khoản PLAYER/NONE và dữ liệu demo, gồm ảnh cơ sở/giấy tờ JPEG, PNG hoặc WebP dưới 2 MB.

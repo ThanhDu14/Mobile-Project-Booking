@@ -98,7 +98,7 @@
 ## Final Phase: Polish and cross-cutting concerns
 
 - [X] T037 [P] Verify every list/detail/submit flow has loading/content/empty/error, field-level validation, permission vs empty distinction, conflict refresh, safe retry after uncertain network result, cached-data freshness indicator, and retained unsaved form values in `app/src/main/java/com/example/booking_app/feature/owner/` (FR-013; Error/Empty/Loading; Offline)
-- [X] T038 [P] Verify strings/resources, accessibility, Material 3 light/dark, phone/`w600dp`, 48dp touch targets, list/calendar under 3 seconds on 4G and write acknowledgement within 1 second/completion within 3 seconds on normal network; record results in `specs/111-owner-venue-setup/quickstart.md` (FR-013; Constitution V; performance and UX success criteria)
+- [ ] T038 [P] Verify strings/resources, accessibility, Material 3 light/dark, phone/`w600dp`, 48dp touch targets, list/calendar under 3 seconds on 4G and write acknowledgement within 1 second/completion within 3 seconds on normal network. The Vivo run met the load and acknowledgement targets. Court creation took 4.627 seconds to confirm. [Measurements](quickstart.md#đo-t038-trên-vivo-ngày-26122026) (FR-013; Constitution V)
 - [X] T039 Confirm final feature boundary and traceability against Feature 110, 112/080, 040/041/050 and 120; list any unresolved contract decision without implementing adjacent-feature business in `specs/111-owner-venue-setup/tasks.md` (FR-014; Dependencies/Open Questions)
 
 ## Phase 5 — Additional venue applications (business decision 2026-11-20)
@@ -119,7 +119,7 @@
 - **US4 / Slot blocks** — AS5–AS8, AS11; FR-001, FR-010–FR-012; exact slot mapping and atomic conflicts; safe unlock criteria based on `blockReason in ['MAINTENANCE', 'EVENT', 'WALK_IN']` per Decision 1A & 4A.
 - **US5 / Public availability** — AS3–AS5, AS9–AS11; FR-005, FR-007, FR-009, FR-011; integrates 030/040/041/050 without altering their logic.
 - **Phase 2 Status (2026-10-30):** T008, T011, T022, T023 completed and verified via unit tests, build, lint, and emulator tests.
-- **Phase 4 Status (2026-10-30):** All 39/39 tasks completed. T034 (Recurring contract and emulator test verified) and T038 (Accessibility unit tests, lint, and 4G SLA measurement protocol documented in quickstart.md) closed.
+- **Phase 4:** T034 passed the recurring contract and emulator checks. T038 has accessibility checks and physical measurements. The write completion target remains open. [Quickstart](quickstart.md#đo-t038-trên-vivo-ngày-26122026)
 ## Phase 8: Convergence
 
 - [X] T047 Add failing regression tests for current-profile owner revocation/deletion/LOCKED venue court writes and concurrent overlapping price mutations, repeated creation, invalid payloads and atomic minPricePerHour synchronization (FR-001, FR-006, FR-008–FR-009; Constitution II–IV).

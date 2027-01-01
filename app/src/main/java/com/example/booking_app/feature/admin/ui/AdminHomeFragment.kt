@@ -67,6 +67,9 @@ class AdminHomeFragment : Fragment() {
             popup.show()
         }
         binding.textDailyStatsHeader.setOnClickListener { toolsViewModel.loadLiveStats() }
+        binding.buttonViewSystemSnapshot.setOnClickListener {
+            AdminSystemSnapshotDialog().show(childFragmentManager, "admin-system-snapshot")
+        }
         // Ô "Cơ sở hoạt động" mở thẳng màn Quản lý cơ sở.
         (binding.textStatActiveVenues.parent as? View)?.let { tile ->
             tile.isClickable = true

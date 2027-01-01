@@ -227,6 +227,17 @@
     <!-- System Stats -->
     <string name="admin_stats_header">Thống kê hệ thống</string>
     <string name="admin_stats_empty">Chưa có dữ liệu thống kê hệ thống</string>
+    <string name="admin_system_snapshot">Bản chụp thống kê</string>
+    <string name="admin_system_snapshot_day">Thống kê ngày %1$s</string>
+    <string name="admin_system_snapshot_close">Đóng</string>
+    <string name="admin_system_snapshot_refresh">Tải lại</string>
+    <string name="admin_stats_load_failed">Không tải được bản chụp thống kê.</string>
+    <string name="admin_snapshot_total_users">Tổng người dùng: %1$s</string>
+    <string name="admin_snapshot_total_venues">Tổng cơ sở: %1$s</string>
+    <string name="admin_snapshot_total_bookings">Tổng lượt đặt sân: %1$s</string>
+    <string name="admin_snapshot_total_revenue">Tổng doanh thu: %1$s ₫</string>
+    <string name="admin_snapshot_source">Nguồn: %1$s</string>
+    <string name="admin_snapshot_updated">Cập nhật lúc %1$s</string>
     <string name="admin_stats_total_users">Tổng người dùng:</string>
     <string name="admin_stats_total_venues">Tổng cơ sở:</string>
     <string name="admin_stats_total_bookings">Tổng lượt đặt sân:</string>

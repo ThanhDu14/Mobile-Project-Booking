@@ -86,7 +86,7 @@
 
 **Independent Test**: Admin chỉ thấy dữ liệu thực có; empty khi thiếu; voucher obeys Feature 050/global uniqueness; SYSTEM broadcast tới mọi account active theo Feature 100; category CRUD tuân hợp đồng đã duyệt.
 
-- [X] T042 [US4] Sau T004, triển khai read-only stats từ `systemStats` và `venues/{venueId}/dailyStats`; chỉ render field tồn tại, nguồn/thời điểm nếu schema có, không tự tính metric, trong `supabase/functions/` và `app/src/main/java/com/example/booking_app/feature/admin/data/`.
+- [X] T042 [US4] Đọc `systemStats` từ Tổng quan Admin theo ngày, và `venues/{venueId}/dailyStats` từ quản lý cơ sở. Chỉ hiển thị chỉ số đã lưu, nguồn và thời điểm. Đã kiểm chứng fixture, ngày trống và đường đi từ lịch local tự chạy đến màn Vivo. [Kết quả 26/12](quickstart.md#fr-013-và-voucher-trên-vivo-ngày-26122026).
 - [X] T043 [US4] Sau T004, triển khai danh mục trên đúng `districts`/`amenities` với schema/validation/CRUD đã được owners chốt; không đổi logic sử dụng của Feature 020/022 trong `supabase/functions/`.
 - [X] T044 [US4] Sau T006, triển khai tạo/sửa/tắt `systemVouchers/{code}` theo cùng schema và validation Feature 050; kiểm tra mã trùng toàn hệ thống trước ghi; không cho Admin ghi `usedCount`/`redemptions` trong `supabase/functions/`.
 - [X] T045 [US4] Sau T004/T006, phát `SYSTEM` qua server path của Feature 100 tới toàn bộ tài khoản active; không fan-out từ client, không tạo schema notification mới và không hiện thành công trước xác nhận trong `supabase/functions/`.

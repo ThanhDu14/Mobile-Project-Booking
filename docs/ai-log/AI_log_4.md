@@ -84,6 +84,7 @@ Mỗi lần dùng AI là một mục mới, mục mới nhất ở cuối.
 | 78  | 2026-12-04 | Sửa lỗi tải Trung tâm thông báo do ngày ISO cũ, cài APK mới trên vivo và AVD                                                                                                                                      | 10             |
 | 79  | 2026-12-10 | Sửa lỗi chọn ngày và điều hướng ở Người chơi, Chủ sân, Quản trị viên. Kiểm thử hồi quy trên vivo                                                                                                                   | 01, 09, 10, 11, 12 |
 | 80  | 2026-12-20 | Bổ sung 18 cơ sở demo cho SmashNow, kiểm tra bộ lọc quận, giá và trang chi tiết trên Emulator                                                                                                                        | 02, 03        |
+| 81  | 2026-12-26 | Kiểm thử trên Vivo và cập nhật checklist bàn giao                                                                                                                                                                    | 10, 11, 12    |
 
 ---
 
@@ -7074,5 +7075,72 @@ Báo lại số cơ sở, số sân con theo từng quận và câu lệnh đã 
 - Tôi chạy `npm run check` trong `scripts/seed`. Cả 28 cơ sở qua kiểm tra. Các cảnh báo làm tròn đến từ giá của bộ seed gốc.
 - Tôi chạy `node seed.mjs --emulator --virtual-only` hai lần trên dự án Emulator `demo-smashnow`. Cả hai lần có cùng tập ID cho 18 cơ sở, 72 sân con và 90 dòng giá. Dấu thời gian cập nhật của 177 bản ghi có sẵn khớp trước và sau khi nạp.
 - Trên Android Emulator, Quận 1 có 3 kết quả. Khi lọc thêm khoảng 90.000 đến 110.000 đ/giờ, danh sách còn `[Demo] Cầu lông Vòm Trúc` (`demo-virtual-02`), giá từ 96.000 đ/giờ. Trang chi tiết hiển thị 4 sân con và 5 dòng giá. Truy vấn Firestore ở chế độ khách trả về `Sân 1` đến `Sân 4`.
+
+---
+
+## Mục 81: Kiểm thử trên Vivo và cập nhật checklist bàn giao
+
+| Thông tin                | Nội dung                                                          |
+| ------------------------ | ----------------------------------------------------------------- |
+| Ngày                     | 2026-12-26                                                        |
+| Người thực hiện          | Minh Nhựt                                                        |
+| Nhóm tính năng liên quan | 10 (thông báo), 11 (quản lý sân), 12 (quản trị)                   |
+| Công cụ AI               | Codex (GPT-6)                                                     |
+| Mục đích                 | Kiểm thử trên Vivo, đo hiệu năng và đối chiếu minh chứng bàn giao |
+| Nhánh Git                | `chore/seed-virtual-venues`                                       |
+
+### Prompt đã dùng
+
+```text
+Kiểm thử trên Vivo: 10 · Chốt checklist bàn giao thông báo
+
+> Cập nhật README Feature 10 và bảng docs/features/README.md. Đối chiếu từng ô với spec 100, ma trận 19 loại thông báo, 52 ca UI, biên bản T056 và log AI. Gắn link minh chứng cho từng mục đã đạt. Xác nhận review PR và nhánh tích hợp trước khi tick ô merge.
+
+110 · Khảo sát đăng ký chủ sân và dọn giấy tờ
+
+> Hoàn tất T035/SC-001 với ít nhất 10 người dùng mục tiêu. Ghi thời gian đến khi app xác nhận hồ sơ PENDING và đối chiếu ngưỡng ít nhất 90% hoàn tất trong 5 phút mà không được hướng dẫn. Hoàn thiện job dọn tệp staging mồ côi sau 30 ngày và tích hợp với luồng xóa tài khoản của Feature 011. Kiểm chứng trên Firebase Emulator và Supabase local rằng tệp còn được tham chiếu được giữ lại.
+
+111 · Đo hiệu năng theo T038
+
+> Đo trên Android thật và lưu kết quả vào specs/111-owner-venue-setup/quickstart.md. Kiểm tra danh sách cơ sở và lịch sân tải dưới 3 giây trên 4G. Trên mạng bình thường, đo riêng thời gian phản hồi thao tác ghi trong 1 giây và xác nhận hoàn tất trong 3 giây. Ghi build, thiết bị, điều kiện mạng và kết quả từng ca.
+
+112 · Chốt nghiệm thu vận hành
+
+> Đối chiếu T078 với log FCM ngày 04/12 và kiểm tra lại trên APK hiện tại khi có máy thật. Xác nhận chạm từ khay sau khi tiến trình bị dừng mở đúng chat OWNER và ghi isRead=true. Với T058, chốt cỡ mẫu rồi đo tỷ lệ chủ sân tự hoàn tất bốn thao tác theo SC-007, gồm check-in QR. Bổ sung số đo còn thiếu của T020/SC-008 và lưu minh chứng vào quickstart.
+
+120 · Hoàn tất thống kê và checklist bàn giao Admin
+
+> Hoàn tất FR-013/T042 từ màn Admin. Dùng fixture systemStats/yyyyMMdd để xác minh màn hình đọc đúng snapshot, hiển thị nguồn, thời điểm và trạng thái rỗng. Xác nhận hợp đồng tạo snapshot, sửa cấu hình cron local và lưu bằng chứng từ lúc lịch tự chạy đến khi app đọc được dữ liệu. Kiểm tra sửa voucher đã tồn tại trên thiết bị, đối chiếu bước 8 khi có mẫu hợp lệ, rồi cập nhật README theo từng mục có minh chứng.
+
+bạn hãy làm người ảo
+
+dùng ảo luôn
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tôi đối chiếu checklist nhóm 10 với spec 100, ma trận 19 loại, 52 ca UI, biên bản T056 và log AI. LqHung06 đã duyệt PR #74 và #88. Hai PR đều đã merge vào `main`. [Checklist nhóm 10](../features/10-notification/README.md)
+- Job dọn `owner-docs` kiểm tra tham chiếu trong hồ sơ và ảnh staging của cơ sở trước khi xóa tệp quá 30 ngày. Tôi nối bước xóa hồ sơ và tệp theo UID vào Feature 011.
+- T035 và T058 vẫn cần kết quả từ người dùng mục tiêu vì lượt này dùng tài khoản ảo. T038 và T020 còn mở vì app xác nhận thêm sân và khóa giờ sau hơn 3 giây.
+- Tôi bổ sung bản chụp thống kê theo ngày trên Tổng quan Admin và kiểm tra sửa voucher đã tồn tại. Mẫu bước 8 đang báo `ERR_CONNECTION_REFUSED`. Phần thay đổi mới còn chờ review và merge. [Checklist nhóm 12](../features/12-admin/README.md)
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                        | Quyết định                                                                                                | Lý do                                                                                   |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| README nhóm 10, nhóm 12 và bảng `docs/features/README.md`   | Gắn minh chứng cho các ô đã đạt và ghi `main` là nhánh tích hợp của nhóm 10.                              | Đối chiếu được từng ô với kịch bản, log hoặc PR đã duyệt.                               |
+| `owner-docs-sweeper` và `deleteOwnerData`                   | Thêm lịch quét staging sau 30 ngày và nối bước dọn hồ sơ, tệp theo UID vào luồng xóa tài khoản.           | Lượt quét định kỳ giữ tệp còn được hồ sơ hoặc cơ sở tham chiếu.                         |
+| Kịch bản T035 và T058                                       | Dùng 10 tài khoản ảo cho mỗi lượt. T035 chạy trên app, T058 gọi API với payload QR đã giải mã.            | Ghi được thời gian đến `PENDING` và kiểm tra bốn thao tác trên dữ liệu demo.                   |
+| Quickstart 111 và 112                                       | Lưu thời gian tải, phản hồi và xác nhận ghi trên Vivo, cùng chứng cứ chạm từ khay cho T078.               | Hai ca ghi phản hồi trong 1 giây và vượt mốc 3 giây để hiện xác nhận.                   |
+| `AdminSystemSnapshotDialog.kt`, `daily-stats` và cron local | Thêm mục Bản chụp thống kê trong Tổng quan Admin và ghi snapshot `systemStats/yyyyMMdd` từ job theo ngày. | Dùng cùng ngày để đối chiếu dữ liệu Firestore với số liệu, nguồn và thời điểm trên app. |
+
+### Cách kiểm chứng
+
+- Trên Firebase Emulator và Supabase local, job xóa một tệp mồ côi 31 ngày tuổi và giữ ba tệp cũ còn tham chiếu. Lượt quét lại xóa 0 tệp. Luồng xóa tài khoản ghi `deleteOwnerData=DONE` và giữ tệp của UID khác. [Log staging và xóa tài khoản](../../specs/110-owner-onboarding/validation/2026-12-26/storage-test.log)
+- Vivo V2247 chạy Android 15. Trên APK `.adminlocal` với backend local, cả 10 hồ sơ ảo đến `PENDING` trong 7,375 đến 10,257 giây, tính từ lúc mở luồng đến khi app xác nhận. Mười mẫu OWNER ảo của T058 cũng hoàn tất cả bốn thao tác trên Emulator, gồm check-in qua payload QR đã giải mã. [Log T035](../../specs/110-owner-onboarding/validation/2026-12-26/virtual-onboarding.log) · [Kết quả T058](../../specs/112-owner-operations/validation/2026-12-26/virtual-operations.jsonl)
+- Trên APK chính 1.0 (1) đã cài, UI Automator đo danh sách cơ sở, hàng đợi và lịch trên 4G LTE trong 1,127 đến 1,832 giây. Thêm sân phản hồi sau 0,341 giây và xác nhận sau 4,627 giây. Khóa giờ phản hồi sau 0,253 giây và xác nhận sau 3,519 giây. [Log T038 và T020](../../specs/111-owner-venue-setup/validation/2026-12-26/vivo-perf.log)
+- Tôi đối chiếu T078 với log ngày 04/12, dùng `am crash` để dừng tiến trình app và xác nhận `stopped=false` trước khi gửi tin DIRECT mới. FCM ghi `SENT`. Chạm mục trong khay mở đúng chat OWNER và Firestore chuyển `isRead` từ `false` sang `true`. [Log ngày 04/12](../../specs/100-notification/validation/t056-2026-12-03/vivo-owner-2026-12-04.log) · [Log ngày 26/12](../../specs/112-owner-operations/validation/2026-12-26/fcm.log)
+- Admin hiển thị 37 lượt đặt từ fixture `systemStats/20261225` cùng nguồn và thời điểm. Khi gỡ fixture, màn hiện trạng thái rỗng. `pg_cron` tự chạy, `pg_net` trả HTTP 200 và Admin đọc bản chụp mới có 2 lượt đặt, doanh thu 123.000₫. [Bằng chứng cron và màn Admin](../../specs/120-admin/quickstart.md#fr-013-và-voucher-trên-vivo-ngày-26122026)
+- Trên Vivo, tôi sửa `HANDOFFEDIT` từ 50.000₫ thành 60.000₫. Đọc lại từ Firestore xác nhận mã, `usedCount=2` và hai Timestamp hiệu lực được giữ. [Log sửa voucher](../../specs/120-admin/validation/results/2026-12-26-vivo/admin-voucher.log)
 
 ---

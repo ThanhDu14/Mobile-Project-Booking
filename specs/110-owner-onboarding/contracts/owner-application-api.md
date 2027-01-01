@@ -91,7 +91,7 @@ The server loads the application and verifies that the requested path is in `doc
 
 ## Cleanup boundary
 
-The app may request deletion only for its own staged path after cancellation/replacement, through a UID-scoped cleanup function. A server sweeper removes unreferenced staging objects only after 30 days. Account deletion remains owned by Feature 011 and removes the UID's applications and `owner-docs/{uid}/` prefix. Evidence remains private and is not deleted on approval/rejection.
+The app may request deletion for its own unreferenced staging paths after cancellation or replacement. The daily `owner-docs-sweeper` job removes objects older than 30 days after checking application documents, draft photos and legacy venue photo references. A submission may reuse previously referenced files of any age. Newly referenced files need at least five minutes before the cleanup cutoff to accommodate the Firestore transaction. Feature 011's retryable `deleteOwnerData` step removes the UID's applications and `owner-docs/{uid}/` prefix. Approval and rejection retain private evidence.
 
 ## Approval integration
 

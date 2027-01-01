@@ -359,9 +359,14 @@
                 android:textAppearance="?attr/textAppearanceLabelSmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <!-- Bạn đã xử lý gần đây Section -->
-
-
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonViewSystemSnapshot"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:text="@string/admin_system_snapshot" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

@@ -165,3 +165,21 @@ For command recovery, start the local bridge with `ADMIN_LOCAL_LOST_RESPONSE=1`.
     * Kết quả: `BUILD SUCCESSFUL in 27s`. 100% tests PASS (4/4 test classes: `AdminApplicationScreensUiTest`, `AdminReportScreensUiTest`, `AdminUserVenueScreensUiTest`, `AdminToolsScreensUiTest`, 0 failures, 0 skipped).
 - **Tổng Kết**: Hoàn thành 100% Feature 120 (54/54 tasks, T001–T054).
 
+## FR-013 và voucher trên Vivo ngày 26/12/2026
+
+Vivo V2247 Android 15 chạy APK `.adminlocal` 1.0 (1), SHA-256 `EE9034748788753EF70B526E3E82AF8585AAAD10558A9571A93DCB85DF6B7737`. Auth/Firestore Emulator ở cổng 19099/18080, Supabase local ở 56421 và HTTP bridge ở 56431.
+
+| Ca | Quan sát | Minh chứng |
+|---|---|---|
+| Tổng quan → Bản chụp thống kê | Fixture `systemStats/20261225` có 37 lượt đặt. Màn hiển thị đúng ngày, đường dẫn nguồn, Timestamp 00:15:00 ngày 26/12 giờ Việt Nam và chỉ số có mặt. | [Ảnh fixture](validation/results/2026-12-26-vivo/admin-system-snapshot-fixture.png) · [Log](validation/results/2026-12-26-vivo/admin-fixture.log) |
+| Ngày trống | Khi document vắng, app hiển thị “Chưa có dữ liệu thống kê hệ thống”. | [Ảnh trạng thái rỗng](validation/results/2026-12-26-vivo/admin-system-snapshot-empty.png) · [Log chạy lại](validation/results/2026-12-26-vivo/admin-empty-final.log) |
+| Cron tự chạy → Admin đọc | Job `10`, lượt `148`, chạy lúc 16:46:00 UTC; `pg_net` trả HTTP 200, tạo bản chụp ngày 25/12 với 2 đơn và 123.000₫ đã thanh toán. Admin hiện bản chụp này trên phone và `w600dp` mô phỏng mật độ trên cùng Vivo. | [Log cron và Firestore](validation/results/2026-12-26-vivo/cron-to-device.log) · [Vivo phone](validation/results/2026-12-26-vivo/admin-system-snapshot-cron.png) · [w600dp](validation/results/2026-12-26-vivo/admin-system-snapshot-w600dp.png) |
+| Sửa voucher đã tồn tại | Mở `HANDOFFEDIT`, đổi 50.000₫ thành 60.000₫. Đọc lại Firestore từ server, xác nhận mã, `usedCount=2` và hai Timestamp hiệu lực được giữ. | [Ảnh form sửa](validation/results/2026-12-26-vivo/admin-existing-voucher-edit.png) · [Log](validation/results/2026-12-26-vivo/admin-voucher.log) |
+| Đối chiếu bước 8 | Mẫu hiện tại báo `ERR_CONNECTION_REFUSED`. Đối chiếu thiết kế đang chờ mẫu hợp lệ. | [Mẫu bước 8](ui/12_admin_buoc8_chi-tiet-nguoi-dung.png) · [Hộp thoại đã kiểm thử](validation/screenshots/2026-11-29-admin-final/phone-light/08-user-detail.png) |
+
+### Chạy lại cron local
+
+1. Khởi động Firebase Emulator, Supabase local và [HTTP bridge Admin](../../scripts/admin/serve-local.ts). Đặt `ADMIN_LOCAL_BRIDGE_PORT` và `CRON_SECRET` cho bridge.
+2. Nạp các booking cho ngày Việt Nam trước đó và xác nhận `systemStats/{yyyyMMdd}` còn vắng. Chạy [configure-local-daily-stats.sql](../../scripts/admin/configure-local-daily-stats.sql) bằng `psql` trên DB local, truyền `bridge_url=http://host.docker.internal:<cổng bridge>`, `cron_secret` của bridge và `schedule=* * * * *`. Cấu hình dành riêng cho job `daily-stats`.
+3. Đợi lịch tự chạy. Đối chiếu `cron.job_run_details`, phản hồi `net._http_response` và document Firestore. Mở Tổng quan → Bản chụp thống kê và so khớp ngày, chỉ số, thời điểm và đường dẫn nguồn. Trả lịch về `15 17 * * *` sau lượt xác minh. [Hợp đồng tạo bản chụp](contracts/admin-repairs.md#bản-chụp-toàn-hệ-thống)
+

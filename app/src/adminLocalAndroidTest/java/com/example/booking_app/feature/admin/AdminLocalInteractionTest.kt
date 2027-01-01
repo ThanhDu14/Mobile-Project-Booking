@@ -11,6 +11,7 @@ import androidx.test.espresso.ViewAction
 import androidx.test.espresso.UiController
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.espresso.util.TreeIterables
 import androidx.test.espresso.intent.Intents
@@ -28,8 +29,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.containsString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -130,6 +133,75 @@ class AdminLocalInteractionTest {
                 assertEquals(from.atTime(8, 15).atZone(zone).toInstant(), voucher.getTimestamp("validFrom")?.toDate()?.toInstant())
                 assertEquals(to.atTime(9, 45).atZone(zone).toInstant(), voucher.getTimestamp("validTo")?.toDate()?.toInstant())
                 screenshot("admin-voucher-saved")
+            }
+        } finally {
+            auth.signOut()
+        }
+    }
+
+    @Test fun dashboardReadsSystemSnapshotFromServer() = runBlocking {
+        val args = InstrumentationRegistry.getArguments()
+        val expected = args.getString("snapshotExpectation")
+        assumeTrue(expected in setOf("fixture", "empty", "cron"))
+        hilt.inject()
+        auth.signInWithEmailAndPassword("admin-local@example.test", "Test123456").await()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1)
+                val day = date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                waitFor(withId(R.id.buttonViewSystemSnapshot))
+                onView(withId(R.id.buttonViewSystemSnapshot)).perform(scrollTo(), click())
+                val context = InstrumentationRegistry.getInstrumentation().targetContext
+                val title = context.getString(R.string.admin_system_snapshot_day,
+                    date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")))
+                waitFor(withText(title), dialog = true)
+                val message = if (expected == "empty") {
+                    withText(R.string.admin_stats_empty)
+                } else {
+                    val value = if (expected == "fixture") "37" else "2"
+                    allOf(
+                        withText(containsString("systemStats/$day")),
+                        withText(containsString(context.getString(R.string.admin_snapshot_total_bookings, value))),
+                        withText(containsString("Cập nhật lúc")),
+                    )
+                }
+                waitFor(message, dialog = true)
+                screenshot("admin-system-snapshot-$expected")
+                println("Admin system snapshot $day: $expected shown on device")
+            }
+        } finally {
+            auth.signOut()
+        }
+    }
+
+    @Test fun editsExistingSystemVoucherAndPreservesUsage() = runBlocking {
+        val fixtureCode = InstrumentationRegistry.getArguments().getString("existingVoucherCode")
+        assumeTrue(!fixtureCode.isNullOrBlank())
+        val code = requireNotNull(fixtureCode)
+        hilt.inject()
+        auth.signInWithEmailAndPassword("admin-local@example.test", "Test123456").await()
+        try {
+            val doc = firestore.collection("systemVouchers").document(code)
+            val before = doc.get(com.google.firebase.firestore.Source.SERVER).await()
+            assertEquals(2L, before.getLong("usedCount"))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor(withId(R.id.tab_admin_tools))
+                onView(withId(R.id.tab_admin_tools)).perform(click())
+                onView(withId(R.id.cardNavVouchers)).perform(scrollTo(), click())
+                val row = allOf(withId(R.id.textVoucherCode), withText(code))
+                waitFor(row)
+                onView(row).perform(scrollTo(), click())
+                onView(withId(R.id.inputVoucherCode)).check(matches(allOf(withText(code), isNotEnabled())))
+                onView(withId(R.id.inputVoucherDiscount)).perform(scrollTo(), replaceText("60000"), closeSoftKeyboard())
+                screenshot("admin-existing-voucher-edit")
+                onView(withId(R.id.buttonCreateVoucher)).perform(scrollTo(), click())
+                waitFor(allOf(withId(R.id.buttonCreateVoucher), withText(R.string.admin_voucher_create_button)))
+                val after = doc.get(com.google.firebase.firestore.Source.SERVER).await()
+                assertEquals(60000L, after.getLong("value"))
+                assertEquals(before.getLong("usedCount"), after.getLong("usedCount"))
+                assertEquals(before.getTimestamp("validFrom"), after.getTimestamp("validFrom"))
+                assertEquals(before.getTimestamp("validTo"), after.getTimestamp("validTo"))
+                println("Admin existing voucher updated from ${before.getLong("value")} to 60000; usedCount=${after.getLong("usedCount")}")
             }
         } finally {
             auth.signOut()
@@ -308,8 +380,10 @@ class AdminLocalInteractionTest {
         throw AssertionError("Signed document intent did not arrive")
     }
 
-    private fun waitFor(matcher: Matcher<View>) {
-        onView(isRoot()).perform(object : ViewAction {
+    private fun waitFor(matcher: Matcher<View>, dialog: Boolean = false) {
+        val root = onView(isRoot())
+        if (dialog) root.inRoot(isDialog())
+        root.perform(object : ViewAction {
             override fun getConstraints(): Matcher<View> = isRoot()
             override fun getDescription() = "Wait for local backend UI: $matcher"
             override fun perform(uiController: UiController, view: View) {

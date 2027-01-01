@@ -1,0 +1,11 @@
+﻿{"trial":1,"elapsedMs":308,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":2,"elapsedMs":248,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":3,"elapsedMs":214,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":4,"elapsedMs":244,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":5,"elapsedMs":191,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":6,"elapsedMs":207,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":7,"elapsedMs":245,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":8,"elapsedMs":202,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":9,"elapsedMs":162,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"trial":10,"elapsedMs":181,"decision":200,"dropIn":200,"decodedQr":200,"voucher":200,"complete":true}
+{"sample":10,"complete":10,"percent":100,"kind":"simulated API workflow with decoded QR payload"}
