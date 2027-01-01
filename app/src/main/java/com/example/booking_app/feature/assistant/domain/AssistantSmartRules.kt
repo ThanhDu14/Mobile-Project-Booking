@@ -205,20 +205,122 @@ object AssistantSmartRules {
         return AssistantPatch(sort = sort)
     }
 
-    /** Hỏi địa chỉ hoặc điểm đánh giá/sao của 1 cơ sở cụ thể, vd "Địa chỉ sân PAM Badminton ở đâu", "Sân Trường Chinh 909 có tốt không mấy sao". */
-    private val venueInfoIntent = Regex(
-        """\bdia chi\b|\bo dau\b|\bo quan nao\b|\bco tot khong\b|\bmay sao\b|\bbao nhieu sao\b|\bduoc danh gia (?:the nao|ra sao|may sao)\b"""
-    )
-    private val venueInfoExcluded = Regex("""\b(?:cach|lam sao|o dau|huong dan) (?:dat|huy|xem|danh gia|nhan tin|lien he|nhap)\b|\b(?:ma qr|check in|voucher|ma giam gia|san yeu thich|thong bao)\b""")
-    private val venueInfoFiller = Regex(
-        """\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|dia chi|vi tri|cua|san|co so|cau long|clb|o dau|o quan nao|o khu vuc nao|nam o dau|co tot khong|tot khong|co on khong|may sao|bao nhieu sao|duoc danh gia|danh gia|the nao|ra sao|vay|la gi|nhi|khong|ko)\b"""
-    )
+    /** Hỏi địa chỉ, khoảng cách, đánh giá/review, tiện ích hoặc số sân con của 1 cơ sở (hoặc cơ sở vừa nhắc). */
+    data class VenueInfoQuery(val name: String, val aspect: VenueInfoAspect)
 
-    fun venueInfoName(text: String): String? {
+    private val distanceIntent = Regex("""\bcach (?:cho )?(?:toi|minh|day|tui) bao (?:nhieu|xa)\b|\bbao (?:nhieu km|xa)\b|\bkhoang cach\b|\bdi (?:toi|den) .+ bao lau\b""")
+    private val ratingIntent = Regex("""\bco tot khong\b|\bmay sao\b|\bbao nhieu sao\b|\bdanh gia\b.*\b(?:ra sao|the nao|tot khong|may sao)\b|\bdanh gia cua\b|\bnhan xet\b|\breview\b|\bkhen che\b|\bnguoi ta (?:khen|che|noi)\b""")
+    private val amenityIntent = Regex("""\btien ich\b|\bco (?:cho |bai )?(?:gui xe|giu xe|dau xe|may lanh|dieu hoa|ban cau|thue vot|nuoc uong|can tin|phong tam|wifi|nha ve sinh)\b""")
+    private val courtsIntent = Regex("""\b(?:co )?(?:may|bao nhieu) san(?: con)?\b|\bquy mo\b""")
+    private val addressIntent = Regex("""\bdia chi\b|\bnam o dau\b|\bo dau\b|\bo quan nao\b|\bo khu vuc nao\b|\bduong nao\b|\bchi duong\b""")
+    private val venueInfoExcluded = Regex(
+        """\b(?:cach|lam sao|huong dan) (?:dat|huy|xem|danh gia|nhan tin|lien he|nhap|tham gia|dang ky)\b|""" +
+            """\b(?:ma qr|check in|voucher|ma giam gia|san yeu thich|thong bao|nhom cong dong|vang lai)\b|""" +
+            """^(?:co )?san(?: cau long)? nao (?:co |tren |tu |dat )"""
+    )
+    private val venueInfoFiller = Regex(
+        """\b(?:cho (?:minh|toi|hoi)|minh|toi|hoi|dia chi|vi tri|cua|san|co so|cau long|clb|nam o dau|o dau|o quan nao|o khu vuc nao|duong nao|chi duong|""" +
+            """cach cho toi|cach cho minh|cach toi|cach minh|cach day|bao nhieu km|bao nhieu|bao xa|khoang cach|di toi|di den|toi|den|bao lau|""" +
+            """co tot khong|tot khong|co on khong|may sao|bao nhieu sao|duoc danh gia|danh gia|nhan xet|review|khen che|nguoi ta|khen|che|noi|ve|""" +
+            """tien ich|co cho gui xe|co bai giu xe|co gui xe|co giu xe|co may lanh|co ban cau|co thue vot|co nuoc uong|co phong tam|co wifi|gi|""" +
+            """co may|may|quy mo|con|the nao|ra sao|vay|la gi|nhi|khong|ko|nay|do|ay|vua roi|hien tai)\b"""
+    )
+    private val referencePronoun = Regex("""\b(?:san do|san nay|san ay|co so do|co so nay|cho do|no)\b""")
+
+    fun venueInfoQuery(text: String): VenueInfoQuery? {
         val n = AssistantSearchHints.normalize(text)
-        if (!venueInfoIntent.containsMatchIn(n) || venueInfoExcluded.containsMatchIn(n)) return null
+        if (venueInfoExcluded.containsMatchIn(n)) return null
+        val aspect = when {
+            distanceIntent.containsMatchIn(n) -> VenueInfoAspect.DISTANCE
+            ratingIntent.containsMatchIn(n) -> VenueInfoAspect.RATING
+            courtsIntent.containsMatchIn(n) -> VenueInfoAspect.COURTS
+            amenityIntent.containsMatchIn(n) -> VenueInfoAspect.AMENITIES
+            addressIntent.containsMatchIn(n) -> VenueInfoAspect.ADDRESS
+            else -> return null
+        }
         val cleaned = venueInfoFiller.replace(n, " ").replace(Regex(" +"), " ").trim()
-        return cleaned.takeIf { it.length >= 2 }
+        val refersToCurrent = cleaned.isEmpty() || referencePronoun.containsMatchIn(n)
+        if (!refersToCurrent && cleaned.length < 2) return null
+        return VenueInfoQuery(if (refersToCurrent) "" else cleaned, aspect)
+    }
+
+    fun venueInfoName(text: String): String? = venueInfoQuery(text)?.name?.takeIf { it.isNotEmpty() }
+
+    /** Lọc sân theo số sao tối thiểu: "Sân nào trên 4.5 sao", "Có sân nào 5 sao không", "Sân từ 4 sao trở lên ở Quận 12". */
+    data class MinRatingQuery(val minRating: Double, val districtNumber: String?, val districtName: String?)
+
+    private val minRatingPattern = Regex("""\b(?:tren|tu|dat|co|san(?: cau long)?(?: nao)?(?: dat)?) (\d(?:[.,]\d)?) sao\b|\b(\d(?:[.,]\d)?) sao(?: tro len)?\b""")
+
+    fun minRatingQuery(text: String): MinRatingQuery? {
+        val raw = text.lowercase(Locale.ROOT)
+        val n = AssistantSearchHints.normalize(text)
+        if (!Regex("""\bsan\b""").containsMatchIn(n) || Regex("""\bmay sao\b|\bbao nhieu sao\b""").containsMatchIn(n)) return null
+        val m = minRatingPattern.find(raw.replace('đ', 'd')
+            .let { java.text.Normalizer.normalize(it, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "") }) ?: return null
+        val numStr = (m.groupValues[1].ifEmpty { m.groupValues[2] }).replace(',', '.')
+        val rating = numStr.toDoubleOrNull()?.takeIf { it in 1.0..5.0 } ?: return null
+        val distNum = numberedDistrict.find(n)?.groupValues?.get(1)
+        val distName = if (distNum == null) namedAreaAfterPreposition.find(n)?.groupValues?.get(1) else null
+        return MinRatingQuery(rating, distNum, distName)
+    }
+
+    /**
+     * Phát hiện khoảng giờ 1–11 chưa ghi sáng/chiều/tối (vd "Tôi muốn đánh lúc 9h-11h có sân không", "7h-9h ngày mai")
+     * để hỏi làm rõ đúng buổi sáng hay tối và giữ sẵn khung giờ cho lượt sau.
+     */
+    data class AmbiguousTimeRange(val startHour: Int, val startMin: Int, val endHour: Int, val endMin: Int, val date: LocalDate?) {
+        fun prompt(): String {
+            fun fmt(h: Int, m: Int) = String.format(Locale.ROOT, "%02d:%02d", h, m)
+            val morning = "${fmt(startHour, startMin)}–${fmt(endHour, endMin)}"
+            val eveningEnd = endHour + 12
+            return if (eveningEnd <= 24) {
+                val evening = "${fmt(startHour + 12, startMin)}–${fmt(eveningEnd, endMin)}"
+                "Bạn muốn chơi $morning (buổi sáng) hay $evening (buổi tối)?"
+            } else {
+                "Bạn muốn chơi khung giờ $morning (buổi sáng) phải không?"
+            }
+        }
+        fun resolve(dayPart: String): Pair<String, String>? {
+            val offset = when (dayPart) {
+                "sang" -> 0
+                "chieu", "toi" -> 12
+                else -> return null
+            }
+            val s = (startHour + offset) * 60 + startMin
+            val e = (endHour + offset) * 60 + endMin
+            if (e > 24 * 60 || e - s !in 60..240) return null
+            fun hhmm(v: Int) = String.format(Locale.ROOT, "%02d%02d", v / 60, v % 60)
+            return hhmm(s) to hhmm(e)
+        }
+    }
+
+    private val rawAmbiguousSpan = Regex(
+        """\b(?:tu |luc )?(\d{1,2})(?:h|:)(00|30)?(?: *(?:den|toi|-|–) *| +)(\d{1,2})(?:h|:)(00|30)?\b"""
+    )
+    // Phân biệt "tối" (buổi tối) với đại từ "tôi" sau khi bỏ dấu!
+    private val explicitDayPart = Regex("""\b(?:sang|trua|chieu|buoi toi|toi nay|toi mai|toi thu|toi cn|toi chu nhat)\b|\b\d{1,2}(?:h|gio)(?:00|30)? toi\b""")
+
+    fun ambiguousTimeRange(text: String, today: LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))): AmbiguousTimeRange? {
+        if (Regex("""(?i)\b(?:sáng|trưa|chiều|tối)\b""").containsMatchIn(text)) return null
+        val n = AssistantSearchHints.normalize(text.lowercase(Locale.ROOT).replace(":", "h"))
+        if (explicitDayPart.containsMatchIn(n)) return null
+        val m = rawAmbiguousSpan.find(n) ?: return null
+        val h1 = m.groupValues[1].toIntOrNull() ?: return null
+        val m1 = m.groupValues[2].toIntOrNull() ?: 0
+        val h2 = m.groupValues[3].toIntOrNull() ?: return null
+        val m2 = m.groupValues[4].toIntOrNull() ?: 0
+        if (h1 !in 1..11 || h2 !in 1..11) return null
+        val diff = (h2 * 60 + m2) - (h1 * 60 + m1)
+        if (diff !in 60..240) return null
+        val date = AssistantWindowQuery.parseFlexibleDate(text, today)
+        return AmbiguousTimeRange(h1, m1, h2, m2, date)
+    }
+
+    fun resolveDayPartReply(text: String): String? = when (AssistantSearchHints.normalize(text)) {
+        "sang", "buoi sang", "ban sang", "sang som" -> "sang"
+        "chieu", "buoi chieu" -> "chieu"
+        "toi", "buoi toi", "ban toi", "dem" -> "toi"
+        else -> null
     }
 
     /** Chọn trực tiếp một cơ sở theo tên trong danh sách thẻ vừa gợi ý, vd "Tôi chọn My Cơ Sở". */

@@ -2,7 +2,9 @@ package com.example.booking_app.feature.assistant.domain
 
 import com.example.booking_app.core.schedule.SlotMath
 import com.example.booking_app.core.schedule.TimeOfDay
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import java.time.ZoneId
 
@@ -69,9 +71,48 @@ object AssistantWindowQuery {
         return hhmm(start) to hhmm(end)
     }
 
-    private const val relative = "(hôm nay|hom nay|nay|ngày mai|ngay mai|mai|ngày kia|ngay kia)"
+    private const val relative = "(hôm nay|hom nay|nay|ngày mai|ngay mai|mai|ngày kia|ngay kia|mốt|mot)"
+    private const val calendarDateExpr = """(?:ngày |ngay |mùng |mung )?(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{4}))?"""
+    private const val calendarTextExpr = """(?:ngày |ngay |mùng |mung )(\d{1,2}) (?:tháng |thang )(\d{1,2})(?: (?:năm |nam )?(\d{4}))?"""
     private const val time = """(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))?"""
     private val shortWindow = Regex("""(?:$relative )?(?:từ |tu )?$time *(?:đến|den|-|–) *$time(?: $relative)?""", RegexOption.IGNORE_CASE)
+    private val embeddedWindow = Regex("""(?:từ |tu |lúc |luc )?$time *(?:đến|den|tới|toi|-|–) *$time""", RegexOption.IGNORE_CASE)
+    private val durationWindow = Regex("""(?:từ |tu |lúc |luc )?(\d{1,2})(?:h|:(?=\d))(\d{2})?(?: (sáng|sang|tối|toi|chiều|chieu))? *(?:trong |chơi |choi |đánh |danh )?([1-4]) *(?:tiếng|tieng|giờ|gio|h)\b""", RegexOption.IGNORE_CASE)
+    private val calendarDateRegex = Regex("""\b$calendarDateExpr\b""", RegexOption.IGNORE_CASE)
+    private val calendarTextRegex = Regex("""\b$calendarTextExpr\b""", RegexOption.IGNORE_CASE)
+    private val weekdayOnlyRegex = Regex("""^(?:(?:sang|trua|chieu|toi) )?(?:ngay )?(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|(chu nhat|cn))(?: (nay|tuan nay|tuan sau))?$""")
+    private val weekdayInTextRegex = Regex("""\b(?:ngay )?(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|(chu nhat|cn))\b(?: (nay|tuan nay|tuan sau)\b)?""")
+
+    /** Đọc ngày lịch (`ngày 4/1`, `4/1/2027`, `ngày 4 tháng 1`), thứ (`thứ 7`, `chủ nhật`) hoặc ngày tương đối (`hôm nay`, `mai`, `mốt`). */
+    fun parseFlexibleDate(text: String, today: LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))): LocalDate? {
+        val trimmed = text.trim()
+        // Tránh nhầm khoảng giờ 11h-13h với ngày 4-1
+        val withoutTimes = embeddedWindow.replace(trimmed, " ")
+        (calendarDateRegex.find(withoutTimes) ?: calendarTextRegex.find(withoutTimes))?.let { m ->
+            val d = m.groupValues[1].toIntOrNull() ?: return null
+            val mo = m.groupValues[2].toIntOrNull() ?: return null
+            val y = m.groupValues[3].toIntOrNull() ?: today.year
+            return runCatching { LocalDate.of(y, mo, d) }.getOrNull()
+        }
+        val n = AssistantSearchHints.normalize(withoutTimes)
+        weekdayInTextRegex.find(n)?.let { m ->
+            val name = m.groupValues.subList(1, 4).first { it.isNotEmpty() }
+            val day = when (name) {
+                "hai", "2" -> DayOfWeek.MONDAY; "ba", "3" -> DayOfWeek.TUESDAY; "tu", "4" -> DayOfWeek.WEDNESDAY
+                "nam", "5" -> DayOfWeek.THURSDAY; "sau", "6" -> DayOfWeek.FRIDAY; "bay", "7" -> DayOfWeek.SATURDAY
+                else -> DayOfWeek.SUNDAY
+            }
+            return if (m.groupValues[4] == "tuan sau")
+                today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).with(TemporalAdjusters.nextOrSame(day))
+            else today.with(TemporalAdjusters.nextOrSame(day))
+        }
+        return when {
+            Regex("""\b(?:ngay mai|mai)\b""").containsMatchIn(n) -> today.plusDays(1)
+            Regex("""\b(?:ngay kia|mot)\b""").containsMatchIn(n) -> today.plusDays(2)
+            Regex("""\b(?:hom nay|hnay|bua nay)\b""").containsMatchIn(n) -> today
+            else -> null
+        }
+    }
     private val availableWindow = Regex(
         """(?:$relative )?(?:tìm|tim|kiếm|kiem|còn|con) (?:sân|san) (?:trống|trong|trốg|trog) (.+?)(?: không| khong| ko)?""",
         RegexOption.IGNORE_CASE,
@@ -115,10 +156,11 @@ object AssistantWindowQuery {
     fun dayPart(text: String) = partDay.matchEntire(AssistantSearchHints.normalize(text))?.groupValues?.get(1)
 
     fun continuation(text: String, previous: AssistantPatch, hint: String? = null): AssistantPatch? {
+        val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
         val n = AssistantSearchHints.normalize(text)
         val part = partDay.matchEntire(n)
         if (part != null) {
-            val day = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(if (part.groupValues[2] == "mai") 1L else 0L)
+            val day = today.plusDays(if (part.groupValues[2] == "mai") 1L else 0L)
             return previous.copy(date = day.toString(), startTime = null, endTime = null)
         }
         val simple = plainHours.matchEntire(text.trim().lowercase(Locale.ROOT).replace("tới", "toi").replace("đến", "den"))
@@ -127,23 +169,68 @@ object AssistantWindowQuery {
             return continuation("${from}h $hint đến ${to}h $hint", previous)
         }
         val input = text.trim().trimEnd('.', '?', '!').replace(",", " ").replace(Regex("""\s+"""), " ")
-        val window = shortWindow.matchEntire(input)
-        val day = if (window == null) dateOnly.matchEntire(input)?.value ?: return null else {
+        val strippedSuffix = input.replace(Regex("""(?i)\s+(?:đi|di|nhé|nhe|nha|nhứ|nhu|ạ|a|nhỉ|nhi)$"""), "").trim()
+        val window = shortWindow.matchEntire(strippedSuffix)
+        if (window != null) {
             val prefix = window.groupValues[1]
             val suffix = window.groupValues[8]
             if (prefix.isNotEmpty() && suffix.isNotEmpty()) return null
-            prefix.ifEmpty { suffix }
+            val day = prefix.ifEmpty { suffix }
+            val dated = previous.copy(date = when (AssistantSearchHints.normalize(day)) {
+                "" -> previous.date
+                "ngay mai", "mai" -> today.plusDays(1).toString()
+                "ngay kia", "mot" -> today.plusDays(2).toString()
+                else -> today.toString()
+            })
+            val times = interval(window.groupValues, 2)
+            return dated.copy(startTime = times?.first, endTime = times?.second)
         }
-        val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
-        val dated = previous.copy(date = when (AssistantSearchHints.normalize(day)) {
-            "" -> previous.date
-            "ngay mai", "mai" -> today.plusDays(1).toString()
-            "ngay kia" -> today.plusDays(2).toString()
-            else -> today.toString()
-        })
-        if (window == null) return dated
-        val values = window.groupValues
-        val times = interval(values, 2)
-        return dated.copy(startTime = times?.first, endTime = times?.second)
+        // Trả lời chỉ ngày lịch hoặc thứ (vd "Ngày 4/1 đi", "4/1", "Thứ 7 tuần này") khi đang ở ngữ cảnh tìm sân
+        val dateOnlyClean = strippedSuffix.replace(Regex("""(?i)^(?:vào |vao )?"""), "")
+        if (dateOnly.matches(dateOnlyClean) || calendarDateRegex.matches(dateOnlyClean) ||
+            calendarTextRegex.matches(dateOnlyClean) || weekdayOnlyRegex.matches(AssistantSearchHints.normalize(dateOnlyClean))) {
+            val parsedDate = parseFlexibleDate(dateOnlyClean, today) ?: return null
+            return previous.copy(date = parsedDate.toString())
+        }
+        // Khoảng giờ kèm ngày lịch/thứ hoặc nằm trong câu tự nhiên (vd "11h-13h ngày 4/1", "Tôi muốn đánh lúc 18h-20h ngày 4/1 có sân không")
+        // Không nuốt câu có lựa chọn "hoặc/hay" (vd "mai 18h-20h hoặc 21h").
+        if (Regex("""\b(?:hoac|hay|or)\b""").containsMatchIn(n)) return null
+        val embedded = embeddedWindow.find(strippedSuffix)
+        if (embedded != null) {
+            val times = interval(embedded.groupValues, 1)
+            val parsedDate = parseFlexibleDate(strippedSuffix, today)
+            if (times != null) {
+                return previous.copy(
+                    date = parsedDate?.toString() ?: previous.date,
+                    startTime = times.first,
+                    endTime = times.second,
+                )
+            }
+        }
+        // Dạng "18h chơi 2 tiếng" / "19h trong 2 giờ"
+        val dur = durationWindow.find(strippedSuffix)
+        if (dur != null) {
+            val h = dur.groupValues[1].toIntOrNull() ?: return null
+            val mi = dur.groupValues[2].toIntOrNull() ?: 0
+            val p = AssistantSearchHints.normalize(dur.groupValues[3])
+            val hours = dur.groupValues[4].toIntOrNull() ?: return null
+            if (mi != 0 && mi != 30) return null
+            val startHour = when (p) {
+                "sang" -> h.takeIf { it in 0..11 }
+                "toi", "chieu" -> if (h in 1..11) h + 12 else h.takeIf { it in 12..23 }
+                else -> h.takeIf { it in 12..23 }
+            } ?: return null
+            val startMin = startHour * 60 + mi
+            val endMin = startMin + hours * 60
+            if (endMin > 24 * 60) return null
+            val parsedDate = parseFlexibleDate(strippedSuffix, today)
+            fun hhmm(v: Int) = String.format(Locale.ROOT, "%02d%02d", v / 60, v % 60)
+            return previous.copy(
+                date = parsedDate?.toString() ?: previous.date,
+                startTime = hhmm(startMin),
+                endTime = hhmm(endMin),
+            )
+        }
+        return null
     }
 }

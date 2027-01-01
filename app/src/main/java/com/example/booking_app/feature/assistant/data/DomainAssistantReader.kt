@@ -1,6 +1,10 @@
 package com.example.booking_app.feature.assistant.data
 
 import com.example.booking_app.core.assistant.*
+import com.example.booking_app.core.catalog.CatalogRepository
+import com.example.booking_app.core.location.DistanceFormatter
+import com.example.booking_app.core.location.GeoDistance
+import com.example.booking_app.core.location.LocationProvider
 import com.example.booking_app.feature.account.domain.DistrictRepository
 import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
@@ -10,12 +14,15 @@ import com.example.booking_app.core.util.AppClock
 import com.example.booking_app.feature.assistant.domain.*
 import com.example.booking_app.feature.booking_management.domain.*
 import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
+import com.example.booking_app.feature.courtdetail.domain.LatestReviewsSource
 import com.example.booking_app.feature.courtdetail.domain.PriceTableBuilder
 import com.example.booking_app.feature.courtdetail.domain.VenueDetailRepository
 import com.example.booking_app.feature.courtdetail.domain.model.DayGroupTitle
+import com.example.booking_app.feature.courtdetail.domain.model.VenueCatalog
 import com.example.booking_app.feature.courtdetail.domain.model.VenueResult
 import com.example.booking_app.feature.courtdetail.domain.model.VenueAvailability
 import com.example.booking_app.feature.search.domain.*
+import com.google.firebase.firestore.GeoPoint
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
@@ -23,6 +30,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Read-only business evidence stays on device. No booking/private records are sent to Gemini. */
 class DomainAssistantReader @Inject constructor(
@@ -33,7 +41,20 @@ class DomainAssistantReader @Inject constructor(
     private val clock: AppClock,
     private val recurring: RecurringBookingRepository,
     private val districts: DistrictRepository,
+    private val locationProvider: LocationProvider?,
+    private val catalogRepository: CatalogRepository?,
+    private val reviewsSource: LatestReviewsSource?,
 ) : AssistantReader {
+    /** Secondary constructor kept for existing unit/UI tests that don't pass optional readers. */
+    constructor(
+        searches: CourtSearchRepository,
+        bookings: BookingManagementRepository,
+        venues: VenueDetailRepository,
+        session: SessionManager,
+        clock: AppClock,
+        recurring: RecurringBookingRepository,
+        districts: DistrictRepository,
+    ) : this(searches, bookings, venues, session, clock, recurring, districts, null, null, null)
     override suspend fun namedDistrictId(name: String): String? =
         districts.activeDistricts().singleOrNull {
             it.isActive && AssistantSearchHints.normalize(it.name).removePrefix("quan ").removePrefix("huyen ") == name
@@ -93,9 +114,42 @@ class DomainAssistantReader @Inject constructor(
         val nearest = patch.sort == "NEAREST"
         val nearby = AssistantAction(AssistantActionKind.OPEN_SEARCH, nearest = true)
         if (nearest && patch.districtId == null && patch.venueQuery == null && patch.amenityIds.isNullOrEmpty() &&
-            patch.priceMin == null && patch.priceMax == null && window == null) return@withTimeout AssistantPresentation.create(
-            "Nhấn Tìm sân gần tôi để xếp sân theo khoảng cách. Nếu không muốn chia sẻ vị trí, bạn có thể nhập tên quận.",
-            actions = listOf(nearby), sourceVersion = "021")
+            patch.priceMin == null && patch.priceMax == null && window == null) {
+            val origin = runCatching { withTimeoutOrNull(2_500) { locationProvider?.current() } }.getOrNull()
+            if (origin != null) {
+                val page = searches.search(CourtSearchCriteria(boundedCandidates = true), origin).first { it.complete }
+                val withDist = page.venues.mapNotNull { v ->
+                    val meters = v.distanceMeters ?: v.position?.let {
+                        GeoDistance.meters(origin, GeoPoint(it.lat, it.lng))
+                    } ?: return@mapNotNull null
+                    v to meters
+                }.sortedBy { it.second }.take(options.limit)
+                if (withDist.isNotEmpty()) {
+                    val cards = withDist.map { (v, meters) ->
+                        val distLabel = DistanceFormatter.format(meters)
+                        val parts = listOfNotNull(
+                            "cách $distLabel",
+                            v.minPricePerHour?.let { "từ ${AssistantDisplay.money(it)}/giờ" },
+                            if (v.ratingCount > 0 && v.ratingAvg.isFinite()) "★ ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", v.ratingAvg)}" else null,
+                            v.districtName?.takeIf { it.isNotBlank() },
+                        )
+                        AssistantCard(v.name, parts.joinToString(" · "),
+                            AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = v.id), hourlyPrice = v.minPricePerHour)
+                    }
+                    return@withTimeout AssistantPresentation.create(
+                        text = "${cards.size} sân gần vị trí hiện tại của bạn nhất (đường chim bay):",
+                        cards = cards,
+                        actions = listOf(nearby),
+                        checkedAtMillis = clock.now(),
+                        sourceVersion = "021",
+                        complete = page.complete && !page.capped,
+                    )
+                }
+            }
+            return@withTimeout AssistantPresentation.create(
+                "Nhấn Tìm sân gần tôi để xếp sân theo khoảng cách. Nếu không muốn chia sẻ vị trí, bạn có thể nhập tên quận.",
+                actions = listOf(nearby), sourceVersion = "021")
+        }
         val criteria = CourtSearchCriteria(keyword = patch.venueQuery.orEmpty(), districtId = patch.districtId,
             requestedCourt = patch.courtLabel.takeIf { window != null },
             priceMin = patch.priceMin, priceMax = patch.priceMax, amenityIds = patch.amenityIds.orEmpty().toSet(), window = window,
@@ -205,14 +259,17 @@ class DomainAssistantReader @Inject constructor(
             checkedAtMillis = clock.now(), sourceVersion = "030", complete = true)
     }
 
-    override suspend fun venueInfo(name: String): AssistantPresentation? = withTimeout(5_000) {
+    override suspend fun venueInfo(name: String, aspect: VenueInfoAspect): AssistantPresentation? = withTimeout(5_000) {
         val page = searches.search(CourtSearchCriteria(keyword = name, boundedCandidates = true), null).first { it.complete }
         val wanted = normalizedSearchText(name)
         val venue = page.venues.singleOrNull { normalizedSearchText(it.name) == wanted }
             ?: page.venues.firstOrNull { normalizedSearchText(it.name).contains(wanted) }
             ?: page.venues.singleOrNull()
             ?: return@withTimeout null
-        val detail = (venues.observeVenue(venue.id, null).first() as? VenueResult.Found)?.venue
+        val venueCatalog = runCatching {
+            catalogRepository?.let { VenueCatalog(it.districts(), it.amenities()) }
+        }.getOrNull()
+        val detail = (venues.observeVenue(venue.id, venueCatalog).first() as? VenueResult.Found)?.venue
         val addressLine = detail?.address?.takeIf { it.isNotBlank() }?.let { "Địa chỉ: $it." }
             ?: venue.districtName?.takeIf { it.isNotBlank() }?.let { "Khu vực: $it." }
         val hoursLine = detail?.let {
@@ -225,18 +282,107 @@ class DomainAssistantReader @Inject constructor(
             "Đánh giá: chưa có lượt đánh giá nào."
         }
         val priceLine = venue.minPricePerHour?.let { "Giá tham khảo: từ ${AssistantDisplay.money(it)}/giờ." }
-        val text = (listOf("Thông tin ${venue.name}:") + listOfNotNull(addressLine, ratingLine, hoursLine, priceLine)).joinToString("\n")
+
+        val distanceLine: String?
+        val extraActions: List<AssistantAction>
+        if (aspect == VenueInfoAspect.DISTANCE) {
+            val origin = runCatching { withTimeoutOrNull(2_500) { locationProvider?.current() } }.getOrNull()
+            val target = detail?.location?.let { GeoPoint(it.lat, it.lng) }
+                ?: venue.position?.let { GeoPoint(it.lat, it.lng) }
+            if (origin != null && target != null) {
+                val dist = DistanceFormatter.format(GeoDistance.meters(origin, target))
+                distanceLine = "Cách vị trí hiện tại của bạn khoảng $dist (đường chim bay)."
+                extraActions = emptyList()
+            } else {
+                distanceLine = "Chưa lấy được vị trí hiện tại để tính khoảng cách chính xác. Bạn nhấn Tìm sân gần tôi (và bật vị trí) để xem khoảng cách nhé."
+                extraActions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH, nearest = true))
+            }
+        } else {
+            distanceLine = null
+            extraActions = emptyList()
+        }
+
+        val reviewLines = if (aspect == VenueInfoAspect.RATING) {
+            val latest = runCatching { reviewsSource?.latest(venue.id, 3).orEmpty() }.getOrDefault(emptyList())
+            latest.mapNotNull { r ->
+                val body = r.comment?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val snippet = AssistantInput.truncate(AssistantInput.redactContacts(body), 90)
+                "• ${r.overall}★: “$snippet”"
+            }.take(2)
+        } else emptyList()
+
+        val amenitiesLine = if (aspect == VenueInfoAspect.AMENITIES || aspect == VenueInfoAspect.ALL) {
+            val names = detail?.amenities?.filter { it.isActive }?.map { it.name }.orEmpty()
+            when {
+                names.isNotEmpty() -> "Tiện ích: ${names.joinToString(", ")}."
+                aspect == VenueInfoAspect.AMENITIES -> "Chưa có danh sách tiện ích chi tiết trên hệ thống; bạn mở chi tiết cơ sở để xem thêm."
+                else -> null
+            }
+        } else null
+
+        val courtsLine = if (aspect == VenueInfoAspect.COURTS || aspect == VenueInfoAspect.AMENITIES) {
+            val activeCourts = runCatching { venues.loadCourts(venue.id).count { it.isActive } }.getOrNull()
+            if (activeCourts != null && activeCourts > 0) "Quy mô: $activeCourts sân con đang hoạt động." else null
+        } else null
+
+        val lines = when (aspect) {
+            VenueInfoAspect.DISTANCE -> listOfNotNull("${venue.name}:", distanceLine, addressLine)
+            VenueInfoAspect.ADDRESS -> listOfNotNull("${venue.name}:", addressLine, hoursLine)
+            VenueInfoAspect.RATING -> listOfNotNull("Đánh giá ${venue.name}:", ratingLine) + reviewLines
+            VenueInfoAspect.AMENITIES -> listOfNotNull("Tiện ích ${venue.name}:", amenitiesLine, courtsLine, hoursLine)
+            VenueInfoAspect.COURTS -> listOfNotNull("Thông tin ${venue.name}:", courtsLine, hoursLine, priceLine)
+            VenueInfoAspect.ALL -> listOfNotNull("Thông tin ${venue.name}:", addressLine, ratingLine, hoursLine, priceLine, amenitiesLine)
+        }
         val cardDetail = listOfNotNull(
             venue.minPricePerHour?.let { "từ ${AssistantDisplay.money(it)}/giờ" },
             if (venue.ratingCount > 0 && venue.ratingAvg.isFinite()) "★ ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", venue.ratingAvg)}" else null,
             venue.districtName?.takeIf { it.isNotBlank() },
         ).joinToString(" · ")
         AssistantPresentation.create(
-            text = text,
+            text = lines.joinToString("\n"),
             cards = listOf(AssistantCard(venue.name, cardDetail, AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = venue.id), hourlyPrice = venue.minPricePerHour)),
+            actions = extraActions,
             checkedAtMillis = clock.now(),
             sourceVersion = "030",
             complete = true,
+        )
+    }
+
+    override suspend fun searchByMinRating(minRating: Double, districtId: String?, limit: Int): AssistantPresentation? = withTimeout(5_000) {
+        val page = searches.search(
+            CourtSearchCriteria(districtId = districtId, sort = CourtSearchSort.RATING, boundedCandidates = true),
+            null,
+        ).first { it.complete }
+        val area = districtId?.let { id -> runCatching { districts.activeDistricts().firstOrNull { it.id == id }?.name }.getOrNull() }
+        val matched = page.venues.filter {
+            it.ratingCount > 0 && it.ratingAvg.isFinite() && it.ratingAvg >= minRating
+        }.take(limit)
+        val starLabel = if (minRating % 1.0 == 0.0) "${minRating.toInt()}" else String.format(Locale.forLanguageTag("vi-VN"), "%.1f", minRating)
+        val scope = area?.let { " ở $it" }.orEmpty()
+        if (matched.isEmpty()) {
+            return@withTimeout AssistantPresentation.create(
+                text = "Chưa có sân nào đạt từ $starLabel sao trở lên$scope. Bạn thử hạ mức sao hoặc đổi quận nhé.",
+                actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)),
+                checkedAtMillis = clock.now(),
+                sourceVersion = "020",
+                complete = page.complete && !page.capped,
+            )
+        }
+        val cards = matched.map { v ->
+            val parts = listOfNotNull(
+                v.minPricePerHour?.let { "từ ${AssistantDisplay.money(it)}/giờ" },
+                "★ ${String.format(Locale.forLanguageTag("vi-VN"), "%.1f", v.ratingAvg)} (${v.ratingCount} lượt)",
+                v.districtName?.takeIf { districtId == null && it.isNotBlank() },
+            )
+            AssistantCard(v.name, parts.joinToString(" · "),
+                AssistantAction(AssistantActionKind.OPEN_VENUE, venueId = v.id), hourlyPrice = v.minPricePerHour)
+        }
+        AssistantPresentation.create(
+            text = "${cards.size} sân đạt từ $starLabel sao trở lên$scope:",
+            cards = cards,
+            checkedAtMillis = clock.now(),
+            sourceVersion = "020",
+            complete = page.complete && !page.capped,
         )
     }
 

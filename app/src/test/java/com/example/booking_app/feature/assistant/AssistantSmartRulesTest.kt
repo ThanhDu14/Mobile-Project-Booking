@@ -225,4 +225,71 @@ class AssistantSmartRulesTest {
         assertTrue(guides.forText("How to book a badminton court and cancel booking")?.text?.contains("SmashNow") == true)
         assertTrue(guides.forText("Lam sao de admin duyet ho so chu san nhanh hon")?.text?.contains("Admin") == true)
     }
+
+    @Test fun `deep date-time, ambiguous 9h-11h, distance, rating, amenities, courts, and min-rating`() {
+        val today = LocalDate.of(2027, 1, 2)
+
+        // 1. User's exact stuck flow: "9h-11h" -> "Buổi sáng", "Ngày 4/1 đi", "11h-13h ngày 4/1"
+        val amb = AssistantSmartRules.ambiguousTimeRange("Tôi muốn đánh lúc 9h-11h có sân không", today)
+        assertNotNull(amb)
+        assertTrue(amb!!.prompt().contains("09:00–11:00") && amb.prompt().contains("21:00–23:00"))
+        assertEquals("sang", AssistantSmartRules.resolveDayPartReply("Buổi sáng"))
+        assertEquals("0900" to "1100", amb.resolve("sang"))
+        assertEquals("2100" to "2300", amb.resolve("toi"))
+
+        val withStart = AssistantPatch(venueQuery = "CLB Cầu Lông Trường Chinh 909", startTime = "1100", endTime = "1300")
+        val afterDate = AssistantWindowQuery.continuation("Ngày 4/1 đi", withStart)
+        assertNotNull(afterDate)
+        assertEquals("${LocalDate.now().year}-01-04", afterDate!!.date)
+        assertEquals("1100", afterDate.startTime)
+        assertEquals("1300", afterDate.endTime)
+
+        val both = AssistantWindowQuery.continuation("11h-13h ngày 4/1", AssistantPatch(venueQuery = "CLB Cầu Lông Trường Chinh 909"))
+        assertNotNull(both)
+        assertEquals("1100", both!!.startTime)
+        assertEquals("1300", both.endTime)
+        assertTrue(both.date!!.endsWith("-01-04"))
+
+        val dur = AssistantWindowQuery.continuation("18h chơi 2 tiếng ngày mai", AssistantPatch())
+        assertNotNull(dur)
+        assertEquals("1800", dur!!.startTime)
+        assertEquals("2000", dur.endTime)
+
+        // Calendar slash date 4/1 via AssistantWindowQuery.parseFlexibleDate & continuation
+        val calWindow = AssistantWindowQuery.continuation("ngày 4/1 từ 18h đến 20h", AssistantPatch(districtId = "q12"))
+        assertNotNull(calWindow)
+        assertTrue(calWindow!!.date!!.endsWith("-01-04"))
+        assertEquals("1800", calWindow.startTime)
+        assertEquals("2000", calWindow.endTime)
+
+        // 2. Venue info aspects: DISTANCE, ADDRESS, RATING, AMENITIES, COURTS + follow-up pronouns
+        val qDist = AssistantSmartRules.venueInfoQuery("Sân Trường Chinh 909 cách chỗ tôi bao nhiêu km?")
+        assertEquals(VenueInfoAspect.DISTANCE, qDist?.aspect)
+        assertEquals("truong chinh 909", qDist?.name)
+
+        val qDistFollow = AssistantSmartRules.venueInfoQuery("Sân đó cách chỗ tôi bao xa?")
+        assertEquals(VenueInfoAspect.DISTANCE, qDistFollow?.aspect)
+        assertEquals("", qDistFollow?.name)
+
+        val qRate = AssistantSmartRules.venueInfoQuery("Người ta đánh giá PAM Badminton ra sao?")
+        assertEquals(VenueInfoAspect.RATING, qRate?.aspect)
+        assertEquals("pam badminton", qRate?.name)
+
+        val qAmen = AssistantSmartRules.venueInfoQuery("Sân PAM Badminton có chỗ gửi xe không?")
+        assertEquals(VenueInfoAspect.AMENITIES, qAmen?.aspect)
+        assertEquals("pam badminton", qAmen?.name)
+
+        val qCourts = AssistantSmartRules.venueInfoQuery("Sân Trường Chinh 909 có mấy sân con?")
+        assertEquals(VenueInfoAspect.COURTS, qCourts?.aspect)
+        assertEquals("truong chinh 909", qCourts?.name)
+
+        // 3. Min-rating search
+        val mr1 = AssistantSmartRules.minRatingQuery("Sân nào trên 4.5 sao?")
+        assertEquals(4.5, mr1!!.minRating, 0.01)
+        assertNull(mr1.districtNumber)
+
+        val mr2 = AssistantSmartRules.minRatingQuery("Có sân nào 5 sao ở Quận 12 không?")
+        assertEquals(5.0, mr2!!.minRating, 0.01)
+        assertEquals("12", mr2.districtNumber)
+    }
 }

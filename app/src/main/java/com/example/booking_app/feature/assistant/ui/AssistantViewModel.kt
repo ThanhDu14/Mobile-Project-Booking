@@ -49,6 +49,7 @@ class AssistantViewModel @Inject constructor(
     private var guides: GuideAssistantUseCase? = null
     private var context = AssistantContext()
     private var patch = AssistantPatch()
+    private var pendingAmbiguousTime: AssistantSmartRules.AmbiguousTimeRange? = null
     private var uid: String? = null
     private var guestEpoch = 0L
     private var guestConversation = java.util.UUID.randomUUID().toString()
@@ -82,7 +83,7 @@ class AssistantViewModel @Inject constructor(
                 val oldUid = uid
                 usageJob?.cancel(); usageJob = null; usageVersion++
                 retryUntil = 0L; sendRevision++; turnJob?.cancel(); sending = false; forgetPending()
-                guestEpoch++; context = AssistantContext(); patch = AssistantPatch()
+                guestEpoch++; context = AssistantContext(); patch = AssistantPatch(); pendingAmbiguousTime = null
                 guestConversation = java.util.UUID.randomUUID().toString()
                 uid = nextUid
                 state.value = AssistantUiState(initialized = true, sessionGeneration = guestEpoch, available = available, guest = nextUid == null, guidesReady = guides != null)
@@ -450,6 +451,54 @@ class AssistantViewModel @Inject constructor(
                 .orEmpty()
             val searching = requestContext.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)
             val selectedCard = previousCards.singleOrNull()?.takeIf { it.title == base.venueQuery }
+            // Giải đáp khung giờ 1–11 mơ hồ sáng/tối ở lượt trước (vd "9h-11h" -> "Buổi sáng").
+            val pendingAmb = pendingAmbiguousTime
+            val dayPartReply = if (pendingAmb != null) AssistantSmartRules.resolveDayPartReply(text) else null
+            if (pendingAmb != null && dayPartReply != null) {
+                pendingAmbiguousTime = null
+                val resolved = pendingAmb.resolve(dayPartReply)
+                if (resolved != null) {
+                    val criteria = base.copy(
+                        date = pendingAmb.date?.toString() ?: base.date,
+                        startTime = resolved.first,
+                        endTime = resolved.second,
+                    )
+                    val pending = if (criteria.date == null) "date" else null
+                    val chosen = selectedCard?.takeIf { it.title == criteria.venueQuery }
+                    val result = when {
+                        pending != null -> AssistantPresentation.create(question(pending), cards = listOfNotNull(chosen), sourceVersion = "023")
+                        chosen != null -> checkChosenVenue(criteria, chosen)
+                        else -> reader.search(criteria, searchOptions)
+                    }
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            patch = criteria
+                            context = AssistantContext.of(AssistantIntent.SEARCH, pending, criteria)
+                        }
+                    }
+                    accept(current, result); return
+                }
+            }
+            if (pendingAmb != null) pendingAmbiguousTime = null
+            AssistantSmartRules.minRatingQuery(text)?.let { rq ->
+                val distId = rq.districtNumber?.let { reader.activeDistrictId(it) }
+                    ?: rq.districtName?.let { reader.namedDistrictId(it) }
+                reader.searchByMinRating(rq.minRating, distId, searchOptions.limit)?.let { ratedResult ->
+                    val nextPatch = AssistantPatch(districtId = distId, sort = "RATING")
+                    operations.ifCurrent(current) { if (valid(current)) { patch = nextPatch; context = AssistantContext.of(AssistantIntent.SEARCH, null, nextPatch) } }
+                    accept(current, ratedResult); return
+                }
+            }
+            AssistantSmartRules.venueInfoQuery(text)?.let { infoQuery ->
+                val targetName = infoQuery.name.ifEmpty { base.venueQuery ?: previousCards.singleOrNull()?.title.orEmpty() }
+                if (targetName.isNotEmpty()) {
+                    reader.venueInfo(targetName, infoQuery.aspect)?.let { infoResult ->
+                        val asked = AssistantPatch(venueQuery = infoResult.cards.singleOrNull()?.title ?: targetName)
+                        operations.ifCurrent(current) { if (valid(current)) { patch = asked; context = AssistantContext.of(AssistantIntent.SEARCH, null, asked) } }
+                        accept(current, infoResult); return
+                    }
+                }
+            }
             // A venue list also asks for a window, even without a server missingField.
             val awaitingWindow = searching && (requestContext.pendingField in setOf("time", "date") ||
                 (requestContext.pendingField == "priceUnit" && selectedCard != null &&
@@ -562,6 +611,24 @@ class AssistantViewModel @Inject constructor(
             val filters = refinement?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
                 ?: continuation?.let { AssistantFollowUp.Filter(it, needsUnit = requestContext.pendingField == "priceUnit") }
                 ?: AssistantFollowUp.filters(text, requestContext, base, reader)
+            if (filters == null) {
+                AssistantSmartRules.ambiguousTimeRange(text)?.let { ambiguous ->
+                    val nextPatch = base.copy(date = ambiguous.date?.toString() ?: base.date)
+                    operations.ifCurrent(current) {
+                        if (valid(current)) {
+                            pendingAmbiguousTime = ambiguous
+                            patch = nextPatch
+                            context = AssistantContext.of(AssistantIntent.SEARCH, "dayPart", nextPatch)
+                        }
+                    }
+                    accept(current, AssistantPresentation.create(
+                        ambiguous.prompt(),
+                        cards = listOfNotNull(selectedCard),
+                        sourceVersion = "040",
+                    ))
+                    return
+                }
+            }
             if (filters != null) {
                 if (filters.invalidPrice) {
                     accept(current, AssistantPresentation.create("Không có giá phù hợp với khoảng này. Bạn thử mức giá khác nhé.",
@@ -609,17 +676,6 @@ class AssistantViewModel @Inject constructor(
                         context = AssistantContext.of(AssistantIntent.SEARCH, null, asked)
                     } }
                     accept(current, prices); return
-                }
-            }
-            AssistantSmartRules.venueInfoName(text)?.let { infoName ->
-                val info = reader.venueInfo(infoName)
-                if (info != null) {
-                    val asked = AssistantPatch(venueQuery = info.cards.singleOrNull()?.title ?: infoName)
-                    operations.ifCurrent(current) { if (valid(current)) {
-                        patch = asked
-                        context = AssistantContext.of(AssistantIntent.SEARCH, null, asked)
-                    } }
-                    accept(current, info); return
                 }
             }
             if (understood(current, text, base, requestContext, searching, searchOptions)) return
@@ -977,7 +1033,7 @@ class AssistantViewModel @Inject constructor(
         viewModelScope.launch {
             val fresh = uid?.let { operations.newConversation(it) }
             guestEpoch++; guestConversation = java.util.UUID.randomUUID().toString()
-            patch = AssistantPatch(); context = AssistantContext()
+            patch = AssistantPatch(); context = AssistantContext(); pendingAmbiguousTime = null
             state.update { it.copy(phase = AssistantPhase.IDLE, error = null, notice = null, retryText = null) }
             if (fresh != null) guides?.topic("HELP")?.let { accept(fresh, it) }
         }
