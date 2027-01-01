@@ -20,6 +20,7 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import com.example.booking_app.R
 import com.example.booking_app.core.session.*
 import com.example.booking_app.feature.booking.domain.model.*
+import com.example.booking_app.feature.booking.domain.repository.BookingRepository
 import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
 import com.example.booking_app.feature.booking.domain.usecase.*
 import com.example.booking_app.feature.booking.ui.BookingRecurringConfigFragment
@@ -52,7 +53,7 @@ class BookingRecurringFlowTest {
                             SavedStateHandle(mapOf("venueId" to "demo")), Player, Courts,
                             GenerateRecurringSessionsUseCase(), CheckRecurringAvailabilityUseCase(Courts),
                             ResolveRecurringConflictUseCase(price), price,
-                            CreateRecurringHoldTransactionUseCase(Courts), ReleaseRecurringHoldUseCase(Courts)
+                            CreateRecurringHoldTransactionUseCase(Courts), ReleaseRecurringHoldUseCase(Courts), Venues
                         )
                     }
                 }
@@ -99,6 +100,22 @@ class BookingRecurringFlowTest {
         override fun currentAppRole() = AppRole.PLAYER
         override suspend fun refresh(forceTokenRefresh: Boolean) = Unit
         override suspend fun signOut() = Unit
+    }
+
+    /** Màn Đặt cố định chỉ lấy tên cơ sở từ repository này. */
+    private object Venues : BookingRepository {
+        override suspend fun getVenueInfo(venueId: String, forceRefresh: Boolean) =
+            Result.success(VenueInfo(venueId, "Demo", "", "", "0600", "2300"))
+        override suspend fun getVenueOperatingHours(venueId: String): Nothing = error("unused")
+        override suspend fun getActiveCourts(venueId: String, forceRefresh: Boolean): Nothing = error("unused")
+        override suspend fun getPriceRules(venueId: String, forceRefresh: Boolean): Nothing = error("unused")
+        override fun getBusySlotsRealtime(venueId: String, date: String): Nothing = error("unused")
+        override suspend fun holdSlotsAtomic(
+            venueId: String, courtId: String, date: String, slotIds: List<String>, userId: String, requestId: String
+        ): Nothing = error("unused")
+        override suspend fun releaseHoldSlots(
+            venueId: String, slotIds: List<String>, userId: String, bookingId: String
+        ): Nothing = error("unused")
     }
 
     private object Courts : RecurringBookingRepository {

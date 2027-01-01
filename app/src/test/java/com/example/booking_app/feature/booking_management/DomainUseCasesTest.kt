@@ -35,6 +35,23 @@ class DomainUseCasesTest {
         assertEquals(Long.MAX_VALUE - large.penaltyAmount, large.refundAmount)
     }
 
+    @Test fun explanationMatchesTheServerRuleForEachCase() {
+        val boundary = 240L * 60_000
+        fun text(status: Status, method: PaymentMethod, paid: Long, start: Long) =
+            quote(status, method, paid, 0, start, false).policyExplanation
+
+        assertTrue(text(Status.PENDING, PaymentMethod.TRANSFER_DEPOSIT, 30_000, 1).contains("hoàn toàn bộ"))
+        assertTrue(text(Status.CONFIRMED, PaymentMethod.TRANSFER_DEPOSIT, 30_000, boundary).contains("hoàn toàn bộ"))
+        val lateDeposit = text(Status.CONFIRMED, PaymentMethod.TRANSFER_DEPOSIT, 30_000, boundary - 1)
+        assertTrue(lateDeposit.contains("mất toàn bộ tiền cọc") && !lateDeposit.contains("30%"))
+        val lateFull = text(Status.CONFIRMED, PaymentMethod.TRANSFER_FULL, 100_000, boundary - 1)
+        assertTrue(lateFull.contains("trừ phí 30%") && lateFull.contains("phần còn lại"))
+        // Đơn trả tại sân: không hứa hoàn tiền dù hủy sớm hay đang chờ duyệt
+        for (status in listOf(Status.PENDING, Status.CONFIRMED)) for (start in listOf(1L, boundary)) {
+            assertTrue(text(status, PaymentMethod.AT_VENUE, 0, start).contains("không phát sinh tiền hoàn"))
+        }
+    }
+
     @Test fun quoteBoundaryIneligibleAndExtremeTimes() {
         val boundary = 240L * 60_000
         val exact = quote(Status.CONFIRMED, PaymentMethod.TRANSFER_FULL, 40_000, 0, boundary, false)

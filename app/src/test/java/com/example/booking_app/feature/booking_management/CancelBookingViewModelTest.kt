@@ -165,7 +165,7 @@ class CancelBookingViewModelTest {
 
         val state = vm.uiState.value
         assertTrue(state.isSuccess)
-        assertNotNull(state.resultMessage)
+        assertEquals(100_000L, state.refundedAmount)
         assertEquals(1, repo.cancellationRequests.size)
         val sent = repo.cancellationRequests.first()
         assertEquals("b1", sent.bookingId)

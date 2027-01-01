@@ -83,8 +83,19 @@ object BookingPresentation {
     /** Nhãn dòng "đã trả"; null khi chưa trả đồng nào (ví dụ đơn trả tại sân). */
     fun paidLabel(finance: BookingFinance): String? = when {
         finance.paidAmount <= 0 -> null
-        finance.paymentMethod == RefundPolicy.PaymentMethod.TRANSFER_DEPOSIT -> "Đã đặt cọc 30% (chuyển khoản)"
-        else -> "Đã thanh toán (chuyển khoản)"
+        finance.paymentMethod == RefundPolicy.PaymentMethod.TRANSFER_FULL -> "Đã thanh toán (chuyển khoản)"
+        // Chủ sân thu nốt lúc check-in: server ghi paidAmount = total, không còn là tiền cọc hay chỉ chuyển khoản.
+        finance.remainingAmount <= 0 || finance.paymentMethod == RefundPolicy.PaymentMethod.AT_VENUE -> "Đã thanh toán"
+        else -> "Đã đặt cọc 30% (chuyển khoản)"
+    }
+
+    /**
+     * Phần tiền trên thẻ Lịch đặt. Dựa vào `paidAmount`: khi còn chờ chuyển khoản, `depositAmount` mới chỉ là số phải trả.
+     */
+    fun paymentSummary(finance: BookingFinance): String {
+        val label = paidLabel(finance) ?: return "Chưa thanh toán"
+        val paid = "$label ${MoneyFormat.vnd(finance.paidAmount)}"
+        return if (finance.remainingAmount > 0) "$paid • Còn ${MoneyFormat.vnd(finance.remainingAmount)}" else paid
     }
 
     /** Chính sách hủy theo đúng phương thức thanh toán của đơn (FR-017 đến FR-020). */

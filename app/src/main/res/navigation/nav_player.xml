@@ -61,8 +61,7 @@
         android:label="@string/booking_title">
         <argument
             android:name="venueId"
-            app:argType="string"
-            android:defaultValue="demo-truong-chinh-909" />
+            app:argType="string" />
         <argument android:name="date" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="startTime" app:argType="string" app:nullable="true" android:defaultValue="@null" />
         <argument android:name="endTime" app:argType="string" app:nullable="true" android:defaultValue="@null" />
@@ -100,8 +99,7 @@
         android:label="@string/recurring_title">
         <argument
             android:name="venueId"
-            app:argType="string"
-            android:defaultValue="demo-truong-chinh-909" />
+            app:argType="string" />
         <action
             android:id="@+id/action_recurringConfig_to_recurringConfirm"
             app:destination="@id/bookingRecurringConfirmFragment" />

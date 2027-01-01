@@ -88,14 +88,7 @@ class MyBookingAdapter(
 
             // Courts & Payment Breakdown line
             val courtsStr = item.items.map { it.courtName }.distinct().joinToString(", ").ifBlank { "Sân" }
-            val paymentDetail = when {
-                item.finance.depositAmount > 0 && item.finance.remainingAmount > 0 ->
-                    "Đã cọc ${MoneyFormat.vnd(item.finance.depositAmount)} • Còn ${MoneyFormat.vnd(item.finance.remainingAmount)}"
-                item.finance.paidAmount > 0 ->
-                    "Đã thanh toán ${MoneyFormat.vnd(item.finance.paidAmount)}"
-                else ->
-                    "Chưa thanh toán"
-            }
+            val paymentDetail = BookingPresentation.paymentSummary(item.finance)
             // Tổng tiền đơn trên thẻ (FR-010)
             binding.textBookingDetails.text = "$courtsStr • ${MoneyFormat.vnd(item.finance.total)} • $paymentDetail"
 

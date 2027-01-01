@@ -38,6 +38,7 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.booking_app.R
+import com.example.booking_app.core.assistant.AssistantDockAnchor
 import com.example.booking_app.core.schedule.BookingSearchWindow
 import com.example.booking_app.core.schedule.BookingWindow
 import com.example.booking_app.core.schedule.TimeOfDay
@@ -103,7 +104,10 @@ private const val LIST_PANE_PERCENT = 0.4f
 private val VOICE_NOTICES = setOf(SearchNotice.VOICE_NO_MATCH, SearchNotice.VOICE_NETWORK)
 
 @AndroidEntryPoint
-class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
+class CourtSearchFragment : Fragment(R.layout.fragment_court_search), AssistantDockAnchor {
+    /** Nút "Bản đồ"/"Danh sách" ở đáy: nút DuBai mở rộng (hoặc màn ngang) không được đè lên. */
+    override var assistantDockAnchor: View? = null
+        private set
     private val viewModel: CourtSearchViewModel by viewModels()
     private var mapOffline = false
     private var browsingHistory = false
@@ -185,6 +189,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         micPulse = null
         micListening = false
         aiFieldIdle = null
+        assistantDockAnchor = null
         mapController = null
         mapCards = null
         venueCards = null
@@ -204,6 +209,7 @@ class CourtSearchFragment : Fragment(R.layout.fragment_court_search) {
         }
         aiExpanded = savedInstanceState?.getBoolean("aiExpanded") ?: aiExpanded
         val binding = FragmentCourtSearchBinding.bind(view)
+        assistantDockAnchor = binding.mapToggle
         val columns = resources.getInteger(R.integer.search_grid_span)
         val manager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), columns).apply {
             spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {

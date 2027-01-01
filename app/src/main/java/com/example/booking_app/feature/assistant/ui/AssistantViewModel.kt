@@ -242,7 +242,7 @@ class AssistantViewModel @Inject constructor(
         }
         if (!valid(current)) return null
         if (result == null) return AssistantPresentation.create(
-            "DuBai chưa lấy được danh sách sân theo yêu cầu. Bạn có thể mở Tìm sân để kiểm tra trực tiếp.",
+            "Trợ lý SmashNow chưa lấy được danh sách sân theo yêu cầu. Bạn có thể mở Tìm sân để kiểm tra trực tiếp.",
             actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH)), sourceVersion = "020")
         val (criteria, found) = result
         operations.ifCurrent(current) {
@@ -517,7 +517,7 @@ class AssistantViewModel @Inject constructor(
                 val localResult = searchFallback(current, recovery, searchOptions)
                 if (!valid(current) || state.value.notice == R.string.assistant_auth_v2) return
                 accept(current, localResult ?: guides?.offline(text) ?: AssistantPresentation.create(
-                    "DuBai đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
+                    "Trợ lý SmashNow đang hỗ trợ bằng hướng dẫn có sẵn. Bạn có thể chọn một chủ đề bên dưới hoặc mở Tìm sân, Lịch đặt để tiếp tục.",
                     actions = listOf(AssistantAction(AssistantActionKind.OPEN_SEARCH), AssistantAction(AssistantActionKind.OPEN_MY_BOOKINGS)), sourceVersion = "assistant-guide-2"))
                 return
             }
@@ -682,9 +682,9 @@ class AssistantViewModel @Inject constructor(
             val alreadyPending = pendingTurn == turn
             pendingTurn = turn
             if (alreadyPending) state.update { it.copy(phase = AssistantPhase.READY, canCheckPending = true,
-                error = "DuBai vẫn đang xử lý. Bạn có thể kiểm tra lại sau.") }
+                error = "Trợ lý SmashNow vẫn đang xử lý. Bạn có thể kiểm tra lại sau.") }
             else accept(current, AssistantPresentation.create(
-                "DuBai đang xử lý. Bấm Kiểm tra kết quả để xem lại mà không gửi câu hỏi mới.", sourceVersion = "023"))
+                "Trợ lý SmashNow đang xử lý. Bấm Kiểm tra kết quả để xem lại mà không gửi câu hỏi mới.", sourceVersion = "023"))
             return
         }
         pendingTurn = null

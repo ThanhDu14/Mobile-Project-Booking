@@ -16,12 +16,16 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="wrap_content"
+            android:minHeight="?attr/actionBarSize"
             app:navigationIcon="@drawable/ic_arrow_back_24"
             app:navigationIconTint="@color/sn_ink"
+            app:subtitleTextAppearance="@style/TextAppearance.SmashNow.Caption"
+            app:subtitleTextColor="@color/sn_ink_muted"
             app:title="@string/recurring_title"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleMedium"
-            app:titleTextColor="@color/sn_ink" />
+            app:titleTextColor="@color/sn_ink"
+            tools:subtitle="CLB Cầu Lông Trường Chinh 909" />
 
     </com.google.android.material.appbar.AppBarLayout>
 

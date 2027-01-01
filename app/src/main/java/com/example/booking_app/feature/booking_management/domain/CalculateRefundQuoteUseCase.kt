@@ -25,13 +25,17 @@ class CalculateRefundQuoteUseCase {
         val early = serverNowEstimateMillis <= Long.MAX_VALUE - EARLY_MILLIS &&
             startMillis >= serverNowEstimateMillis + EARLY_MILLIS
         val explanation = when {
-            result == null -> "Không đủ điều kiện hủy theo giờ máy chủ ước tính. Máy chủ quyết định kết quả cuối cùng."
-            status == RefundPolicy.Status.PENDING -> "Đơn chờ duyệt dự kiến được hoàn toàn bộ tiền đã trả. Máy chủ quyết định kết quả cuối cùng."
-            early -> "Hủy sớm dự kiến được hoàn toàn bộ tiền đã trả. Máy chủ quyết định kết quả cuối cùng."
-            paymentMethod == RefundPolicy.PaymentMethod.TRANSFER_DEPOSIT -> "Hủy trễ dự kiến mất tiền cọc. Máy chủ quyết định kết quả cuối cùng."
-            paymentMethod == RefundPolicy.PaymentMethod.TRANSFER_FULL -> "Hủy trễ dự kiến phạt 30% tiền đã trả, làm tròn xuống bội 1.000 đồng. Máy chủ quyết định kết quả cuối cùng."
-            else -> "Thanh toán tại sân không phát sinh tiền hoàn. Máy chủ quyết định kết quả cuối cùng."
-        }
+            result == null -> "Không đủ điều kiện hủy theo giờ máy chủ ước tính."
+            paidAmount == 0L -> "Bạn chưa trả tiền trước nên hủy đơn không phát sinh tiền hoàn."
+            status == RefundPolicy.Status.PENDING ->
+                "Đơn chờ duyệt dự kiến được hoàn toàn bộ tiền đã trả, chủ sân chuyển khoản lại cho bạn."
+            early -> "Hủy trước giờ chơi từ 4 giờ dự kiến được hoàn toàn bộ tiền đã trả, chủ sân chuyển khoản lại cho bạn."
+            paymentMethod == RefundPolicy.PaymentMethod.TRANSFER_DEPOSIT ->
+                "Hủy khi còn dưới 4 giờ tới giờ chơi dự kiến mất toàn bộ tiền cọc."
+            else ->
+                "Hủy khi còn dưới 4 giờ tới giờ chơi dự kiến bị trừ phí 30% tiền đã trả (làm tròn xuống nghìn đồng), " +
+                    "chủ sân chuyển khoản lại phần còn lại."
+        } + " Máy chủ quyết định kết quả cuối cùng."
         return RefundPolicyQuote(
             isEligibleForCancel = result != null,
             isEarlyCancel = early,

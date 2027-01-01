@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="assistant_title">DuBai</string>
-    <string name="assistant_expand">DuBai: xem hỗ trợ</string>
-    <string name="assistant_open">Trò chuyện với DuBai</string>
-    <string name="assistant_close">Đóng DuBai</string>
+    <string name="assistant_title">Trợ lý SmashNow</string>
+    <string name="assistant_expand">Trợ lý SmashNow: xem hỗ trợ</string>
+    <string name="assistant_open">Trò chuyện với Trợ lý SmashNow</string>
+    <string name="assistant_close">Đóng Trợ lý SmashNow</string>
     <string name="assistant_hint">Hỏi về cách dùng app, tìm sân hoặc lịch đặt</string>
     <string name="assistant_card_action">%1$s, %2$s</string>
     <string name="assistant_send">Gửi</string>
@@ -14,12 +14,12 @@
     <string name="assistant_cancel">Hủy</string>
     <string name="assistant_guest">Đăng nhập để nhập câu hỏi và xem lịch đặt của mình. Bạn vẫn có thể chọn các hướng dẫn bên dưới.</string>
     <string name="assistant_login">Đăng nhập</string>
-    <string name="assistant_empty">Chào bạn, mình là DuBai!</string>
+    <string name="assistant_empty">Chào bạn, mình là Trợ lý SmashNow!</string>
     <string name="assistant_loading">Đang xử lý…</string>
     <string name="assistant_reading">Đang kiểm tra dữ liệu trong app…</string>
     <string name="assistant_error">Chưa thể xử lý. Bạn có thể chọn hướng dẫn hoặc mở chức năng trong app.</string>
     <string name="assistant_you">Bạn</string>
-    <string name="assistant_bot">DuBai</string>
+    <string name="assistant_bot">Trợ lý SmashNow</string>
     <string name="assistant_search">Tìm sân</string>
     <string name="assistant_bookings">Lịch đặt của tôi</string>
     <string name="assistant_view_venue">Xem cơ sở</string>
@@ -34,7 +34,7 @@
     <string name="assistant_guide_cancel">Hủy và hoàn tiền</string>
     <string name="assistant_guide_help">Trợ lý giúp gì?</string>
     <string name="assistant_usage">Còn %1$d/%2$d lượt AI hôm nay. Đặt lại lúc 00:00 (giờ Việt Nam).</string>
-    <string name="assistant_unavailable">DuBai đang hỗ trợ bằng hướng dẫn có sẵn.</string>
+    <string name="assistant_unavailable">Trợ lý SmashNow đang hỗ trợ bằng hướng dẫn có sẵn.</string>
     <string name="assistant_partial">Dữ liệu chỉ bao phủ phần đã tải.</string>
     <string name="assistant_source">Nguồn: %1$s · kiểm tra %2$s</string>
     <string name="assistant_check_status">Kiểm tra trạng thái</string>
@@ -43,13 +43,13 @@
     <string name="assistant_dock_caption">Cần hỗ trợ? Hỏi mình nhé</string>
     <string name="assistant_welcome">Mình giúp bạn tìm cách đặt sân, xem lịch đặt và sử dụng SmashNow. Bạn muốn bắt đầu từ đâu?</string>
     <string name="assistant_options">Tùy chọn trò chuyện</string>
-    <string name="assistant_input_hint">Hỏi DuBai…</string>
+    <string name="assistant_input_hint">Hỏi Trợ lý SmashNow…</string>
     <string name="assistant_navigation_error">Chưa mở được màn hình. Vui lòng thử lại.</string>
     <string name="assistant_retention">Hiển thị tối đa 50 tin gần nhất trên tài khoản.</string>
     <string name="assistant_retry_question">Thử lại</string>
     <string name="assistant_retry_cost">Gửi lại câu hỏi có thể dùng thêm một lượt AI. Bạn muốn tiếp tục?</string>
-    <string name="assistant_timeout_pending">DuBai chưa phản hồi kịp. Chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
-    <string name="assistant_timeout_v2">DuBai chưa phản hồi kịp. Bạn có thể thử lại hoặc chọn hướng dẫn bên dưới.</string>
+    <string name="assistant_timeout_pending">Trợ lý SmashNow chưa phản hồi kịp. Chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
+    <string name="assistant_timeout_v2">Trợ lý SmashNow chưa phản hồi kịp. Bạn có thể thử lại hoặc chọn hướng dẫn bên dưới.</string>
     <string name="assistant_connection_pending">Kết nối bị gián đoạn. Khi có mạng, chọn “Kiểm tra kết quả” để xem lại mà không dùng thêm lượt AI.</string>
     <string name="assistant_check_later">Chưa tìm thấy yêu cầu. Vui lòng chờ vài giây rồi chọn “Kiểm tra kết quả”.</string>
     <string name="assistant_network_v2">Chưa kết nối được mạng. Bạn vẫn có thể xem hướng dẫn có sẵn.</string>
@@ -58,7 +58,7 @@
     <string name="assistant_busy_v2">Dịch vụ AI đang bận. Bạn có thể tìm sân theo quận hoặc thử lại sau.</string>
     <string name="assistant_nearest">Tìm sân gần tôi</string>
     <string name="assistant_personal_limit">Bạn đã hết lượt AI hôm nay. Lượt mới được cấp lúc 00:00 giờ Việt Nam. Bạn vẫn có thể tìm sân theo quận và xem lịch đặt.</string>
-    <string name="assistant_grid_title">Gợi ý từ DuBai</string>
+    <string name="assistant_grid_title">Gợi ý từ Trợ lý SmashNow</string>
     <string name="assistant_grid_review">%1$s · %2$s · %3$s–%4$s\nTổng tiền %5$s. Bạn muốn chọn khung giờ này trên lưới không? Sân chưa được giữ.</string>
     <string name="assistant_grid_price_changed">Giá đã thay đổi. %1$s · %2$s · %3$s–%4$s hiện có tổng tiền %5$s. Bạn muốn chọn theo giá mới không?</string>
     <string name="assistant_grid_select">Chọn giờ trên lưới</string>
@@ -67,8 +67,8 @@
     <string name="assistant_usage_loading">Đang kiểm tra lượt AI…</string>
     <string name="assistant_locked_time">Ô nhập tạm khóa đến %1$s. Bạn vẫn có thể dùng hướng dẫn.</string>
     <string name="assistant_usage_unknown">Chưa tải được số lượt AI còn lại.</string>
-    <string name="assistant_grid_replace">Thay lựa chọn hiện tại bằng gợi ý DuBai?</string>
-    <string name="assistant_grid_keep">Mở lưới mới? Bạn có thể quay lại lưới hiện tại để xem lựa chọn cũ. DuBai không giữ chỗ.</string>
+    <string name="assistant_grid_replace">Thay lựa chọn hiện tại bằng gợi ý của Trợ lý SmashNow?</string>
+    <string name="assistant_grid_keep">Mở lưới mới? Bạn có thể quay lại lưới hiện tại để xem lựa chọn cũ. Trợ lý không giữ chỗ.</string>
     <string name="assistant_grid_hold">Hãy xử lý lượt giữ chỗ hiện tại trước khi mở lưới mới.</string>
     <string name="assistant_more_bookings">Xem thêm trong Lịch đặt</string>
     <string name="assistant_token_limit">Bạn đã hết ngân sách token AI hôm nay. Đặt lại lúc 00:00 giờ Việt Nam. Bạn vẫn có thể xem hướng dẫn và lịch đặt.</string>

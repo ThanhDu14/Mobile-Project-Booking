@@ -1,1 +1,5 @@
-<resources><dimen name="assistant_bubble_max_width">260dp</dimen></resources>
+<resources>
+    <dimen name="assistant_bubble_max_width">260dp</dimen>
+    <!-- Chỗ trống cuối nội dung cuộn để nút DuBai (56dp + lề 16dp) không che mục cuối -->
+    <dimen name="assistant_dock_clearance">88dp</dimen>
+</resources>

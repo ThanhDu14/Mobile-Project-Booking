@@ -12,6 +12,8 @@ import com.example.booking_app.feature.booking.domain.model.RecurringHoldResult
 import com.example.booking_app.feature.booking.domain.model.RecurringSession
 import com.example.booking_app.feature.booking.domain.model.RecurringSessionStatus
 import com.example.booking_app.feature.booking.domain.model.RecurringSummary
+import com.example.booking_app.feature.booking.domain.model.VenueInfo
+import com.example.booking_app.feature.booking.domain.repository.BookingRepository
 import com.example.booking_app.feature.booking.domain.repository.RecurringBookingRepository
 import com.example.booking_app.feature.booking.domain.usecase.CalculateRecurringPriceUseCase
 import com.example.booking_app.feature.booking.domain.usecase.CheckRecurringAvailabilityUseCase
@@ -44,6 +46,7 @@ class BookingRecurringViewModelTest {
     val mainRule = MainDispatcherRule()
 
     private val repository: RecurringBookingRepository = mockk(relaxed = true)
+    private val bookingRepository: BookingRepository = mockk()
     private val sessionManager = FakeSessionManager()
     private val generateRecurringSessionsUseCase = GenerateRecurringSessionsUseCase()
     private val calculateRecurringPriceUseCase = CalculateRecurringPriceUseCase()
@@ -72,7 +75,8 @@ class BookingRecurringViewModelTest {
             resolveRecurringConflictUseCase = resolveRecurringConflictUseCase,
             calculateRecurringPriceUseCase = calculateRecurringPriceUseCase,
             createRecurringHoldTransactionUseCase = createRecurringHoldTransactionUseCase,
-            releaseRecurringHoldUseCase = releaseRecurringHoldUseCase
+            releaseRecurringHoldUseCase = releaseRecurringHoldUseCase,
+            bookingRepository = bookingRepository
         )
     }
 
@@ -81,6 +85,22 @@ class BookingRecurringViewModelTest {
         coEvery { repository.isRecurringAccepted(venueId) } returns Result.success(true)
         coEvery { repository.getActiveCourts(venueId) } returns Result.success(sampleCourts)
         coEvery { repository.getPriceRules(venueId) } returns Result.success(samplePriceRules)
+        coEvery { bookingRepository.getVenueInfo(venueId) } returns Result.success(
+            VenueInfo(venueId, "CLB Cầu Lông Trường Chinh 909", "", "Tân Phú", "0500", "2400")
+        )
+    }
+
+    @Test
+    fun init_showsVenueName_andStillLoadsCourtsWhenTheNameFails() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertEquals("CLB Cầu Lông Trường Chinh 909", viewModel.uiState.value.venueName)
+
+        coEvery { bookingRepository.getVenueInfo(venueId) } returns Result.failure(IllegalStateException("offline"))
+        val offline = createViewModel()
+        advanceUntilIdle()
+        assertEquals("", offline.uiState.value.venueName)
+        assertEquals(2, offline.uiState.value.availableCourts.size)
     }
 
     @Test

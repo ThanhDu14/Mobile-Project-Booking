@@ -153,6 +153,8 @@ class BookingRecurringConfigFragment : Fragment() {
     }
 
     private fun renderUi(state: BookingRecurringUiState) {
+        binding.toolbar.subtitle = state.venueName.takeIf { it.isNotEmpty() }
+
         // Update courts dropdown if changed
         if (state.availableCourts != loadedCourts && state.availableCourts.isNotEmpty()) {
             loadedCourts = state.availableCourts
