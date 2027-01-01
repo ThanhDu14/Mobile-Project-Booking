@@ -1,6 +1,8 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 → 1.2.0 (MINOR: thêm ràng buộc cho tính năng AI Assistant)
+- Version change: 1.2.0 → 1.2.1 (PATCH, làm rõ nguyên tắc VI)
+- 050/060/112 chỉ thử chuyển khoản trong sandbox. Không xử lý tiền thật.
+- Lịch sử: 1.1.0 → 1.2.0 (MINOR: thêm ràng buộc cho tính năng AI Assistant)
 - Modified sections: Ràng buộc công nghệ (thêm dòng LLM cho AI Assistant)
 - Lý do: nhóm thêm tính năng tìm sân thông minh (docs/proposal/AI-feature.md, spec 022)
 - Lịch sử: 1.0.0 → 1.1.0 (MINOR: đổi nhà cung cấp lưu trữ file và logic phía server)
@@ -138,8 +140,9 @@ app trông như một sản phẩm thống nhất.
   động được khi người dùng từ chối.
 - Khi đăng ký phải có màn hình đồng ý điều khoản và chính sách quyền riêng tư. Người dùng phải
   xóa được tài khoản và dữ liệu cá nhân của mình, theo tinh thần Nghị định 13/2023/NĐ-CP.
-- Thanh toán chỉ là **giả lập**: không thu tiền thật, không lưu thông tin thẻ, và trong app
-  ghi rõ đây là phiên bản học tập.
+- Ứng dụng phải ghi rõ đây là **phiên bản học tập**. Chỉ được mô phỏng thanh toán
+  hoặc thử chuyển khoản qua cổng sandbox (SePay Test mode). Cấm chế độ Live, thu hoặc
+  chuyển tiền thật và lưu thông tin thẻ.
 - Nội dung do người dùng tạo (bình luận, tin nhắn, ảnh, bài đăng) phải báo cáo được và admin
   phải kiểm duyệt được.
 - Dữ liệu demo là dữ liệu giả hợp lý. Ảnh dùng ảnh tự chụp, ảnh miễn phí bản quyền hoặc ảnh
@@ -223,4 +226,4 @@ Các ràng buộc khác:
   trong kế hoạch 12 tuần, nhóm rà lại constitution một lần.
 - Hướng dẫn chi tiết lúc phát triển nằm trong `docs/` (bắt đầu từ `docs/README.md`).
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-03 | **Last Amended**: 2026-10-05
+**Version**: 1.2.1 | **Ratified**: 2026-10-03 | **Last Amended**: 2026-12-26
