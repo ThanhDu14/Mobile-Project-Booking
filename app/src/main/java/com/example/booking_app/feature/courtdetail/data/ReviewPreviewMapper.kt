@@ -20,11 +20,20 @@ object ReviewPreviewMapper {
         val deleted = data["authorDeleted"] == true
         val name = (snapshot?.get("displayName") as? String)?.takeIf { it.isNotBlank() && !deleted }
         val reply = ((data["ownerReply"] as? Map<*, *>)?.get("text") as? String)?.takeIf { it.isNotBlank() }
+        val ratings = data["ratings"] as? Map<*, *>
+        val subScores = listOf("court", "cleanliness", "service")
+            .mapNotNull { key -> (ratings?.get(key) as? Number)?.toDouble()?.takeIf { it in 1.0..5.0 } }
+        val rawOverall = (data["overall"] as? Number)?.toDouble()?.takeIf { it > 0.0 }
+            ?: (data["starBucket"] as? Number)?.toDouble()?.takeIf { it > 0.0 }
+            ?: (data["rating"] as? Number)?.toDouble()?.takeIf { it > 0.0 }
+            ?: (ratings?.get("overall") as? Number)?.toDouble()?.takeIf { it > 0.0 }
+            ?: subScores.takeIf { it.isNotEmpty() }?.average()
+            ?: 0.0
         return ReviewPreview(
             id = id,
             authorName = name,
             authorAvatarUrl = if (name == null) null else resolver.avatar(snapshot?.get("avatarPath") as? String),
-            overall = ((data["overall"] as? Number)?.toDouble() ?: 0.0).roundToInt().coerceIn(1, 5),
+            overall = rawOverall.roundToInt().coerceIn(1, 5),
             comment = (data["comment"] as? String)?.takeIf { it.isNotBlank() },
             photoUrls = (data["photoPaths"] as? List<*>).orEmpty().mapNotNull { resolver.reviewPhoto(it as? String) },
             reply = reply,

@@ -5,11 +5,11 @@ object AssistantFollowUp {
     private val change = Regex("""(?:doi sang|chuyen sang|doi qua|chuyen qua) (?:quan |huyen )?([a-z0-9 ]+)""")
     private val keepPlace = Regex("""giu (?:nguyen )?(?:location|khu vuc|quan|dia diem) ((?:duoi|tren|tu|toi da) \d+.*)""")
     private val namedPrice = Regex("""(.+) ((?:duoi|tren|tu|toi da) \d+.*)""")
-    private const val day = "(hom nay|hnay|bua nay|(?:sang|chieu|toi) (?:nay|mai)|ngay mai|mai|tuan nay|tuan sau|cuoi tuan nay)"
+    private const val day = "(hom qua|hom nay|hnay|bua nay|(?:sang|chieu|toi) (?:nay|mai)|ngay mai|mai|tuan truoc|thang truoc|tuan nay|tuan sau|cuoi tuan nay)"
     private const val owner = "(?:(?:toi|minh|tui) )?"
-    private const val schedule = "(?:co dat san nao chua|co keo nao|co lich(?: nao| danh cau| dat san)?|da dat san nao(?: roi)?|dat san nao|co don nao)"
+    private const val schedule = "(?:co dat san nao(?: chua)?|co keo nao|co lich(?: nao| danh cau| dat san)?|da dat san nao(?: roi)?|dat san nao|co don nao)"
     private val dayFirst = Regex("$day $owner$schedule(?: khong| hong| ko)?")
-    private val dayLast = Regex("(?:$owner$schedule|(?:cho (?:toi|minh) )?xem cac don|(?:xem )?lich(?: dat san| dat| cua toi| cua minh)?) $day(?: khong| hong| ko)?")
+    private val dayLast = Regex("(?:$owner$schedule|(?:cho (?:toi|minh) )?xem cac don|(?:xem )?lich(?: dat san| dat| cua toi| cua minh)?) $day(?: cua (?:toi|minh|tui))?(?: khong| hong| ko)?")
 
     private val calendarDate = Regex("""(?:xem )?lich(?: dat san| dat| cua toi| cua minh)? ngay (\d{1,2}) (\d{1,2}) (\d{4})""")
     fun asksCalendarDate(text: String) = calendarDate.matches(AssistantSearchHints.normalize(text))
@@ -31,12 +31,30 @@ object AssistantFollowUp {
             "sap toi toi co lich nao khong", "lich dat sap toi", "toi co lich nao sap toi khong", "don sap toi",
             "lich gan nhat cua toi", "lich gan nhat cua toi la gi", "lich dat gan nhat" -> "UPCOMING"
             "xem lai don dat san gan nhat", "don dat san gan nhat", "don gan nhat cua toi" -> "RECENT"
-            "don da huy", "xem don da huy", "don da huy cua toi", "cac don da huy" -> "CANCELLED"
-            "don cho xac nhan", "don dang cho xac nhan", "xem don cho xac nhan" -> "PENDING"
-            "don da xac nhan", "xem don da xac nhan" -> "CONFIRMED"
-            "don da hoan thanh", "xem don da hoan thanh" -> "COMPLETED"
+            "don da huy", "xem don da huy", "don da huy cua toi", "cac don da huy",
+            "don huy", "cac don huy", "da huy" -> "CANCELLED"
+            "don bi tu choi", "xem don bi tu choi", "xem cac don bi tu choi", "cac don bi tu choi", "toi co don nao bi tu choi khong",
+            "don tu choi", "cac don tu choi", "don da tu choi", "bi tu choi" -> "REJECTED"
+            "don cho xac nhan", "don dang cho xac nhan", "xem don cho xac nhan",
+            "don cho duyet", "cho duyet", "cho xac nhan" -> "PENDING"
+            "don da xac nhan", "xem don da xac nhan",
+            "don xac nhan", "da xac nhan" -> "CONFIRMED"
+            "don da hoan thanh", "xem don da hoan thanh",
+            "don hoan thanh", "don da choi", "da hoan thanh" -> "COMPLETED"
+            "lich hom qua", "don hom qua", "lich dat hom qua" -> "YESTERDAY"
+            "lich tuan truoc", "don tuan truoc", "chi tieu tuan truoc" -> "LAST_WEEK"
+            "lich thang truoc", "don thang truoc", "chi tieu thang truoc", "thong ke thang truoc" -> "LAST_MONTH"
+            "lich thang nay", "don thang nay", "chi tieu thang nay", "thong ke thang nay" -> "THIS_MONTH"
+            "lich hom nay", "don hom nay" -> "TODAY"
+            "lich ngay mai", "don ngay mai", "lich mai", "don mai" -> "TOMORROW"
+            "lich cuoi tuan", "don cuoi tuan" -> "THIS_WEEKEND"
+            "lich tuan nay", "don tuan nay" -> "THIS_WEEK"
+            "lich tuan sau", "don tuan sau" -> "NEXT_WEEK"
             "check lich dat san tuan nay cua minh" -> "THIS_WEEK"
             else -> when ((dayFirst.matchEntire(n) ?: dayLast.matchEntire(n))?.groupValues?.get(1)) {
+                "hom qua" -> "YESTERDAY"
+                "tuan truoc" -> "LAST_WEEK"
+                "thang truoc" -> "LAST_MONTH"
                 "hom nay", "hnay", "bua nay" -> "TODAY"
                 "sang nay" -> "TODAY_MORNING"
                 "chieu nay" -> "TODAY_AFTERNOON"
@@ -63,12 +81,15 @@ object AssistantFollowUp {
     private val invalidNumber = Regex("""\d[.,]\d|[-−+]\s*\d""")
 
     fun verifiedMerge(base: AssistantPatch, update: AssistantPatch, text: String, lastHourly: Long?): AssistantPatch? {
-        val n = AssistantLocalSearch.normalizeBudget(text)
+        val sanitizedText = AssistantLocalSearch.normalizeThousandSeparators(text)
+        val n = AssistantLocalSearch.normalizeBudget(sanitizedText)
         val changedArea = update.districtId != null && update.districtId != base.districtId
         val changedVenue = update.venueQuery != null && update.venueQuery != base.venueQuery
+        val asksOther = AssistantSearchHints.isOtherSuggestion(text)
         val compatible = when {
+            asksOther -> base.copy(venueQuery = null, courtLabel = null)
             changedArea -> base.copy(venueQuery = null, courtLabel = null)
-            changedVenue -> base.copy(courtLabel = null)
+            changedVenue -> base.copy(districtId = null, courtLabel = null)
             else -> base
         }
         val negated = Regex("""\b(?:khong(?: can| muon| phai| uu tien)?|dung (?:chon|tim|lay)|bo qua) (?:san |noi |cho )?(?:gia )?re hon\b""").containsMatchIn(n)
@@ -87,7 +108,7 @@ object AssistantFollowUp {
         }.toList()
         val total = totalPrice.find(n)
         val unspecified = unqualifiedPrice.find(n)
-        val invalid = invalidNumber.containsMatchIn(clockRange.replace(text, " "))
+        val invalid = invalidNumber.containsMatchIn(clockRange.replace(sanitizedText, " "))
         val moneyCount = moneyAmount.findAll(n).count()
         val verified = if (total != null) {
             if (cheaper || matches.isNotEmpty() || invalid ||
@@ -126,9 +147,11 @@ object AssistantFollowUp {
         val n = AssistantSearchHints.normalize(text)
         val searching = context.intent in setOf(AssistantIntent.SEARCH, AssistantIntent.PREPARE_BOOKING)
         if (searching && context.pendingField == "priceUnit" && (previous.priceMin != null || previous.priceMax != null)) {
-            val unit = when (n) {
-                "theo gio", "moi gio", "mot gio", "gia theo gio", "gio", "1 gio", "mot tieng", "moi tieng", "theo tieng", "1 tieng" -> AssistantPriceUnit.HOUR
-                "tong", "ca buoi", "tong ca buoi", "theo buoi", "cho ca buoi" -> AssistantPriceUnit.TOTAL
+            val mentionsHour = Regex("""\b(?:theo gio|moi gio|mot gio|1 gio|tren gio|gia theo gio|gia gio|tinh theo gio|tinh gio|moi tieng|mot tieng|1 tieng|theo tieng|tren tieng)\b""").containsMatchIn(n) || n == "gio"
+            val mentionsTotal = Regex("""\b(?:ca buoi|tong ca buoi|tong cong|theo buoi|cho ca buoi|tron buoi|tinh ca buoi)\b""").containsMatchIn(n) || n == "tong"
+            val unit = when {
+                mentionsHour && !mentionsTotal -> AssistantPriceUnit.HOUR
+                mentionsTotal && !mentionsHour -> AssistantPriceUnit.TOTAL
                 else -> null
             }
             if (unit != null) return Filter(previous.copy(priceUnit = unit))
@@ -158,7 +181,8 @@ object AssistantFollowUp {
                 "re nhat", "it ton tien", "it ton tien nhat", "uu tien san phu hop tui tien" ->
                     return Filter(previous.copy(sort = "PRICE_ASC"), needsUnit = context.pendingField == "priceUnit")
             }
-            val shortArea = if (context.pendingField == "location" && !Regex("""[-+−]\s*\d""").containsMatchIn(text)) {
+            val shortArea = if ((context.pendingField in setOf("location", "time", "date") || searching) &&
+                !Regex("""[-+−]\s*\d""").containsMatchIn(text)) {
                 Regex("""(?:(?:o|tai) )?(?:(?:quan|huyen) )?([a-z]+(?: [a-z]+){0,3}|(?:q\s*)?(?:[1-9]|1[0-2]))""")
                     .matchEntire(n)
             } else null
@@ -171,15 +195,16 @@ object AssistantFollowUp {
             }
         }
         val retainedBudget = keepPlace.matchEntire(AssistantLocalSearch.normalizeBudget(text))?.groupValues?.get(1)
+        val sanitized = AssistantLocalSearch.normalizeThousandSeparators(text)
         if (retainedBudget != null && (!searching || previous.districtId == null && previous.venueQuery == null ||
-                invalidNumber.containsMatchIn(text))) return null
-        val parsed = AssistantLocalSearch.parse(retainedBudget ?: text)
+                invalidNumber.containsMatchIn(sanitized))) return null
+        val parsed = AssistantLocalSearch.parse(retainedBudget ?: sanitized)
         val district: String?
         val price: AssistantLocalSearch
         if (parsed == null) {
             if (retainedBudget != null) return null
-            if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(text)) return null
-            val (place, budget) = namedPrice.matchEntire(AssistantLocalSearch.normalizeBudget(text))?.destructured ?: return null
+            if (Regex("""\d[.,]\d|[-−+]\s*\d""").containsMatchIn(sanitized)) return null
+            val (place, budget) = namedPrice.matchEntire(AssistantLocalSearch.normalizeBudget(sanitized))?.destructured ?: return null
             val name = AssistantSearchHints.districtCandidate(place) ?: return null
             price = AssistantLocalSearch.parse(budget) ?: return null
             district = reader.namedDistrictId(name) ?: return null
